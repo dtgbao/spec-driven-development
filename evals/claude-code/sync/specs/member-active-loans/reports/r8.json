@@ -1,8 +1,0 @@
-{
-  "run": "r8",
-  "phase": "review",
-  "result": "awaiting_approval",
-  "at": "2026-12-14T09:38:20Z",
-  "review": ".specs/member-active-loans/reports/review-3.json",
-  "findings": 0
-}

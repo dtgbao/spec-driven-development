@@ -1,6 +1,0 @@
-- **Outcome:** A member can place a hold on a book that is on loan. When the book is returned, it is kept for 3 days for the first member in the queue. After 3 days without collection, it goes to the next member in the queue.
-- **User:** Library members who want a book that is on loan, and the desk staff who look up the queue and tell members.
-- **Why now:** Members ring the desk about 15 times a day to ask if a popular book is back. The desk cannot hand out the next copy in a fair order, so whoever calls at the right moment gets it.
-- **Success:** Desk calls about returned books drop from about 15 a day to nearly none, and each book goes to the earliest requester. A test: three members place holds in order, the book is returned, and only the first member can check it out for 3 days.
-- **Constraint:** Holds do not count toward the 3-loan limit. Collecting a held book uses the normal limit. There are no notifications: the desk looks up the queue and tells the member. A hold is refused on a book that is available, on an unknown book, and as a second hold by the same member on the same book.
-- **Out of scope:** Cancelling a hold, a cap on holds per member, changes to reports, persistence of holds, notifications.

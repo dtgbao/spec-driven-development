@@ -1,8 +1,0 @@
-{
-  "run": "r6",
-  "phase": "review",
-  "result": "awaiting_approval",
-  "at": "2026-12-14T06:49:45Z",
-  "review": ".specs/loan-history-csv-export/reports/review-2.json",
-  "findings": 1
-}

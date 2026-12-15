@@ -1,6 +1,0 @@
-**Outcome:** A pure function `loans_to_csv(loans, catalog) -> str` in a new module `src/lending/export.py` returns the loan history as CSV text: a header row, then one row per loan in the order of `loans`, with columns `loan_id, member_id, isbn, title, start, due, returned, fee`.
-**User:** The branch manager, who opens the CSV in a spreadsheet at the end of each month to see which titles are borrowed most. Today the clerk copies the loans by hand.
-**Why now:** The monthly copy by hand is done by the clerk today; the export replaces it.
-**Success:** A test builds a `Catalog` and loans (active, returned on time, returned late, unknown isbn) and checks the exact string: header and column order, ISO 8601 dates, fee with 2 decimals, `\r\n` line endings, empty `returned` and `fee` cells for an active loan, empty title and a kept row for an unknown isbn.
-**Constraint:** Pure function, no file writing and no clock; stdlib only (`csv`); the catalog is passed in as a second argument; the isbn stays next to the title; text cells are written as they are.
-**Out of scope:** Writing files or any caller (CLI), filtering by member or date, spreadsheet formula-injection guard, changes to `Loan` or `Library`.

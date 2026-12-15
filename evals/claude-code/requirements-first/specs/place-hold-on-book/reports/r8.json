@@ -1,8 +1,0 @@
-{
-  "run": "r8",
-  "phase": "review",
-  "result": "awaiting_approval",
-  "at": "2026-12-14T07:08:01Z",
-  "review": ".specs/place-hold-on-book/reports/review-2.json",
-  "findings": 2
-}

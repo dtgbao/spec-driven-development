@@ -1,3 +1,0 @@
-{"verdict": "pass", "findings": [
-  {"severity": "should", "task": "4", "where": "tests/test_export.py:83-97", "text": "This is still open from review-1 finding 1, and the rework did not address it. TC-6 in design.md and task 4.1 use the loans of TC-4, TC-2, TC-5 and TC-3, in that order. The test uses the loans of TC-7, TC-3, TC-5 and TC-4. So no active loan with a known isbn (the TC-2 row) is in the order test. The order is still checked: a sort-by-id mutant and a reversed mutant both fail. Use the loans that the design lists."}
-]}

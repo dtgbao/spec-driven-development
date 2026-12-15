@@ -1,8 +1,0 @@
-{
-  "run": "r8",
-  "phase": "review",
-  "result": "awaiting_approval",
-  "at": "2026-12-14T06:38:09Z",
-  "review": ".specs/late-fee-due-date/reports/review-1.json",
-  "findings": 0
-}
