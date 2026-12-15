@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "name": "shop-core",
+  "workflow": "requirements-first",
+  "design_level": null,
+  "base_commit": null,
+  "test_commands": [],
+  "start_command": null,
+  "baseline": {
+    "exit": null,
+    "runs": []
+  },
+  "phase": "tasks",
+  "status": "awaiting_approval",
+  "lease": null,
+  "artifacts": {
+    "intent": {
+      "sha256": "cb6d4db1e738cf6b013decdfc9c2922e1284e937c6570de036b1010f1f3c8034",
+      "approved": {
+        "at": "2026-12-15T04:59:50Z",
+        "quote": "Yes, the intent is correct."
+      }
+    },
+    "requirements": {
+      "sha256": "1adb88d3076a25ad928576730926165dca0c629dfe9041bb4da8fd1d6985b69f",
+      "approved": {
+        "at": "2026-12-15T05:02:54Z",
+        "quote": "Yes, approved. No analyze. Continue."
+      },
+      "inputs": {
+        "intent": "cb6d4db1e738cf6b013decdfc9c2922e1284e937c6570de036b1010f1f3c8034"
+      }
+    },
+    "design": {
+      "sha256": "6bc6286f1fcaacf63795be1866350da22df69838f3eaf493522bb718ea48f7dd",
+      "approved": {
+        "at": "2026-12-15T05:12:11Z",
+        "quote": "Yes, the design is approved. Continue."
+      },
+      "inputs": {
+        "intent": "cb6d4db1e738cf6b013decdfc9c2922e1284e937c6570de036b1010f1f3c8034",
+        "requirements": "1adb88d3076a25ad928576730926165dca0c629dfe9041bb4da8fd1d6985b69f"
+      }
+    }
+  },
+  "warnings": [],
+  "tasks": {},
+  "deviations": [],
+  "reviews": 0,
+  "runs": [
+    {
+      "id": "r1",
+      "phase": "intake",
+      "result": ".specs/shop-core/reports/r1.json"
+    },
+    {
+      "id": "r2",
+      "phase": "requirements",
+      "result": ".specs/shop-core/reports/r2.json"
+    },
+    {
+      "id": "r3",
+      "phase": "design",
+      "result": ".specs/shop-core/reports/r3.json"
+    },
+    {
+      "id": "r4",
+      "phase": "tasks",
+      "result": ".specs/shop-core/reports/r4.json"
+    }
+  ],
+  "created": "2026-12-15T04:58:58Z",
+  "shown": {
+    "tasks": "5e38393f9e7a97467a2430623731a30c68a4ec7019ca979967b2e9f0ff475e9c"
+  }
+}

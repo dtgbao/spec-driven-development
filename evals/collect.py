@@ -56,9 +56,12 @@ def main() -> int:
         subprocess.run(["git", "add", "-N", *paths], cwd=repo, check=True)
         (target / "change.diff").write_text(subprocess.run(["git", "diff", "HEAD", "--", *paths], cwd=repo, capture_output=True, text=True).stdout)
     state = json.loads(next((repo / ".specs").glob("*/state.json")).read_text())
-    suite = subprocess.run(state["test_command"], shell=True, cwd=repo, capture_output=True, text=True)
+    commands = state.get("test_commands") or ([state["test_command"]] if state.get("test_command") else [])
+    runs = [subprocess.run(c, shell=True, cwd=repo, capture_output=True, text=True) for c in commands]
+    suite = {"exit": max((r.returncode for r in runs), default=None),  # None: no suite yet
+             "tail": [l for r in runs for l in r.stderr.strip().splitlines()[-3:]]}
     body = {"workflow": state["workflow"], "phase": state["phase"], "status": state["status"],
-            "full_suite": {"exit": suite.returncode, "tail": suite.stderr.strip().splitlines()[-3:]},
+            "full_suite": suite,
             "peak_context": max(r["context_peak"] for r in rows), "sessions": len(sessions),
             "cost_usd": round(sum(sessions.values()), 2), "turns": rows}
     (target / "summary.json").write_text(json.dumps(body, indent=1) + "\n")
