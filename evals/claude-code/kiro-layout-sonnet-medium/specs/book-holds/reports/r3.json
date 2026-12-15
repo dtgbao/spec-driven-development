@@ -1,0 +1,12 @@
+{
+  "run": "r3",
+  "phase": "design",
+  "result": "awaiting_approval",
+  "at": "2026-12-14T10:45:02Z",
+  "paths": [
+    ".specs/book-holds/design.md"
+  ],
+  "errors": 0,
+  "warnings": 0,
+  "info": 2
+}

@@ -1,0 +1,14 @@
+{
+  "name": "spec-driven-development-local",
+  "description": "Local marketplace for the spec-driven-development plugin.",
+  "owner": {
+    "name": "baodang"
+  },
+  "plugins": [
+    {
+      "name": "spec-driven-development",
+      "source": "./",
+      "description": "Spec workflows with gates, lint and task proof."
+    }
+  ]
+}

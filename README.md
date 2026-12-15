@@ -1,0 +1,165 @@
+# spec-driven-development
+
+A plugin that turns a request into tested code through three artifacts: requirements, design and tasks. It has three rules:
+
+1. You and the agent agree on the intent before an artifact exists.
+2. Each artifact passes a lint before you see it.
+3. Each task proves its own work. A script runs the test: it must fail before the code and pass after it.
+
+Version 0.1.0. It needs Python 3.11 or later, and Git for the history and the review. The scripts use only the standard library.
+
+## Workflow
+
+```mermaid
+flowchart TD
+  N["/spec-flow new"] --> X[explore code and history]
+  X --> Q[interview, one question at a time]
+  Q --> G0{{"gate: is this the intent?"}}
+  G0 -->|requirements-first| R[requirements] --> G1{{gate}} --> D[design] --> G2{{gate}} --> T
+  G0 -->|bugfix| B[bugfix] --> G1
+  G0 -->|design-first| D2[design] --> G3{{gate}} --> R2[requirements] --> G4{{gate}} --> T
+  T[tasks] --> G5{{gate}} --> W
+  G0 -->|quick| A[requirements + design + tasks] --> G5
+  W["wave: one implementer for each task<br/>red → code → green → wave check"] -->|next wave| W
+  W --> V[review] -->|must findings, 2 rounds| W
+  V --> G6{{gate}} --> F[done, no commit]
+```
+
+Each gate ends the run. You answer in the same session, or later in a new one with `/spec-flow continue <name>`. For a long workflow, start a new session after each gate: the main agent then keeps a small context.
+
+## Commands
+
+| Command | Result |
+|---|---|
+| `/spec-flow new <request>` | Starts a spec. Name a workflow, or let the agent recommend one |
+| `/spec-flow continue <name>` | Continues from the files, in any session |
+| `/spec-flow analyze <name>` | Finds conflicts, gaps and ambiguity in the requirements |
+| `/spec-flow sync <name>` | Updates the later artifacts after an edit. Only the affected tasks run again |
+| `/spec-flow run <name>` | Runs the tasks of an approved plan |
+| `/spec-flow status` | Lists the specs |
+| `/spec-setup [harness]` | Sets the model and the effort of each subagent |
+
+You can also write a normal request, for example "write a spec for holds on loaned books". If another plugin has a skill with the same name, use `/spec-driven-development:spec-flow`.
+
+Select a workflow:
+
+| Workflow | Use it when | Gates before the code |
+|---|---|---|
+| `requirements-first` | You know the result that you want | intent, requirements, design, tasks |
+| `design-first` | You have a technical design (`high` or `low` level) | intent, design, requirements, tasks |
+| `bugfix` | The behavior is wrong today | intent, bugfix, design, tasks |
+| `quick` | The change is small | intent, then all three artifacts |
+
+## Install
+
+`<plugin>` is the path of this folder.
+
+### Claude Code
+
+For one session:
+
+```bash
+claude --plugin-dir <plugin>
+```
+
+For all sessions:
+
+```bash
+claude plugin marketplace add <plugin>
+```
+
+```bash
+claude plugin install spec-driven-development@spec-driven-development-local
+```
+
+No setup is necessary. To prevent permission prompts, allow the state script in the settings: `Bash(python3 <plugin>/skills/spec-flow/scripts/spec.py:*)`. For an installed plugin, use the path that the first prompt shows.
+
+### Codex
+
+```bash
+codex plugin marketplace add <plugin>
+```
+
+```bash
+codex plugin add spec-driven-development@spec-driven-development-local
+```
+
+Then set the subagents. This writes `~/.codex/agents/spec-*.toml`:
+
+```bash
+python3 <plugin>/skills/spec-setup/scripts/spec_setup.py write codex --scope user --set all=gpt-5.6-luna:medium
+```
+
+### GitHub Copilot CLI
+
+```bash
+copilot --plugin-dir <plugin> --add-dir <plugin>
+```
+
+For all sessions, use `copilot plugin marketplace add <plugin>` and `copilot plugin install spec-driven-development@spec-driven-development-local`. Copilot refuses this if your `settings.json` has comments.
+
+Then, in your repository. This writes `.github/agents/spec-*.agent.md`:
+
+```bash
+python3 <plugin>/skills/spec-setup/scripts/spec_setup.py write copilot --scope project --set all=claude-sonnet-5.5:medium
+```
+
+### Devin CLI
+
+```bash
+devin plugins install --local <plugin>
+```
+
+Then, in your repository. This writes `.devin/agents/spec-*.md`:
+
+```bash
+python3 <plugin>/skills/spec-setup/scripts/spec_setup.py write devin --scope project --set all=swe-2-1:medium
+```
+
+Start a new session after setup. `spec_setup.py models <harness>` lists the models and efforts. `spec_setup.py remove <harness> --scope <scope>` removes the files. Setup never overwrites a file that it did not write, unless you name that file with `--overwrite`.
+
+## Subagents
+
+| Subagent | Work | Default in Claude Code |
+|---|---|---|
+| `spec-explorer` | Finds how the code works and why | sonnet, medium |
+| `spec-author` | Writes one artifact and corrects it until the lint passes | opus, high |
+| `spec-analyst` | Analyzes requirements | opus, high |
+| `spec-implementer` | Implements one task, test first | sonnet, medium |
+| `spec-reviewer` | Reviews the complete change | opus, high |
+
+## Files in your repository
+
+```
+.specs/<name>/
+  request.md  exploration.md  interview.md  intent.md
+  requirements.md | bugfix.md   design.md   tasks.md
+  state.json                    only spec.py writes it
+  approved/                     the version that you approved
+  reports/                      result of each run, reviews, feedback
+  logs/  extracts/  brief.md    not in Git
+```
+
+## Lint
+
+```bash
+python3 <plugin>/skills/spec-flow/scripts/spec_lint.py .specs/<name>
+```
+
+It prints one finding on each line: `file:line severity RULE message`. The exit code is 1 if there is an error. An **error** closes the gate. A **warning** needs a correction or a recorded reason. An **info** line names an optional section and when to add it. [DESIGN.md](DESIGN.md) has the list of rules.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+`python3 fixture/make_repo.py <empty folder>` makes a small lending application with a Git history, to try the workflows.
+
+## Limits of version 1
+
+- It runs on one computer. It makes no commit, and has no trigger, CI or ticket tracker. [FACTORY.md](FACTORY.md) has the next steps.
+- `spec.py` trusts the agent to give your exact words as the approval.
+- The lease is a local file. It does not stop two computers.
+
+[evals/](evals/README.md) has the real sessions. [DESIGN.md](DESIGN.md) has the decisions. [NOTES.md](NOTES.md) has the study of `kiro-cli` and of each harness, and the test results.

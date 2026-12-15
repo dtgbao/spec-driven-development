@@ -1,0 +1,10 @@
+{
+  "run": "r1",
+  "phase": "intake",
+  "result": "awaiting_approval",
+  "at": "2026-12-14T10:26:33Z",
+  "paths": [
+    ".specs/book-hold-requests/intent.md"
+  ],
+  "baseline_exit": 0
+}

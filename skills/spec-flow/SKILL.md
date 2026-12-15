@@ -1,0 +1,51 @@
+---
+name: spec-flow
+description: Run a spec workflow from a request to tested code, with a gate after each artifact. Covers requirements-first, design-first, bugfix and quick specs in .specs/<name>/. Use when the user asks for a spec, or wants to plan a feature or a bug fix before code. Use also to continue, analyze, sync or run a spec.
+argument-hint: new|continue|analyze|sync|run <name> | status
+---
+
+# spec-flow
+
+You talk to the user and keep the gates. Subagents explore, write, implement and review. Files are the memory.
+
+`TOOL` is `python3 <folder of this file>/scripts/spec.py`. Run it from the repository of the user.
+
+## Select the command
+
+| User wants | Do |
+|---|---|
+| A new spec | Steps below |
+| `continue <name>` | `TOOL next <name>` |
+| `run <name>` | `TOOL next <name>`. It must show the phase `execute` |
+| `analyze <name>` | Read `phases/analyze.md` |
+| `sync <name>`, or an artifact changed | Read `phases/sync.md` |
+| `status` | `TOOL status` |
+
+## Start a new spec
+
+1. Select the workflow. If the user did not name one, recommend one and ask.
+   - `bugfix`: the behavior is wrong today.
+   - `design-first`: the user brings a technical design. Ask for the level: `high` (systems) or `low` (signatures).
+   - `quick`: a small change. All questions come first, then one gate before the code.
+   - `requirements-first`: all other features.
+2. Select a name of two to four lowercase words with hyphens.
+3. Give the exact request on standard input:
+
+```
+TOOL new <name> --workflow <workflow> [--design-level high|low] --request - <<'REQUEST'
+<exact words of the user>
+REQUEST
+```
+
+## Rules for each phase
+
+- `next` prints the phase. Read only the file on its `READ` line, and do what it says.
+- Do not read the artifacts. Use the output of `TOOL` and the reports of the subagents.
+- Do not edit `state.json` or the checkboxes. `TOOL` writes them.
+- The prompt of a subagent is the `BRIEF` line or the `TASK` line that `TOOL` printed, and nothing else.
+- Write each command in full. A shell variable for `TOOL` makes the harness ask for permission.
+- Start each subagent by its name: `spec-explorer`, `spec-author`, `spec-analyst`, `spec-implementer`, `spec-reviewer`. Use the name exactly as your list of agents shows it. If the list shows `spec-driven-development:spec-author`, a name without the prefix fails. In Codex, set `agent_type` to the name.
+- If a name exists with and without the prefix, use the name without it. `spec-setup` wrote that one.
+- If the harness does not have the named subagent, stop. Tell the user to run the `spec-setup` skill.
+- A gate ends your turn. Show the output of `TOOL gate`, with its `CONTINUE` line, and wait.
+- Only the user approves. Silence, a question or a conditional answer is not a yes.

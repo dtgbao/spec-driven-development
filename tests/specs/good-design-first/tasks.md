@@ -1,0 +1,82 @@
+# Implementation Plan: Loan Renewal
+
+## Overview
+
+The first slice is the thinnest path. The next slices add the limit and the proof.
+
+## Tasks
+
+### 1. Renew an active loan
+
+_Requirements: 1.1_
+
+- [ ] 1.1 Write failing tests (TC-1)
+- [ ] 1.2 Add the smallest code that passes
+- [ ] 1.3* Write property tests (P1)
+
+**Acceptance:** the due date is 14 days later.
+
+### 2. Keep the fee without a renewal
+
+_Requirements: 2.1_
+
+- [ ] 2.1 Write a test that passes before the change (TC-4)
+
+**Acceptance:** the fee is 0.75 for a return 3 days late.
+
+### 3. Reject a second renewal
+
+_Requirements: 1.2, 2.1_
+
+- [ ] 3.1 Write failing tests (TC-2, TC-3)
+- [ ] 3.2 Add the smallest code that passes
+
+**Acceptance:** the error is "renewal limit reached" and the fee uses the new due date.
+
+### 4. Verify the full suite
+
+- [ ] 4.1 Run all tests
+- [ ] 4.2 Check the blast radius (TC-4)
+
+**Acceptance:** all tests pass.
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["1", "2"] },
+    { "id": 1, "tasks": ["3"] },
+    { "id": 2, "tasks": ["4"] }
+  ],
+  "details": {
+    "1": {
+      "design": ["Library.renew"],
+      "files": ["src/lending/loans.py", "tests/test_renew.py"],
+      "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
+    },
+    "2": {
+      "kind": "guard",
+      "design": ["Blast Radius"],
+      "files": ["tests/test_fee_guard.py"],
+      "verify": "PYTHONPATH=src python3 -m unittest tests.test_fee_guard"
+    },
+    "3": {
+      "design": ["Error Handling"],
+      "files": ["src/lending/loans.py", "tests/test_renew.py"],
+      "depends_on": ["1"],
+      "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
+    },
+    "4": {
+      "kind": "final",
+      "design": ["Blast Radius"],
+      "depends_on": ["2", "3"],
+      "verify": "PYTHONPATH=src python3 -m unittest discover -s tests"
+    }
+  }
+}
+```
+
+## Notes
+
+- Each test passes its own date.

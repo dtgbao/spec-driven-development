@@ -1,0 +1,369 @@
+diff --git a/src/lending/loans.py b/src/lending/loans.py
+index 409521c..69965af 100644
+--- a/src/lending/loans.py
++++ b/src/lending/loans.py
+@@ -7,6 +7,7 @@ from .catalog import Catalog
+ 
+ LOAN_DAYS = 14
+ MAX_LOANS = 3
++PICKUP_DAYS = 3
+ DAILY_FEE = Decimal("0.25")
+ 
+ 
+@@ -37,20 +38,56 @@ class Library:
+         self.catalog = catalog
+         self._loans: dict[int, Loan] = {}
+         self._ids = count(1)
++        self._holds: dict[str, list[str]] = {}
+ 
+     def loans(self) -> list[Loan]:
+         return list(self._loans.values())
+ 
++    def place_hold(self, member_id: str, isbn: str, today: date) -> None:
++        if self.catalog.find(isbn) is None:
++            raise LoanError(f"unknown isbn: {isbn}")
++        if any(l.isbn == isbn and l.member_id == member_id and l.returned is None
++               for l in self._loans.values()):
++            raise LoanError(f"member has this book on loan: {member_id}")
++        status, index = self._hold_state(isbn, today)
++        if member_id in self._holds.get(isbn, [])[index:]:
++            raise LoanError(f"member already holds this book: {member_id}")
++        if status == "shelf":
++            raise LoanError(f"book is on the shelf: {isbn}")
++        self._holds.setdefault(isbn, []).append(member_id)
++
++    def _hold_state(self, isbn: str, today: date) -> tuple[str, int]:
++        queue = self._holds.get(isbn, [])
++        loans = [l for l in self._loans.values() if l.isbn == isbn]
++        if any(l.returned is None for l in loans):
++            return ("loan", 0)
++        if not loans or not queue:
++            return ("shelf", len(queue))
++        back = loans[-1].returned
++        days = (today - back).days
++        if days < 0:
++            return ("loan", 0)
++        k = days // PICKUP_DAYS
++        if k < len(queue):
++            return ("kept", k)
++        return ("shelf", len(queue))
++
+     def checkout(self, member_id: str, isbn: str, today: date) -> Loan:
+         if self.catalog.find(isbn) is None:
+             raise LoanError(f"unknown isbn: {isbn}")
+-        if any(l.isbn == isbn and l.returned is None for l in self._loans.values()):
++        status, index = self._hold_state(isbn, today)
++        if status == "loan":
+             raise LoanError(f"book is on loan: {isbn}")
++        if status == "kept" and self._holds[isbn][index] != member_id:
++            raise LoanError(f"book is kept for another member: {isbn}")
+         active = [l for l in self._loans.values() if l.member_id == member_id and l.returned is None]
+         if len(active) >= MAX_LOANS:
+             raise LoanError(f"loan limit reached: {member_id}")
+         loan = Loan(next(self._ids), member_id, isbn, today, today + timedelta(days=LOAN_DAYS))
+         self._loans[loan.id] = loan
++        queue = self._holds.get(isbn)
++        if queue:
++            self._holds[isbn] = queue[index + 1:]
+         return loan
+ 
+     def return_book(self, loan_id: int, today: date) -> Decimal:
+diff --git a/tests/test_holds.py b/tests/test_holds.py
+new file mode 100644
+index 0000000..cd4010b
+--- /dev/null
++++ b/tests/test_holds.py
+@@ -0,0 +1,293 @@
++import unittest
++from datetime import date, timedelta
++
++from lending import Book, Catalog, Library, LoanError
++
++
++class HoldTestCase(unittest.TestCase):
++    def setUp(self):
++        catalog = Catalog()
++        for n in range(1, 6):
++            catalog.add(Book(f"isbn-{n}", f"Title {n}", f"Author {n}"))
++        self.library = Library(catalog)
++
++
++class NoHoldTests(HoldTestCase):
++    def test_returned_book_without_hold_is_free_for_any_member_and_day(self):
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        new = self.library.checkout("m2", "isbn-1", date(2026, 3, 14))
++        self.assertEqual(new.member_id, "m2")
++        self.assertEqual(new.start, date(2026, 3, 14))
++        self.assertEqual(new.due, date(2026, 3, 28))
++
++
++class KeptForFirstTests(HoldTestCase):
++    def _loaned_and_returned(self):
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        return loan
++
++    def test_tc1_book_is_kept_for_first_hold_of_first_call(self):
++        loan = self._loaned_and_returned()
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 5))
++        self.library.place_hold("m2", "isbn-1", date(2026, 3, 3))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        with self.assertRaises(LoanError) as ctx:
++            self.library.checkout("m2", "isbn-1", date(2026, 3, 15))
++        self.assertEqual(str(ctx.exception), "book is kept for another member: isbn-1")
++        new = self.library.checkout("m1", "isbn-1", date(2026, 3, 15))
++        self.assertEqual(new.member_id, "m1")
++        self.assertEqual(new.start, date(2026, 3, 15))
++        self.assertEqual(new.due, date(2026, 3, 29))
++
++    def test_tc9_other_member_cannot_check_out_on_second_day_of_window(self):
++        loan = self._loaned_and_returned()
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        with self.assertRaises(LoanError) as ctx:
++            self.library.checkout("m2", "isbn-1", date(2026, 3, 16))
++        self.assertEqual(str(ctx.exception), "book is kept for another member: isbn-1")
++
++    def test_tc12_kept_member_can_check_out_on_last_day_of_window(self):
++        loan = self._loaned_and_returned()
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        new = self.library.checkout("m1", "isbn-1", date(2026, 3, 17))
++        self.assertEqual(new.member_id, "m1")
++        self.assertEqual(new.start, date(2026, 3, 17))
++        self.assertEqual(new.due, date(2026, 3, 31))
++
++    def test_tc16_hold_does_not_count_toward_loan_limit(self):
++        self.library.checkout("m1", "isbn-2", date(2026, 3, 1))
++        self.library.checkout("m1", "isbn-3", date(2026, 3, 1))
++        self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        new = self.library.checkout("m1", "isbn-4", date(2026, 3, 2))
++        self.assertEqual(new.member_id, "m1")
++        self.assertEqual(new.isbn, "isbn-4")
++        self.assertEqual(new.due, date(2026, 3, 16))
++
++
++class BeforeReturnTests(HoldTestCase):
++    def test_tc11_held_book_cannot_be_collected_before_return_day(self):
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        with self.assertRaises(LoanError) as ctx:
++            self.library.checkout("m1", "isbn-1", date(2026, 3, 14))
++        self.assertEqual(str(ctx.exception), "book is on loan: isbn-1")
++        new = self.library.checkout("m1", "isbn-1", date(2026, 3, 15))
++        self.assertEqual(new.member_id, "m1")
++
++
++class PassOnTests(HoldTestCase):
++    def test_tc14_uncollected_book_passes_to_next_member(self):
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        self.library.place_hold("m2", "isbn-1", date(2026, 3, 3))
++        self.library.place_hold("m3", "isbn-1", date(2026, 3, 4))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        for member, day in (("m1", 18), ("m3", 20)):
++            with self.assertRaises(LoanError) as ctx:
++                self.library.checkout(member, "isbn-1", date(2026, 3, day))
++            self.assertEqual(str(ctx.exception), "book is kept for another member: isbn-1")
++        new = self.library.checkout("m3", "isbn-1", date(2026, 3, 21))
++        self.assertEqual(new.member_id, "m3")
++
++    def test_tc15_next_member_can_check_out_on_first_day_of_their_window(self):
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        self.library.place_hold("m2", "isbn-1", date(2026, 3, 3))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        new = self.library.checkout("m2", "isbn-1", date(2026, 3, 18))
++        self.assertEqual(new.member_id, "m2")
++        self.assertEqual(new.start, date(2026, 3, 18))
++
++    def test_property1_holders_get_the_book_in_call_order_3_days_each(self):
++        for n in range(1, 6):
++            for r in range(15, 32):
++                members = [f"h{i}" for i in range(n)]
++                for day_offset in range(0, 3 * n + 1):
++                    day = date(2026, 3, r) + timedelta(days=day_offset)
++                    for who in members + ["other"]:
++                        library = self._fresh(members, r)
++                        i, rem = divmod(day_offset, 3)
++                        if i < n and who != members[i]:
++                            with self.assertRaises(LoanError):
++                                library.checkout(who, "isbn-1", day)
++                        else:
++                            loan = library.checkout(who, "isbn-1", day)
++                            self.assertEqual(loan.member_id, who)
++
++    def _fresh(self, members, r):
++        catalog = Catalog()
++        catalog.add(Book("isbn-1", "Title 1", "Author 1"))
++        library = Library(catalog)
++        loan = library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        for k, m in enumerate(members):
++            library.place_hold(m, "isbn-1", date(2026, 3, 2 + k))
++        library.return_book(loan.id, date(2026, 3, r))
++        return library
++
++
++class CollectTests(HoldTestCase):
++    def test_tc10_next_return_keeps_book_for_next_member_in_queue(self):
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        self.library.place_hold("m2", "isbn-1", date(2026, 3, 3))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        first = self.library.checkout("m1", "isbn-1", date(2026, 3, 16))
++        self.library.return_book(first.id, date(2026, 3, 20))
++        with self.assertRaises(LoanError) as ctx:
++            self.library.checkout("m1", "isbn-1", date(2026, 3, 20))
++        self.assertEqual(str(ctx.exception), "book is kept for another member: isbn-1")
++        new = self.library.checkout("m2", "isbn-1", date(2026, 3, 20))
++        self.assertEqual(new.member_id, "m2")
++        self.assertEqual(new.start, date(2026, 3, 20))
++
++    def test_tc13_holds_that_passed_on_are_gone_after_checkout(self):
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        m3 = self.library.checkout("m3", "isbn-1", date(2026, 3, 18))
++        self.assertEqual(m3.member_id, "m3")
++        self.library.return_book(m3.id, date(2026, 3, 20))
++        m4 = self.library.checkout("m4", "isbn-1", date(2026, 3, 20))
++        self.assertEqual(m4.member_id, "m4")
++        self.assertEqual(m4.start, date(2026, 3, 20))
++
++    def test_collect_by_second_holder_keeps_next_return_for_third(self):
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        for k, m in enumerate(("m1", "m2", "m3")):
++            self.library.place_hold(m, "isbn-1", date(2026, 3, 2 + k))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        second = self.library.checkout("m2", "isbn-1", date(2026, 3, 18))
++        self.library.return_book(second.id, date(2026, 3, 20))
++        with self.assertRaises(LoanError) as ctx:
++            self.library.checkout("m2", "isbn-1", date(2026, 3, 20))
++        self.assertEqual(str(ctx.exception), "book is kept for another member: isbn-1")
++        new = self.library.checkout("m3", "isbn-1", date(2026, 3, 20))
++        self.assertEqual(new.member_id, "m3")
++
++    def test_tc17_refused_checkout_at_limit_keeps_hold_for_window(self):
++        for n in (2, 3, 4):
++            self.library.checkout("m1", f"isbn-{n}", date(2026, 3, 1))
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        self.assertIsNone(self.library.place_hold("m1", "isbn-1", date(2026, 3, 2)))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        with self.assertRaises(LoanError) as ctx:
++            self.library.checkout("m1", "isbn-1", date(2026, 3, 15))
++        self.assertEqual(str(ctx.exception), "loan limit reached: m1")
++        with self.assertRaises(LoanError) as ctx:
++            self.library.checkout("m2", "isbn-1", date(2026, 3, 16))
++        self.assertEqual(str(ctx.exception), "book is kept for another member: isbn-1")
++        first = self.library.loans()[0]
++        self.library.return_book(first.id, date(2026, 3, 16))
++        new = self.library.checkout("m1", "isbn-1", date(2026, 3, 17))
++        self.assertEqual(new.member_id, "m1")
++        self.assertEqual(new.isbn, "isbn-1")
++
++
++class NotOutTests(HoldTestCase):
++    def test_tc2_hold_on_kept_book_goes_to_end_of_queue(self):
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        self.assertIsNone(self.library.place_hold("m2", "isbn-1", date(2026, 3, 16)))
++        new = self.library.checkout("m2", "isbn-1", date(2026, 3, 18))
++        self.assertEqual(new.member_id, "m2")
++        self.assertEqual(new.start, date(2026, 3, 18))
++
++    def test_tc3_hold_on_unknown_isbn_is_refused(self):
++        with self.assertRaises(LoanError) as ctx:
++            self.library.place_hold("m1", "isbn-9", date(2026, 3, 1))
++        self.assertEqual(str(ctx.exception), "unknown isbn: isbn-9")
++
++    def test_tc4_hold_on_shelf_book_is_refused_and_queue_unchanged(self):
++        first = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        second = self.library.checkout("m0", "isbn-2", date(2026, 3, 1))
++        self.library.return_book(first.id, date(2026, 3, 15))
++        self.library.return_book(second.id, date(2026, 3, 15))
++        for n in (1, 2):
++            with self.assertRaises(LoanError) as ctx:
++                self.library.place_hold("m1", f"isbn-{n}", date(2026, 3, 16))
++            self.assertEqual(str(ctx.exception), f"book is on the shelf: isbn-{n}")
++        new = self.library.checkout("m2", "isbn-1", date(2026, 3, 16))
++        self.assertEqual(new.member_id, "m2")
++
++
++class RepeatHoldTests(HoldTestCase):
++    def test_tc5_borrower_cannot_hold_own_book(self):
++        self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        with self.assertRaises(LoanError) as ctx:
++            self.library.place_hold("m0", "isbn-1", date(2026, 3, 2))
++        self.assertEqual(str(ctx.exception), "member has this book on loan: m0")
++
++    def test_tc6_member_in_queue_cannot_hold_again(self):
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        with self.assertRaises(LoanError) as ctx:
++            self.library.place_hold("m1", "isbn-1", date(2026, 3, 3))
++        self.assertEqual(str(ctx.exception), "member already holds this book: m1")
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        with self.assertRaises(LoanError) as ctx:
++            self.library.place_hold("m1", "isbn-1", date(2026, 3, 16))
++        self.assertEqual(str(ctx.exception), "member already holds this book: m1")
++
++    def test_member_whose_window_passed_can_hold_again(self):
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        self.library.place_hold("m2", "isbn-1", date(2026, 3, 3))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        self.assertIsNone(self.library.place_hold("m1", "isbn-1", date(2026, 3, 18)))
++        with self.assertRaises(LoanError) as ctx:
++            self.library.checkout("m1", "isbn-1", date(2026, 3, 18))
++        self.assertEqual(str(ctx.exception), "book is kept for another member: isbn-1")
++        second = self.library.checkout("m2", "isbn-1", date(2026, 3, 18))
++        self.library.return_book(second.id, date(2026, 3, 19))
++        new = self.library.checkout("m1", "isbn-1", date(2026, 3, 19))
++        self.assertEqual(new.member_id, "m1")
++
++    def test_tc7_refused_hold_does_not_change_queue(self):
++        loan = self.library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        self.library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        self.library.place_hold("m2", "isbn-1", date(2026, 3, 3))
++        with self.assertRaises(LoanError):
++            self.library.place_hold("m2", "isbn-1", date(2026, 3, 4))
++        with self.assertRaises(LoanError):
++            self.library.place_hold("m0", "isbn-1", date(2026, 3, 5))
++        self.library.place_hold("m3", "isbn-1", date(2026, 3, 6))
++        self.library.return_book(loan.id, date(2026, 3, 15))
++        new = self.library.checkout("m3", "isbn-1", date(2026, 3, 21))
++        self.assertEqual(new.member_id, "m3")
++        self.assertEqual(new.start, date(2026, 3, 21))
++
++    def test_property2_refused_call_changes_nothing(self):
++        refused = [("m2", "isbn-1", 4), ("m0", "isbn-1", 5), ("m1", "isbn-1", 6)]
++        for skip in [None] + list(range(len(refused))):
++            for who in ("m1", "m2", "m3", "m4"):
++                for day in range(15, 26):
++                    library = self._run(skip, refused)
++                    base = self._run(len(refused), refused)
++                    outcomes = []
++                    for lib in (library, base):
++                        try:
++                            outcomes.append(lib.checkout(who, "isbn-1", date(2026, 3, day)).start)
++                        except LoanError as e:
++                            outcomes.append(str(e))
++                    self.assertEqual(outcomes[0], outcomes[1])
++
++    def _run(self, skip, refused):
++        catalog = Catalog()
++        catalog.add(Book("isbn-1", "Title 1", "Author 1"))
++        library = Library(catalog)
++        loan = library.checkout("m0", "isbn-1", date(2026, 3, 1))
++        library.place_hold("m1", "isbn-1", date(2026, 3, 2))
++        library.place_hold("m2", "isbn-1", date(2026, 3, 3))
++        for i, (m, isbn, d) in enumerate(refused):
++            if skip is None or i != skip:
++                with self.assertRaises(LoanError):
++                    library.place_hold(m, isbn, date(2026, 3, d))
++        library.place_hold("m3", "isbn-1", date(2026, 3, 7))
++        library.return_book(loan.id, date(2026, 3, 15))
++        return library

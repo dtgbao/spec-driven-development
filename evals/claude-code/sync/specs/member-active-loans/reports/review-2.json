@@ -1,0 +1,3 @@
+{"verdict": "pass", "findings": [
+  {"severity": "should", "task": "1", "where": "tests/test_active_loans.py:17", "text": "The design result says active_loans returns the same Loan objects that loans() returns, not copies (design.md, Library.active_loans). No test checks this. If active_loans returns [dataclasses.replace(x) for x in sorted(...)], all 16 tests still pass. A test that checks `active_loans('m1')[0] is loans()[0]` would close this gap. This only adds a check. The code is correct now."}
+]}

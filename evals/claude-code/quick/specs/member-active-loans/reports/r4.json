@@ -1,0 +1,8 @@
+{
+  "run": "r4",
+  "phase": "review",
+  "result": "awaiting_approval",
+  "at": "2026-12-14T06:36:45Z",
+  "review": ".specs/member-active-loans/reports/review-1.json",
+  "findings": 0
+}

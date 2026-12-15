@@ -1,0 +1,12 @@
+{
+  "run": "r3",
+  "phase": "requirements",
+  "result": "awaiting_approval",
+  "at": "2026-12-14T06:37:42Z",
+  "paths": [
+    ".specs/place-hold-on-book/requirements.md"
+  ],
+  "errors": 0,
+  "warnings": 0,
+  "info": 0
+}

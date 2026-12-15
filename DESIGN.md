@@ -1,0 +1,335 @@
+# DESIGN: spec-driven-development plugin
+
+Status: approved on 2026-12-14 and built. The spec format changed on 2026-12-14 and 2026-12-15 after your review. Section 14 lists what changed. Evidence for each choice: [NOTES.md](NOTES.md).
+
+## 1. Shape
+
+A script owns the state and selects the phase. The main agent talks to the user. Subagents do the work and write files.
+
+```mermaid
+flowchart LR
+  U([User]) <-->|interview, gates| M[Main agent<br/>skill: spec-flow]
+  M <-->|next, approve, task| S[spec.py<br/>owns state.json]
+  M -->|brief: paths and IDs| A[Subagents]
+  A -->|artifacts, reports| F[(.specs/name/)]
+  S <--> F
+  L[spec_lint.py] --> F
+  A --> L
+```
+
+### Rejected shape
+
+| | Chosen: one skill, state machine in a script | Rejected: one skill for each phase |
+|---|---|---|
+| Boundary | `spec.py next <name>` returns the phase, the one phase file to read, the agent names and the paths | `spec-requirements`, `spec-design`, `spec-tasks`, … Each skill finds its own state and names the next skill |
+| State owner | `spec.py` only | Each skill writes state |
+| Ways to continue | One: `/spec-flow continue <name>` | One for each phase. The user must know the order |
+| Always-loaded text | 2 skill descriptions | 9 or more descriptions |
+
+Reason: the chosen shape has one owner for the state and one way to continue. The caller knows only the spec name.
+
+## 2. Files
+
+```
+spec-driven-development/
+  .claude-plugin/  .codex-plugin/  .agents/plugins/    manifests and local marketplaces
+  agents/                      5 agents, Claude Code format. Source for the other formats
+  skills/spec-flow/SKILL.md    router, 60 lines maximum
+  skills/spec-flow/phases/     intake, artifact, analyze, sync, execute, review
+  skills/spec-flow/templates/  one template for each artifact, with EARS forms
+  skills/spec-flow/scripts/    spec.py, spec_lint.py
+  skills/spec-setup/           SKILL.md, scripts/spec_setup.py
+  fixture/                     lending app, and a script that makes its git history
+  tests/                       unit tests, and good example specs in tests/specs/
+  examples/book-holds/         the holds spec in the current format, converted by hand
+  evals/                       real sessions: transcripts, specs, costs
+  CLAUDE.md                    commands, and the steps for a change of the format
+```
+
+Scripts are inside the skill folders, because only the skill base folder is known in all four harnesses.
+
+In the user's repository:
+
+```
+.specs/<name>/
+  state.json  interview.md  intent.md  exploration.md
+  requirements.md | bugfix.md   design.md   tasks.md   analysis.md
+  reports/<run>.json            result of each run
+  extracts/<task>.md  logs/     not committed
+```
+
+## 3. Skills
+
+| Skill | Commands | Invocation |
+|---|---|---|
+| `spec-flow` | `new <name>`, `continue <name>`, `analyze <name>`, `sync <name>`, `run <name>`, `status` | Model and user |
+| `spec-setup` | `<harness>` | User only |
+
+The name `spec-flow` does not conflict with skills named `spec-driven-development` or with `/spec` commands.
+
+## 4. Workflows
+
+A run ends at each gate (◆). The user's yes starts the next run, in the same session or in a new one.
+
+| Workflow | Sequence |
+|---|---|
+| Requirements-First | intake ◆ requirements ◆ (analyze) design ◆ tasks ◆ execute, review ◆ |
+| Design-First | intake ◆ design ◆ requirements ◆ tasks ◆ execute, review ◆ |
+| Bugfix | intake ◆ bugfix ◆ design ◆ tasks ◆ execute, review ◆ |
+| Quick Spec | intake ◆ requirements, design, tasks ◆ execute, review ◆ |
+
+- Quick Spec has no gate between the artifacts. One gate stays before the code, because `tdd` needs your approval of the seams.
+- Design-First asks for the detail level: high (system) or low (interfaces, pseudocode).
+- The workflow of a spec cannot change. Kiro has the same rule.
+
+### Intake
+
+1. `spec-explorer` writes `exploration.md`: how the code works, why it has this shape (commits, with citations), the systems near the change, the test command.
+2. The main agent shows a hypothesis and a confidence number. Below 70%, it also lists what is missing.
+3. It asks one question in each message. Questions are open until the reason is known. After that, each question has a guess.
+4. It writes each answer to `interview.md`, so that a new session can continue the interview.
+5. It restates outcome, user, why now, success, constraint and out of scope.
+6. Only an explicit yes passes. "Sounds good" and "whatever you think" cause one more question.
+7. `spec.py approve` stores the exact words of the user. The intent goes into the Introduction of the first artifact.
+
+### Analyze Requirements
+
+`spec-analyst` looks for inconsistency, ambiguity, conflicting constraints, unstated assumptions and missing edge cases. It writes questions, affected criteria and possible resolutions to `analysis.md`. The main agent asks them one at a time. The user can answer or dismiss. It does not accept a bugfix spec.
+
+### Sync after an edit
+
+`state.json` holds a hash of each approved artifact and of its inputs. An edit makes the later artifacts stale, and `next` returns `sync`. The analyst lists the affected parts. The author changes only those parts. Each changed artifact gets a gate. A completed task stays done if its criteria did not change. (Kiro changed `design.md` during a sync without a gate.)
+
+### Execute
+
+For each wave:
+
+1. `spec.py extract <task>` writes the criteria, design parts, test cases, files and verify command of one task. It leaves out the optional steps, if the user did not select them.
+2. One `spec-implementer` for each task runs in parallel. Two tasks in a wave share no file.
+3. `spec.py task red <id>` runs the verify command and needs a failure. `task green <id>` runs it again and needs a pass. The script runs the command, so an agent cannot only claim a result.
+4. After the wave, the script runs all verify commands of the wave again. It also compares the changed files with the declared files.
+5. A task that fails three times stops the run with status `blocked`.
+
+After the last wave, `spec-reviewer` reads the full diff against the spec. It can start two rework rounds at most. Then the final gate opens.
+
+The plugin makes no commit in version 1. The gate prints the files to commit.
+
+## 5. Subagents
+
+| Agent | Work | Writes | Default model, effort |
+|---|---|---|---|
+| `spec-explorer` | How and why | `exploration.md` | sonnet, medium |
+| `spec-author` | One artifact, lint until no error | the artifact | opus, high |
+| `spec-analyst` | Analyze, sync impact | `analysis.md` | opus, high |
+| `spec-implementer` | One task, test first | code, tests | sonnet, medium |
+| `spec-reviewer` | Diff against spec | `reports/review-N.json` | opus, high |
+
+Each agent returns this report and nothing else:
+
+```
+STATUS: done | blocked | failed
+PATHS: <files>
+COUNTS: errors=0 warnings=2 tests=14
+OPEN: <decisions for the user, or none>
+```
+
+## 6. State file
+
+`spec.py` is the only writer.
+
+```json
+{
+  "schema": 1, "name": "book-holds", "workflow": "requirements-first", "design_level": null,
+  "base_commit": "3f2a…", "test_command": "PYTHONPATH=src python3 -m unittest discover -s tests",
+  "phase": "design", "status": "awaiting_approval",
+  "lease": {"run": "r7", "expires": "2026-12-14T10:30:00Z"},
+  "artifacts": {
+    "requirements": {"sha256": "…", "inputs": {"intent": "…"}, "approved": {"at": "…", "quote": "yes, approved"}}
+  },
+  "warnings": [{"rule": "CRIT_VAGUE", "where": "1.3", "reason": "…"}],
+  "optional": false,
+  "tasks": {"1": {"status": "done", "attempts": 1, "red": {"exit": 1, "log": "…"}, "green": {"exit": 0, "log": "…"}}},
+  "runs": [{"id": "r7", "phase": "design", "result": "reports/r7.json"}]
+}
+```
+
+- `status`: `running`, `awaiting_approval`, `blocked`, `done`.
+- The lease stops two runs on the same spec.
+- `optional`: the user selected the optional steps at the tasks gate.
+- The checkboxes in `tasks.md` are a view. `spec.py` writes them, and the artifact hash ignores them.
+
+## 7. Artifact additions to the Kiro format
+
+The templates in `skills/spec-flow/templates/` are the source of truth. This section is a summary. Change it, the lint and the example specs in the same edit as a template.
+
+- **Style**: brief text, as in the Kiro samples. The Introduction has two or three sentences with the confirmed intent. Extra headings are optional. The lint limits the length of each item (`LONG`).
+- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number.
+- **Layout**: an empty line after each heading, and `---` between requirements and between the `##` parts of the design. A part starts with one sentence, and then shows a table, code or a diagram.
+- **Design**: the Kiro parts stay at the `##` level. The plugin additions are `###` parts below them: `Systems Touched` and `Alternatives Considered` (two shapes with signatures, the reason) in Architecture, `Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`) in Testing Strategy.
+- **Components**: the heading is the signature. Then one sentence and `**Raises:**`. Code only for a calculation.
+- **Topic parts**: optional `##` parts for a process, a queue or a state that changes with time. A process is a trigger line and numbered steps. A calculation is code.
+- **Testing Strategy**: seams (`S1`: what it catches, what it misses). Then Unit Tests, Integration Tests and Edge Cases. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. The lint also reads the old case table.
+- **Correctness Properties**: properties, or `**No property:** <reason>`.
+- **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties.
+- **Task**: a heading, the criteria, short checkboxes and one acceptance sentence. The `details` of the JSON block hold what only the scripts need. The checkbox layout of the Kiro export spec is also permitted: one checkbox for each task, its steps below, one `_Requirements_` line below a step.
+- **Optional steps**: property tests are a step with `*`, such as `- [ ] 2.3* Write property tests (P1)`. At the tasks gate, the user selects them with `approve --optional`. Else the extract leaves them out. Each criterion needs a test case, because a property can stay unrun.
+
+````markdown
+### 2. Refuse an overdue loan
+
+_Requirements: 2.1, 2.2_
+
+- [ ] 2.1 Write a failing test (TC-3)
+- [ ] 2.2 Add validation: the loan must not be overdue
+
+**Acceptance:** the due date does not change.
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [{ "id": 1, "tasks": ["2"] }],
+  "details": {
+    "2": {
+      "design": ["Library.renew"],
+      "files": ["src/lending/loans.py", "tests/test_renew.py"],
+      "depends_on": ["1"],
+      "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
+    }
+  }
+}
+```
+````
+
+`guard` is a test that passes before the change, for example unchanged behavior or the safety fact. It needs no red result. `final` is the last task: the full suite and the blast-radius checks.
+
+## 8. Lint rules
+
+Each template rule that a script can check has a lint rule and a test row with one bad case. [CLAUDE.md](CLAUDE.md) lists the steps for a change of the format. A rule that needs judgment, for example "write a process as steps", goes into the author rules and the review.
+
+Output: `file:line severity RULE message`. Exit code 1 if there is an error. The lint reads both criterion formats of Kiro (`1.1 WHEN` and `1. WHEN`).
+
+### Sections
+
+Counts come from the samples: 3 requirements files, 1 bugfix file, 4 designs, 4 task files.
+
+| Artifact | Mandatory (reason) | Optional (the info message says when to add it) |
+|---|---|---|
+| requirements | Introduction (3/3, holds the intent), Glossary (3/3, one word for one thing), Requirements (3/3) | none |
+| bugfix | Introduction with reproduction steps, Current, Expected, Unchanged Behavior (1/1 and the Kiro docs) | Glossary (the bug uses domain terms) |
+| design | Overview, Architecture, Components and Interfaces, Data Models, Error Handling, Testing Strategy (4/4). Correctness Properties or a reason (3/4, criterion e). Alternatives Considered, Systems Touched, Blast Radius (criteria d, f) | Key Decisions (2/4, more than one real choice). Migration and Compatibility (1/4, public interface or stored data changes). Glossary (1/4, new terms) |
+| design, bugfix | Also Bug Details, Root Cause, Fix Implementation (1/1 and the Kiro docs). Not Architecture, Components and Interfaces, Data Models, Error Handling: the newest Kiro bugfix has none of them | |
+| tasks | Overview, Tasks (4/4), Task Dependency Graph (3/4, waves need it) | Notes (3/4, a constraint applies to many tasks) |
+
+### Rules
+
+| Severity | Rules |
+|---|---|
+| error, all | `SECTION_MISSING`, `SECTION_EMPTY` |
+| error, requirements | `REQ_HEADING`, `REQ_STORY`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
+| error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
+| error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT` |
+| error, tasks | `TASK_FORMAT` (also a task with no checkbox, or an optional step that is not a property test), `TASK_FIELD` (also an unknown key in `details`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `GRAPH_ORDER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
+| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE`, `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first subtask is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties) |
+| info | `OPTIONAL` |
+
+Expected reports on your known findings: `GRAPH_ID` and `TEST_SLICE` for book-holds. `CRIT_UNCOVERED` 5.1 and 5.2 for catalog-search. `CRIT_UNCOVERED` 1.1 and 3.5 and `GRAPH_MISSING` for fix-due-date-late-fee.
+
+The samples will also report the fields and sections that Kiro does not have. I will explain each of those findings.
+
+## 9. Setup
+
+| Harness | Setup writes | Model list |
+|---|---|---|
+| Claude Code | Nothing by default. On request: `.claude/agents/spec-*.md` | Aliases. Efforts from `claude --help` |
+| Codex | `~/.codex/agents/spec-*.toml` | `codex debug models` |
+| Copilot | `.github/agents/` or `~/.copilot/agents/`, with `model` and `reasoning-effort` | `copilot help config` |
+| Devin | `.devin/agents/` or `~/.config/devin/agents/`, with the effort in the model ID | `devin models list` |
+
+- Each file that setup writes has a marker and a hash. Setup changes a file only if the marker is there and the hash agrees. Else it shows the difference and asks.
+- `spec_setup.py remove` deletes only files with a correct marker and hash.
+- For Copilot, setup does not change `settings.json`. The frontmatter key is sufficient.
+- For Codex, the phase files tell the main agent to pass `agent_type`. Without it, Codex starts a generic agent.
+
+## 10. Context plan
+
+| Rule | Limit |
+|---|---|
+| Router and one phase file | 2,000 tokens for each phase |
+| Subagent report | 150 tokens |
+| `next` output | 200 tokens |
+| Task extract | 1,500 tokens, read only by the implementer |
+| Test output | Log file. The script prints the failed tests, 20 lines maximum |
+| Main agent, full workflow | Target: 25,000 tokens above the 30,188 baseline |
+
+Changes to your plan, with the reason:
+
+1. A subagent also writes the artifacts. A full spec is 2,000 to 7,000 tokens, and each lint correction adds more. The main agent then holds only the report.
+2. The script returns the phase. The router needs no table of phases.
+3. The script runs the verify commands. In the Kiro run, a subagent reported "complete" after no test ran.
+4. The exact test command is in the state and in each extract. Four Kiro subagents guessed it, and each guess was wrong.
+
+Measured peaks of the main agent. The test settings add a sandbox, so the baseline is 33,035 tokens, not 30,188.
+
+| Run | Peak | Above the baseline | Target of 25,000 |
+|---|---|---|---|
+| Bugfix, five sessions | 45,301 | 12,266 | met |
+| Quick Spec, one session | 52,798 | 19,763 | met |
+| Sync with one rejected review, one session | 54,058 | 21,023 | met |
+| Bugfix, one session | 66,883 | 33,848 | not met |
+| Design-First, one session | 73,680 | 40,645 | not met |
+| Requirements-First with analyze, one session | 83,229 | 50,194 | not met |
+
+Result: start a new session after a gate. The files hold all that the next session needs.
+
+Each gate prints: the artifact path, counts, warnings with reasons, the open decisions, and `/spec-flow continue <name>`.
+
+## 11. Factory readiness
+
+Each phase reads files, writes files and ends. The lease, `status` and `reports/` are for a later orchestrator. `FACTORY.md` will map the phases to tasks. Two limits remain: the interview needs a live user, and the state must reach the git host before a disposable runner ends.
+
+## 12. Test plan
+
+1. Unit tests: one good and one bad case for each rule, plus tests for `spec.py` and `spec_setup.py`.
+2. Lint on the four samples, with an explanation of each finding.
+3. Claude Code: four sessions on the fixture with `--model sonnet --plugin-dir`. I answer from a fixed answer sheet for each workflow. `--setting-sources project` turns `sdd` off. It also turns your other user plugins off. The peak context comes from the `usage` data of the stream.
+4. Codex, Devin, Copilot: install, setup, one subagent run, then removal of all that I added.
+
+For a change of the format:
+
+1. Run the lint tests and only the script tests that read the changed part.
+2. Break the example spec in each way that the new rule forbids. Each break must give its finding.
+3. Run a real session only when you ask for it. Ask where it stops. For a format check, it stops at the gate after `tasks.md`.
+
+## 13. Decisions for you
+
+| # | Decision | My choice |
+|---|---|---|
+| 1 | Who writes the artifacts | `spec-author` subagent, not the main agent |
+| 2 | Quick Spec gate | One gate after the three artifacts, before the code |
+| 3 | Spec folder | `.specs/<name>/` |
+| 4 | Commits | The plugin makes none in version 1 |
+| 5 | Review | One review after the last wave. The script checks each task |
+
+## 14. Changes during the build
+
+| Change | Reason |
+|---|---|
+| One phase file `artifact.md` for requirements, bugfix, design, tasks and quick | The steps of the main agent are the same. The differences are in the templates, which only `spec-author` reads |
+| `next` writes the subagent prompt to `brief.md` and prints its path | In the first sessions, the main agent copied a prompt of 200 tokens or more for each subagent |
+| Each subagent reports four lines and no other text | The first reports had up to 400 tokens of prose that the gate already shows |
+| `wave` checks the wave that ended, prints the next one and runs the final task | Three commands became one |
+| The intake gate reads the test command from `exploration.md`, and runs it | One command less. The user also sees a suite that fails before any change |
+| The gate prints the facts that the user approves: criteria count, shapes, seams, safety fact, waves | The main agent does not read the artifact. One subagent reported 25 criteria when the file had 22. The count of the script was correct |
+| `approve` needs the same hash that the gate showed | A change after the gate needs a new gate |
+| `log` and `allow` commands | One tool for all state. `allow` records a file that the plan did not declare, and the last gate shows it |
+| The analysis file is JSON | Claude Code does not let a subagent write a report in Markdown |
+| New rules `CASE_NONE` and `TEST_FIRST` | A missing case table is different from a wrong row. The second rule finds a slice with code before its test |
+| `approved/` keeps each approved version | During a sync, `spec-author` gets only the differences |
+| The Introduction is two or three sentences, not six fixed fields. Criteria are numbered lists, and `---` separates requirements. New rules `LONG` and `LAYOUT` replace `INTENT_FIELD` | You asked for brief specs in the Kiro style. The limits are the maximums of seven Kiro specs. These have 3 long items in total. The first five plugin specs have 73 |
+| The templates copy the layout of the newest Kiro specs (`loan-renewal`, `same-day-relend`). Additions of the plugin are `###` parts. A bugfix design has six parts. `_Kind_` and `_Depends on_` have defaults | You find the Kiro layout easy to read |
+| Tasks are headings with short checkboxes. Files, design parts, dependencies and verify commands moved to `details` in the JSON block. Designs got topic parts, step lists and grouped test cases | You asked for the `book-holds` format. [examples/book-holds](examples/book-holds) shows it |
+| Nine more lint checks for the task and test case formats. Section 8 lists them | You asked if the lint checks the new format. A test that broke the example in 22 ways found 9 gaps |
+| Property tests are optional steps. The checkbox layout gets no warning | You said that property tests are usually optional, and that the export layout is also brief |
+| New rule `TASK_WIDE` | In a real session, task 1 named all of Testing Strategy. Its extract then held all 18 test cases |
+| `CLAUDE.md` with the steps for a change of the format | You asked for a check that the lint follows each format change. The templates changed twice before the lint |

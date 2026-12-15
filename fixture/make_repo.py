@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Make a Git repository of the fixture app, with a history that explains its rules.
+
+Usage: make_repo.py TARGET_DIR
+"""
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+APP = Path(__file__).resolve().parent / "app"
+LIMIT = """        active = [l for l in self._loans.values() if l.member_id == member_id and l.returned is None]
+        if len(active) >= MAX_LOANS:
+            raise LoanError(f"loan limit reached: {member_id}")
+"""
+MIN_FEE = "max(days_late, 1)"
+
+HISTORY = [
+    ("2026-01-05", "Add catalog and loans\n\nOne branch, one copy of each book. Callers pass the date, so that tests need no clock."),
+    ("2026-01-19", "Limit a member to 3 active loans\n\nTwo members took all the popular titles in the first week."),
+    ("2026-02-02", "Charge a minimum late fee of one day\n\nThe desk asked for it: a fee of 0.00 for a late book confused the staff."),
+    ("2026-02-16", "Add end-of-day report\n\nThe desk compares fees_on with the cash drawer each evening."),
+]
+
+
+def git(repo: Path, *args: str, date: str = "2026-01-05") -> None:
+    env = dict(os.environ, GIT_AUTHOR_DATE=f"{date}T09:00:00Z", GIT_COMMITTER_DATE=f"{date}T09:00:00Z")
+    subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                    "-c", "commit.gpgsign=false", *args], cwd=repo, env=env, check=True, capture_output=True)
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(__doc__, file=sys.stderr)
+        return 2
+    repo = Path(sys.argv[1]).resolve()
+    if repo.exists() and any(repo.iterdir()):
+        print(f"{repo} is not empty.", file=sys.stderr)
+        return 2
+    shutil.copytree(APP, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    loans = repo / "src/lending/loans.py"
+    final = loans.read_text()
+    report = [repo / "src/lending/report.py", repo / "tests/test_report.py"]
+    saved = {p: p.read_text() for p in report}
+    for p in report:
+        p.unlink()
+    assert LIMIT in final and MIN_FEE in final
+    versions = [
+        final.replace(LIMIT, "").replace("MAX_LOANS = 3\n", "").replace(MIN_FEE, "days_late"),
+        final.replace(MIN_FEE, "days_late"),
+        final,
+        final,
+    ]
+    tests = repo / "tests/test_loans.py"
+    all_tests = tests.read_text()
+    start, end = all_tests.index("    def test_loan_limit"), all_tests.index("    def test_late_return_fee")
+    git(repo, "init", "-q", "-b", "main")
+    for n, ((date, message), text) in enumerate(zip(HISTORY, versions)):
+        loans.write_text(text)
+        tests.write_text(all_tests[:start] + all_tests[end:] if n == 0 else all_tests)
+        if n == 3:
+            for p, t in saved.items():
+                p.write_text(t)
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", message, date=date)
+    print(repo)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

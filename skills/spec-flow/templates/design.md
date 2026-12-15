@@ -1,0 +1,179 @@
+# How to write design.md
+
+Headings are exact, because the lint reads them. A signature, a table or a small diagram is better than prose.
+
+Work in this order:
+
+1. Trace each system that the change touches: callers, readers of the same state, stored data, tests. Use `file:line`.
+2. Sketch two shapes that are really different: other owner of the state, or other module boundary. Two names for one shape is one shape.
+3. Select the shape where each piece of state has one owner, each task has one way, and callers know least.
+4. Find the one fact that makes the change safe. Select a test case that proves it with code that runs.
+5. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
+
+````markdown
+# Design Document: <name>
+
+## Overview
+
+<What you add, where, and what you reuse. Three sentences or less.>
+
+### Key Decisions
+
+| Decision | Choice | Rationale |
+|----------|--------|-----------|
+| Extension basis | `loan.due + timedelta(LOAN_DAYS)` | From the due date, not from today, so no day is lost |
+
+---
+
+## Architecture
+
+<One sentence: where the change is.>
+
+```mermaid
+<A sequence or a flow, when the logic has branches or more than one module.>
+```
+
+### Systems Touched
+
+| System | File | Change |
+|--------|------|--------|
+| Loans | `src/x/loans.py:40` | New method |
+| Report | `src/x/report.py:8` | None. It reads `fee` |
+
+### Alternatives Considered
+
+#### Shape A: <name> (selected)
+
+<signatures in a code block, with types>
+
+#### Shape B: <name>
+
+<signatures in a code block, with types>
+
+**Reason:** <one or two sentences: why Shape B loses>
+
+---
+
+## Components and Interfaces
+
+### `Library.renew(loan_id: int, today: date) -> Loan`
+
+<One sentence: where it goes and what it does.>
+
+```python
+<A short body, when it is a calculation. Else leave the code block out.>
+```
+
+**Raises:** <each error, when there is one>
+
+---
+
+## <Topic, such as "Reservation Processing">
+
+### <Process, such as "Processing Expired Reservations">
+
+Before each checkout, the library ends old reservations:
+
+1. Check if the book has a reservation
+2. If `today > last_day`, end the reservation:
+   - Remove the expired hold
+   - If a next hold exists, reserve the book for that member
+   - If the queue is empty, make the book available
+
+<One closing sentence, only for an effect that the steps do not show.>
+
+---
+
+## Data Models
+
+<One sentence, then the changed type in a code block. A comment marks the changed field.>
+
+---
+
+## Error Handling
+
+| Condition | Guard | Error message |
+|-----------|-------|---------------|
+| Loan already returned | `loan.returned is not None` | `"loan already returned: {loan_id}"` |
+
+---
+
+## Testing Strategy
+
+<One sentence: the test file and the suite that it extends. Then the setup that all cases share.>
+
+### Seams
+
+- **S1**: `<interface>`. Catches: <defects>. Misses: <defects>.
+
+### Unit Tests
+
+Test one operation at a time through `Library` (S1):
+
+- **TC-1**: Renew on the due date, 2026-03-15 → due date is 2026-03-29 (1.1)
+
+### Integration Tests
+
+Test a flow of many steps through `Library` (S1):
+
+- **TC-2**: <Steps in plain words, with exact input> → <exact value or message> (1.2, 2.1)
+
+### Edge Cases
+
+Test the boundaries through `Library` (S1):
+
+- **TC-3**: <Scenario> → <exact value or message> (2.1)
+
+### Blast Radius
+
+**Safety fact:** <one sentence that a test can prove>
+
+**Proof:** TC-4
+
+| Code | What can break |
+|------|----------------|
+| `src/x/report.py:10` | <One sentence> |
+
+---
+
+## Correctness Properties
+
+### Property 1: <The rule as a sentence, such as "Due date advances by 14 days">
+
+For any <inputs>, <result that is always true>.
+
+**Validates: Requirements 1.1**
+````
+
+## Rules
+
+- `Systems Touched` has only what the change edits, and what reads the changed state.
+- Put `file:line` only in the tables. In sentences, use the name of the function.
+- Write a test case in plain words: who does what, then `→`, then the exact value or message. Put the data that all cases share in a short list at the start of Testing Strategy. Do not write code in a test case.
+- Add a topic part when the feature has a process, a queue or a state that changes with time. Its name is a domain word. A small feature needs none.
+- Write a process as steps: one line with the trigger, then a numbered list, then bullets for the details of a step. One step is one short action.
+- Write a calculation as code. Do not show one thing as code and as steps. If a topic part has the steps of a method, its part in Components has no code.
+- Put each test case in the group that fits: Unit Tests, Integration Tests or Edge Cases. Leave out an empty group. The line above the list names the seam.
+- A test case has one behavior. If its input needs many steps, divide it.
+- Each criterion has a test case or a property.
+- Get each expected value from the criterion or by hand. Do not calculate it as the code does.
+- Property tests are optional, so each criterion also has a test case.
+- Add a property only if a universal rule exists: round trip, limit, order, total. Else write `**No property:** <reason>`.
+- Optional sections: `Key Decisions` (more than one real choice; only choices that a reader can question), `Migration and Compatibility` (a public interface or stored data changes), `Glossary` (new terms).
+- Do not write a task plan here.
+
+## Bugfix workflow
+
+Use these `##` parts, with `---` between them: Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy, Correctness Properties. Leave out Architecture, Components and Interfaces, Data Models and Error Handling, unless the fix changes them.
+
+- `## Bug Details`: one short paragraph, then the defective code in a code block. A comment shows the value that goes wrong.
+- `## Root Cause`: the line that is wrong, and why it is there. Use `git log -S` for the proof.
+- `## Fix Implementation`: one sentence, then the corrected code. `### Systems Touched` and `### Alternatives Considered` go here.
+
+Group the test cases as `### Exploration Tests` (they fail before the fix) and `### Preservation Tests` (they pass before and after it). The safety fact covers the unchanged behavior.
+
+## Design-first workflow
+
+The design is the first artifact. Put `## Introduction` before Overview: two or three sentences with the confirmed intent of intent.md. Add a short list of limits only if the reader needs it. Write `pending` in the criteria cells, and leave out the `**Validates:**` lines. The requirements phase fills them.
+
+`LEVEL high`: Architecture has a diagram, and Components names modules and messages. `LEVEL low`: Components has full signatures and the algorithm.

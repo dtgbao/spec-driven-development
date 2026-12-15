@@ -1,0 +1,12 @@
+{
+  "run": "r2",
+  "phase": "requirements",
+  "result": "awaiting_approval",
+  "at": "2026-12-15T02:46:16Z",
+  "paths": [
+    ".specs/book-holds/requirements.md"
+  ],
+  "errors": 0,
+  "warnings": 0,
+  "info": 0
+}

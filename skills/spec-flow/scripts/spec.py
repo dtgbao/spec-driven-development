@@ -1,0 +1,985 @@
+#!/usr/bin/env python3
+"""Own the state of each spec in .specs/<name>/. This script is the only writer of state.json.
+
+A gate ends a run. Each command reads its input from files and writes its result to files.
+Run `spec.py <command> --help` for the arguments.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import difflib
+import hashlib
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import spec_lint  # noqa: E402
+
+SKILL = Path(__file__).resolve().parents[1]
+PHASE_DIR = SKILL / "phases"
+TOOL = f"python3 {Path(__file__).resolve()}"
+FLOWS = {
+    "requirements-first": ["intake", "requirements", "design", "tasks", "execute", "review"],
+    "design-first": ["intake", "design", "requirements", "tasks", "execute", "review"],
+    "bugfix": ["intake", "bugfix", "design", "tasks", "execute", "review"],
+    "quick": ["intake", "quick", "execute", "review"],
+}
+QUICK = ["requirements", "design", "tasks"]
+LEASE = timedelta(minutes=30)
+MAX_ATTEMPTS = 3
+MAX_REVIEWS = 2  # rework rounds
+EXTRACT_CHARS = 6000  # about 1,500 tokens
+MARK = {"pending": " ", "queued": "~", "red": "-", "failed": "-", "blocked": "-", "done": "x"}
+NO_TESTS = re.compile(r"^(NO TESTS RAN|Ran 0 tests|no tests ran|collected 0 items)", re.M)
+
+
+class Stop(Exception):
+    """A message for the caller and an exit code."""
+
+    def __init__(self, message: str, code: int = 1):
+        super().__init__(message)
+        self.code = code
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc).replace(microsecond=0)
+
+
+def stamp(t: datetime) -> str:
+    return t.isoformat().replace("+00:00", "Z")
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def repo_root() -> Path:
+    r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    return Path(r.stdout.strip()) if r.returncode == 0 else Path.cwd()
+
+
+class Store:
+    """state.json and the folder of one spec."""
+
+    def __init__(self, root: Path, name: str):
+        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
+            raise Stop(f'"{name}" is not a correct name. Use lowercase words with hyphens, for example "book-holds".', 2)
+        self.root, self.name = root, name
+        self.dir = root / ".specs" / name
+        self.path = self.dir / "state.json"
+
+    @contextlib.contextmanager
+    def edit(self):
+        """Read, change and write the state with a lock, because implementers run in parallel."""
+        with open(self.dir / ".lock", "w") as lock:
+            with contextlib.suppress(ImportError):
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            state = self.load()
+            yield state
+            if state.get("lease"):
+                state["lease"]["expires"] = stamp(now() + LEASE)
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            tmp.replace(self.path)
+
+    def load(self) -> dict:
+        if not self.path.is_file():
+            raise Stop(f"there is no spec {self.name} in {self.root / '.specs'}.", 2)
+        return json.loads(self.path.read_text(encoding="utf-8"))
+
+    def rel(self, path: Path) -> str:
+        return os.path.relpath(path, self.root)
+
+    def artifact(self, kind: str) -> Path:
+        return self.dir / f"{kind}.md"
+
+    def digest(self, kind: str) -> str | None:
+        p = self.artifact(kind)
+        if not p.is_file():
+            return None
+        text = p.read_text(encoding="utf-8")
+        if kind == "tasks":  # the checkboxes are a view of the state
+            text = re.sub(r"^(\s*- )\[.\]", r"\1[ ]", text, flags=re.M)
+        return sha(text)
+
+    def spec(self) -> spec_lint.Spec:
+        return spec_lint.Spec(self.dir)
+
+
+# --- phases and artifacts
+
+def order(state: dict) -> list[str]:
+    """Artifacts in the order of the workflow."""
+    if state["workflow"] == "quick":
+        return QUICK
+    return [p for p in FLOWS[state["workflow"]] if p not in ("intake", "execute", "review")]
+
+
+def outputs(state: dict, phase: str) -> list[str]:
+    if phase == "quick":
+        return QUICK
+    if phase == "intake":
+        return ["intent"]
+    if phase == "requirements" and state["workflow"] == "design-first":
+        return ["requirements", "design"]  # this phase writes the criterion IDs into the design
+    return [phase] if phase in order(state) else []
+
+
+def inputs(state: dict, phase: str) -> list[str]:
+    out = outputs(state, phase)
+    before = [a for a in order(state) if a not in out]
+    if phase in order(state):
+        before = before[:before.index(phase)] if phase in before else [
+            a for a in order(state)[:order(state).index(phase)] if a not in out]
+    elif phase in ("quick", "intake"):
+        before = []
+    return ["intent", "exploration"] + before if phase != "intake" else []
+
+
+def drift(store: Store, state: dict, skip: list[str] = ()) -> list[str]:
+    """Approved files that changed after the approval."""
+    return [k for k, a in state["artifacts"].items()
+            if a.get("approved") and not a.get("stale") and k not in skip and store.digest(k) != a["sha256"]]
+
+
+def advance(state: dict) -> None:
+    flow = state.get("flow") or FLOWS[state["workflow"]]
+    i = flow.index(state["phase"]) + 1
+    state["phase"], state["status"] = (flow[i], "running") if i < len(flow) else ("done", "done")
+    state["lease"] = None
+
+
+def record(store: Store, state: dict, result: str, **extra) -> None:
+    """Write the result of this run to a file, for a later orchestrator."""
+    run = (state.get("lease") or {}).get("run") or f"r{len(state['runs']) + 1}"
+    path = store.dir / "reports" / f"{run}.json"
+    path.parent.mkdir(exist_ok=True)
+    body = {"run": run, "phase": state["phase"], "result": result, "at": stamp(now()), **extra}
+    path.write_text(json.dumps(body, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    state["runs"] = [r for r in state["runs"] if r["id"] != run] + [
+        {"id": run, "phase": state["phase"], "result": store.rel(path)}]
+
+
+def open_gate(store: Store, state: dict, **result) -> None:
+    """A gate ends the run, so the lease goes. Keep the hash of the version that the user sees."""
+    record(store, state, "awaiting_approval", **result)
+    state["status"], state["lease"] = "awaiting_approval", None
+    state["shown"] = {k: store.digest(k) for k in outputs(state, state["phase"])}
+
+
+def phase_file(phase: str) -> Path:
+    return PHASE_DIR / (f"{phase}.md" if phase in ("intake", "execute", "review") else "artifact.md")
+
+
+def save_change(store: Store, state: dict, kinds: list[str]) -> None:
+    """During a sync, keep the differences of each artifact for the author of the next one."""
+    old_dir = store.dir / "approved"
+    old_dir.mkdir(exist_ok=True)
+    for k in kinds:
+        new, old = store.artifact(k), old_dir / f"{k}.md"
+        if state["artifacts"].get(k, {}).get("stale") and old.is_file():
+            diff = "".join(difflib.unified_diff(old.read_text(encoding="utf-8").splitlines(True), new.read_text(encoding="utf-8").splitlines(True),
+                                                f"approved/{k}.md", f"{k}.md", n=1))
+            with open(store.dir / "reports" / "change.diff", "a", encoding="utf-8") as f:
+                f.write(diff)
+        old.write_text(new.read_text(encoding="utf-8"), encoding="utf-8")
+
+
+def go_on(name: str) -> str:
+    return f"CONTINUE /spec-flow continue {name}"
+
+
+# --- commands: start, next, status
+
+def words(value: str) -> str:
+    """Read the text from standard input if the value is "-". The shell then does not change it."""
+    return (sys.stdin.read() if value == "-" else value).strip()
+
+
+def cmd_new(store: Store, a) -> None:
+    if store.path.exists():
+        raise Stop(f"the spec {store.name} exists. Use: /spec-flow continue {store.name}", 2)
+    if a.workflow == "design-first" and not a.design_level:
+        raise Stop("design-first needs --design-level high or --design-level low. Ask the user.", 2)
+    request = words(a.request)
+    if not request:
+        raise Stop("--request must hold the exact request of the user.", 2)
+    for d in ("reports", "extracts", "logs"):
+        (store.dir / d).mkdir(parents=True, exist_ok=True)
+    (store.dir.parent / ".gitignore").write_text("*/extracts/\n*/logs/\n*/.lock\n*/brief.md\n", encoding="utf-8")
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=store.root, capture_output=True, text=True)
+    state = {
+        "schema": 1, "name": store.name, "workflow": a.workflow, "design_level": a.design_level,
+        "base_commit": head.stdout.strip() if head.returncode == 0 else None, "test_command": None, "baseline": None,
+        "phase": "intake", "status": "running", "lease": None, "artifacts": {}, "warnings": [], "tasks": {},
+        "deviations": [], "reviews": 0, "runs": [], "created": stamp(now()),
+    }
+    (store.dir / "request.md").write_text(request + "\n", encoding="utf-8")
+    store.path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    print(f"CREATED {store.rel(store.dir)} workflow={a.workflow}")
+    cmd_next(store, argparse.Namespace(run=None, take=False))
+
+
+def cmd_next(store: Store, a) -> None:
+    """Claim the next phase and print what to read. This is the entry point of each run."""
+    with store.edit() as state:
+        if state["status"] == "done":
+            print(f"DONE {store.name}. All phases are complete.")
+            return
+        changed = drift(store, state)
+        if changed:
+            raise Stop(f"CHANGED {', '.join(c + '.md' for c in changed)} after the approval.\nRUN /spec-flow sync {store.name}", 4)
+        if state["status"] == "awaiting_approval":
+            print(f"SPEC {store.name} PHASE {state['phase']}. The gate is open.\n"
+                  f"Run: spec.py gate {store.name}. Show the result to the user. Then use approve or reject.")
+            return
+        lease = state.get("lease")
+        if lease and lease["run"] != a.run and not a.take and lease["expires"] > stamp(now()):
+            raise Stop(f"run {lease['run']} holds this spec until {lease['expires']}. "
+                       "If no other session works on it, run next again with --take.", 3)
+        if not lease or a.take or lease["run"] != a.run:
+            numbers = [int(r["id"][1:]) for r in state["runs"]] + [int(lease["run"][1:]) if lease else 0]
+            state["lease"] = {"run": f"r{max(numbers) + 1}", "expires": ""}
+        phase = state["phase"]
+        print(f"RUN {state['lease']['run']} SPEC {store.name} WORKFLOW {state['workflow']} PHASE {phase} STATUS {state['status']}")
+        if state["status"] == "blocked":
+            for t, v in state["tasks"].items():
+                if v["status"] == "blocked":
+                    print(f"BLOCKED task {t} after {v['attempts']} attempts. LOG {v.get('log')}")
+            print(f"Ask the user. Then run: spec.py unblock {store.name} TASK")
+        print(f"READ {phase_file(phase)}")
+        if phase != "execute":
+            print(f"BRIEF {store.rel(write_brief(store, state))}")
+        if any(v.get("stale") for v in state["artifacts"].values()):
+            print(f"SYNC an earlier artifact changed. READ {PHASE_DIR / 'sync.md'}")
+
+
+def write_brief(store: Store, state: dict) -> Path:
+    """The prompt of the subagent, as a file. The main agent gives only the path."""
+    phase = state["phase"]
+    kinds = outputs(state, phase)
+    lines = [f"SPEC {store.name} WORKFLOW {state['workflow']} PHASE {phase}", f"TOOL {TOOL}"]
+    if phase == "review":
+        n = len(list((store.dir / "reports").glob("review-*.json"))) + 1
+        files = [store.artifact(i) for i in ["intent"] + order(state)]
+        out = [store.dir / "reports" / f"review-{n}.json"]
+        lines.append(f"BASE {state['base_commit'] or 'none'}")
+    elif phase == "intake":
+        files, out = [store.dir / "request.md"], [store.artifact("exploration")]
+    else:
+        files, out = [store.artifact(i) for i in inputs(state, phase)], [store.artifact(k) for k in kinds]
+        lines.append(f"TEMPLATE {' '.join(str(SKILL / 'templates' / (k + '.md')) for k in (kinds if phase == 'quick' else [phase]))}")
+        lines.append(f"LINT python3 {SKILL / 'scripts' / 'spec_lint.py'} {store.rel(store.dir)}")
+    lines.append(f"IN {' '.join(store.rel(f) for f in files if f.is_file())}")
+    lines.append(f"OUT {' '.join(store.rel(f) for f in out)}")
+    if state["test_command"]:
+        lines.append(f"TEST {state['test_command']}")
+    if state.get("design_level") and phase == "design":
+        lines.append(f"LEVEL {state['design_level']}")
+    notes = sorted((store.dir / "reports").glob(f"feedback-{phase}-*.md"), key=lambda p: p.stat().st_mtime)
+    if notes:
+        lines.append(f"FEEDBACK {store.rel(notes[-1])}")
+    if store.artifact("interview").is_file() and phase not in ("intake", "review"):
+        lines.append(f"ANSWERS {store.rel(store.artifact('interview'))}")
+    change = store.dir / "reports" / "change.diff"
+    if change.is_file() and any(v.get("stale") for v in state["artifacts"].values()):
+        lines.append(f"CHANGE {store.rel(change)}")
+    lines.append("REPORT Your last message is the four report lines of your instructions, and no other text.")
+    path = store.dir / "brief.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def cmd_status(store: Store | None, a) -> None:
+    folders = [store.dir] if store else sorted(p.parent for p in (repo_root() / ".specs").glob("*/state.json"))
+    if not folders:
+        print("There is no spec in .specs/.")
+    for folder in folders:
+        s = json.loads((folder / "state.json").read_text(encoding="utf-8"))
+        done = sum(t["status"] == "done" for t in s["tasks"].values())
+        tasks = f" tasks={done}/{len(s['tasks'])}" if s["tasks"] else ""
+        print(f"{s['name']} workflow={s['workflow']} phase={s['phase']} status={s['status']}{tasks}")
+
+
+def cmd_set(store: Store, a) -> None:
+    with store.edit() as state:
+        state[a.key.replace("-", "_")] = a.value
+    print(f"SET {a.key}={a.value}")
+
+
+def cmd_log(store: Store, a) -> None:
+    """Append one question and its exact answer to interview.md."""
+    text = words(a.text)
+    with open(store.artifact("interview"), "a", encoding="utf-8") as f:
+        f.write(f"## {stamp(now())}\n\n{text}\n\n")
+    print(f"LOGGED {store.rel(store.artifact('interview'))}")
+
+
+# --- commands: gates
+
+def wanted_warnings(store: Store, state: dict, kinds: list[str]):
+    """Return (errors, warnings with a reason, warnings with no reason, infos)."""
+    found = [f for f in spec_lint.lint(store.dir) if f.file[:-3] in kinds]
+    reasons = {(w["rule"], w["file"], w["where"]): w["reason"] for w in state["warnings"]}
+    errors = [f for f in found if f.severity == "error"]
+    warns = [f for f in found if f.severity == "warning"]
+    given = [(f, reasons.get((f.rule, f.file, f.subject)) or reasons.get((f.rule, f.file, "*"))) for f in warns]
+    return errors, [(f, r) for f, r in given if r], [f for f, r in given if not r], [f for f in found if f.severity == "info"]
+
+
+def cmd_reason(store: Store, a) -> None:
+    with store.edit() as state:
+        state["warnings"] = [w for w in state["warnings"] if (w["rule"], w["file"], w["where"]) != (a.rule, a.file, a.where)]
+        state["warnings"].append({"rule": a.rule, "file": a.file, "where": a.where, "reason": a.reason})
+    print(f"REASON {a.rule} {a.file} {a.where}")
+
+
+def summary(store: Store, kinds: list[str]) -> list[str]:
+    """The facts that the user approves at this gate, so that the main agent does not read the artifact."""
+    spec, out = store.spec(), []
+    for kind in kinds:
+        doc = spec.docs.get(kind)
+        if not doc:
+            continue
+        if kind in ("requirements", "bugfix"):
+            titles = [s.title for s in doc.sections if s.level == 3 and (s.title.startswith("Requirement ") or kind == "bugfix")]
+            for t in titles:
+                n = re.match(r"Requirement (\d+)", t)
+                group = t.split()[0].lower()
+                count = sum(c.id.startswith(f"{n.group(1)}.") if n else c.group == group for c in spec.criteria)
+                if count:
+                    out.append(f"  {t} ({count} criteria)")
+        elif kind == "design":
+            alt = doc.find(r"alternatives considered")
+            out += [f"  {s.title}" for s in (doc.children(alt) if alt else []) if s.title.lower().startswith("shape")]
+            for label in ("Reason", "Safety fact", "Proof"):
+                m = re.search(rf"\*\*{label}:?\*\*:?\s*(.+)", "\n".join(doc.lines), re.I)
+                if m:
+                    out.append(f"  {label}: {m.group(1)}")
+            out += [f"  Seam {doc.lines[n - 1].strip().lstrip('-*| ').replace('**', '')}" for n in spec.seams.values()]
+            out.append(f"  {len(spec.cases)} test cases, {len(spec.properties)} properties")
+        elif kind == "tasks":
+            titles = {t.id: t.title for t in spec.tasks}
+            for wid, ids in spec_lint.parse_graph(doc)[2] or []:
+                out.append(f"  Wave {wid}: " + "; ".join(f"{i}. {titles.get(i, '?')}" for i in ids))
+            steps = [f"{sid} {title}" for t in spec.tasks for sid, title, _ in t.subtasks if sid in t.optional_steps]
+            if steps:
+                out.append(f"OPTIONAL {'; '.join(steps)}. These steps run only if the user says so. Then add --optional to approve.")
+    return out
+
+
+def cmd_gate(store: Store, a) -> None:
+    """Check the artifact of this phase. Open the gate only if the lint has no error."""
+    with store.edit() as state:
+        phase = state["phase"]
+        if phase == "done":
+            raise Stop("the spec is complete. There is no gate.")
+        if phase == "execute":
+            raise Stop("the execute phase has no gate. Use: spec.py wave", 2)
+        if phase == "review":
+            return review_gate(store, state)
+        kinds = outputs(state, phase)
+        missing = [store.rel(store.artifact(k)) for k in kinds if not store.artifact(k).is_file()]
+        if missing:
+            raise Stop(f"MISSING {' '.join(missing)}")
+        changed = drift(store, state, skip=kinds)
+        if changed:
+            raise Stop(f"CHANGED {', '.join(c + '.md' for c in changed)}. This phase must not change an approved artifact. "
+                       f"Restore the file, or run: /spec-flow sync {store.name}", 4)
+        if phase == "intake":
+            intake_gate(store, state)
+            return
+        errors, reasoned, open_, infos = wanted_warnings(store, state, kinds)
+        if errors or open_:
+            for f in (errors + open_)[:40]:
+                print(f)
+            print(f"LINT errors={len(errors)} warnings_without_reason={len(open_)}")
+            raise Stop("GATE closed. Fix each error. Fix each warning, or record a reason: "
+                       f"spec.py reason {store.name} RULE FILE WHERE \"reason\"")
+        arts = [state["artifacts"].get(k, {}) for k in kinds]
+        if any(x.get("stale") for x in arts) and all(x.get("sha256") == store.digest(k) for k, x in zip(kinds, arts)):
+            for k in kinds:
+                state["artifacts"][k].pop("stale", None)
+                approve_inputs(store, state, k)
+            record(store, state, "unchanged", paths=[store.rel(store.artifact(k)) for k in kinds])
+            print(f"NO CHANGE {', '.join(kinds)}. The earlier approval stays.")
+            after_approval(store, state)
+            print(f"NEXT {state['phase']}. Run: spec.py next {store.name}")
+            return
+        paths = [store.rel(store.artifact(k)) for k in kinds]
+        open_gate(store, state, paths=paths, errors=0, warnings=len(reasoned), info=len(infos))
+        print(f"GATE {phase} {' '.join(paths)}")
+        print("\n".join(summary(store, kinds)))
+        print(f"LINT errors=0 warnings={len(reasoned)} info={len(infos)}")
+        for f, reason in reasoned:
+            print(f"WARNING {f.rule} {f.subject}: {reason}")
+        for f in infos:
+            print(f"INFO {f.file}: {f.message}")
+        if phase in ("requirements", "bugfix", "quick"):
+            print(f"OPTION /spec-flow analyze {store.name}")
+        print(go_on(store.name))
+
+
+def intake_gate(store: Store, state: dict) -> None:
+    text = store.artifact("intent").read_text(encoding="utf-8")
+    absent = [k for k, pat in spec_lint.INTENT.items() if not re.search(rf"^\s*(?:[-*]\s+)?\*\*{pat}:?\*\*:?\s*\S", text, re.I | re.M)]
+    if absent:
+        raise Stop(f"intent.md does not state: {', '.join(absent)}. Use one list item for each field: - **Outcome:** text")
+    if not store.artifact("exploration").is_file():
+        raise Stop("MISSING exploration.md. Start spec-explorer first.")
+    if not state["test_command"]:  # the explorer ran it and recorded it
+        m = re.search(r"\*\*Test command:?\*\*:?\s*`([^`]+)`", store.artifact("exploration").read_text(encoding="utf-8"), re.I)
+        if not m:
+            raise Stop("exploration.md has no line \"**Test command:** `…`\". Ask the user for the command, and add the line.")
+        state["test_command"] = m.group(1)
+    code, log = run_command(store, state["test_command"], "baseline")
+    state["baseline"] = {"exit": code, "log": store.rel(log)}
+    open_gate(store, state, paths=[store.rel(store.artifact("intent"))], baseline_exit=code)
+    print(f"GATE intake {store.rel(store.artifact('intent'))}")
+    print(text.strip())
+    print(f"BASELINE exit={code} `{state['test_command']}`" + ("" if code == 0 else f" LOG {store.rel(log)}. Tell the user that the suite fails before any change."))
+    print("Ask for an explicit yes.")
+    print(go_on(store.name))
+
+
+def approve_inputs(store: Store, state: dict, kind: str) -> None:
+    before = ["intent"] + (order(state)[:order(state).index(kind)] if kind in order(state) else [])
+    state["artifacts"][kind]["inputs"] = {b: store.digest(b) for b in before if b != kind and store.digest(b)}
+
+
+def after_approval(store: Store, state: dict) -> None:
+    if "tasks" in outputs(state, state["phase"]):
+        load_tasks(store, state)
+    advance(state)
+
+
+def cmd_approve(store: Store, a) -> None:
+    a.quote = words(a.quote)
+    if not a.quote:
+        raise Stop("--quote must hold the exact words of the user.", 2)
+    with store.edit() as state:
+        if state["status"] != "awaiting_approval":
+            raise Stop(f"no gate is open (phase {state['phase']}, status {state['status']}). Run: spec.py gate {store.name}", 2)
+        phase = state["phase"]
+        approved = {"at": stamp(now()), "quote": a.quote}
+        kinds = outputs(state, phase)
+        if a.optional and "tasks" not in kinds:
+            raise Stop("--optional is only for the gate of tasks.md.", 2)
+        if {k: store.digest(k) for k in kinds} != state["shown"]:
+            raise Stop("the artifact changed after the gate opened. "
+                       f"Run: spec.py gate {store.name}, show it again, and ask again.", 4)
+        save_change(store, state, kinds)
+        for k in kinds:
+            state["artifacts"][k] = {"sha256": store.digest(k), "approved": approved}
+            if k != "intent":
+                approve_inputs(store, state, k)
+        if phase == "review":
+            state["final_approval"] = approved
+        if "tasks" in kinds:
+            state["optional"] = bool(a.optional)
+        after_approval(store, state)
+        new = state["phase"]
+    print(f"APPROVED {phase}")
+    print(f"NEXT {new}. Run: spec.py next {store.name}" if new != "done" else f"DONE {store.name}. The plugin made no commit. The changes are in the working tree.")
+
+
+def cmd_reject(store: Store, a) -> None:
+    a.note = words(a.note)
+    with store.edit() as state:
+        if state["status"] != "awaiting_approval":
+            raise Stop("no gate is open.", 2)
+        phase = state["phase"]
+        n = len(list((store.dir / "reports").glob(f"feedback-{phase}-*.md"))) + 1
+        path = store.dir / "reports" / f"feedback-{phase}-{n}.md"
+        path.write_text(a.note + "\n", encoding="utf-8")
+        state["status"] = "running"
+        if phase == "review":  # the implementer needs the findings, not only the words of the user
+            findings = latest_review(store)[1]["findings"]
+            tasks = list(dict.fromkeys(a.task or [str(f["task"]) for f in findings]))
+            if not tasks:
+                raise Stop("the review has no finding. Name each task that must change: --task ID", 2)
+            for t in tasks:
+                own = [f"- {f['where']}: {f['text']}" for f in findings if str(f["task"]) == t]
+                reopen(store, state, t, "\n".join([f"The user said: {a.note}", *own]))
+            state["phase"], state["wave"] = "execute", None
+        show_marks(store, state)
+    if phase == "review":
+        print(f"REWORK task {', '.join(tasks)}")
+    print(f"FEEDBACK {store.rel(path)}\nNEXT {state['phase']}. Run: spec.py next {store.name}")
+
+
+def cmd_sync(store: Store, a) -> None:
+    """Find the first changed artifact. Make each later artifact stale."""
+    with store.edit() as state:
+        changed = drift(store, state)
+        if not changed:
+            print("IN SYNC. No approved artifact changed.")
+            return
+        if state["lease"] and state["lease"]["expires"] > stamp(now()) and not a.take:
+            raise Stop(f"run {state['lease']['run']} holds this spec. If no other session works on it, add --take.", 3)
+        if "intent" in changed:
+            first, rest = "intake", order(state)
+        else:
+            first = min(changed, key=order(state).index)
+            rest = order(state)[order(state).index(first):]
+        if state["workflow"] == "quick":  # one gate for three files would let a stale file through
+            state["flow"] = FLOWS["requirements-first"]
+        for k in ["intent"] + order(state):
+            art = state["artifacts"].get(k)
+            if art and (k in rest or k in changed):
+                art["stale"] = True
+        state["phase"], state["status"], state["lease"] = first, "running", None
+        (store.dir / "reports" / "change.diff").unlink(missing_ok=True)
+        state["reviews"] = 0
+        stale = [k for k in order(state) if state["artifacts"].get(k, {}).get("stale")]
+    print(f"CHANGED {' '.join(changed)}\nSTALE {' '.join(stale)}\nREAD {PHASE_DIR / 'sync.md'}\nNEXT {first}. Run: spec.py next {store.name}")
+
+
+# --- commands: tasks
+
+def fingerprint(store: Store, spec: spec_lint.Spec, task: spec_lint.Task, optional: bool = False) -> str:
+    """A task must run again if its text changes, or a criterion or a case that it cites changes."""
+    crits = {c.id: c.text for c in spec.criteria}
+    cases = re.findall(r"TC-\d+|P\d+", task.fields.get("design", ""))
+    props = {p: spec.docs["design"].body(s) for p, (s, _) in spec.properties.items()} if "design" in spec.docs else {}
+    text = re.sub(r"^(\s*- )\[.\]", r"\1[ ]", task.text, flags=re.M)
+    if task.optional_steps:  # a change of the choice runs the task again
+        text += f"\noptional={optional}"
+    return sha(json.dumps([text, [crits.get(i) for i in task.requirements],
+                           [spec.cases.get(c, (0, None))[1] if c.startswith("TC") else props.get(c) for c in cases]]))
+
+
+def load_tasks(store: Store, state: dict) -> None:
+    spec, old = store.spec(), state["tasks"]
+    state["tasks"] = {}
+    last = spec.tasks[-1]
+    for t in spec.tasks:
+        mark = fingerprint(store, spec, t, bool(state.get("optional")))
+        before = old.get(t.id)
+        if before and before["fingerprint"] == mark and before["status"] == "done" and t is not last:
+            state["tasks"][t.id] = before
+        else:
+            # a task that ran before has code already, so its new test can pass at once
+            state["tasks"][t.id] = {"status": "pending", "attempts": 0, "kind": spec_lint.Linter.kind(t, last),
+                                    "fingerprint": mark, **({"again": True} if before and before["status"] == "done" else {})}
+    show_marks(store, state)
+
+
+def show_marks(store: Store, state: dict) -> None:
+    p = store.artifact("tasks")
+    if not p.is_file() or not state["tasks"]:
+        return
+    lines, current = p.read_text(encoding="utf-8").splitlines(), None
+    for i, line in enumerate(lines):
+        m = re.match(r"(\s*)- \[.\](\*? )(\d+)\.(\d+)?", line)
+        if m and (m.group(1) == "" or m.group(4)):
+            current = m.group(3)
+            if current in state["tasks"]:
+                lines[i] = re.sub(r"- \[.\]", f"- [{MARK[state['tasks'][current]['status']]}]", line, count=1)
+    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def reopen(store: Store, state: dict, task: str, note: str) -> None:
+    if task not in state["tasks"]:
+        raise Stop(f"there is no task {task}.", 2)
+    t = state["tasks"][task]
+    t.update(status="pending", attempts=0, rework=note)
+    last = list(state["tasks"])[-1]
+    state["tasks"][last].update(status="pending", attempts=0)
+
+
+def snapshot(store: Store) -> dict[str, str]:
+    """Hash each file that Git does not ignore. The specs folder is not part of the code."""
+    r = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=store.root, capture_output=True, text=True)
+    if r.returncode == 0:
+        names = [n for n in r.stdout.split("\0") if n]
+    else:
+        names = [store.rel(p) for p in store.root.rglob("*") if p.is_file()
+                 and not any(x.startswith(".") or x in ("__pycache__", "node_modules") for x in p.relative_to(store.root).parts)]
+    return {n: hashlib.sha256((store.root / n).read_bytes()).hexdigest()
+            for n in names if not n.startswith(".specs/") and "__pycache__" not in n and (store.root / n).is_file()}
+
+
+def need_execute(state: dict) -> None:
+    if state["phase"] != "execute":
+        raise Stop(f"the phase is {state['phase']}, not execute. The tasks need an approved plan first.", 2)
+
+
+def cmd_wave(store: Store, a) -> None:
+    """Check the wave that ended, then print the next one. Run the final task here."""
+    while True:
+        state = store.load()
+        need_execute(state)
+        wave = state.get("wave")
+        if wave and not wave.get("checked") and all(state["tasks"][t]["status"] == "done" for t in wave["tasks"]):
+            cmd_wave_check(store, a)
+        ready = start_wave(store)
+        if not ready or any(store.load()["tasks"][t]["kind"] != "final" for t in ready):
+            return
+        for t in ready:  # the final task has no code to write, so it needs no subagent
+            cmd_green(store, argparse.Namespace(task=t))
+
+
+def start_wave(store: Store) -> list[str]:
+    """Select the next wave and write one extract for each task. Return the tasks that must run."""
+    with store.edit() as state:
+        need_execute(state)
+        changed = drift(store, state)
+        if changed:
+            raise Stop(f"CHANGED {', '.join(c + '.md' for c in changed)} after the approval.\nRUN /spec-flow sync {store.name}", 4)
+        blocked = [t for t, v in state["tasks"].items() if v["status"] == "blocked"]
+        if blocked:
+            raise Stop(f"BLOCKED task {', '.join(blocked)}. Ask the user. Then: spec.py unblock {store.name} TASK", 5)
+        if state.get("wave") and not state["wave"].get("checked"):
+            ready = [t for t in state["wave"]["tasks"] if state["tasks"][t]["status"] != "done"]
+            wid = state["wave"]["id"]
+        else:
+            waves = spec_lint.parse_graph(store.spec().docs["tasks"])[2] or []
+            todo = [(w, [t for t in ids if state["tasks"][t]["status"] != "done"]) for w, ids in waves]
+            todo = [(w, ids) for w, ids in todo if ids]
+            if not todo:
+                state["phase"] = "review"
+                print(f"ALL TASKS DONE. NEXT review\nREAD {phase_file('review')}\nBRIEF {store.rel(write_brief(store, state))}")
+                return []
+            wid, ready = todo[0]
+            state["wave"] = {"id": wid, "tasks": ready}
+            snap = store.dir / "logs" / "snapshot.json"
+            snap.parent.mkdir(exist_ok=True)
+            snap.write_text(json.dumps(snapshot(store)), encoding="utf-8")
+        print(f"WAVE {wid}")
+        for t in ready:
+            if state["tasks"][t]["status"] == "pending":
+                state["tasks"][t]["status"] = "queued"
+            path, size = write_extract(store, state, t)
+            kind = state["tasks"][t]["kind"]
+            print(f"TASK {t} kind={kind} EXTRACT {path}" + (f" (long: {size} characters)" if size > EXTRACT_CHARS else ""))
+        show_marks(store, state)
+        return ready
+
+
+def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
+    spec = store.spec()
+    task = next((t for t in spec.tasks if t.id == task_id), None)
+    if not task:
+        raise Stop(f"there is no task {task_id}.", 2)
+    design = spec.docs["design"]
+    refs = [r.strip(" `") for r in re.split(r"[;,]", task.fields.get("design", "")) if r.strip()]
+    skipped = [] if state.get("optional") else [(sid, title, n) for sid, title, n in task.subtasks if sid in task.optional_steps]
+    left_out = {i for _, title, _ in skipped for i in re.findall(r"\bP\d+\b", title)}
+    refs = [r for r in refs if r not in left_out]
+    crits = [c for c in spec.criteria if c.id in task.requirements]
+    out = [f"# Task {task.id}: {task.title}", "", f"Spec: {store.rel(store.dir)}", ""]
+    out += [re.sub(r"- \[.\]", "-", t) for n, t in task.body if n not in {s[2] for s in skipped}]
+    if skipped:
+        out += ["", f"This run leaves out the optional step {', '.join(s[0] for s in skipped)}. The user did not select it."]
+    info = state["tasks"].get(task_id, {})
+    out += ["", "## Commands", ""]
+    if info.get("kind") == "behavior":
+        out.append(f"- `RED`: `{TOOL} red {store.name} {task_id}`")
+    out.append(f"- `GREEN`: `{TOOL} green {store.name} {task_id}`")
+    if info.get("rework"):
+        out += ["", "## Correct this", "", info["rework"]]
+    if info.get("again"):
+        out += ["", "## Changed plan", "", "This task ran before and the plan changed. Code exists. Change the test first, then the code."]
+    if crits:
+        out += ["", "## Criteria", ""] + [f"- {c.id} {c.text}" for c in crits]
+    cases = [r for r in refs if r in spec.cases]
+    if cases:
+        out += ["", "## Test cases", "", "| ID | Seam | Input | Expected | Criteria |", "|---|---|---|---|---|"]
+        out += ["| " + " | ".join([c] + spec.cases[c][1]) + " |" for c in cases]
+        seams = dict.fromkeys(s for c in cases for s in re.findall(r"S\d+", spec.cases[c][1][0]) if s in spec.seams)
+        out += [""] + [design.lines[spec.seams[s] - 1] for s in seams]
+        testing = design.find(r"testing strategy", (2,))
+        if testing:  # the cases use the setup that the start of this part gives
+            first = next((s.line for s in design.children(testing)), testing.end + 1)
+            setup = "\n".join(design.lines[testing.line:first - 1]).strip()
+            out += ["", "## Test setup", "", setup] if setup else []
+    seen: set[int] = set()
+    for ref in refs:
+        if ref in spec.properties:
+            section = spec.properties[ref][0]
+        elif re.fullmatch(r"TC-\d+|S\d+|P\d+", ref):
+            continue
+        else:
+            section = spec_lint.match_section(design, ref)
+        if section and section.line not in seen:
+            seen.add(section.line)
+            out += ["", f"## Design: {section.title}", "", design.body(section).strip()]
+    out += ["", "## Full test command", "", f"`{state['test_command']}`", ""]
+    text = "\n".join(out)
+    path = store.dir / "extracts" / f"task-{task_id}.md"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return store.rel(path), len(text)
+
+
+def cmd_extract(store: Store, a) -> None:
+    path, size = write_extract(store, store.load(), a.task)
+    print(f"EXTRACT {path} characters={size}")
+
+
+def run_command(store: Store, command: str, label: str) -> tuple[int, Path]:
+    logs = store.dir / "logs"
+    logs.mkdir(exist_ok=True)
+    n = len(list(logs.glob(f"{label}-*.log"))) + 1
+    log = logs / f"{label}-{n}.log"
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    with open(log, "w", encoding="utf-8") as f:
+        f.write(f"$ {command}\n")
+        f.flush()
+        try:
+            code = subprocess.run(command, shell=True, cwd=store.root, stdout=f, stderr=subprocess.STDOUT, env=env, timeout=900).returncode
+        except subprocess.TimeoutExpired:
+            f.write("\nTIMEOUT after 900 seconds\n")
+            code = 124
+    return code, log
+
+
+def failures(log: Path, limit: int = 20) -> str:
+    """Only the failures. The full output stays in the log."""
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()[1:]
+    picked = [l for l in lines if re.match(r"(FAIL|ERROR|FAILED|E  |Ran \d|NO TESTS)|.*\b\w*(Error|Exception)\b:", l)]
+    return "\n".join(l[:200] for l in (picked or [l for l in lines if l.strip()])[-limit:])
+
+
+def ran_no_tests(code: int, log: Path) -> bool:
+    return code == 5 or bool(NO_TESTS.search(log.read_text(encoding="utf-8", errors="replace")))
+
+
+def task_of(store: Store, state: dict, task_id: str) -> spec_lint.Task:
+    task = next((t for t in store.spec().tasks if t.id == task_id), None)
+    if not task or task_id not in state["tasks"]:
+        raise Stop(f"there is no task {task_id}.", 2)
+    if state["tasks"][task_id]["status"] in ("pending", "blocked"):
+        raise Stop(f"task {task_id} is {state['tasks'][task_id]['status']}. It is not in the wave that runs now.", 2)
+    return task
+
+
+def test_hash(store: Store, task: spec_lint.Task) -> dict[str, str]:
+    return {f: sha((store.root / f).read_text(encoding="utf-8")) for f in task.files
+            if spec_lint.TEST_FILE.search(f) and (store.root / f).is_file()}
+
+
+def cmd_red(store: Store, a) -> None:
+    """Prove that the new test fails before the code."""
+    state = store.load()
+    need_execute(state)
+    task = task_of(store, state, a.task)
+    if state["tasks"][a.task]["kind"] != "behavior":
+        raise Stop(f"task {a.task} is a {state['tasks'][a.task]['kind']} task. It needs no red result. Use green.", 2)
+    tests = test_hash(store, task)
+    if not tests:
+        raise Stop(f"RED not accepted. None of the declared test files exists: {', '.join(f for f in task.files if spec_lint.TEST_FILE.search(f))}")
+    code, log = run_command(store, task.verify, f"task-{a.task}-red")
+    if code == 0:
+        raise Stop(f"RED not accepted. The test passes before the change. Make it test the new behavior. LOG {store.rel(log)}")
+    if code in (124, 126, 127) or ran_no_tests(code, log):
+        raise Stop(f"RED not accepted. The command ran no test (exit {code}). LOG {store.rel(log)}\n{failures(log)}")
+    with store.edit() as state:
+        state["tasks"][a.task].update(status="red", red={"exit": code, "log": store.rel(log), "tests": tests})
+        show_marks(store, state)
+    print(f"RED {a.task} exit={code} LOG {store.rel(log)}\n{failures(log)}\nMake sure that this is the failure that you expect.")
+
+
+def cmd_green(store: Store, a) -> None:
+    """Prove that the task is complete. The script runs the verify command, not the agent."""
+    state = store.load()
+    need_execute(state)
+    task = task_of(store, state, a.task)
+    info = state["tasks"][a.task]
+    if info["kind"] == "behavior" and not info.get("red") and not info.get("rework") and not info.get("again"):
+        raise Stop(f"task {a.task} has no red result. Run: spec.py red {store.name} {a.task}", 2)
+    absent = [f for f in task.files if not (store.root / f).exists()]
+    code, log = run_command(store, task.verify, f"task-{a.task}-green")
+    empty = ran_no_tests(code, log)
+    ok = code == 0 and not empty and not absent
+    with store.edit() as state:
+        info = state["tasks"][a.task]
+        info["log"] = store.rel(log)
+        if ok:
+            changed = bool(info.get("red")) and info["red"].get("tests") != test_hash(store, task)
+            info.update(status="done", green={"exit": code, "log": store.rel(log)}, test_changed_after_red=changed)
+            info.pop("rework", None)
+            info.pop("again", None)
+        else:
+            info["attempts"] += 1
+            info["status"] = "blocked" if info["attempts"] >= MAX_ATTEMPTS else "failed"
+            if info["status"] == "blocked":
+                state["status"] = "blocked"
+        show_marks(store, state)
+    if ok:
+        print(f"GREEN {a.task} LOG {store.rel(log)}")
+        return
+    why = f"declared files are absent: {', '.join(absent)}" if absent else "the command ran no test" if empty else f"exit {code}"
+    raise Stop(f"NOT GREEN {a.task} attempt {info['attempts']} of {MAX_ATTEMPTS}: {why}. LOG {store.rel(log)}\n{failures(log)}"
+               + ("\nBLOCKED. Stop and report." if info["status"] == "blocked" else ""), 5 if info["status"] == "blocked" else 1)
+
+
+def cmd_wave_check(store: Store, a) -> None:
+    """After a wave: each verify command still passes, and only declared files changed."""
+    state = store.load()
+    need_execute(state)
+    wave = state.get("wave")
+    if not wave:
+        raise Stop("no wave ran.", 2)
+    waiting = [t for t in wave["tasks"] if state["tasks"][t]["status"] != "done"]
+    if waiting:
+        raise Stop(f"not done: task {', '.join(waiting)}", 1)
+    spec = store.spec()
+    by_id = {t.id: t for t in spec.tasks}
+    problems = []
+    commands: dict[str, list[str]] = {}
+    for t, v in state["tasks"].items():
+        if v["status"] == "done" and t in by_id:
+            commands.setdefault(by_id[t].verify, []).append(t)
+    for command, ids in commands.items():
+        code, log = run_command(store, command, f"wave-{wave['id']}")
+        if code:
+            problems.append(f"REGRESSION task {', '.join(ids)} exit={code} LOG {store.rel(log)}\n{failures(log)}")
+    before = json.loads((store.dir / "logs" / "snapshot.json").read_text(encoding="utf-8"))
+    after = snapshot(store)
+    changed = {f for f in before.keys() | after.keys() if before.get(f) != after.get(f)}
+    declared = {f for t in wave["tasks"] for f in by_id[t].files} | {d["file"] for d in state["deviations"]}
+    for f in sorted(changed - declared):
+        problems.append(f"UNDECLARED {f} changed, but no task of wave {wave['id']} declares it.")
+    if problems:
+        raise Stop("\n".join(problems) + "\nFor an undeclared file: restore it, or record why the task needs it: "
+                   f"spec.py allow {store.name} TASK FILE \"reason\"")
+    with store.edit() as state:
+        state["wave"]["checked"] = True
+        record(store, state, "wave", wave=wave["id"], tasks=wave["tasks"])
+    print(f"WAVE {wave['id']} OK files={len(changed)} commands={len(commands)}")
+
+
+def cmd_allow(store: Store, a) -> None:
+    with store.edit() as state:
+        state["deviations"].append({"task": a.task, "file": a.file, "reason": a.reason})
+    print(f"ALLOWED {a.file} for task {a.task}. The last gate shows it.")
+
+
+def cmd_unblock(store: Store, a) -> None:
+    with store.edit() as state:
+        if state["tasks"].get(a.task, {}).get("status") != "blocked":
+            raise Stop(f"task {a.task} is not blocked.", 2)
+        state["tasks"][a.task].update(status="queued", attempts=0, **({"rework": a.note} if a.note else {}))
+        if not any(t["status"] == "blocked" for t in state["tasks"].values()):
+            state["status"] = "running"
+        show_marks(store, state)
+        write_extract(store, state, a.task)
+    print(f"UNBLOCKED {a.task}. Start spec-implementer again.")
+
+
+# --- commands: review
+
+def latest_review(store: Store) -> tuple[Path, dict]:
+    found = sorted((store.dir / "reports").glob("review-*.json"), key=lambda p: int(re.sub(r"\D", "", p.stem) or 0))
+    if not found:
+        raise Stop(f"MISSING {store.rel(store.dir / 'reports' / 'review-1.json')}. Start spec-reviewer.")
+    try:
+        body = json.loads(found[-1].read_text(encoding="utf-8"))
+        assert body["verdict"] in ("pass", "changes") and isinstance(body["findings"], list)
+        assert all({"severity", "task", "where", "text"} <= set(f) for f in body["findings"])
+    except (ValueError, KeyError, AssertionError, TypeError):
+        raise Stop(f'{store.rel(found[-1])} must be {{"verdict": "pass|changes", "findings": '
+                   '[{"severity": "must|should", "task": "2", "where": "file:line", "text": "…"}]}')
+    return found[-1], body
+
+
+def review_gate(store: Store, state: dict) -> None:
+    path, body = latest_review(store)
+    must = [f for f in body["findings"] if f["severity"] == "must"]
+    if state.get("last_review") != path.name:
+        state["last_review"] = path.name
+        if must and state["reviews"] < MAX_REVIEWS:
+            state["reviews"] += 1
+            notes: dict[str, list[str]] = {}
+            for f in must:
+                notes.setdefault(str(f["task"]), []).append(f"- {f['where']}: {f['text']}")
+            first = next(iter(state["tasks"]))
+            for t, lines in notes.items():
+                reopen(store, state, t if t in state["tasks"] else first, "\n".join(lines))
+            state["phase"] = "execute"
+            state["wave"] = None
+            show_marks(store, state)
+            print(f"REWORK round {state['reviews']} of {MAX_REVIEWS}: task {', '.join(notes)}\nNEXT execute. Run: spec.py wave {store.name}")
+            return
+    elif state["status"] != "awaiting_approval":
+        raise Stop(f"{store.rel(path)} is the review of an earlier round. Start spec-reviewer again.")
+    changed = [f"{t} (test changed after red)" for t, v in state["tasks"].items() if v.get("test_changed_after_red")]
+    open_gate(store, state, review=store.rel(path), findings=len(body["findings"]))
+    done = sum(t["status"] == "done" for t in state["tasks"].values())
+    final = list(state["tasks"].values())[-1]
+    print(f"GATE review {store.rel(path)}\nBASE {state['base_commit'] or 'none'}\nTASKS {done}/{len(state['tasks'])} FULL SUITE exit={final.get('green', {}).get('exit')} LOG {final.get('log')}")
+    print(f"REVIEW verdict={body['verdict']} must={len(must)} should={len(body['findings']) - len(must)}")
+    for f in body["findings"]:
+        print(f"FINDING {f['severity']} task {f['task']} {f['where']}: {f['text']}")
+    for d in state["deviations"]:
+        print(f"DEVIATION task {d['task']} {d['file']}: {d['reason']}")
+    for c in changed:
+        print(f"NOTE task {c}")
+    print(go_on(store.name))
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Own the state of each spec in .specs/<name>/.")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    def add(name, fn, *args, named=True):
+        c = sub.add_parser(name, help=(fn.__doc__ or "").split("\n")[0])
+        if named:
+            c.add_argument("name")
+        for flags, kw in args:
+            c.add_argument(*flags, **kw)
+        c.set_defaults(fn=fn)
+
+    task = (["task"], {})
+    add("new", cmd_new, (["--workflow"], {"required": True, "choices": list(FLOWS)}),
+        (["--design-level"], {"choices": ["high", "low"]}), (["--request"], {"required": True, "help": "the exact request of the user"}))
+    add("next", cmd_next, (["--run"], {}), (["--take"], {"action": "store_true"}))
+    s = sub.add_parser("status")
+    s.add_argument("name", nargs="?")
+    s.set_defaults(fn=cmd_status)
+    add("set", cmd_set, (["key"], {"choices": ["test_command", "design_level"]}), (["value"], {}))
+    add("log", cmd_log, (["text"], {"help": 'the question and the exact answer, or "-" for standard input'}))
+    add("gate", cmd_gate)
+    add("reason", cmd_reason, (["rule"], {}), (["file"], {}), (["where"], {"help": 'the criterion, case or task ID, or "*"'}), (["reason"], {}))
+    add("approve", cmd_approve, (["--quote"], {"required": True}),
+        (["--optional"], {"action": "store_true", "help": "at the tasks gate: also run the optional steps (property tests)"}))
+    add("reject", cmd_reject, (["--note"], {"required": True}), (["--task"], {"action": "append", "help": "at the review gate: a task to open again. Without it, each task that has a finding opens"}))
+    add("sync", cmd_sync, (["--take"], {"action": "store_true"}))
+    add("wave", cmd_wave)
+    add("extract", cmd_extract, task)
+    add("red", cmd_red, task)
+    add("green", cmd_green, task)
+    add("wave-check", cmd_wave_check)
+    add("allow", cmd_allow, task, (["file"], {}), (["reason"], {}))
+    add("unblock", cmd_unblock, task, (["--note"], {}))
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = parser().parse_args(argv)
+    try:
+        store = Store(repo_root(), a.name) if getattr(a, "name", None) else None
+        if store and a.command != "new":
+            store.load()
+        a.fn(store, a)
+        return 0
+    except Stop as e:
+        print(e)
+        return e.code
+
+
+if __name__ == "__main__":
+    with contextlib.suppress(AttributeError, ValueError):  # "| head" must not cause a traceback
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    sys.exit(main())

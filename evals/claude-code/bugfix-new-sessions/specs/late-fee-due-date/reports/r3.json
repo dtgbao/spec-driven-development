@@ -1,0 +1,12 @@
+{
+  "run": "r3",
+  "phase": "bugfix",
+  "result": "awaiting_approval",
+  "at": "2026-12-14T07:10:13Z",
+  "paths": [
+    ".specs/late-fee-due-date/bugfix.md"
+  ],
+  "errors": 0,
+  "warnings": 0,
+  "info": 1
+}

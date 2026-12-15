@@ -1,0 +1,554 @@
+"""Tests for spec.py through its command line, in a Git repository of the fixture app."""
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "skills/spec-flow/scripts/spec.py"
+SPECS = ROOT / "tests/specs"
+SUITE = "PYTHONPATH=src python3 -m unittest discover -s tests"
+INTENT = """- **Outcome:** a member keeps a book longer.
+- **User:** a member.
+- **Why now:** 20 calls each day.
+- **Success:** the due date moves 14 days.
+- **Constraint:** standard library.
+- **Out of scope:** late loans.
+"""
+TEST_RENEW = '''import unittest
+from datetime import date
+from lending import Book, Catalog, Library, LoanError
+
+class Renew(unittest.TestCase):
+    def setUp(self):
+        c = Catalog(); c.add(Book("i", "t", "a")); self.lib = Library(c)
+        self.loan = self.lib.checkout("m", "i", date(2026, 3, 1))
+    def test_renew(self):
+        self.assertEqual(self.lib.renew(self.loan.id, date(2026, 3, 10)).due, date(2026, 3, 29))
+'''
+TEST_LIMIT = '''    def test_limit(self):
+        self.lib.renew(self.loan.id, date(2026, 3, 10))
+        with self.assertRaises(LoanError):
+            self.lib.renew(self.loan.id, date(2026, 3, 11))
+'''
+TEST_GUARD = '''import unittest
+from datetime import date
+from decimal import Decimal
+from lending.loans import late_fee
+
+class Guard(unittest.TestCase):
+    def test_fee(self):
+        self.assertEqual(late_fee(date(2026, 3, 15), date(2026, 3, 18)), Decimal("0.75"))
+'''
+RENEW = '''
+    def renew(self, loan_id, today):
+        loan = self._loans[loan_id]
+        loan.due += timedelta(days=LOAN_DAYS)
+        return loan
+'''
+LIMIT = '''        if getattr(loan, "renewed", False):
+            raise LoanError("renewal limit reached")
+        loan.renewed = True
+'''
+
+
+class Flow(unittest.TestCase):
+    name = "loan-renewal"
+    good = "good-feature"
+    workflow = "requirements-first"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name).resolve() / "repo"
+        subprocess.run([sys.executable, str(ROOT / "fixture/make_repo.py"), str(self.repo)], check=True, capture_output=True)
+        self.dir = self.repo / ".specs" / self.name
+
+    def run_cmd(self, *args):
+        r = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True)
+        self.assertEqual(r.stderr, "")
+        return r.returncode, r.stdout
+
+    def ok(self, command, *args):
+        code, out = self.run_cmd(command, self.name, *args)
+        self.assertEqual(code, 0, out)
+        return out
+
+    def stops(self, expected, command, *args):
+        code, out = self.run_cmd(command, self.name, *args)
+        self.assertEqual(code, expected, out)
+        return out
+
+    @property
+    def state(self):
+        return json.loads((self.dir / "state.json").read_text())
+
+    @property
+    def brief(self):
+        return (self.dir / "brief.md").read_text()
+
+    def put(self, path, text):
+        p = self.repo / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+
+    def artifact(self, kind):
+        shutil.copy(SPECS / self.good / f"{kind}.md", self.dir / f"{kind}.md")
+
+    def change(self, kind, old, new):
+        p = self.dir / f"{kind}.md"
+        self.assertIn(old, p.read_text())
+        p.write_text(p.read_text().replace(old, new))
+
+    def intake(self):
+        self.ok("new", "--workflow", self.workflow, "--request", "renew a loan",
+                *(["--design-level", "low"] if self.workflow == "design-first" else []))
+        (self.dir / "intent.md").write_text(INTENT)
+        (self.dir / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+
+    def phase(self, kind):
+        self.ok("next")
+        self.artifact(kind)
+        out = self.ok("gate")
+        self.ok("approve", "--quote", "approved")
+        return out
+
+    def to_execute(self):
+        self.intake()
+        for kind in ("requirements", "design", "tasks"):
+            self.phase(kind)
+        self.ok("next")
+
+    def code(self, body):
+        p = self.repo / "src/lending/loans.py"
+        p.write_text(p.read_text() + body)
+
+    def first_wave(self):
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW)
+        self.put("tests/test_fee_guard.py", TEST_GUARD)
+        self.ok("red", "1")
+        self.code(RENEW)
+        self.ok("green", "1")
+        self.ok("green", "2")
+        self.ok("wave-check")
+
+    def all_waves(self):
+        self.first_wave()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW + TEST_LIMIT)
+        self.ok("red", "3")
+        p = self.repo / "src/lending/loans.py"
+        p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
+        self.ok("green", "3")
+        out = self.ok("wave")
+        for part in ("WAVE 1 OK", "GREEN 4", "WAVE 2 OK", "ALL TASKS DONE"):
+            self.assertIn(part, out)
+
+    def review(self, n, findings=(), verdict="pass"):
+        self.put(f".specs/{self.name}/reports/review-{n}.json", json.dumps({"verdict": verdict, "findings": list(findings)}))
+
+
+class GateTests(Flow):
+    def test_intake_needs_all_fields_exploration_and_test_command(self):
+        self.ok("new", "--workflow", "bugfix", "--request", "x")
+        self.assertIn("MISSING", self.stops(1, "gate"))
+        (self.dir / "intent.md").write_text(INTENT.replace("**Why now:** 20 calls each day.\n", ""))
+        self.assertIn("Why now", self.stops(1, "gate"))
+        (self.dir / "intent.md").write_text(INTENT)
+        self.assertIn("exploration.md", self.stops(1, "gate"))
+        (self.dir / "exploration.md").write_text("x")
+        self.assertIn("Test command", self.stops(1, "gate"))
+        (self.dir / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
+        self.assertIn("BASELINE exit=0", self.ok("gate"))
+
+    def test_gate_order_and_files(self):
+        self.intake()
+        self.assertEqual(self.state["phase"], "requirements")
+        out = self.phase("requirements")
+        self.assertIn("Requirement 1: Renew an active loan (2 criteria)", out)
+        self.assertIn("CONTINUE /spec-flow continue loan-renewal", out)
+        out = self.phase("design")
+        self.assertIn("Seam S1", out)
+        self.assertIn("Safety fact: the fee", out)
+        out = self.phase("tasks")
+        self.assertIn("Wave 0: 1. A member renews an active loan; 2. The fee", out)
+        self.assertEqual(self.state["phase"], "execute")
+        for run in self.state["runs"]:
+            self.assertTrue((self.repo / run["result"]).is_file())
+
+    def test_lint_error_closes_the_gate(self):
+        self.intake()
+        self.artifact("requirements")
+        self.change("requirements", "THE Library SHALL raise", "it raises")
+        self.assertIn("CRIT_EARS", self.stops(1, "gate"))
+        self.stops(2, "approve", "--quote", "yes")
+
+    def test_warning_needs_a_reason(self):
+        self.intake()
+        self.artifact("requirements")
+        self.change("requirements", "As a desk clerk", "As a system")
+        self.assertIn("STORY_ACTOR", self.stops(1, "gate"))
+        self.ok("reason", "STORY_ACTOR", "requirements.md", "2", "The report job is the only reader.")
+        self.assertIn("WARNING STORY_ACTOR 2: The report job", self.ok("gate"))
+
+    def test_approve_needs_the_version_that_the_user_saw(self):
+        self.intake()
+        self.artifact("requirements")
+        self.ok("gate")
+        self.change("requirements", "20 renewal", "30 renewal")
+        self.stops(4, "approve", "--quote", "yes")
+
+    def test_approve_keeps_the_words_of_the_user(self):
+        self.intake()
+        self.assertEqual(self.state["artifacts"]["intent"]["approved"]["quote"], "yes")
+        self.artifact("requirements")
+        self.ok("gate")
+        self.stops(2, "approve", "--quote", " ")
+
+    def test_reject_gives_feedback_to_the_next_run(self):
+        self.intake()
+        self.artifact("requirements")
+        self.ok("gate")
+        self.ok("reject", "--note", "Add a limit of 2.")
+        out = self.ok("next")
+        self.assertIn("PHASE requirements", out)
+        path = re.search(r"FEEDBACK (\S+)", self.brief).group(1)
+        self.assertEqual((self.repo / path).read_text(), "Add a limit of 2.\n")
+
+    def test_log_keeps_the_answers(self):
+        self.ok("new", "--workflow", "bugfix", "--request", "x")
+        self.ok("log", "Q: a\nA: b")
+        self.ok("log", "Q: c\nA: d")
+        text = (self.dir / "interview.md").read_text()
+        self.assertLess(text.index("A: b"), text.index("A: d"))
+
+    def test_names(self):
+        code, _ = self.run_cmd("new", "Bad Name", "--workflow", "quick", "--request", "x")
+        self.assertEqual(code, 2)
+        code, _ = self.run_cmd("next", "absent")
+        self.assertEqual(code, 2)
+
+
+class ResumeTests(Flow):
+    def test_next_is_the_same_from_disk(self):
+        self.intake()
+        out = self.ok("next")
+        self.assertIn("PHASE requirements", out)
+        self.assertIn("phases/artifact.md", out)
+        self.assertLess(len(out), 500)
+        self.assertTrue(Path(re.search(r"READ (\S+)", out).group(1)).is_file())
+
+    def test_lease_stops_a_second_run(self):
+        self.intake()
+        out = self.ok("next")
+        run = re.search(r"RUN (r\d+)", out).group(1)
+        self.assertIn("holds this spec", self.stops(3, "next"))
+        self.ok("next", "--run", run)
+        self.assertNotIn(f"RUN {run} ", self.ok("next", "--take"))
+
+    def test_gate_frees_the_lease(self):
+        self.intake()
+        self.ok("next")
+        self.artifact("requirements")
+        self.ok("gate")
+        self.assertIn("gate is open", self.ok("next"))
+
+
+class ExecuteTests(Flow):
+    def test_full_run(self):
+        self.to_execute()
+        self.all_waves()
+        self.assertIn("reports/review-1.json", self.brief)
+        self.assertNotIn("[ ]", (self.dir / "tasks.md").read_text())
+        self.stops(1, "gate")
+        self.review(1)
+        self.assertIn("TASKS 4/4 FULL SUITE exit=0", self.ok("gate"))
+        self.assertIn("DONE", self.ok("approve", "--quote", "ship it"))
+        self.assertEqual(self.state["status"], "done")
+
+    def test_extract_has_only_the_parts_of_the_task(self):
+        self.to_execute()
+        self.ok("wave")
+        text = (self.dir / "extracts/task-1.md").read_text()
+        for part in ("1.1 WHEN a member renews", "TC-1", "Library.renew", SUITE, "**S1**", "a loan from 2026-03-01"):
+            self.assertIn(part, text)
+        for part in ("TC-2", "1.2 IF", "Alternatives Considered", "Property 1"):
+            self.assertNotIn(part, text)
+        self.assertLess(len(text), 6000)
+        self.assertIn("leaves out the optional step 1.3", text)
+
+    def test_optional_steps_run_only_when_selected(self):
+        self.intake()
+        for kind in ("requirements", "design"):
+            self.phase(kind)
+        self.ok("next")
+        self.artifact("tasks")
+        self.assertIn("OPTIONAL 1.3 Write property tests (P1)", self.ok("gate"))
+        self.ok("approve", "--quote", "yes, with the property tests", "--optional")
+        self.ok("next")
+        self.ok("wave")
+        text = (self.dir / "extracts/task-1.md").read_text()
+        self.assertIn("Property 1", text)
+        self.assertIn("1.3* Write property tests", text)
+
+    def test_green_needs_red(self):
+        self.to_execute()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW)
+        self.code(RENEW)
+        self.assertIn("no red result", self.stops(2, "green", "1"))
+        self.assertIn("passes before the change", self.stops(1, "red", "1"))
+
+    def test_red_needs_a_test_that_ran(self):
+        self.to_execute()
+        self.ok("wave")
+        self.assertIn("None of the declared test files", self.stops(1, "red", "1"))
+        self.put("tests/test_renew.py", "import unittest\n")
+        self.assertIn("ran no test", self.stops(1, "red", "1"))
+        self.assertIn("needs no red", self.stops(2, "red", "2"))
+
+    def test_task_of_a_later_wave_cannot_run(self):
+        self.to_execute()
+        self.ok("wave")
+        self.stops(2, "red", "3")
+
+    def test_three_failures_block_the_task(self):
+        self.to_execute()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW)
+        self.ok("red", "1")
+        self.stops(1, "green", "1")
+        self.stops(1, "green", "1")
+        self.assertIn("BLOCKED", self.stops(5, "green", "1"))
+        self.stops(5, "wave")
+        self.assertIn("BLOCKED task 1", self.ok("next", "--take"))
+        self.ok("unblock", "1", "--note", "Use timedelta.")
+        self.assertIn("Use timedelta.", (self.dir / "extracts/task-1.md").read_text())
+        self.code(RENEW)
+        self.ok("green", "1")
+
+    def test_undeclared_file_and_regression(self):
+        self.to_execute()
+        self.first_wave()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW + TEST_LIMIT)
+        self.ok("red", "3")
+        p = self.repo / "src/lending/loans.py"
+        good = p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += ")
+        p.write_text(good)
+        self.ok("green", "3")
+        self.put("src/lending/extra.py", "X = 1\n")
+        self.assertIn("UNDECLARED src/lending/extra.py", self.stops(1, "wave-check"))
+        self.ok("allow", "3", "src/lending/extra.py", "shared constant")
+        p.write_text(good.replace('Decimal("0.25")', 'Decimal("0.30")'))
+        self.assertIn("REGRESSION task 2", self.stops(1, "wave-check"))
+        p.write_text(good)
+        self.ok("wave-check")
+
+    def test_a_failed_final_task_stops_the_wave(self):
+        self.to_execute()
+        self.first_wave()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW + TEST_LIMIT)
+        self.ok("red", "3")
+        p = self.repo / "src/lending/loans.py"
+        p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
+        self.ok("green", "3")
+        p = self.repo / "src/lending/report.py"
+        good = p.read_text()
+        self.ok("allow", "3", "src/lending/report.py", "test")
+        p.write_text(good.replace("l.returned == day", "False"))
+        self.assertIn("NOT GREEN 4", self.stops(1, "wave"))
+        p.write_text(good)
+        self.assertIn("ALL TASKS DONE", self.ok("wave"))
+
+    def test_parallel_results_are_not_lost(self):
+        self.to_execute()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW)
+        self.put("tests/test_fee_guard.py", TEST_GUARD)
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda a: self.ok(*a), [("red", "1"), ("green", "2")]))
+        self.assertEqual([self.state["tasks"][t]["status"] for t in "12"], ["red", "done"])
+
+    def test_test_output_is_short(self):
+        self.to_execute()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW + "    def test_noise(self):\n        print('noise\\n' * 500)\n")
+        out = self.ok("red", "1")
+        self.assertNotIn("noise", out)
+        self.assertLess(len(out.splitlines()), 23)
+
+
+class ReviewTests(Flow):
+    FINDING = {"severity": "must", "task": "3", "where": "src/lending/loans.py:80", "text": "the limit has no name"}
+
+    def test_rework_then_gate_after_two_rounds(self):
+        self.to_execute()
+        self.all_waves()
+        for n in (1, 2):
+            self.review(n, [self.FINDING], "changes")
+            self.assertIn(f"REWORK round {n} of 2: task 3", self.ok("gate"))
+            self.assertIn("TASK 3", self.ok("wave"))
+            self.assertIn("the limit has no name", (self.dir / "extracts/task-3.md").read_text())
+            self.ok("green", "3")
+            self.assertIn("ALL TASKS DONE", self.ok("wave"))
+            self.assertIn("earlier round", self.stops(1, "gate"))
+        self.review(3, [self.FINDING], "changes")
+        out = self.ok("gate")
+        self.assertIn("GATE review", out)
+        self.assertIn("FINDING must task 3", out)
+
+    def test_reject_opens_the_tasks_with_findings(self):
+        self.to_execute()
+        self.all_waves()
+        self.review(1, [dict(self.FINDING, severity="should"), dict(self.FINDING, severity="should", task="1", text="no test for id 0")])
+        self.ok("gate")
+        self.assertIn("REWORK task 3, 1", self.ok("reject", "--note", "Correct both."))
+        self.assertEqual([t for t, v in self.state["tasks"].items() if v["status"] == "pending"], ["1", "3", "4"])
+        self.assertIn("TASK 1", self.ok("wave"))
+        text = (self.dir / "extracts/task-1.md").read_text()
+        self.assertIn("The user said: Correct both.", text)
+        self.assertIn("no test for id 0", text)
+
+    def test_reject_with_no_finding_needs_a_task(self):
+        self.to_execute()
+        self.all_waves()
+        self.review(1)
+        self.ok("gate")
+        self.assertIn("--task", self.stops(2, "reject", "--note", "Rename it."))
+        self.assertIn("REWORK task 1", self.ok("reject", "--note", "Rename it.", "--task", "1"))
+
+    def test_wrong_review_file(self):
+        self.to_execute()
+        self.all_waves()
+        self.put(f".specs/{self.name}/reports/review-1.json", '{"verdict": "fine"}')
+        self.assertIn('"verdict"', self.stops(1, "gate"))
+
+
+class SyncTests(Flow):
+    def test_changed_requirement(self):
+        self.to_execute()
+        self.first_wave()
+        self.assertIn("IN SYNC", self.ok("sync"))
+        # the meaning of 1.1 changes; task 1 cites it and task 2 does not
+        self.change("requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on")
+        self.assertIn("CHANGED requirements.md", self.stops(4, "wave"))
+        self.stops(4, "next")
+        out = self.ok("sync", "--take")
+        self.assertIn("STALE requirements design tasks", out)
+        self.ok("next")
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.assertIn("sync.md", self.ok("next"))
+        self.assertIn("+1. WHEN a member renews one active", (self.dir / "reports/change.diff").read_text())
+        self.assertIn("NO CHANGE design", self.ok("gate"))
+        self.ok("next")
+        self.assertIn("NO CHANGE tasks", self.ok("gate"))
+        status = {t: v["status"] for t, v in self.state["tasks"].items()}
+        self.assertEqual(status, {"1": "pending", "2": "done", "3": "pending", "4": "pending"})
+
+    def test_checkbox_edit_is_not_a_change(self):
+        self.to_execute()
+        self.change("tasks", "- [ ] 1.1 ", "- [x] 1.1 ")
+        self.assertIn("IN SYNC", self.ok("sync"))
+
+    def test_a_phase_cannot_change_an_approved_artifact(self):
+        self.intake()
+        self.phase("requirements")
+        self.phase("design")
+        self.ok("next")
+        self.artifact("tasks")
+        self.change("design", "counts the renewal", "does not count the renewal")
+        self.assertIn("must not change an approved artifact", self.stops(4, "gate"))
+
+
+class DesignFirst(Flow):
+    good = "good-design-first"
+    workflow = "design-first"
+
+    def test_order(self):
+        self.intake()
+        self.ok("next")
+        self.assertIn("LEVEL low", self.brief)
+        self.artifact("design")
+        p = self.dir / "design.md"
+        final = p.read_text()
+        p.write_text(re.sub(r"\| [\d., ]+ \|$", "| pending |", final, flags=re.M))
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.ok("next")
+        self.artifact("requirements")
+        self.assertIn("CASE_REF", self.stops(1, "gate"))
+        p.write_text(final)
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.phase("tasks")
+        self.assertEqual(self.state["phase"], "execute")
+
+    def test_level_is_necessary(self):
+        self.stops(2, "new", "--workflow", "design-first", "--request", "x")
+
+
+class Quick(Flow):
+    workflow = "quick"
+
+    def test_one_gate_for_three_artifacts(self):
+        self.intake()
+        self.assertIn("PHASE quick", self.ok("next"))
+        self.artifact("requirements")
+        self.assertIn("MISSING", self.stops(1, "gate"))
+        self.artifact("design")
+        self.artifact("tasks")
+        out = self.ok("gate")
+        for part in ("requirements.md", "design.md", "tasks.md", "Seam S1", "Wave 0"):
+            self.assertIn(part, out)
+        self.ok("approve", "--quote", "yes")
+        self.assertEqual(self.state["phase"], "execute")
+        self.change("design", "counts the renewal", "marks the renewal")
+        self.assertIn("NEXT design", self.ok("sync"))
+
+    def test_sync_gives_each_artifact_its_own_gate(self):
+        self.intake()
+        self.ok("next")
+        for kind in ("requirements", "design", "tasks"):
+            self.artifact(kind)
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.change("requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on")
+        self.assertIn("NEXT requirements", self.ok("sync"))
+        self.ok("next")
+        self.assertNotIn("design.md", self.ok("gate"))
+        self.ok("approve", "--quote", "yes")
+        self.assertEqual(self.state["phase"], "design")
+        self.ok("next")
+        self.assertIn("CHANGE ", self.brief)
+        self.assertIn("NO CHANGE design", self.ok("gate"))
+        self.ok("next")
+        self.ok("gate")
+        self.assertEqual(self.state["phase"], "execute")
+
+
+class Bugfix(Flow):
+    good = "good-bugfix"
+    workflow = "bugfix"
+
+    def test_order(self):
+        self.intake()
+        self.assertIn("Expected Behavior (Correct) (1 criteria)", self.phase("bugfix"))
+        self.phase("design")
+        self.phase("tasks")
+        self.ok("next")
+        self.assertIn("kind=guard", self.ok("wave"))
+
+
+if __name__ == "__main__":
+    unittest.main()

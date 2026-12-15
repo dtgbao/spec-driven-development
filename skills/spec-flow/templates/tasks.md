@@ -1,0 +1,87 @@
+# How to write tasks.md
+
+Headings, numbers and JSON keys are exact, because the lint and the scripts read them.
+
+````markdown
+# Implementation Plan: <name>
+
+## Overview
+
+<The order of the slices and the reason, two sentences.>
+
+## Tasks
+
+### 1. Renew an active loan
+
+_Requirements: 1.1, 1.2_
+
+- [ ] 1.1 Write failing tests for the new due date (TC-1)
+- [ ] 1.2 Add `renew(loan_id, today)` to `Library`
+- [ ] 1.3 Return the changed loan
+- [ ] 1.4* Write property tests (P1)
+
+**Acceptance:** the due date is 14 days later.
+
+### 2. Refuse an overdue loan
+
+…
+
+### 5. Verify the full suite
+
+- [ ] 5.1 Run all tests
+- [ ] 5.2 Check that the fee of other loans is the same (TC-4)
+
+**Acceptance:** all tests pass.
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["1"] },
+    { "id": 1, "tasks": ["2"] },
+    { "id": 2, "tasks": ["5"] }
+  ],
+  "details": {
+    "1": {
+      "design": ["Library.renew"],
+      "files": ["src/lending/loans.py", "tests/test_renew.py"],
+      "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
+    },
+    "5": {
+      "kind": "final",
+      "design": ["Blast Radius"],
+      "depends_on": ["1", "2"],
+      "verify": "<full test command from state.json>"
+    }
+  }
+}
+```
+
+## Notes
+
+- <A constraint that applies to many tasks.>
+````
+
+## Rules
+
+- A task is one observable behavior from the public interface to the state, with its test. It is not a layer, a file or a step.
+- The title is a verb and an object in user words, eight words or less: "Place a hold on a loaned book". Do not start with "Implement" or "Create".
+- Task 1 is the thinnest path that gives the user a result. Each later task adds one behavior.
+- A checkbox is one short action, as a line on a list: "Add validation: the book must be on loan". Use one checkbox for each rule.
+- The first checkbox writes the failing tests. It names each test case and property in parentheses. Each ID is in one task, with one exception: the last task names the proof again.
+- `Acceptance` is one sentence: what is true when the task is complete.
+- Property tests are an optional step at the end of their task, with `*` after the number. They run only if the user selects them at the gate. A step with a test case or code is never optional.
+- Another short layout is permitted: a checkbox for each task, its steps below it, and one `_Requirements_` line below a step. Use one layout in one file.
+- The text has only what a person reads. What the scripts need goes into `details`, with one entry for each task:
+  - `design`: the headings of design.md that the implementer needs. The implementer gets only these parts and the test cases. Name test cases and properties by ID, not by a heading such as `Testing Strategy` or `Unit Tests`. The extract has the test setup already.
+  - `files`: each file that the task changes or makes, tests included. The scripts reject other changes.
+  - `verify`: one command that runs only the tests of this task. Run the command form in the repository before you use it.
+  - `depends_on`: task IDs. Leave it out when there is none.
+  - `kind`: leave it out for a behavior, where the test fails before the code. Use `guard` for a test that passes before the change, for unchanged behavior or the safety fact. Use `final` for the last task.
+- One task before the last one implements the `**Proof:**` test case. In most specs, this is a `guard` in wave 0. No other task has only tests.
+- `_Requirements_` names each criterion. "All" is not permitted. In the bugfix workflow, use `_Bugfix: 1.1, 2.1_`.
+- A task is in a later wave than each task that it depends on. Two tasks in one wave have no file in common.
+- The graph has only top-level IDs: `"1"`, not `"1.1"` and not a title.
+- Limits for one task: 5 files.
+- Optional section `Notes`: a constraint that applies to many tasks.

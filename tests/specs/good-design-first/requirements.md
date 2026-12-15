@@ -1,0 +1,32 @@
+# Requirements Document
+
+## Introduction
+
+The design holds the confirmed intent.
+
+## Glossary
+
+| Term | Definition |
+|------|-----------|
+| **Renewal** | a change of the due date of an active loan to 14 days later. |
+
+## Requirements
+
+### Requirement 1: Renew an active loan
+
+**User Story:** As a member, I want to renew my loan, so that I can finish the book.
+
+#### Acceptance Criteria
+
+1. WHEN a member renews an active loan on or before its due date, THE Library SHALL set the due date to 14 days after the old due date
+2. IF the loan has one renewal, THEN THE Library SHALL raise a LoanError with the message "renewal limit reached"
+
+---
+
+### Requirement 2: Keep the late fee correct
+
+**User Story:** As a desk clerk, I want the fee to use the new due date, so that the cash drawer agrees with the report.
+
+#### Acceptance Criteria
+
+1. WHEN a member returns a renewed loan, THE Library SHALL calculate the late fee from the new due date

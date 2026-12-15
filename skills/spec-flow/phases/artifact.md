@@ -1,0 +1,29 @@
+# Phase: write one artifact
+
+This file is for the phases `requirements`, `bugfix`, `design`, `tasks` and `quick`.
+
+1. Start `spec-author` with the `BRIEF` line.
+2. If the report has `OPEN` decisions, ask the user one at a time, with your recommended answer. Record each answer with `TOOL log`. Then start `spec-author` again with the `BRIEF` line and "Read the new answers".
+3. Run `TOOL gate <name>`.
+   - `GATE closed`: start `spec-author` again with the `BRIEF` line and "The gate is closed. Run `LINT`". After three closed gates, show the findings to the user and stop.
+   - `NO CHANGE`: run `TOOL next <name>` and continue.
+4. Show the gate to the user:
+   - The path of each artifact, and the summary lines.
+   - Each warning with its reason. Each `INFO` line as one short item.
+   - What a yes means (see the table).
+   - The `OPTIONAL` line, if the gate has one. Ask if the optional steps run too. Recommend no.
+   - The `CONTINUE` line.
+5. Stop.
+
+| Phase | A yes means |
+|---|---|
+| requirements, bugfix | Each criterion is correct, and none is absent. Offer `/spec-flow analyze <name>`: it finds conflicts and gaps. |
+| design | The selected shape, the test seams and the safety fact are correct. The tests will use only these seams. |
+| tasks | The slices and their order are correct. Code starts after this gate. |
+| quick | All of the above. Code starts after this gate. |
+
+After the answer:
+
+- Yes: `TOOL approve <name> --quote "<exact words>"`, then `TOOL next <name>`. Add `--optional` only if the user selected the optional steps.
+- A change: `TOOL reject <name> --note "<exact words>"`, then `TOOL next <name>`. `spec-author` reads the `FEEDBACK` file.
+- A question: start `spec-analyst` with the question and the artifact path. Give its answer, then ask for the approval again.

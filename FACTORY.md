@@ -1,0 +1,129 @@
+# From plugin to software factory
+
+Version 1 of the plugin runs on one computer, and a person starts each phase. This document shows how each phase becomes a **task** of a factory. It uses the terms of the `software-factory` skill. Nothing in this document is built.
+
+## Why the phases fit
+
+| Factory rule | What the plugin does now |
+|---|---|
+| A run never waits for a human | A gate ends the run. It writes the result and frees the lease |
+| A runner keeps nothing | Each phase starts with `spec.py next`, which reads only files |
+| The orchestrator starts the next run | `state.json` gives the phase and the status. `reports/rN.json` gives the result of each run |
+| Loops have a limit | 3 attempts for one task, 2 rework rounds after review, then a human |
+
+## Flow
+
+```mermaid
+flowchart LR
+  T[Ticket with label spec] --> E[explore]
+  E -->|questions in the ticket| H1((human))
+  H1 -->|answer| E
+  E -->|intent| H1
+  H1 -->|label intent-ok| W[write artifact]
+  W -->|spec PR| H2((human))
+  H2 -->|approve, next artifact| W
+  H2 -->|plan approved| I[implement wave]
+  I -->|next wave| I
+  I -->|all tasks done| R[review]
+  R -->|must findings, 2 rounds| I
+  R -->|code PR| H3((human))
+  H3 -->|merge| D[done]
+```
+
+## Services
+
+| Slot | Candidate for the first factory | Why | Other candidate |
+|---|---|---|---|
+| Ticket tracker | GitHub Issues | The labels start runs, and the comments hold the interview | Linear |
+| Ticket source | A GitHub issue form | It asks for outcome, user and reason, so the interview is shorter | A feedback button, an error tracker |
+| Git host | GitHub | The spec and the code are in one PR, with required reviews | GitLab |
+| Orchestrator | GitHub Actions | Its concurrency group replaces the lease. No server to operate | Own server with a queue |
+| Runner | GitHub Actions hosted runner | A fresh machine for each run | E2B or Daytona, for parallel implementers |
+| Observability platform | None at first | The Actions run page and `reports/` are sufficient for few runs | Langfuse, through the OpenTelemetry export of the harness |
+
+Give the runs the identity of a GitHub App. Events from the default `GITHUB_TOKEN` start no new workflow, so the chain would stop with no message. Check this rule and the price of each product again before you build.
+
+## Tasks
+
+### 1. Explore (phase `intake`)
+
+1. **Trigger:** a ticket gets the label `spec`, or a human answers in the ticket.
+2. **Work:** `spec-explorer` writes `exploration.md`. Then the run posts the next question, with the hypothesis and the confidence. When no question remains, it posts the six fields of the intent. Reads the ticket tracker and the git host. Writes a comment, and pushes `.specs/<name>/` to the branch `spec/<name>`.
+3. **Next:** nothing. The answer of the human triggers the next run.
+4. **Human:** answers each question, and sets the label `intent-ok`.
+5. **No double work:** one concurrency group for each ticket. The run stops if `state.json` already has the approved intent.
+
+An interview with one question in each run is slow. Post up to three independent questions in one comment. This is a change from version 1, and the human must agree to it.
+
+### 2. Write an artifact (phases `requirements`, `bugfix`, `design`, `tasks`, `quick`)
+
+1. **Trigger:** the label `intent-ok`, or an approved review on the spec PR, or a review that requests changes.
+2. **Work:** `spec-author` writes one artifact, and `spec_lint` must pass, also its layout rules. Reads and writes the git host: one commit on the spec PR. The gate output becomes a PR comment.
+3. **Next:** nothing. The review of the human triggers the next run.
+4. **Human:** reads the text of the artifact. The `details` JSON of `tasks.md` is for the scripts. The human approves the PR review, which runs `spec.py approve` with the review text as the quote. Or requests changes, which runs `spec.py reject`. At the tasks gate, the review text selects the optional property steps. Then the run adds `--optional`.
+5. **No double work:** one concurrency group for each spec. `spec.py next` gives an open gate, not a second version of the artifact.
+
+`analyze` is an option of this task. Its trigger is the PR comment `/analyze`.
+
+### 3. Implement one wave (phase `execute`)
+
+1. **Trigger:** approval of `tasks.md`, or the end of the wave before it, or a review run that found defects.
+2. **Work:** one `spec-implementer` for each task of the wave. `spec.py red`, `green` and `wave-check` are the automated checks. Reads the spec branch, and pushes code to it.
+3. **Next:** the orchestrator starts this task for the next wave. After the last wave, it starts `review`.
+4. **Human:** only if a task is `blocked` after 3 attempts. The run writes the failure lines in the ticket and ends.
+5. **No double work:** one concurrency group for each spec. The wave and the status of each task are in `state.json`.
+
+With one runner for each task, a wave can run on many machines. Two tasks of one wave have no file in common, so their branches merge with no conflict. `state.json` is the exception. The orchestrator must then write it, not the runners.
+
+### 4. Review (phase `review`)
+
+1. **Trigger:** the last wave ended.
+2. **Work:** `spec-reviewer` reads the diff with no memory of the implementation. Reads the git host, and writes the findings as PR comments and `reports/review-N.json`.
+3. **Next:** `implement`, for `must` findings, two rounds maximum. Else nothing.
+4. **Human:** reviews the code PR and merges it. What the human finds becomes a new lint rule or a new check of the reviewer.
+5. **No double work:** the number of the review is in the state. A review of the same commit does not start again.
+
+### 5. Sync
+
+1. **Trigger:** a push changes an approved artifact.
+2. **Work:** `spec.py sync` marks the later artifacts as stale and opens the affected tasks again. Reads and writes the git host.
+3. **Next:** `write an artifact`, for the first stale artifact.
+4. **Human:** approves each changed artifact.
+5. **No double work:** the hash of each approved artifact is in the state. The same content gives `IN SYNC`.
+
+### Ticket source: issue form
+
+It files no ticket twice, because a person submits it one time. If an error tracker files tickets later, use the fingerprint of the error as the key. Search for it before the ticket is made.
+
+## Brakes
+
+| Brake | In the plugin now | In the factory |
+|---|---|---|
+| Automated checks | `spec_lint` (content and layout), red and green, wave check, full suite | The same commands as required checks |
+| Automated review | `spec-reviewer` in a fresh context | The same, in its own run |
+| Human review | Each gate | PR review for the spec and for the code |
+
+## What must change first
+
+1. **Commits.** Version 1 makes none. A runner keeps nothing, so each run must push `.specs/` and the code.
+2. **Approval.** `spec.py approve --quote` trusts its caller. The factory must take the approval from the review event and record the person.
+3. **The lease.** It is a file on one computer. The concurrency group of the orchestrator must replace it.
+4. **Logs.** `logs/` and `extracts/` are not in Git. The run makes the extracts again. Keep the logs as run artifacts.
+
+## Checks for a change of the plugin
+
+The plugin folder has no Git history and no CI now. Before the factory:
+
+1. Put the plugin in Git. Add one required check: the unit tests and `claude plugin validate --strict .`. A change of a template then fails the check if the lint and the good specs did not change with it. [CLAUDE.md](CLAUDE.md) lists those steps.
+2. A real session costs credits. Start it by hand only. Give it a stop point and a cost limit.
+3. Keep each eval run in `evals/`, with its cost and the gate where it stopped.
+
+## Order of work
+
+Start with one trigger and open the next one only when the brakes are reliable:
+
+1. `write an artifact`, started by hand for one ticket each day.
+2. `review` on each code PR, also for PRs that people write.
+3. `implement`, for `quick` and `bugfix` specs only.
+4. `explore` from the ticket label.
+5. `sync` on a push.
