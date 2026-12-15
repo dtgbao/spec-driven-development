@@ -102,6 +102,7 @@ BAD = [
     ("VERIFY_START", "warning", F, "state.json", '"workflow": "requirements-first"', '"workflow": "requirements-first", "start_command": "PYTHONPATH=src"', "runs the start command"),
     ("SEAM_SIZE", "warning", F, "design.md", "- **S1** (small):", "- **S1**:", "S1 has no size"),
     ("TASK_FORMAT", "error", F, "design.md", "- **S1** (small):", "- **S1** (large):", "which use a large seam"),
+    ("SEAM_TOOL", "warning", F, "design.md", "- **S1** (small):", "- **S1** (large):", "names no framework"),
     ("LONG", "warning", F, "requirements.md", "Keep the late fee correct", "Keep the late fee correct for each loan that a member renews", "Requirement 2"),
     ("LONG", "warning", F, "requirements.md", "This feature lets", "word " * 60 + "This feature lets", "introduction"),
     ("LONG", "warning", F, "requirements.md", "to 14 days after the old due date", "to 14 days after the old due date" + " word" * 20, "criterion 1.1"),
@@ -125,7 +126,7 @@ def add_e2e(folder, required=False, group="End-to-End Tests", files=("design", "
 
 def add_e2e_design(folder, group):
     d = folder / "design.md"
-    text = d.read_text().replace("Misses: report totals.\n", "Misses: report totals.\n- **S2** (large): the app in a browser. Catches: broken wiring. Misses: the fee rules.\n", 1)
+    text = d.read_text().replace("Misses: report totals.\n", "Misses: report totals.\n- **S2** (large): the app in a browser. Framework: Playwright. Catches: broken wiring. Misses: the fee rules.\n", 1)
     case = "- **TC-5**: renew in the browser → due is 2026-03-29 (1.1)\n\n"
     if group == "End-to-End Tests":
         text = text.replace("### Blast Radius", f"### End-to-End Tests\n\nTest the renewal in the browser (S2):\n\n{case}### Blast Radius", 1)

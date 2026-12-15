@@ -126,6 +126,7 @@ Start a new session after setup. `spec_setup.py models <harness>` lists the mode
 | `spec-author` | Writes one artifact and corrects it until the lint passes | opus, high |
 | `spec-analyst` | Analyzes requirements | opus, high |
 | `spec-implementer` | Implements one task, test first | sonnet, medium |
+| `spec-e2e` | Writes the end-to-end tests of the optional e2e task | haiku, medium |
 | `spec-reviewer` | Reviews the complete change | opus, high |
 
 ## Files in your repository

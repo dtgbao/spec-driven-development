@@ -87,8 +87,8 @@ _Requirements: 1.1, 2.1_
 - A checkbox is one short action, as a line on a list: "Add validation: the book must be on loan". Use one checkbox for each rule.
 - The first checkbox writes the failing tests. It names each test case and property in parentheses. Each ID is in one task, with one exception: the last task names the proof again.
 - `Acceptance` is one sentence: what is true when the task is complete.
-- Property tests are an optional step at the end of their task, with `*` after the number. They run only if the user selects them at the gate. Another test case or code is never in an optional step.
-- End-to-end tests (the cases of End-to-End Tests) go in one `e2e` task just before the last task. Each of its steps is optional. If the user does not select them, the task does not run. The last task does not run the end-to-end command. Leave out the task if the design has no End-to-End Tests.
+- Property tests are an optional step at the end of their task, with `*` after the number. They run only if the user selects them after the required tasks. Another test case or code is never in an optional step.
+- End-to-end tests (the cases of End-to-End Tests) go in one `e2e` task just before the last task. Each of its steps is optional. The user chooses the optional steps after the required tasks. If the user does not select them, the task does not run. `spec-e2e`, a light model, writes them. The last task does not run the end-to-end command. Leave out the task if the design has no End-to-End Tests.
 - You can also use another short layout: a checkbox for each task, its steps below it, and one `_Requirements_` line below a step. Use one layout in one file.
 - The text has only what a person reads. What the scripts need goes into `details`, with one entry for each task:
   - `design`: the headings of design.md that the implementer needs. The implementer gets only these parts and the test cases. Name test cases and properties by ID, not by a heading such as `Testing Strategy` or `Unit Tests`. The extract has the test setup already.

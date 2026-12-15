@@ -33,7 +33,7 @@ Reason: the chosen shape has one owner for the state and one way to continue. Th
 ```
 spec-driven-development/
   .claude-plugin/  .codex-plugin/  .agents/plugins/    manifests and local marketplaces
-  agents/                      5 agents, Claude Code format. Source for the other formats
+  agents/                      6 agents, Claude Code format. Source for the other formats
   skills/spec-flow/SKILL.md    router, 60 lines maximum
   skills/spec-flow/phases/     intake, artifact, analyze, sync, execute, review
   skills/spec-flow/templates/  one template for each artifact, with EARS forms
@@ -109,6 +109,7 @@ For each wave:
 3. `spec.py task red <id>` runs the verify command and needs a failure. `task green <id>` runs it again and needs a pass, with no more skipped tests than before. In a bugfix, the fix part of the design is in a separate file, which `red` names. The script runs the command, so an agent cannot only claim a result.
 4. After the wave, the script runs all verify commands of the wave again. It also compares the changed files with the declared files.
 5. A task that fails three times stops the run with status `blocked`.
+6. When only the e2e and final tasks remain, and the spec has optional steps, `wave` prints `CHOOSE` and the run ends. The user selects property tests, end-to-end tests, both or none. `spec.py optional` records the exact words. Property steps then run as a second pass of their tasks, with no `red`, because the code exists. The e2e task runs with `spec-e2e`.
 
 After the last wave, `spec-reviewer` reads the full diff against the spec. It can start two rework rounds at most. Then the final gate opens.
 
@@ -122,6 +123,7 @@ The plugin makes no commit in version 1. The gate prints the files to commit.
 | `spec-author` | One artifact, lint until no error | the artifact | opus, high |
 | `spec-analyst` | Analyze, sync impact | `analysis.md` | opus, high |
 | `spec-implementer` | One task, test first | code, tests | sonnet, medium |
+| `spec-e2e` | The end-to-end tests of the e2e task | tests | haiku, medium |
 | `spec-reviewer` | Diff against spec | `reports/review-N.json` | opus, high |
 
 Each agent returns this report and nothing else:
@@ -158,7 +160,7 @@ OPEN: <decisions for the user, or none>
 - `test_commands`: one command for each suite. An empty list means that the repository has no suite yet. An older state holds one string in `test_command`.
 - `start_command`: `spec.py` runs it before the baseline, `red`, `green` and the wave check. A failure stops the run, and the attempt does not count.
 - The lease stops two runs on the same spec.
-- `optional`: the user selected the optional steps at the tasks gate.
+- `optional`: the choice of the user after the required tasks, `{"property": true, "e2e": false, "quote": "…"}`. `null` until then.
 - The checkboxes in `tasks.md` are a view. `spec.py` writes them, and the artifact hash ignores them.
 
 ## 7. Artifact additions to the Kiro format
@@ -175,7 +177,7 @@ The templates in `skills/spec-flow/templates/` are the source of truth. This sec
 - **Correctness Properties**: properties, or `**No property:** <reason>`.
 - **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties.
 - **Task**: a heading, the criteria, short checkboxes and one acceptance sentence. The `details` of the JSON block hold what only the scripts need. The checkbox layout of the Kiro export spec is also permitted: one checkbox for each task, its steps below, one `_Requirements_` line below a step.
-- **Optional steps**: property tests are a step with `*`, such as `- [ ] 2.3* Write property tests (P1)`. At the tasks gate, the user selects them with `approve --optional`. Else the extract leaves them out. Each criterion needs a test case, because a property can stay unrun.
+- **Optional steps**: property tests are a step with `*`, such as `- [ ] 2.3* Write property tests (P1)`. The extract leaves them out. The user selects them after the required tasks. Each criterion needs a test case, because a property can stay unrun.
 
 ````markdown
 ### 2. Refuse an overdue loan
@@ -233,7 +235,7 @@ Counts come from the samples: 3 requirements files, 1 bugfix file, 4 designs, 4 
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT` |
 | error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, or an end-to-end case outside the e2e task, or a required step in the e2e task), `TASK_FIELD` (also an unknown key in `details`, or a setup task that names a test case), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `GRAPH_ORDER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
-| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE`, `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first subtask is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size) |
+| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE`, `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first subtask is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework) |
 | info | `OPTIONAL` |
 
 Expected reports on your known findings: `GRAPH_ID` and `TEST_SLICE` for book-holds. `CRIT_UNCOVERED` 5.1 and 5.2 for catalog-search. `CRIT_UNCOVERED` 1.1 and 3.5 and `GRAPH_MISSING` for fix-due-date-late-fee.
@@ -339,3 +341,4 @@ For a change of the format:
 | A list of test commands, `**Test command:** none`, the `setup` kind and a start command | The full-stack shop session on an empty repository had two suites, no suite yet, setup tasks of up to 17 files and a database in Docker |
 | Seam sizes, end-to-end cases in optional steps, the order of test doubles, no new skipped tests, a hidden fix part in a bugfix | Patterns from the `test-driven-development` skill of addyosmani/agent-skills, which you find useful. "One result in each case" stays a review rule: as a lint check it reported lists of values in the shop spec |
 | End-to-End Tests in the design, and one optional `e2e` task before the final task | You asked for it. An end-to-end flow goes through many slices, so a step in one behavior task cannot run until later tasks exist |
+| The choice of optional steps moves from the tasks gate to the end of the required tasks. New agent `spec-e2e` on Haiku. The design names the end-to-end framework | You asked for a light model for end-to-end tests, one question after the required tasks, and a choice of framework: Playwright, e2e or agent-browser |

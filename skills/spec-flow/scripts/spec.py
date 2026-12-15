@@ -171,6 +171,24 @@ def record(store: Store, state: dict, result: str, **extra) -> None:
         {"id": run, "phase": state["phase"], "result": store.rel(path)}]
 
 
+CHOICES = {"none": (False, False), "property": (True, False), "e2e": (False, True), "both": (True, True)}
+
+
+def chosen(state: dict) -> tuple[bool, bool]:
+    """(property tests, end-to-end tests) that the user selected after the required tasks."""
+    opt = state.get("optional")
+    if opt is True:  # an older state: one choice for all optional steps
+        return True, True
+    return (bool(opt.get("property")), bool(opt.get("e2e"))) if isinstance(opt, dict) else (False, False)
+
+
+def optional_work(spec: spec_lint.Spec) -> tuple[list[str], list[str]]:
+    """(tasks with optional property steps, e2e tasks)."""
+    last = spec.tasks[-1] if spec.tasks else None
+    kinds = {t.id: spec_lint.Linter.kind(t, last) for t in spec.tasks}
+    return [t.id for t in spec.tasks if kinds[t.id] != "e2e" and t.optional_steps], [t for t, k in kinds.items() if k == "e2e"]
+
+
 def test_commands(state: dict) -> list[str]:
     """One command for each suite. An older state holds one string in test_command."""
     if state.get("test_commands") is not None:
@@ -399,7 +417,7 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
                 out.append(f"  Wave {wid}: " + "; ".join(f"{i}. {titles.get(i, '?')}" for i in ids))
             steps = [f"{sid} {title}" for t in spec.tasks for sid, title, _ in t.subtasks if sid in t.optional_steps]
             if steps:
-                out.append(f"OPTIONAL {'; '.join(steps)}. These steps run only if the user says so. Then add --optional to approve.")
+                out.append(f"OPTIONAL {'; '.join(steps)}. The user chooses them after the required tasks.")
     return out
 
 
@@ -515,8 +533,6 @@ def cmd_approve(store: Store, a) -> None:
         phase = state["phase"]
         approved = {"at": stamp(now()), "quote": a.quote}
         kinds = outputs(state, phase)
-        if a.optional and "tasks" not in kinds:
-            raise Stop("--optional is only for the gate of tasks.md.", 2)
         if {k: store.digest(k) for k in kinds} != state["shown"]:
             raise Stop("the artifact changed after the gate opened. "
                        f"Run: spec.py gate {store.name}, show it again, and ask again.", 4)
@@ -528,7 +544,7 @@ def cmd_approve(store: Store, a) -> None:
         if phase == "review":
             state["final_approval"] = approved
         if "tasks" in kinds:
-            state["optional"] = bool(a.optional)
+            state["optional"] = None  # the user chooses after the required tasks
         after_approval(store, state)
         new = state["phase"]
     print(f"APPROVED {phase}")
@@ -589,14 +605,12 @@ def cmd_sync(store: Store, a) -> None:
 
 # --- commands: tasks
 
-def fingerprint(store: Store, spec: spec_lint.Spec, task: spec_lint.Task, optional: bool = False) -> str:
+def fingerprint(store: Store, spec: spec_lint.Spec, task: spec_lint.Task) -> str:
     """A task must run again if its text changes, or a criterion or a case that it cites changes."""
     crits = {c.id: c.text for c in spec.criteria}
     cases = re.findall(r"TC-\d+|P\d+", task.fields.get("design", ""))
     props = {p: spec.docs["design"].body(s) for p, (s, _) in spec.properties.items()} if "design" in spec.docs else {}
     text = re.sub(r"^(\s*- )\[.\]", r"\1[ ]", task.text, flags=re.M)
-    if task.optional_steps:  # a change of the choice runs the task again
-        text += f"\noptional={optional}"
     return sha(json.dumps([text, [crits.get(i) for i in task.requirements],
                            [spec.cases.get(c, (0, None))[1] if c.startswith("TC") else props.get(c) for c in cases]]))
 
@@ -606,7 +620,7 @@ def load_tasks(store: Store, state: dict) -> None:
     state["tasks"] = {}
     last = spec.tasks[-1]
     for t in spec.tasks:
-        mark = fingerprint(store, spec, t, bool(state.get("optional")))
+        mark = fingerprint(store, spec, t)
         before = old.get(t.id)
         if before and before["fingerprint"] == mark and before["status"] == "done" and t is not last:
             state["tasks"][t.id] = before
@@ -629,6 +643,8 @@ def show_marks(store: Store, state: dict) -> None:
             if current in state["tasks"]:
                 info = state["tasks"][current]
                 mark = " " if info.get("skipped") else MARK[info["status"]]  # a skipped e2e task did not run
+                if re.match(r"\s*- \[.\]\s*\d+\.\d+\*", line) and info["kind"] != "e2e" and not info.get("property_done"):
+                    mark = MARK[info["status"]] if info.get("pass") == "property" else " "
                 lines[i] = re.sub(r"- \[.\]", f"- [{mark}]", line, count=1)
     p.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -668,7 +684,7 @@ def cmd_wave(store: Store, a) -> None:
         if wave and not wave.get("checked") and all(state["tasks"][t]["status"] == "done" for t in wave["tasks"]):
             cmd_wave_check(store, a)
         ready = start_wave(store)
-        if not ready and store.load()["phase"] == "execute":
+        if not ready and store.load()["phase"] == "execute" and store.load()["status"] != "awaiting_choice":
             continue  # each task of this wave was skipped, so check it and go on
         if not ready or any(store.load()["tasks"][t]["kind"] != "final" for t in ready):
             return
@@ -693,6 +709,12 @@ def start_wave(store: Store) -> list[str]:
             waves = spec_lint.parse_graph(store.spec().docs["tasks"])[2] or []
             todo = [(w, [t for t in ids if state["tasks"][t]["status"] != "done"]) for w, ids in waves]
             todo = [(w, ids) for w, ids in todo if ids]
+            props, e2e = optional_work(store.spec())
+            required = [t for _, ids in todo for t in ids if state["tasks"][t]["kind"] not in ("e2e", "final")]
+            if todo and not required and (props or e2e) and state.get("optional") is None:
+                state["status"] = "awaiting_choice"
+                print_choice(store, props, e2e)
+                return []
             if not todo:
                 state["phase"] = "review"
                 print(f"ALL TASKS DONE. NEXT review\nREAD {phase_file('review')}\nBRIEF {store.rel(write_brief(store, state))}")
@@ -704,7 +726,7 @@ def start_wave(store: Store) -> list[str]:
             snap.write_text(json.dumps(snapshot(store)), encoding="utf-8")
         print(f"WAVE {wid}")
         for t in list(ready):
-            if state["tasks"][t]["kind"] == "e2e" and not state.get("optional"):  # each step is optional
+            if state["tasks"][t]["kind"] == "e2e" and not chosen(state)[1]:  # each step is optional
                 state["tasks"][t].update(status="done", skipped=True)
                 ready.remove(t)
                 print(f"TASK {t} kind=e2e SKIPPED. The user did not select the optional steps.")
@@ -713,9 +735,45 @@ def start_wave(store: Store) -> list[str]:
                 state["tasks"][t]["status"] = "queued"
             path, size = write_extract(store, state, t)
             kind = state["tasks"][t]["kind"]
-            print(f"TASK {t} kind={kind} EXTRACT {path}" + (f" (long: {size} characters)" if size > EXTRACT_CHARS else ""))
+            agent = "spec-e2e" if kind == "e2e" else "spec-implementer"
+            print(f"TASK {t} kind={kind} EXTRACT {path} AGENT {agent}" + (f" (long: {size} characters)" if size > EXTRACT_CHARS else ""))
         show_marks(store, state)
         return ready
+
+
+def print_choice(store: Store, props: list[str], e2e: list[str]) -> None:
+    spec = store.spec()
+    steps = [f"{sid} {title}" for t in spec.tasks if t.id in props for sid, title, _ in t.subtasks if sid in t.optional_steps]
+    print("CHOOSE The required tasks are done. These optional steps remain:")
+    if steps:
+        print(f"  Property tests: {'; '.join(steps)}")
+    if e2e:
+        print(f"  End-to-end tests: {'; '.join(f'task {t.id} {t.title}' for t in spec.tasks if t.id in e2e)}")
+    names = (["property"] if steps else []) + (["e2e"] if e2e else []) + (["both"] if steps and e2e else []) + ["none"]
+    print(f"Ask the user one question with these options: {', '.join(names)}. Recommend none if the test cases cover each criterion.")
+    print(f"Then run: {TOOL} optional {store.name} <{'|'.join(names)}> --quote \"<exact words>\"")
+
+
+def cmd_optional(store: Store, a) -> None:
+    """Record the choice of the user, then queue the optional steps."""
+    if a.choice not in CHOICES:
+        raise Stop(f"the choice is one of: {', '.join(CHOICES)}.", 2)
+    if not words(a.quote):
+        raise Stop("--quote must hold the exact words of the user.", 2)
+    with store.edit() as state:
+        need_execute(state)
+        if state["status"] != "awaiting_choice":
+            raise Stop(f"no choice is open. Run: {TOOL} wave {store.name}", 2)
+        prop, e2e = CHOICES[a.choice]
+        props, e2es = optional_work(store.spec())
+        if (prop and not props) or (e2e and not e2es):
+            raise Stop(f"this spec has no {'property' if prop and not props else 'end-to-end'} steps.", 2)
+        state["optional"] = {"property": prop, "e2e": e2e, "quote": words(a.quote), "at": stamp(now())}
+        state["status"] = "running"
+        for t in props if prop else []:
+            state["tasks"][t].update(status="queued", **{"pass": "property"})
+        record(store, state, "optional", choice=a.choice)
+    print(f"CHOSEN {a.choice}. Run: {TOOL} wave {store.name}")
 
 
 def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
@@ -725,17 +783,24 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
         raise Stop(f"there is no task {task_id}.", 2)
     design = spec.docs["design"]
     refs = [r.strip(" `") for r in re.split(r"[;,]", task.fields.get("design", "")) if r.strip()]
-    skipped = [] if state.get("optional") else [(sid, title, n) for sid, title, n in task.subtasks if sid in task.optional_steps]
+    info = state["tasks"].get(task_id, {})
+    if info.get("kind") == "e2e":
+        skipped = [] if chosen(state)[1] else [s for s in task.subtasks if s[0] in task.optional_steps]
+    elif info.get("pass") == "property":  # the code is done. Only the property tests remain
+        skipped = [s for s in task.subtasks if s[0] not in task.optional_steps]
+    else:  # the user chooses the optional steps after the required tasks
+        skipped = [s for s in task.subtasks if s[0] in task.optional_steps]
     left_out = {i for _, title, _ in skipped for i in re.findall(r"\b(?:P\d+|TC-\d+)\b", title)}
     refs = [r for r in refs if r not in left_out]
     crits = [c for c in spec.criteria if c.id in task.requirements]
     out = [f"# Task {task.id}: {task.title}", "", f"Spec: {store.rel(store.dir)}", ""]
     out += [re.sub(r"- \[.\]", "-", t) for n, t in task.body if n not in {s[2] for s in skipped}]
-    if skipped:
-        out += ["", f"This run leaves out the optional step {', '.join(s[0] for s in skipped)}. The user did not select it."]
-    info = state["tasks"].get(task_id, {})
+    if info.get("pass") == "property":
+        out += ["", "This run adds only the optional property tests. The code exists. Do not change it."]
+    elif skipped:
+        out += ["", f"This run leaves out the optional step {', '.join(s[0] for s in skipped)}. The user chooses it after the required tasks."]
     out += ["", "## Commands", ""]
-    if info.get("kind") == "behavior":
+    if info.get("kind") == "behavior" and not info.get("pass"):
         out.append(f"- `RED`: `{TOOL} red {store.name} {task_id}`")
     out.append(f"- `GREEN`: `{TOOL} green {store.name} {task_id}`")
     if info.get("rework"):
@@ -860,8 +925,8 @@ def cmd_red(store: Store, a) -> None:
     state = store.load()
     need_execute(state)
     task = task_of(store, state, a.task)
-    if state["tasks"][a.task]["kind"] != "behavior":
-        raise Stop(f"task {a.task} is a {state['tasks'][a.task]['kind']} task. It needs no red result. Use green.", 2)
+    if state["tasks"][a.task]["kind"] != "behavior" or state["tasks"][a.task].get("pass"):
+        raise Stop(f"task {a.task} is a {state['tasks'][a.task].get('pass') or state['tasks'][a.task]['kind']} task. It needs no red result. Use green.", 2)
     tests = test_hash(store, task)
     start_services(store, state)
     if not tests:
@@ -886,7 +951,7 @@ def cmd_green(store: Store, a) -> None:
     need_execute(state)
     task = task_of(store, state, a.task)
     info = state["tasks"][a.task]
-    if info["kind"] == "behavior" and not info.get("red") and not info.get("rework") and not info.get("again"):
+    if info["kind"] == "behavior" and not info.get("red") and not info.get("rework") and not info.get("again") and not info.get("pass"):
         raise Stop(f"task {a.task} has no red result. Run: spec.py red {store.name} {a.task}", 2)
     absent = [f for f in task.files if not (store.root / f).exists()]
     start_services(store, state)
@@ -902,6 +967,8 @@ def cmd_green(store: Store, a) -> None:
             info.update(status="done", green={"exit": code, "log": store.rel(log)}, test_changed_after_red=changed)
             info.pop("rework", None)
             info.pop("again", None)
+            if info.pop("pass", None) == "property":
+                info["property_done"] = True
         else:
             info["attempts"] += 1
             info["status"] = "blocked" if info["attempts"] >= MAX_ATTEMPTS else "failed"
@@ -1047,8 +1114,8 @@ def parser() -> argparse.ArgumentParser:
     add("log", cmd_log, (["text"], {"help": 'the question and the exact answer, or "-" for standard input'}))
     add("gate", cmd_gate)
     add("reason", cmd_reason, (["rule"], {}), (["file"], {}), (["where"], {"help": 'the criterion, case or task ID, or "*"'}), (["reason"], {}))
-    add("approve", cmd_approve, (["--quote"], {"required": True}),
-        (["--optional"], {"action": "store_true", "help": "at the tasks gate: also run the optional steps (property tests)"}))
+    add("approve", cmd_approve, (["--quote"], {"required": True}))
+    add("optional", cmd_optional, (["choice"], {"help": "after the required tasks: property, e2e, both or none"}), (["--quote"], {"required": True}))
     add("reject", cmd_reject, (["--note"], {"required": True}), (["--task"], {"action": "append", "help": "at the review gate: a task to open again. Without it, each task that has a finding opens"}))
     add("sync", cmd_sync, (["--take"], {"action": "store_true"}))
     add("wave", cmd_wave)

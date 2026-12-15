@@ -149,7 +149,11 @@ class Flow(unittest.TestCase):
         p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
         self.ok("green", "3")
         out = self.ok("wave")
-        for part in ("WAVE 1 OK", "GREEN 4", "WAVE 2 OK", "ALL TASKS DONE"):
+        self.assertIn("WAVE 1 OK", out)
+        self.assertIn("CHOOSE", out)
+        self.ok("optional", "none", "--quote", "no optional steps")
+        out = self.ok("wave")
+        for part in ("GREEN 4", "WAVE 2 OK", "ALL TASKS DONE"):
             self.assertIn(part, out)
 
     def review(self, n, findings=(), verdict="pass"):
@@ -331,7 +335,7 @@ class E2ETests(Flow):
         self.ok("next")
         self.artifact("tasks")
         self.ok("gate")
-        self.ok("approve", "--quote", "yes, with the optional steps", "--optional")
+        self.ok("approve", "--quote", "approved")
         self.ok("next")
         self.first_wave()
         self.ok("wave")
@@ -340,7 +344,12 @@ class E2ETests(Flow):
         p = self.repo / "src/lending/loans.py"
         p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
         self.ok("green", "3")
-        self.assertIn("TASK 4 kind=e2e EXTRACT", self.ok("wave"))
+        out = self.ok("wave")
+        self.assertIn("options: property, e2e, both, none", out)
+        self.ok("optional", "e2e", "--quote", "only the end-to-end tests")
+        out = self.ok("wave")
+        self.assertIn("TASK 4 kind=e2e EXTRACT", out)
+        self.assertIn("AGENT spec-e2e", out)
         self.put("tests/test_e2e.py", TEST_RENEW.replace("class ", "class E2E", 1))
         self.ok("green", "4")
         self.assertIn("ALL TASKS DONE", self.ok("wave"))
@@ -353,6 +362,8 @@ class E2ETests(Flow):
         p = self.repo / "src/lending/loans.py"
         p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
         self.ok("green", "3")
+        self.assertIn("CHOOSE", self.ok("wave"))
+        self.ok("optional", "none", "--quote", "none")
         out = self.ok("wave")
         for part in ("TASK 4 kind=e2e SKIPPED", "GREEN 5", "ALL TASKS DONE"):
             self.assertIn(part, out)
@@ -388,7 +399,8 @@ class ExecuteTests(Flow):
         self.to_execute()
         self.all_waves()
         self.assertIn("reports/review-1.json", self.brief)
-        self.assertNotIn("[ ]", (self.dir / "tasks.md").read_text())
+        open_steps = [l for l in (self.dir / "tasks.md").read_text().splitlines() if "[ ]" in l]
+        self.assertEqual(open_steps, ["- [ ] 1.3* Write property tests (P1)"])  # the user chose none
         self.stops(1, "gate")
         self.review(1)
         self.assertIn("TASKS 4/4 FULL SUITE exit=0", self.ok("gate"))
@@ -413,12 +425,31 @@ class ExecuteTests(Flow):
         self.ok("next")
         self.artifact("tasks")
         self.assertIn("OPTIONAL 1.3 Write property tests (P1)", self.ok("gate"))
-        self.ok("approve", "--quote", "yes, with the property tests", "--optional")
+        self.ok("approve", "--quote", "approved")
         self.ok("next")
+        self.assertIn("no choice is open", self.stops(2, "optional", "none", "--quote", "x"))
+        self.first_wave()
         self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW + TEST_LIMIT)
+        self.ok("red", "3")
+        p = self.repo / "src/lending/loans.py"
+        p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
+        self.ok("green", "3")
+        out = self.ok("wave")
+        self.assertIn("Property tests: 1.3 Write property tests (P1)", out)
+        self.assertNotIn("e2e", out.split("Ask the user")[1].split("\n")[0])
+        out = self.ok("optional", "property", "--quote", "yes, the property tests")
+        self.assertIn("CHOSEN property", out)
+        self.assertIn("TASK 1 kind=behavior", self.ok("wave"))
         text = (self.dir / "extracts/task-1.md").read_text()
         self.assertIn("Property 1", text)
         self.assertIn("1.3* Write property tests", text)
+        self.assertIn("only the optional property tests", text)
+        self.assertNotIn("1.2 Add the smallest", text)
+        self.assertIn("needs no red", self.stops(2, "red", "1"))
+        self.ok("green", "1")
+        self.assertIn("- [x] 1.3* Write property tests", (self.dir / "tasks.md").read_text())
+        self.assertIn("ALL TASKS DONE", self.ok("wave"))
 
     def test_green_needs_red(self):
         self.to_execute()
@@ -487,6 +518,8 @@ class ExecuteTests(Flow):
         good = p.read_text()
         self.ok("allow", "3", "src/lending/report.py", "test")
         p.write_text(good.replace("l.returned == day", "False"))
+        self.assertIn("CHOOSE", self.ok("wave"))
+        self.ok("optional", "none", "--quote", "none")
         self.assertIn("NOT GREEN 4", self.stops(1, "wave"))
         p.write_text(good)
         self.assertIn("ALL TASKS DONE", self.ok("wave"))
@@ -603,7 +636,7 @@ class DesignFirst(Flow):
         self.artifact("design")
         p = self.dir / "design.md"
         final = p.read_text()
-        p.write_text(re.sub(r"\| [\d., ]+ \|$", "| pending |", final, flags=re.M))
+        p.write_text(re.sub(r"\(\d+\.\d+(?:, \d+\.\d+)*\)$", "(pending)", final, flags=re.M))
         self.ok("gate")
         self.ok("approve", "--quote", "yes")
         self.ok("next")

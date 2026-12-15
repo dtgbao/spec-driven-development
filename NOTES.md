@@ -268,6 +268,7 @@ Known limits:
 | The export layout is also "short, brief and to the point" | The checkbox layout is permitted, with a criteria line below each step |
 | A real session to check the format, with no build | All three artifacts linted clean. New rule `TASK_WIDE`, because task 1 named all of Testing Strategy |
 | Check the lint each time the format changes | `CLAUDE.md` lists the steps for a change of the format |
+| A light subagent for e2e tasks, a question about the optional steps after the required tasks, and a choice of e2e framework | `spec-e2e` on Haiku. `wave` prints `CHOOSE`, and `spec.py optional` records the answer. The author asks for the framework: Playwright, e2e (`e2e-inc/e2e`) or agent-browser |
 | An e2e test group in the design and an optional e2e task before the final task | End-to-End Tests group, kind `e2e`, skipped unless selected at the tasks gate |
 | Take the patterns of the `test-driven-development` skill | Seam sizes, optional end-to-end steps, test doubles in order, no new skipped tests, a hidden fix part in a bugfix |
 

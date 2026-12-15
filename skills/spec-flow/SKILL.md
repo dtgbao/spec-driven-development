@@ -44,7 +44,7 @@ REQUEST
 - Do not edit `state.json` or the checkboxes. `TOOL` writes them.
 - The prompt of a subagent is the `BRIEF` line or the `TASK` line that `TOOL` printed, and nothing else.
 - Write each command in full. A shell variable for `TOOL` makes the harness ask for permission.
-- Start each subagent by its name: `spec-explorer`, `spec-author`, `spec-analyst`, `spec-implementer`, `spec-reviewer`. Use the name exactly as your list of agents shows it. If the list shows `spec-driven-development:spec-author`, a name without the prefix fails. In Codex, set `agent_type` to the name.
+- Start each subagent by its name: `spec-explorer`, `spec-author`, `spec-analyst`, `spec-implementer`, `spec-e2e`, `spec-reviewer`. Use the name exactly as your list of agents shows it. If the list shows `spec-driven-development:spec-author`, a name without the prefix fails. In Codex, set `agent_type` to the name.
 - If a name exists with and without the prefix, use the name without it. `spec-setup` wrote that one.
 - If the harness does not have the named subagent, stop. Tell the user to run the `spec-setup` skill.
 - A gate ends your turn. Show the output of `TOOL gate`, with its `CONTINUE` line, and wait.

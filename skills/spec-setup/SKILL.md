@@ -13,7 +13,7 @@ Claude Code needs no setup. The plugin supplies the subagents with default model
 
 1. Find the harness. It is the one that runs you, unless the user named another.
 2. Run `SETUP models <harness>`. Show only the models that suit this work, not the full list.
-3. Show one table: the five subagents, their work, and your recommended model and effort. Ask the user for the choice. Recommend a strong model with high effort for `spec-author`, `spec-analyst` and `spec-reviewer`. Recommend a medium model with medium effort for `spec-explorer` and `spec-implementer`.
+3. Show one table: the six subagents, their work, and your recommended model and effort. Ask the user for the choice. Recommend a strong model with high effort for `spec-author`, `spec-analyst` and `spec-reviewer`. Recommend a medium model with medium effort for `spec-explorer` and `spec-implementer`. Recommend a light model with medium effort for `spec-e2e`, such as Haiku. If the harness has no light model, recommend the model of `spec-implementer`. The user can select any model for each subagent.
 4. Ask for the scope: `project` (this repository) or `user` (all repositories). Codex has only `user`.
 5. Run the command with `--dry-run`, show the paths, and then run it:
 

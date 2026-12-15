@@ -712,6 +712,8 @@ class Linter:
         if props and not spec.properties and len(re.sub(r"\W+", " ", doc.body(props)).split()) < 8:
             self.add(doc, props.line, "error", "PROP_NONE", 'no property and no reason. Add "### Property 1: …" or "**No property:** <reason>".', "properties")
         for sid, n in spec.seams.items():
+            if spec.seam_sizes.get(sid) == "large" and not re.search(r"Framework:\**\s*\S", doc.lines[n - 1]):
+                self.add(doc, n, "warning", "SEAM_TOOL", f'{sid} is a large seam and names no framework. Add "Framework: <name>". Ask the user if the request does not name it.', sid)
             if not spec.seam_sizes.get(sid):
                 self.add(doc, n, "warning", "SEAM_SIZE", f'{sid} has no size. Write "- **{sid}** (small): …". Small: no I/O. Medium: localhost, a database. Large: a browser or external services.', sid)
         by_case = {i for c, (_, cells) in spec.cases.items() if len(cells) == 4 and c not in spec.large_cases for i in re.findall(ID, cells[3])}

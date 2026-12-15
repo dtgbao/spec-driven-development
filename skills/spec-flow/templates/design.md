@@ -105,7 +105,7 @@ Before each checkout, the library ends old reservations:
 ### Seams
 
 - **S1** (small): `<interface>`. Catches: <defects>. Misses: <defects>.
-- **S2** (large): <the app in a browser, with its servers>. Catches: broken wiring between the parts. Misses: the rules that S1 tests. (Optional. Only for an app with a user flow.)
+- **S2** (large): <the app in a browser, with its servers>. Framework: <Playwright>. Catches: broken wiring between the parts. Misses: the rules that S1 tests. (Optional. Only for an app with a user flow.)
 
 ### Unit Tests
 
@@ -167,6 +167,10 @@ For any <inputs>, <result that is always true>.
 - Property tests are optional, so each criterion also has a test case.
 - Each seam has a size. Small: one process, no I/O. Medium: localhost only, for example a test database. Large: a browser or an external service.
 - Use the smallest size that catches the defect. A large seam is only for a critical user flow. Its cases go in End-to-End Tests, and only its cases go there. They run in the optional e2e task, so each criterion also has a case at a small or medium seam. Leave out End-to-End Tests if the change has no user flow.
+- The large seam names its framework. If the request does not name one, report it as an `OPEN` decision with these options:
+  - Playwright (recommended): a test runner with exit codes. It runs headless.
+  - e2e (`e2e-inc/e2e`): TypeScript tests on Playwright. Its natural-language steps need a model key.
+  - agent-browser: a browser CLI for agents, not a test runner. Each test is a shell script that exits with 1 on a failure.
 - At a seam, use the real implementation. Then a fake (in memory), then a stub. Use a mock only for a slow or uncontrolled boundary, such as an external API. Test a rollback on the real database.
 - One test case checks one result. Two results are two cases.
 - Each case names its own inputs. The shared setup holds only data that all cases use.

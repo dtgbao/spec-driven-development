@@ -70,7 +70,7 @@ An interview with one question in each run is slow. Post up to three independent
 1. **Trigger:** approval of `tasks.md`, or the end of the wave before it, or a review run that found defects.
 2. **Work:** one `spec-implementer` for each task of the wave. The runner needs each service of the start command, for example Docker for a database. `spec.py red`, `green` and `wave-check` are the automated checks. Reads the spec branch, and pushes code to it.
 3. **Next:** the orchestrator starts this task for the next wave. After the last wave, it starts `review`.
-4. **Human:** only if a task is `blocked` after 3 attempts. The run writes the failure lines in the ticket and ends.
+4. **Human:** at `CHOOSE`, the choice of the optional steps, as a ticket comment. Also if a task is `blocked` after 3 attempts. The run writes the failure lines in the ticket and ends.
 5. **No double work:** one concurrency group for each spec. The wave and the status of each task are in `state.json`.
 
 With one runner for each task, a wave can run on many machines. Two tasks of one wave have no file in common, so their branches merge with no conflict. `state.json` is the exception. The orchestrator must then write it, not the runners.

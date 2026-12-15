@@ -11,7 +11,7 @@ This file is for the phases `requirements`, `bugfix`, `design`, `tasks` and `qui
    - The path of each artifact, and the summary lines.
    - Each warning with its reason. Each `INFO` line as one short item.
    - What a yes means (see the table).
-   - The `OPTIONAL` line, if the gate has one. Ask if the optional steps run too. Recommend no.
+   - The `OPTIONAL` line, if the gate has one. Tell the user that they choose these steps after the required tasks.
    - The `CONTINUE` line.
 5. Stop.
 
@@ -24,6 +24,6 @@ This file is for the phases `requirements`, `bugfix`, `design`, `tasks` and `qui
 
 After the answer:
 
-- Yes: `TOOL approve <name> --quote "<exact words>"`, then `TOOL next <name>`. Add `--optional` only if the user selected the optional steps.
+- Yes: `TOOL approve <name> --quote "<exact words>"`, then `TOOL next <name>`.
 - A change: `TOOL reject <name> --note "<exact words>"`, then `TOOL next <name>`. `spec-author` reads the `FEEDBACK` file.
 - A question: start `spec-analyst` with the question and the artifact path. Give its answer, then ask for the approval again.
