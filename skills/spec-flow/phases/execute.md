@@ -3,7 +3,7 @@
 Repeat until `TOOL wave` prints `ALL TASKS DONE`:
 
 1. Run `TOOL wave <name>`. It checks the wave that ended and prints the next one. It runs the final task itself.
-2. Start one subagent for each `TASK` line, all in one message. Use the agent that its `AGENT` part names: `spec-implementer`, or `spec-e2e` for an e2e task. The prompt is the `TASK` line only. A `CHAIN` line is one `spec-implementer` too, with the `CHAIN` line as its prompt. In serial mode, each wave prints one `CHAIN` line. Write no text between the waves. Wait for all of them.
+2. Start one subagent for each `TASK` line, all in one message. Use the agent that its `AGENT` part names: `spec-implementer`, or `spec-e2e` for an e2e task. The prompt is the `TASK` line only. A `CHAIN` line is one `spec-implementer` too, with the `CHAIN` line as its prompt. In serial and single mode, `wave` prints one `CHAIN` line for each batch. Write no text between the waves. Wait for all of them.
 
 If `TOOL wave` prints a problem, correct it and run it again:
 

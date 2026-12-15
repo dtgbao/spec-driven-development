@@ -115,7 +115,7 @@ For each wave:
 3. `spec.py task red <id>` runs the verify command and needs a failure. `task green <id>` runs it again and needs a pass, with no more skipped tests than before. In a bugfix, the fix part of the design is in a separate file, which `red` names. The script runs the command, so an agent cannot only claim a result.
 4. After the wave, the script runs the verify commands of all done tasks again. It also compares the changed files with the declared files. A failed command gives `REGRESSION` for the task that owns the command. That task is the victim. The cause is a task of this wave, so `SUSPECT` lines name it. First choice: a task whose changed file is in the log. Else each task of the wave that changed a file. The main agent restarts the suspects, not the victim.
 5. A task that fails three times stops the run with status `blocked`.
-6. Serial mode is an option. `wave` makes a batch of up to 5 tasks in wave order, and one implementer does them as a chain. An e2e or final task ends a batch. The wave check runs after each batch. Parallel mode stays the default until two real sessions compare the cost, the time and the test results.
+6. Serial mode is an option. `wave` makes a batch of up to 5 tasks in wave order, and one implementer does them as a chain. Single mode has no limit: one implementer does all the required tasks, and the check runs once at the end. An e2e or final task ends a batch. The wave check runs after each batch. The tasks gate shows the three modes with their cost and speed: single (lowest cost, slowest), serial (medium cost, medium speed) and parallel (highest cost, fastest). If the approval names no mode, the main agent asks for the mode alone. If the user does not choose, the mode is parallel.
 7. When only the e2e and final tasks remain, and the spec has optional steps, `wave` prints `CHOOSE` and the run ends. The user selects property tests, end-to-end tests, both or none. `spec.py optional` records the exact words. Property steps then run as a second pass of their tasks, with no `red`, because the code exists. The e2e task runs with `spec-e2e`.
 
 After the last wave, `spec-reviewer` reads the full diff against the spec. It can start two rework rounds at most. Then the final gate opens.
@@ -129,7 +129,7 @@ The plugin makes no commit in version 1. The gate prints the files to commit.
 | `spec-explorer` | How and why | `exploration.md` | sonnet, medium |
 | `spec-author` | One artifact, lint until no error. Not in Quick Spec | the artifact | opus, high |
 | `spec-analyst` | Analyze, sync impact | `analysis.md` | opus, high |
-| `spec-implementer` | One task, one chain or one serial batch, test first | code, tests | sonnet, medium |
+| `spec-implementer` | One task, one chain or one batch, test first | code, tests | sonnet, medium |
 | `spec-e2e` | The end-to-end tests of the e2e task | tests | haiku, medium |
 | `spec-reviewer` | Diff against spec | `reports/review-N.json` | opus, high |
 
@@ -167,7 +167,7 @@ OPEN: <decisions for the user, or none>
 - `test_commands`: one command for each suite. An empty list means that the repository has no suite yet. An older state holds one string in `test_command`.
 - `start_command`: from `**Start:**` in `exploration.md`, or from `start` of the setup task after it passes. `spec.py` runs it before the baseline, `red`, `green` and the wave check. A failure stops the run, and the attempt does not count.
 - The lease stops two runs on the same spec.
-- `mode`: `parallel` or `serial`. The tasks gate asks for it, and `spec.py mode` records it with the exact words in `mode_choice`. A missing value means `parallel`.
+- `mode`: `parallel`, `serial` or `single`. The tasks gate asks for it, and `spec.py mode` records it with the exact words in `mode_choice`. A missing value means `parallel`.
 - `optional`: the choice of the user after the required tasks, `{"property": true, "e2e": false, "quote": "…"}`. `null` until then.
 - The checkboxes in `tasks.md` are a view. `spec.py` writes them, and the artifact hash ignores them.
 
@@ -354,5 +354,6 @@ For a change of the format:
 | `details` gets smaller. `depends_on` is gone, because the waves give the order. The case IDs of the steps go into the extract with no `design` entry. `TASK_FIELD` reports an old `depends_on` key | You asked for a smaller `details` object. Kiro has only `waves` |
 | Chain batching: one implementer runs up to 3 tasks of the next waves that change the same files | You asked to save subagents. A task-size rule with the 5-file limit merged only 1 pair in the shop spec. Chain detection finds 8 → 9 there. Task 10 does not join, because task 11 also shares a file with task 9 |
 | Serial mode: `spec.py mode <name> serial`, one implementer for up to 5 tasks in wave order. The tasks gate asks for the mode | You asked for one implementer for all tasks. Each tool call sends the full context again, so one long agent can cost more than many short ones. The limit of 5 keeps each context small. Two real sessions decide the default |
+| Single mode: one implementer for all the required tasks. The tasks gate shows the three modes as a choice, with the cost and the speed of each, and asks again if the approval names no mode | You asked for both. On the shop spec, single cost 66, serial 76 and parallel 100 (relative). Single took 485 s and parallel 468 s |
 | `start` in the details of the setup task. After that task passes, `spec.py` runs it and records it as the start command. New rule `START_MISSING` | In the shop session, task 1 made `docker-compose.yml`, but no step set the start command. The backend tests would fail with no database |
 | `SUSPECT` lines after a `REGRESSION` | In the serial shop run, a test of task 16 broke the `tsc` check of task 2. `REGRESSION` named only task 2, so task 2 was restarted 3 times and blocked. On that log, the new match names only task 16 |

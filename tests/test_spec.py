@@ -727,7 +727,10 @@ class SerialTests(Flow):
         return self.ok("gate")
 
     def test_the_tasks_gate_asks_for_the_mode_and_parallel_is_the_default(self):
-        self.assertIn("MODE parallel. Ask: parallel", self.to_tasks_gate())
+        out = self.to_tasks_gate()
+        self.assertIn("MODE parallel. Ask the user to choose one: single (lowest cost, slowest", out)
+        self.assertIn("| serial (medium cost, medium speed", out)
+        self.assertIn("| parallel (highest cost, fastest", out)
         self.ok("approve", "--quote", "approved")
         self.ok("next")
         out = self.ok("wave")
@@ -765,6 +768,18 @@ class SerialTests(Flow):
         out = self.ok("wave")
         for part in ("GREEN 4", "ALL TASKS DONE"):
             self.assertIn(part, out)
+
+
+class BatchTests(unittest.TestCase):
+    """Serial mode takes up to 5 tasks for one implementer. Single mode takes all, up to the e2e or final task."""
+    def test_the_batch_limit_of_each_mode(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import spec
+        kinds = {str(i): "behavior" for i in range(1, 8)} | {"8": "e2e", "9": "final"}
+        state = {"tasks": {t: {"kind": k} for t, k in kinds.items()}}
+        todo = [(0, ["1", "2"]), (1, ["3", "4", "5"]), (2, ["6", "7"]), (3, ["8"]), (4, ["9"])]
+        self.assertEqual(spec.serial_batch(state, todo, spec.BATCH["serial"]), ["1", "2", "3", "4", "5"])
+        self.assertEqual(spec.serial_batch(state, todo, spec.BATCH["single"]), ["1", "2", "3", "4", "5", "6", "7"])
 
 
 class ReviewTests(Flow):

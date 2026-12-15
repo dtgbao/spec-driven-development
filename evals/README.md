@@ -16,6 +16,7 @@ Real sessions on the fixture app, 2026-12-14. The user answers are scripted. Cla
 | [Full-stack shop on an empty repository, Sonnet 5.5 high](claude-code/shop-fullstack-sonnet-high/transcript.md) | stopped by plan at the `tasks.md` gate | 61,516 | no code yet | 4.51 |
 | [Shop execute, parallel mode, Sonnet 5.5 high](claude-code/shop-execute-parallel/transcript.md), 2026-12-15 | stopped by plan at `CHOOSE`, 22 of 22 required tasks | 69,905 | each wave check green | 1.93 |
 | [Shop execute, serial mode, Sonnet 5.5 high](claude-code/shop-execute-serial/transcript.md), 2026-12-15 | `BLOCKED` on task 2, then unblocked, then `CHOOSE`, 22 of 22 | 52,032 | each wave check green | 1.42 (the second turn reports this; not clear if it includes the first) |
+| [Shop execute, single mode, Sonnet 5.5 high](claude-code/shop-execute-single/transcript.md), 2026-12-15 | stopped by plan at `CHOOSE`, 22 of 22 required tasks | 41,538 (the implementer peak is 101,125) | each wave check green | 1.13 |
 
 The baseline with the test settings and no plugin is 33,035 tokens. The plugin was corrected between turns, so the first four runs did not use one fixed version. The two runs "new sessions" and "sync" used the final scripts from the bugfix gate and the requirements gate to the end. After them, one line about agent names in `SKILL.md` changed. One more session checked that line.
 

@@ -42,7 +42,8 @@ MAX_REVIEWS = 2  # rework rounds
 EXTRACT_CHARS = 6000  # about 1,500 tokens
 CHAIN_MAX = 3  # tasks in one subagent in parallel mode
 SERIAL_MAX = 5  # tasks in one subagent in serial mode, so that its context stays small
-MODES = ("parallel", "serial")
+MODES = ("parallel", "serial", "single")
+BATCH = {"serial": SERIAL_MAX, "single": None}  # tasks in one implementer. None: no limit
 WORK = ".flow"
 ARTIFACTS = ("requirements", "bugfix", "design", "tasks")  # the only files that stay, as in Kiro
 MARK = {"pending": " ", "queued": "~", "red": "-", "failed": "-", "blocked": "-", "done": "x"}
@@ -485,8 +486,11 @@ def cmd_gate(store: Store, a) -> None:
         if phase in ("requirements", "bugfix", "quick"):
             print(f"OPTION /spec-flow analyze {store.name}")
         if "tasks" in kinds:
-            print(f"MODE {state.get('mode') or 'parallel'}. Ask: parallel (one implementer for each task, a wave at a time) "
-                  f"or serial (one implementer for up to {SERIAL_MAX} tasks, in order)? Then: spec.py mode {store.name} <mode> --quote \"<exact words>\"")
+            print(f"MODE {state.get('mode') or 'parallel'}. Ask the user to choose one: "
+                  f"single (lowest cost, slowest: one implementer for all tasks, in order) | "
+                  f"serial (medium cost, medium speed: one implementer for up to {SERIAL_MAX} tasks, in order) | "
+                  f"parallel (highest cost, fastest: one implementer for each task, a wave at a time). "
+                  f"Then: spec.py mode {store.name} <mode> --quote \"<exact words>\"")
         print(go_on(store.name))
 
 
@@ -767,12 +771,12 @@ def find_chain(spec: spec_lint.Spec, state: dict, todo: list, first: str) -> lis
     return chain if len(chain) > 1 else []
 
 
-def serial_batch(state: dict, todo: list) -> list[str]:
-    """The next tasks in wave order, up to SERIAL_MAX. An e2e or final task ends the batch: it runs alone."""
+def serial_batch(state: dict, todo: list, limit: int | None = SERIAL_MAX) -> list[str]:
+    """The next tasks in wave order, up to the limit. An e2e or final task ends the batch: it runs alone."""
     batch = []
     for _, ids in todo:
         for t in ids:
-            if state["tasks"][t]["kind"] in ("e2e", "final") or len(batch) == SERIAL_MAX:
+            if state["tasks"][t]["kind"] in ("e2e", "final") or len(batch) == limit:
                 return batch
             batch.append(t)
     return batch
@@ -822,7 +826,8 @@ def start_wave(store: Store) -> list[str]:
                 return []
             wid, ready = todo[0]
             spec = store.spec()
-            batch = serial_batch(state, todo) if state.get("mode") == "serial" else []
+            mode = state.get("mode") or "parallel"
+            batch = serial_batch(state, todo, BATCH[mode]) if mode in BATCH else []
             if len(batch) > 1:  # one implementer does the tasks one after the other
                 waves_of = [w for w, ids in todo if set(ids) & set(batch)]
                 wid = f"{waves_of[0]}-{waves_of[-1]}" if len(waves_of) > 1 else waves_of[0]
@@ -880,7 +885,7 @@ def print_choice(store: Store, props: list[str], e2e: list[str]) -> None:
 
 
 def cmd_mode(store: Store, a) -> None:
-    """Record how the tasks run: parallel (one implementer for each task) or serial (one for up to 5 tasks)."""
+    """Record how the tasks run: parallel (one implementer for each task), serial (one for up to 5 tasks) or single (one for all)."""
     a.quote = words(a.quote)
     if not a.quote:
         raise Stop("--quote must hold the exact words of the user.", 2)
