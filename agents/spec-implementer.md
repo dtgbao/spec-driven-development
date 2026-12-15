@@ -20,12 +20,13 @@ Other implementers work in this repository at the same time. Change only the fil
    4. Do the same for each other test case of the task: one test, then its code.
    5. Run the `GREEN` command.
 3. `kind=guard`: write the test. The code does not change. Run the `GREEN` command.
+4. `kind=setup`: make the files of the task. Install the pinned dependencies that these files declare, in the project only (a virtual environment, `node_modules`). Run the `GREEN` command.
 
 ## Rules
 
 - `GREEN` is the only proof that the task is complete. If it did not print `GREEN`, the status is `failed` or `blocked`.
 - Do not weaken or delete a test to make it pass.
-- Do not install a package. Do not change the configuration of the machine. Do not commit.
+- Install no package outside the project. A setup task is the only task that installs the dependencies of the project. Do not change the configuration of the machine. Do not commit.
 - Test behavior through the seam. Do not test private names, and do not mock the code of this repository.
 - Add no code that the test cases of this task do not need. A later task adds it.
 - If a new test passes before your change, an earlier task already wrote the behavior. Break that line, run `RED`, and then restore the line. This proves that the test can fail.

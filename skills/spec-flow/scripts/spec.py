@@ -169,6 +169,24 @@ def record(store: Store, state: dict, result: str, **extra) -> None:
         {"id": run, "phase": state["phase"], "result": store.rel(path)}]
 
 
+def test_commands(state: dict) -> list[str]:
+    """One command for each suite. An older state holds one string in test_command."""
+    if state.get("test_commands") is not None:
+        return list(state["test_commands"])
+    return [state["test_command"]] if state.get("test_command") else []
+
+
+def start_services(store: Store, state: dict) -> None:
+    """Run the start command (for example a database in Docker) before verify commands run."""
+    command = state.get("start_command")
+    if not command:
+        return
+    code, log = run_command(store, command, "start")
+    if code:
+        raise Stop(f"START failed: `{command}` exit={code}. LOG {store.rel(log)}\n{failures(log)}\n"
+                   "Start the service, then run the same command again. This attempt does not count.", 5)
+
+
 def open_gate(store: Store, state: dict, **result) -> None:
     """A gate ends the run, so the lease goes. Keep the hash of the version that the user sees."""
     record(store, state, "awaiting_approval", **result)
@@ -219,7 +237,7 @@ def cmd_new(store: Store, a) -> None:
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=store.root, capture_output=True, text=True)
     state = {
         "schema": 1, "name": store.name, "workflow": a.workflow, "design_level": a.design_level,
-        "base_commit": head.stdout.strip() if head.returncode == 0 else None, "test_command": None, "baseline": None,
+        "base_commit": head.stdout.strip() if head.returncode == 0 else None, "test_commands": [], "start_command": None, "baseline": None,
         "phase": "intake", "status": "running", "lease": None, "artifacts": {}, "warnings": [], "tasks": {},
         "deviations": [], "reviews": 0, "runs": [], "created": stamp(now()),
     }
@@ -281,8 +299,9 @@ def write_brief(store: Store, state: dict) -> Path:
         lines.append(f"LINT python3 {SKILL / 'scripts' / 'spec_lint.py'} {store.rel(store.dir)}")
     lines.append(f"IN {' '.join(store.rel(f) for f in files if f.is_file())}")
     lines.append(f"OUT {' '.join(store.rel(f) for f in out)}")
-    if state["test_command"]:
-        lines.append(f"TEST {state['test_command']}")
+    lines += [f"TEST {c}" for c in test_commands(state)]
+    if state.get("start_command"):
+        lines.append(f"START {state['start_command']} (spec.py runs it before each verify command)")
     if state.get("design_level") and phase == "design":
         lines.append(f"LEVEL {state['design_level']}")
     notes = sorted((store.dir / "reports").glob(f"feedback-{phase}-*.md"), key=lambda p: p.stat().st_mtime)
@@ -312,7 +331,12 @@ def cmd_status(store: Store | None, a) -> None:
 
 def cmd_set(store: Store, a) -> None:
     with store.edit() as state:
-        state[a.key.replace("-", "_")] = a.value
+        if a.key == "test_command":  # one more suite
+            commands = test_commands(state)
+            state["test_commands"] = commands + [a.value] * (a.value not in commands)
+            state.pop("test_command", None)
+        else:
+            state[a.key.replace("-", "_")] = a.value
     print(f"SET {a.key}={a.value}")
 
 
@@ -436,17 +460,34 @@ def intake_gate(store: Store, state: dict) -> None:
         raise Stop(f"intent.md does not state: {', '.join(absent)}. Use one list item for each field: - **Outcome:** text")
     if not store.artifact("exploration").is_file():
         raise Stop("MISSING exploration.md. Start spec-explorer first.")
-    if not state["test_command"]:  # the explorer ran it and recorded it
-        m = re.search(r"\*\*Test command:?\*\*:?\s*`([^`]+)`", store.artifact("exploration").read_text(encoding="utf-8"), re.I)
-        if not m:
-            raise Stop("exploration.md has no line \"**Test command:** `…`\". Ask the user for the command, and add the line.")
-        state["test_command"] = m.group(1)
-    code, log = run_command(store, state["test_command"], "baseline")
-    state["baseline"] = {"exit": code, "log": store.rel(log)}
-    open_gate(store, state, paths=[store.rel(store.artifact("intent"))], baseline_exit=code)
+    found = store.artifact("exploration").read_text(encoding="utf-8")
+    if not test_commands(state):  # the explorer ran each suite and recorded it
+        commands = re.findall(r"\*\*Test command:?\*\*:?\s*`([^`]+)`", found, re.I)
+        if not commands and not re.search(r"\*\*Test command:?\*\*:?\s*none\b", found, re.I):
+            raise Stop("exploration.md has no line \"**Test command:** `…`\" (one for each suite), "
+                       "and no line \"**Test command:** none\" (a repository with no suite). Ask the user for the commands, and add the lines.")
+        state["test_commands"] = commands
+        state.pop("test_command", None)
+    m = re.search(r"\*\*Start:?\*\*:?\s*`([^`]+)`", found, re.I)
+    if m and not state.get("start_command"):
+        state["start_command"] = m.group(1)
+    runs = []
+    for command in test_commands(state):
+        if not runs and state.get("start_command"):
+            code, log = run_command(store, state["start_command"], "start")
+            runs.append({"command": state["start_command"], "exit": code, "log": store.rel(log), "start": True})
+        code, log = run_command(store, command, "baseline")
+        runs.append({"command": command, "exit": code, "log": store.rel(log)})
+    worst = max((r["exit"] for r in runs), default=None)
+    state["baseline"] = {"exit": worst, "runs": runs}
+    open_gate(store, state, paths=[store.rel(store.artifact("intent"))], baseline_exit=worst)
     print(f"GATE intake {store.rel(store.artifact('intent'))}")
     print(text.strip())
-    print(f"BASELINE exit={code} `{state['test_command']}`" + ("" if code == 0 else f" LOG {store.rel(log)}. Tell the user that the suite fails before any change."))
+    if not runs:
+        print("BASELINE none. The repository has no test suite yet. The tasks create it, and the last task runs it.")
+    for r in runs:
+        print(f"{'START' if r.get('start') else 'BASELINE'} exit={r['exit']} `{r['command']}`"
+              + ("" if r["exit"] == 0 else f" LOG {r['log']}. Tell the user that this fails before any change."))
     print("Ask for an explicit yes.")
     print(go_on(store.name))
 
@@ -714,7 +755,11 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
         if section and section.line not in seen:
             seen.add(section.line)
             out += ["", f"## Design: {section.title}", "", design.body(section).strip()]
-    out += ["", "## Full test command", "", f"`{state['test_command']}`", ""]
+    commands = test_commands(state)
+    out += ["", "## Full test commands", ""] + ([f"- `{c}`" for c in commands] or ["None yet. The last task runs the suites that the tasks create."])
+    if state.get("start_command"):
+        out += ["", f"`spec.py` runs `{state['start_command']}` before each verify command. Do not run it in the verify command."]
+    out.append("")
     text = "\n".join(out)
     path = store.dir / "extracts" / f"task-{task_id}.md"
     path.parent.mkdir(exist_ok=True)
@@ -777,6 +822,7 @@ def cmd_red(store: Store, a) -> None:
     if state["tasks"][a.task]["kind"] != "behavior":
         raise Stop(f"task {a.task} is a {state['tasks'][a.task]['kind']} task. It needs no red result. Use green.", 2)
     tests = test_hash(store, task)
+    start_services(store, state)
     if not tests:
         raise Stop(f"RED not accepted. None of the declared test files exists: {', '.join(f for f in task.files if spec_lint.TEST_FILE.search(f))}")
     code, log = run_command(store, task.verify, f"task-{a.task}-red")
@@ -799,8 +845,9 @@ def cmd_green(store: Store, a) -> None:
     if info["kind"] == "behavior" and not info.get("red") and not info.get("rework") and not info.get("again"):
         raise Stop(f"task {a.task} has no red result. Run: spec.py red {store.name} {a.task}", 2)
     absent = [f for f in task.files if not (store.root / f).exists()]
+    start_services(store, state)
     code, log = run_command(store, task.verify, f"task-{a.task}-green")
-    empty = ran_no_tests(code, log)
+    empty = ran_no_tests(code, log) and info["kind"] != "setup"  # a setup task can have no test yet
     ok = code == 0 and not empty and not absent
     with store.edit() as state:
         info = state["tasks"][a.task]
@@ -841,6 +888,8 @@ def cmd_wave_check(store: Store, a) -> None:
     for t, v in state["tasks"].items():
         if v["status"] == "done" and t in by_id:
             commands.setdefault(by_id[t].verify, []).append(t)
+    if commands:
+        start_services(store, state)
     for command, ids in commands.items():
         code, log = run_command(store, command, f"wave-{wave['id']}")
         if code:
@@ -948,7 +997,7 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser("status")
     s.add_argument("name", nargs="?")
     s.set_defaults(fn=cmd_status)
-    add("set", cmd_set, (["key"], {"choices": ["test_command", "design_level"]}), (["value"], {}))
+    add("set", cmd_set, (["key"], {"choices": ["test_command", "start_command", "design_level"]}), (["value"], {}))
     add("log", cmd_log, (["text"], {"help": 'the question and the exact answer, or "-" for standard input'}))
     add("gate", cmd_gate)
     add("reason", cmd_reason, (["rule"], {}), (["file"], {}), (["where"], {"help": 'the criterion, case or task ID, or "*"'}), (["reason"], {}))

@@ -238,6 +238,13 @@ Defects that the sessions showed, all corrected, each with a unit test where the
 - Claude Code refused `analysis.md` from a subagent. The file is now JSON.
 - The main agent started subagents without the plugin prefix, and the call failed. `SKILL.md` now gives the rule.
 
+The full-stack shop session (Sonnet 5.5 high, empty repository, stopped at the tasks gate) showed four more defects, all corrected:
+
+- The state held one test command, so the baseline and the extracts left out the frontend suite.
+- The gate refused "Test command: none". The main agent wrote the commands into `exploration.md` itself.
+- Setup tasks of 11 and 17 files got `TASK_SIZE`. Configuration files have no behavior to test.
+- Each verify command started Docker. A Docker failure would show as a failing test.
+
 Known limits:
 
 - `red` needs one failing test. It does not show that each new test fails. The reviewer found such tests in the holds run.

@@ -3,6 +3,7 @@
 Good case: the rule gives no finding on the complete good spec.
 Bad case: one small change to that spec makes the rule report.
 """
+import json
 import re
 import shutil
 import subprocess
@@ -97,6 +98,8 @@ BAD = [
     ("TASK_FORMAT", "error", F, "tasks.md", "- [ ] 1.2 Add the smallest", "- [ ] 1.2* Add the smallest", "step 1.2 is optional"),
     ("CRIT_UNTESTED", "error", F, "design.md", "→ due is 2026-03-29 (1.1)", "→ due is 2026-03-29 (2.1)", "only a property covers criterion 1.1"),
     ("TASK_WIDE", "warning", F, "tasks.md", '"design": ["Error Handling"]', '"design": ["Error Handling", "Testing Strategy"]', "Testing Strategy"),
+    ("TASK_FIELD", "error", F, "tasks.md", '"kind": "guard"', '"kind": "setup"', "is a setup task"),
+    ("VERIFY_START", "warning", F, "state.json", '"workflow": "requirements-first"', '"workflow": "requirements-first", "start_command": "PYTHONPATH=src"', "runs the start command"),
     ("LONG", "warning", F, "requirements.md", "Keep the late fee correct", "Keep the late fee correct for each loan that a member renews", "Requirement 2"),
     ("LONG", "warning", F, "requirements.md", "This feature lets", "word " * 60 + "This feature lets", "introduction"),
     ("LONG", "warning", F, "requirements.md", "to 14 days after the old due date", "to 14 days after the old due date" + " word" * 20, "criterion 1.1"),
@@ -202,6 +205,30 @@ class FormatTests(LintCase):
         p.write_text(text)
         self.assertEqual([f.rule for f in spec_lint.lint(folder) if f.severity != "info"], [])
         self.assertEqual(spec_lint.Spec(folder).tasks[0].requirements, ["1.1"])
+
+    def test_setup_task_has_no_file_limit_and_covers_no_criterion(self):
+        folder = self.copy(F)
+        p = folder / "tasks.md"
+        files = ", ".join(f'"cfg/{n}.toml"' for n in range(7))
+        text = p.read_text().replace('"kind": "guard"', '"kind": "setup"').replace("(TC-4)\n\n**Acceptance:** the fee", "\n\n**Acceptance:** the fee")
+        text = text.replace('"tests/test_fee_guard.py"', files).replace("_Requirements: 1.2, 2.1_", "_Requirements: 1.2_")
+        p.write_text(text)
+        found = spec_lint.lint(folder)
+        self.assertNotIn("TASK_SIZE", [f.rule for f in found])
+        self.assertTrue([f for f in found if f.rule == "CRIT_UNCOVERED" and "2.1" in f.message])
+
+    def test_each_suite_and_the_start_command(self):
+        folder = self.copy(F)
+        suite = "PYTHONPATH=src python3 -m unittest discover -s tests"
+        start = "docker compose up -d --wait db"
+        (folder / "state.json").write_text(json.dumps({"test_commands": [suite, "npx vitest run"], "start_command": start}))
+        p = folder / "tasks.md"
+        p.write_text(p.read_text().replace('"verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"', f'"verify": "{start} && PYTHONPATH=src python3 -m unittest tests.test_renew"', 1))
+        found = spec_lint.lint(folder)
+        self.assertTrue([f for f in found if f.rule == "VERIFY_START" and f.severity == "warning"])
+        self.assertTrue([f for f in found if f.rule == "LAST_TASK" and "npx vitest run" in f.message and suite not in f.message])
+        (folder / "state.json").write_text(json.dumps({"test_command": "npx vitest run"}))  # an older state
+        self.assertTrue([f for f in spec_lint.lint(folder) if f.rule == "LAST_TASK"])
 
     def test_details_are_fields_of_the_task(self):
         t = spec_lint.Spec(SPECS / F).tasks[2]

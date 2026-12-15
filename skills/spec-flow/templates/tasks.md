@@ -76,9 +76,9 @@ _Requirements: 1.1, 1.2_
 - The text has only what a person reads. What the scripts need goes into `details`, with one entry for each task:
   - `design`: the headings of design.md that the implementer needs. The implementer gets only these parts and the test cases. Name test cases and properties by ID, not by a heading such as `Testing Strategy` or `Unit Tests`. The extract has the test setup already.
   - `files`: each file that the task changes or makes, tests included. The scripts reject other changes.
-  - `verify`: one command that runs only the tests of this task. Run the command form in the repository before you use it.
+  - `verify`: one command that runs only the tests of this task. Run the command form in the repository before you use it. Do not start a service in it: `spec.py` runs the `START` command of the brief first.
   - `depends_on`: task IDs. Leave it out when there is none.
-  - `kind`: leave it out for a behavior, where the test fails before the code. Use `guard` for a test that passes before the change, for unchanged behavior or the safety fact. Use `final` for the last task.
+  - `kind`: leave it out for a behavior, where the test fails before the code. Use `guard` for a test that passes before the change, for unchanged behavior or the safety fact. Use `setup` for files with no behavior: a project scaffold, configuration, a migration tool. A setup task has no file limit and names no test case. Its `verify` must pass, for example a build or a test collection. Use `final` for the last task.
 - One task before the last one implements the `**Proof:**` test case. In most specs, this is a `guard` in wave 0. No other task has only tests.
 - `_Requirements_` names each criterion. "All" is not permitted. In the bugfix workflow, use `_Bugfix: 1.1, 2.1_`.
 - A task is in a later wave than each task that it depends on. Two tasks in one wave have no file in common.

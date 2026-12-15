@@ -179,7 +179,7 @@ class GateTests(Flow):
         self.assertIn("Seam S1", out)
         self.assertIn("Safety fact: the fee", out)
         out = self.phase("tasks")
-        self.assertIn("Wave 0: 1. A member renews an active loan; 2. The fee", out)
+        self.assertIn("Wave 0: 1. Renew an active loan; 2. Keep the fee without a renewal", out)
         self.assertEqual(self.state["phase"], "execute")
         for run in self.state["runs"]:
             self.assertTrue((self.repo / run["result"]).is_file())
@@ -235,6 +235,52 @@ class GateTests(Flow):
         self.assertEqual(code, 2)
         code, _ = self.run_cmd("next", "absent")
         self.assertEqual(code, 2)
+
+
+class SuiteTests(Flow):
+    def explore(self, text):
+        self.ok("new", "--workflow", self.workflow, "--request", "renew a loan")
+        (self.dir / "intent.md").write_text(INTENT)
+        (self.dir / "exploration.md").write_text(text)
+
+    def plan(self):
+        self.ok("approve", "--quote", "yes")
+        for kind in ("requirements", "design", "tasks"):
+            self.phase(kind)
+        self.ok("next")
+
+    def test_each_suite_runs_at_intake(self):
+        other = 'python3 -c "print(1)"'
+        self.explore(f"**Test command:** `{SUITE}` (exit 0)\n**Test command:** `{other}` (exit 0)\n")
+        self.assertEqual(self.ok("gate").count("BASELINE exit=0"), 2)
+        self.assertEqual(self.state["test_commands"], [SUITE, other])
+        self.ok("approve", "--quote", "yes")
+        for kind in ("requirements", "design"):
+            self.phase(kind)
+        self.ok("next")
+        self.artifact("tasks")
+        self.assertIn("LAST_TASK", self.stops(1, "gate"))
+
+    def test_a_repository_with_no_suite(self):
+        self.explore("**Test command:** none\n")
+        self.assertIn("BASELINE none", self.ok("gate"))
+        self.assertEqual(self.state["test_commands"], [])
+        self.plan()
+        self.ok("wave")
+        self.assertIn("None yet", (self.dir / "extracts/task-1.md").read_text())
+
+    def test_the_start_command_runs_before_each_verify_command(self):
+        mark = f".specs/{self.name}/logs/started.txt"
+        self.explore(f"**Test command:** `{SUITE}` (exit 0)\n**Start:** `python3 -c \"open('{mark}', 'a').write('x')\"`\n")
+        self.assertIn("START exit=0", self.ok("gate"))
+        self.plan()
+        self.first_wave()
+        self.assertEqual((self.repo / mark).read_text(), "x" * 5)  # intake, red 1, green 1, green 2, wave check
+        self.assertIn("spec.py` runs", (self.dir / "extracts/task-1.md").read_text())
+        self.ok("wave")
+        self.ok("set", "start_command", "false")
+        self.assertIn("START failed", self.stops(5, "red", "3"))
+        self.assertEqual(self.state["tasks"]["3"]["attempts"], 0)
 
 
 class ResumeTests(Flow):

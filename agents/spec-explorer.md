@@ -14,7 +14,8 @@ The prompt names a `BRIEF` file. Read it first. `IN` is the request, and `OUT` i
 
 1. Read the request. Trace the behavior that it names from the public entry point to the state and back.
 2. Find each reader and writer of that state, not only the direct callers: reports, exports, jobs, tests.
-3. Find the tests that cover the behavior. Find the command that runs the full suite. Run it, and record the exact command and the result.
+3. Find the tests that cover the behavior. Find the command that runs each full suite, for example one for the backend and one for the frontend. Run each, and record the exact command and the result. A repository with no suite gets the line `**Test command:** none`.
+4. If the tests need a service, such as a database in Docker, record the command that starts it in the `**Start:**` line.
 
 ## Why
 
@@ -26,6 +27,7 @@ Run `git log` and `git blame` on the lines that matter. Read the commit messages
 # Exploration: <name>
 
 **Test command:** `<exact command>` (exit 0, 12 tests)
+**Start:** `<command>` (only if the tests need a service)
 
 ## How it works today
 - <fact> `file:line`

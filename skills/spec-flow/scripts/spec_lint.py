@@ -79,6 +79,7 @@ MANDATORY = {
     ],
 }
 # The newest Kiro bugfix has none of these. A small fix changes no signature and no data.
+KINDS = ("behavior", "guard", "setup", "final")
 # A task that names one of these parts gets each test case of the spec in its extract.
 WIDE_PARTS = {"testing strategy", "test cases", "unit tests", "integration tests", "edge cases",
               "exploration tests", "preservation tests", "correctness properties"}
@@ -777,9 +778,13 @@ class Linter:
             unknown = [i for i in t.requirements if i not in known]
             if unknown and known:
                 self.add(doc, t.line, "error", "TASK_REF", f"task {t.id} cites criteria that do not exist: {', '.join(dict.fromkeys(unknown))}.", t.id)
-            covered |= set(t.requirements)
+            if kind != "setup":  # a setup task has no behavior, so it covers no criterion
+                covered |= set(t.requirements)
             self.task_slice(doc, t, kind, code_ids)
-            if len(t.files) > 5 or len(t.acceptance) > 3:
+            start = spec.state_value("start_command")
+            if start and start in t.verify:
+                self.add(doc, t.line, "warning", "VERIFY_START", f"task {t.id} runs the start command in _Verify_. spec.py runs `{start}` before each verify command. Remove it.", t.id)
+            if kind != "setup" and (len(t.files) > 5 or len(t.acceptance) > 3):
                 self.add(doc, t.line, "warning", "TASK_SIZE", f"task {t.id} has {len(t.files)} files and {len(t.acceptance)} acceptance points. The limits are 5 and 3. Divide it.", t.id)
             if kind == "behavior" and (STEP_TITLE.match(t.title) or re.search(r"\band\b", t.title)):
                 self.add(doc, t.line, "warning", "TASK_TITLE", f'task {t.id}: "{t.title[:60]}" is a step or has two behaviors. Name one behavior that a user can observe.', t.id)
@@ -794,16 +799,19 @@ class Linter:
         if last and (self.kind(last, None) != "final" or last.fields.get("kind", "").lower() != "final"):
             self.add(doc, last.line, "error", "LAST_TASK", f'the last task ({last.id}) must have the kind final. It runs the full test suite and the blast-radius checks.', last.id)
         elif last:
-            full = spec.state_value("test_command")
-            if full and full not in last.verify:
-                self.add(doc, last.line, "error", "LAST_TASK", f"task {last.id} must verify with the full test command: `{full}`.", last.id)
+            fulls = spec.state_value("test_commands")
+            if fulls is None:  # an older state
+                fulls = [spec.state_value("test_command")] if spec.state_value("test_command") else []
+            absent = [f for f in fulls if f not in last.verify]
+            if absent:
+                self.add(doc, last.line, "error", "LAST_TASK", f"task {last.id} must verify with each full test command: {', '.join(f'`{f}`' for f in absent)}.", last.id)
             if spec.proof and not set(spec.proof) & set(re.findall(r"TC-\d+", last.fields.get("design", ""))):
                 self.add(doc, last.line, "error", "LAST_TASK", f"task {last.id} must name the blast-radius proof in _Design_: {', '.join(spec.proof)}.", last.id)
 
     @staticmethod
     def kind(t: Task, last: Task | None) -> str:
         k = t.fields.get("kind", "").lower()
-        if k in ("behavior", "guard", "final"):
+        if k in KINDS:
             return k
         return "final" if t is last and FULL_RUN_TITLE.search(t.title) else "behavior"
 
@@ -821,14 +829,19 @@ class Linter:
         if kind == "final":
             need.remove("requirements")
             need.remove("files")
+        if kind == "setup":
+            need.remove("requirements")
+            cases = re.findall(r"\b(?:TC-\d+|P\d+)\b", t.text + " " + t.fields.get("design", ""))
+            if cases:
+                self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} is a setup task, but it names {', '.join(dict.fromkeys(cases))}. A test case belongs in a behavior or guard task.", t.id)
         have = dict(t.fields)
         if "bugfix" in have:
             have["requirements"] = have["bugfix"]
         missing += [f"_{k[0].upper() + k[1:]}_" for k in need if not have.get(k, "").strip()]
         if missing:
             self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} does not have: {', '.join(missing)}.", t.id)
-        if t.fields.get("kind") and t.fields["kind"].lower() not in ("behavior", "guard", "final"):
-            self.add(doc, t.line, "error", "TASK_FIELD", f'task {t.id}: kind "{t.fields["kind"]}" is not behavior, guard or final.', t.id)
+        if t.fields.get("kind") and t.fields["kind"].lower() not in KINDS:
+            self.add(doc, t.line, "error", "TASK_FIELD", f'task {t.id}: kind "{t.fields["kind"]}" is not behavior, guard, setup or final.', t.id)
 
     def task_slice(self, doc: Doc, t: Task, kind: str, code_ids: list[int]) -> None:
         if kind != "behavior":

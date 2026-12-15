@@ -140,7 +140,8 @@ OPEN: <decisions for the user, or none>
 ```json
 {
   "schema": 1, "name": "book-holds", "workflow": "requirements-first", "design_level": null,
-  "base_commit": "3f2a…", "test_command": "PYTHONPATH=src python3 -m unittest discover -s tests",
+  "base_commit": "3f2a…", "test_commands": ["cd backend && pytest", "cd frontend && npx vitest run"],
+  "start_command": "docker compose up -d --wait db",
   "phase": "design", "status": "awaiting_approval",
   "lease": {"run": "r7", "expires": "2026-12-14T10:30:00Z"},
   "artifacts": {
@@ -154,6 +155,8 @@ OPEN: <decisions for the user, or none>
 ```
 
 - `status`: `running`, `awaiting_approval`, `blocked`, `done`.
+- `test_commands`: one command for each suite. An empty list means that the repository has no suite yet. An older state holds one string in `test_command`.
+- `start_command`: `spec.py` runs it before the baseline, `red`, `green` and the wave check. A failure stops the run, and the attempt does not count.
 - The lease stops two runs on the same spec.
 - `optional`: the user selected the optional steps at the tasks gate.
 - The checkboxes in `tasks.md` are a view. `spec.py` writes them, and the artifact hash ignores them.
@@ -201,7 +204,7 @@ _Requirements: 2.1, 2.2_
 ```
 ````
 
-`guard` is a test that passes before the change, for example unchanged behavior or the safety fact. It needs no red result. `final` is the last task: the full suite and the blast-radius checks.
+`guard` is a test that passes before the change, for example unchanged behavior or the safety fact. It needs no red result. `setup` is files with no behavior: a scaffold, configuration, a migration tool. It needs no red result, has no file limit, names no test case and covers no criterion. `final` is the last task: the full suite and the blast-radius checks.
 
 ## 8. Lint rules
 
@@ -229,8 +232,8 @@ Counts come from the samples: 3 requirements files, 1 bugfix file, 4 designs, 4 
 | error, requirements | `REQ_HEADING`, `REQ_STORY`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT` |
-| error, tasks | `TASK_FORMAT` (also a task with no checkbox, or an optional step that is not a property test), `TASK_FIELD` (also an unknown key in `details`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `GRAPH_ORDER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
-| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE`, `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first subtask is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties) |
+| error, tasks | `TASK_FORMAT` (also a task with no checkbox, or an optional step that is not a property test), `TASK_FIELD` (also an unknown key in `details`, or a setup task that names a test case), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `GRAPH_ORDER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
+| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE`, `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first subtask is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command) |
 | info | `OPTIONAL` |
 
 Expected reports on your known findings: `GRAPH_ID` and `TEST_SLICE` for book-holds. `CRIT_UNCOVERED` 5.1 and 5.2 for catalog-search. `CRIT_UNCOVERED` 1.1 and 3.5 and `GRAPH_MISSING` for fix-due-date-late-fee.
@@ -333,3 +336,4 @@ For a change of the format:
 | Property tests are optional steps. The checkbox layout gets no warning | You said that property tests are usually optional, and that the export layout is also brief |
 | New rule `TASK_WIDE` | In a real session, task 1 named all of Testing Strategy. Its extract then held all 18 test cases |
 | `CLAUDE.md` with the steps for a change of the format | You asked for a check that the lint follows each format change. The templates changed twice before the lint |
+| A list of test commands, `**Test command:** none`, the `setup` kind and a start command | The full-stack shop session on an empty repository had two suites, no suite yet, setup tasks of up to 17 files and a database in Docker |
