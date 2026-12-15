@@ -1,6 +1,6 @@
 # Phase: write one artifact
 
-This file is for the phases `requirements`, `bugfix`, `design`, `tasks` and `quick`.
+This file is for the phases `requirements`, `bugfix`, `design` and `tasks`. `quick.md` uses its steps from step 3.
 
 1. Start `spec-author` with the `BRIEF` line.
 2. If the report has `OPEN` decisions, ask the user one at a time, with your recommended answer. Record each answer with `TOOL log`. Then start `spec-author` again with the `BRIEF` line and "Read the new answers".

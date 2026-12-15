@@ -290,134 +290,112 @@ _Requirements: 1.1, 2.1, 6.1, 10.2, 12.4, 16.2_
       "kind": "setup",
       "design": ["Data Models"],
       "files": ["backend/app/models.py", "backend/alembic/versions/0001_categories.py", "backend/alembic/versions/0002_products.py", "backend/alembic/versions/0003_guest_sessions.py", "backend/alembic/versions/0004_cart_lines.py", "backend/alembic/versions/0005_orders.py", "backend/alembic/versions/0006_order_lines.py"],
-      "depends_on": ["1"],
       "verify": "cd backend && .venv/bin/python -c 'import app.models' && .venv/bin/alembic upgrade head --sql > /dev/null"
     },
     "4": {
       "design": ["HTTP API", "Schemas", "Key Decisions", "Error Handling"],
       "files": ["backend/tests/conftest.py", "backend/tests/test_catalog.py", "backend/app/schemas.py", "backend/app/catalog.py", "backend/app/main.py"],
-      "depends_on": ["3"],
       "verify": "cd backend && .venv/bin/pytest tests/test_catalog.py"
     },
     "5": {
       "design": ["HTTP API", "Schemas", "Error Handling"],
       "files": ["backend/tests/test_product.py", "backend/app/catalog.py"],
-      "depends_on": ["4"],
       "verify": "cd backend && .venv/bin/pytest tests/test_product.py"
     },
     "6": {
       "design": ["seed(db: Session) -> None", "Data Models"],
       "files": ["backend/tests/test_seed.py", "backend/app/seed.py"],
-      "depends_on": ["4"],
       "verify": "cd backend && .venv/bin/pytest tests/test_seed.py"
     },
     "7": {
       "design": ["guest_session", "HTTP API", "Schemas", "Key Decisions"],
       "files": ["backend/tests/test_session.py", "backend/app/session.py", "backend/app/cart.py", "backend/app/schemas.py", "backend/app/main.py"],
-      "depends_on": ["4"],
       "verify": "cd backend && .venv/bin/pytest tests/test_session.py"
     },
     "8": {
       "design": ["Cart Routes", "HTTP API", "Schemas", "Error Handling"],
       "files": ["backend/tests/test_cart_add.py", "backend/app/cart.py", "backend/app/schemas.py"],
-      "depends_on": ["7"],
       "verify": "cd backend && .venv/bin/pytest tests/test_cart_add.py"
     },
     "9": {
       "design": ["Cart Routes", "HTTP API", "Schemas", "Error Handling"],
       "files": ["backend/tests/test_cart_quantity.py", "backend/app/cart.py", "backend/app/schemas.py"],
-      "depends_on": ["8"],
       "verify": "cd backend && .venv/bin/pytest tests/test_cart_quantity.py"
     },
     "10": {
       "design": ["Cart Routes", "Error Handling"],
       "files": ["backend/tests/test_cart_remove.py", "backend/app/cart.py"],
-      "depends_on": ["9"],
       "verify": "cd backend && .venv/bin/pytest tests/test_cart_remove.py"
     },
     "11": {
       "design": ["Placing an Order", "charge", "HTTP API", "Schemas", "Error Handling", "Key Decisions"],
       "files": ["backend/tests/test_checkout.py", "backend/app/payment.py", "backend/app/checkout.py", "backend/app/schemas.py", "backend/app/main.py"],
-      "depends_on": ["9"],
       "verify": "cd backend && .venv/bin/pytest tests/test_checkout.py"
     },
     "12": {
       "design": ["HTTP API", "Schemas"],
       "files": ["backend/tests/test_orders.py", "backend/app/orders.py", "backend/app/main.py"],
-      "depends_on": ["11"],
       "verify": "cd backend && .venv/bin/pytest tests/test_orders.py"
     },
     "13": {
       "design": ["Systems Touched"],
       "files": ["backend/tests/test_readme.py", "README.md"],
-      "depends_on": ["6"],
       "verify": "cd backend && .venv/bin/pytest tests/test_readme.py"
     },
     "14": {
       "design": ["Frontend Logic"],
       "files": ["frontend/tests/money.test.ts", "frontend/lib/money.ts"],
-      "depends_on": ["2"],
       "verify": "cd frontend && npx vitest run tests/money.test.ts"
     },
     "15": {
       "design": ["Frontend Logic"],
       "files": ["frontend/tests/fixtures.ts", "frontend/tests/cart.test.ts", "frontend/lib/cart.ts"],
-      "depends_on": ["14"],
       "verify": "cd frontend && npx vitest run tests/cart.test.ts"
     },
     "16": {
       "design": ["Frontend Components", "Frontend Logic", "Shape A"],
       "files": ["frontend/tests/product-list.test.tsx", "frontend/components/ProductList.tsx", "frontend/components/SearchForm.tsx", "frontend/lib/api.ts", "frontend/app/page.tsx"],
-      "depends_on": ["15"],
       "verify": "cd frontend && npx vitest run tests/product-list.test.tsx"
     },
     "17": {
       "design": ["Frontend Components", "Frontend Logic"],
       "files": ["frontend/tests/product-detail.test.tsx", "frontend/components/ProductDetail.tsx", "frontend/lib/api.ts", "frontend/app/products/[id]/page.tsx", "frontend/app/products/[id]/not-found.tsx"],
-      "depends_on": ["16"],
       "verify": "cd frontend && npx vitest run tests/product-detail.test.tsx"
     },
     "18": {
       "design": ["Frontend Components", "Frontend Logic"],
       "files": ["frontend/tests/add-to-cart-button.test.tsx", "frontend/components/AddToCartButton.tsx", "frontend/app/products/[id]/page.tsx"],
-      "depends_on": ["17"],
       "verify": "cd frontend && npx vitest run tests/add-to-cart-button.test.tsx"
     },
     "19": {
       "design": ["Frontend Components", "Frontend Logic"],
       "files": ["frontend/tests/cart-view.test.tsx", "frontend/components/CartView.tsx", "frontend/app/cart/page.tsx"],
-      "depends_on": ["15", "16"],
       "verify": "cd frontend && npx vitest run tests/cart-view.test.tsx"
     },
     "20": {
       "design": ["Frontend Logic", "Frontend Components"],
       "files": ["frontend/tests/address.test.ts", "frontend/tests/checkout-form.test.tsx", "frontend/lib/address.ts", "frontend/components/CheckoutForm.tsx"],
-      "depends_on": ["15"],
       "verify": "cd frontend && npx vitest run tests/address.test.ts tests/checkout-form.test.tsx"
     },
     "21": {
       "design": ["Frontend Components", "Frontend Logic"],
       "files": ["frontend/tests/order-confirmation.test.tsx", "frontend/components/OrderConfirmation.tsx", "frontend/app/checkout/page.tsx"],
-      "depends_on": ["16", "20"],
       "verify": "cd frontend && npx vitest run tests/order-confirmation.test.tsx"
     },
     "22": {
       "design": ["Frontend Components", "Frontend Logic"],
       "files": ["frontend/tests/order-list.test.tsx", "frontend/components/OrderList.tsx", "frontend/app/orders/page.tsx"],
-      "depends_on": ["16"],
       "verify": "cd frontend && npx vitest run tests/order-list.test.tsx"
     },
     "23": {
       "kind": "e2e",
       "design": ["Architecture", "Frontend Components"],
       "files": ["frontend/playwright.config.ts", "frontend/e2e/global-setup.ts", "frontend/e2e/shop.spec.ts"],
-      "depends_on": ["5", "6", "10", "12", "13", "18", "19", "21", "22"],
       "verify": "cd frontend && npx playwright test"
     },
     "24": {
       "kind": "final",
       "design": ["Blast Radius"],
-      "depends_on": ["23"],
       "verify": "cd backend && .venv/bin/pytest && cd ../frontend && npx vitest run"
     }
   }

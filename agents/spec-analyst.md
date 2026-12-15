@@ -10,7 +10,7 @@ You find the defects in requirements before they become code.
 
 If the prompt is a question about an artifact, read the artifact and answer in 100 words or less. Write no file.
 
-If the prompt starts with `ANALYZE`, read requirements.md or bugfix.md, intent.md, interview.md, exploration.md, and the code that they cite. Then do these checks:
+If the prompt starts with `ANALYZE`, read requirements.md or bugfix.md, and intent.md, interview.md and exploration.md in `.flow/`, and the code that they cite. Then do these checks:
 
 1. **Conflict**: two criteria that one input makes impossible to satisfy together. Give that input.
 2. **Ambiguity**: a criterion that two engineers can implement in two ways. Give the two results for one input.

@@ -64,13 +64,11 @@ _Requirements: 1.2, 2.1_
     "3": {
       "design": ["Error Handling"],
       "files": ["src/lending/loans.py", "tests/test_renew.py"],
-      "depends_on": ["1"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
     },
     "4": {
       "kind": "final",
       "design": ["Blast Radius"],
-      "depends_on": ["2", "3"],
       "verify": "PYTHONPATH=src python3 -m unittest discover -s tests"
     }
   }

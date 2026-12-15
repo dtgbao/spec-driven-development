@@ -52,11 +52,15 @@ In the user's repository:
 
 ```
 .specs/<name>/
-  state.json  interview.md  intent.md  exploration.md
-  requirements.md | bugfix.md   design.md   tasks.md   analysis.md
-  reports/<run>.json            result of each run
-  extracts/<task>.md  logs/     not committed
+  requirements.md | bugfix.md   design.md   tasks.md     the only files after the run
+  .flow/                        an open run only. Git ignores it
+    state.json  request.md  interview.md  intent.md  exploration.md  brief.md
+    approved/<artifact>.md      the approved version, for the drift check
+    reports/<run>.json          result of each run
+    extracts/<task>.md  logs/
 ```
+
+The approval of the review gate deletes `.flow/`. `sync` on a finished spec builds the state again. The artifacts in `HEAD` are the approved ones, and each task has the status `done` and the fingerprint of the approved `tasks.md`. The workflow is `bugfix` if `bugfix.md` exists, else `requirements-first`.
 
 ## 3. Skills
 
@@ -79,6 +83,7 @@ A run ends at each gate (◆). The user's yes starts the next run, in the same s
 | Quick Spec | intake ◆ requirements, design, tasks ◆ execute, review ◆ |
 
 - Quick Spec has no gate between the artifacts. One gate stays before the code, because `tdd` needs your approval of the seams.
+- In Quick Spec, the main agent writes the three artifacts. Quick is for a well-understood change of any size, as in Kiro. The main agent already has the intent and the answers, so it starts with no cold read. It follows `templates/rules.md`, the same rules as `spec-author`, and writes only from the files of the brief.
 - Design-First asks for the detail level: high (system) or low (interfaces, pseudocode).
 - The workflow of a spec cannot change. Kiro has the same rule.
 
@@ -120,7 +125,7 @@ The plugin makes no commit in version 1. The gate prints the files to commit.
 | Agent | Work | Writes | Default model, effort |
 |---|---|---|---|
 | `spec-explorer` | How and why | `exploration.md` | sonnet, medium |
-| `spec-author` | One artifact, lint until no error | the artifact | opus, high |
+| `spec-author` | One artifact, lint until no error. Not in Quick Spec | the artifact | opus, high |
 | `spec-analyst` | Analyze, sync impact | `analysis.md` | opus, high |
 | `spec-implementer` | One task, test first | code, tests | sonnet, medium |
 | `spec-e2e` | The end-to-end tests of the e2e task | tests | haiku, medium |
@@ -176,7 +181,7 @@ The templates in `skills/spec-flow/templates/` are the source of truth. This sec
 - **Testing Strategy**: seams with a size (`S1` (small): what it catches, what it misses). Small has no I/O, medium uses localhost, large uses a browser or an external service. Cases at a large seam go only in the optional group End-to-End Tests. Then Unit Tests, Integration Tests, Edge Cases and, for a user flow, End-to-End Tests. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. The lint also reads the old case table.
 - **Correctness Properties**: properties, or `**No property:** <reason>`.
 - **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties.
-- **Task**: a heading, the criteria, short checkboxes and one acceptance sentence. The `details` of the JSON block hold what only the scripts need. The checkbox layout of the Kiro export spec is also permitted: one checkbox for each task, its steps below, one `_Requirements_` line below a step.
+- **Task**: a heading, the criteria, short checkboxes and one acceptance sentence. The `details` of the JSON block hold what only the scripts need: `kind`, `design`, `files` and `verify`. The waves give the order, as in Kiro, so there is no `depends_on`. The extract gets each test case and property that a step names, so `design` names only headings, such as a component signature. The checkbox layout of the Kiro export spec is also permitted: one checkbox for each task, its steps below, one `_Requirements_` line below a step.
 - **Optional steps**: property tests are a step with `*`, such as `- [ ] 2.3* Write property tests (P1)`. The extract leaves them out. The user selects them after the required tasks. Each criterion needs a test case, because a property can stay unrun.
 
 ````markdown
@@ -198,7 +203,6 @@ _Requirements: 2.1, 2.2_
     "2": {
       "design": ["Library.renew"],
       "files": ["src/lending/loans.py", "tests/test_renew.py"],
-      "depends_on": ["1"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
     }
   }
@@ -234,7 +238,7 @@ Counts come from the samples: 3 requirements files, 1 bugfix file, 4 designs, 4 
 | error, requirements | `REQ_HEADING`, `REQ_STORY`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT` |
-| error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, or an end-to-end case outside the e2e task, or a required step in the e2e task), `TASK_FIELD` (also an unknown key in `details`, or a setup task that names a test case), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `GRAPH_ORDER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
+| error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, or an end-to-end case outside the e2e task, or a required step in the e2e task), `TASK_FIELD` (also an unknown key in `details`, or a setup task that names a test case), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
 | warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE`, `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first subtask is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework) |
 | info | `OPTIONAL` |
 
@@ -269,7 +273,7 @@ The samples will also report the fields and sections that Kiro does not have. I 
 
 Changes to your plan, with the reason:
 
-1. A subagent also writes the artifacts. A full spec is 2,000 to 7,000 tokens, and each lint correction adds more. The main agent then holds only the report.
+1. A subagent also writes the artifacts. A full spec is 2,000 to 7,000 tokens, and each lint correction adds more. The main agent then holds only the report. Quick Spec is the exception: the main agent writes its artifacts. Start a new session after its gate, so that execute starts with a small context.
 2. The script returns the phase. The router needs no table of phases.
 3. The script runs the verify commands. In the Kiro run, a subagent reported "complete" after no test ran.
 4. The exact test command is in the state and in each extract. Four Kiro subagents guessed it, and each guess was wrong.
@@ -291,7 +295,7 @@ Each gate prints: the artifact path, counts, warnings with reasons, the open dec
 
 ## 11. Factory readiness
 
-Each phase reads files, writes files and ends. The lease, `status` and `reports/` are for a later orchestrator. `FACTORY.md` will map the phases to tasks. Two limits remain: the interview needs a live user, and the state must reach the git host before a disposable runner ends.
+Each phase reads files, writes files and ends. The lease, `status` and `reports/` are for a later orchestrator. They are in `.flow/`, which Git ignores and the done run deletes. A disposable runner must keep `.flow/` in another place, for example a work branch. FACTORY.md records this. `FACTORY.md` will map the phases to tasks. Two limits remain: the interview needs a live user, and the state must reach the git host before a disposable runner ends.
 
 ## 12. Test plan
 
@@ -342,3 +346,6 @@ For a change of the format:
 | Seam sizes, end-to-end cases in optional steps, the order of test doubles, no new skipped tests, a hidden fix part in a bugfix | Patterns from the `test-driven-development` skill of addyosmani/agent-skills, which you find useful. "One result in each case" stays a review rule: as a lint check it reported lists of values in the shop spec |
 | End-to-End Tests in the design, and one optional `e2e` task before the final task | You asked for it. An end-to-end flow goes through many slices, so a step in one behavior task cannot run until later tasks exist |
 | The choice of optional steps moves from the tasks gate to the end of the required tasks. New agent `spec-e2e` on Haiku. The design names the end-to-end framework | You asked for a light model for end-to-end tests, one question after the required tasks, and a choice of framework: Playwright, e2e or agent-browser |
+| The working files move to `.specs/<name>/.flow/`. Git ignores it, and the approval of the review deletes it. `sync` on a finished spec rebuilds the state from the artifacts in `HEAD` | You want only the three Kiro files at the end. The run still needs its state between the gates |
+| In Quick Spec, the main agent writes the three artifacts. `phases/quick.md` holds its steps. The writing rules move from `spec-author.md` to `templates/rules.md`, and each brief names them on a `RULES` line | You asked for it. `spec-author` on Opus with high effort thought for 4 to 5 minutes before each write. Quick is for well-scoped work of any size, as the Kiro docs say, so it has no size limit |
+| `details` gets smaller. `depends_on` is gone, because the waves give the order. The case IDs of the steps go into the extract with no `design` entry. `TASK_FIELD` reports an old `depends_on` key | You asked for a smaller `details` object. Kiro has only `waves` |

@@ -108,7 +108,8 @@ It files no ticket twice, because a person submits it one time. If an error trac
 1. **Commits.** Version 1 makes none. A runner keeps nothing, so each run must push `.specs/` and the code.
 2. **Approval.** `spec.py approve --quote` trusts its caller. The factory must take the approval from the review event and record the person.
 3. **The lease.** It is a file on one computer. The concurrency group of the orchestrator must replace it.
-4. **Logs.** `logs/` and `extracts/` are not in Git. The run makes the extracts again. Keep the logs as run artifacts.
+4. **The working files.** `.specs/<name>/.flow/` holds the state, the intent, the answers and the reports. Git ignores it, and version 1 deletes it at the end of the run. A runner keeps nothing, so the factory must keep `.flow/` on a work branch or in run storage until the user approves the review.
+5. **Logs.** `logs/` and `extracts/` are not in Git. The run makes the extracts again. Keep the logs as run artifacts.
 
 ## Checks for a change of the plugin
 

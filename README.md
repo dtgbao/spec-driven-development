@@ -48,7 +48,7 @@ Select a workflow:
 | `requirements-first` | You know the result that you want | intent, requirements, design, tasks |
 | `design-first` | You have a technical design (`high` or `low` level) | intent, design, requirements, tasks |
 | `bugfix` | The behavior is wrong today | intent, bugfix, design, tasks |
-| `quick` | The change is small | intent, then all three artifacts |
+| `quick` | The change is well understood, and the requirements and the design need no iteration | intent, then all three artifacts |
 
 ## Install
 
@@ -133,13 +133,15 @@ Start a new session after setup. `spec_setup.py models <harness>` lists the mode
 
 ```
 .specs/<name>/
-  request.md  exploration.md  interview.md  intent.md
-  requirements.md | bugfix.md   design.md   tasks.md
-  state.json                    only spec.py writes it
-  approved/                     the version that you approved
-  reports/                      result of each run, reviews, feedback
-  logs/  extracts/  brief.md    not in Git
+  requirements.md | bugfix.md   design.md   tasks.md     the result, as in Kiro
+  .flow/                        working files of an open run, not in Git
+    request.md  exploration.md  interview.md  intent.md
+    state.json                  only spec.py writes it
+    approved/                   the version that you approved
+    reports/  logs/  extracts/  brief.md
 ```
+
+The review gate deletes `.flow/`. Only the three artifacts stay. To change a finished spec, edit an artifact and run `/spec-flow sync <name>`: the committed version is the approved one.
 
 ## Lint
 

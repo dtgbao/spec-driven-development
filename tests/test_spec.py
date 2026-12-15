@@ -68,6 +68,7 @@ class Flow(unittest.TestCase):
         self.repo = Path(tmp.name).resolve() / "repo"
         subprocess.run([sys.executable, str(ROOT / "fixture/make_repo.py"), str(self.repo)], check=True, capture_output=True)
         self.dir = self.repo / ".specs" / self.name
+        self.work = self.dir / ".flow"
 
     def run_cmd(self, *args):
         r = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True)
@@ -86,11 +87,11 @@ class Flow(unittest.TestCase):
 
     @property
     def state(self):
-        return json.loads((self.dir / "state.json").read_text())
+        return json.loads((self.work / "state.json").read_text())
 
     @property
     def brief(self):
-        return (self.dir / "brief.md").read_text()
+        return (self.work / "brief.md").read_text()
 
     def put(self, path, text):
         p = self.repo / path
@@ -108,8 +109,8 @@ class Flow(unittest.TestCase):
     def intake(self):
         self.ok("new", "--workflow", self.workflow, "--request", "renew a loan",
                 *(["--design-level", "low"] if self.workflow == "design-first" else []))
-        (self.dir / "intent.md").write_text(INTENT)
-        (self.dir / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
+        (self.work / "intent.md").write_text(INTENT)
+        (self.work / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
         self.ok("gate")
         self.ok("approve", "--quote", "yes")
 
@@ -157,20 +158,20 @@ class Flow(unittest.TestCase):
             self.assertIn(part, out)
 
     def review(self, n, findings=(), verdict="pass"):
-        self.put(f".specs/{self.name}/reports/review-{n}.json", json.dumps({"verdict": verdict, "findings": list(findings)}))
+        self.put(f".specs/{self.name}/.flow/reports/review-{n}.json", json.dumps({"verdict": verdict, "findings": list(findings)}))
 
 
 class GateTests(Flow):
     def test_intake_needs_all_fields_exploration_and_test_command(self):
         self.ok("new", "--workflow", "bugfix", "--request", "x")
         self.assertIn("MISSING", self.stops(1, "gate"))
-        (self.dir / "intent.md").write_text(INTENT.replace("**Why now:** 20 calls each day.\n", ""))
+        (self.work / "intent.md").write_text(INTENT.replace("**Why now:** 20 calls each day.\n", ""))
         self.assertIn("Why now", self.stops(1, "gate"))
-        (self.dir / "intent.md").write_text(INTENT)
+        (self.work / "intent.md").write_text(INTENT)
         self.assertIn("exploration.md", self.stops(1, "gate"))
-        (self.dir / "exploration.md").write_text("x")
+        (self.work / "exploration.md").write_text("x")
         self.assertIn("Test command", self.stops(1, "gate"))
-        (self.dir / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
+        (self.work / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
         self.assertIn("BASELINE exit=0", self.ok("gate"))
 
     def test_gate_order_and_files(self):
@@ -231,7 +232,7 @@ class GateTests(Flow):
         self.ok("new", "--workflow", "bugfix", "--request", "x")
         self.ok("log", "Q: a\nA: b")
         self.ok("log", "Q: c\nA: d")
-        text = (self.dir / "interview.md").read_text()
+        text = (self.work / "interview.md").read_text()
         self.assertLess(text.index("A: b"), text.index("A: d"))
 
     def test_names(self):
@@ -244,8 +245,8 @@ class GateTests(Flow):
 class SuiteTests(Flow):
     def explore(self, text):
         self.ok("new", "--workflow", self.workflow, "--request", "renew a loan")
-        (self.dir / "intent.md").write_text(INTENT)
-        (self.dir / "exploration.md").write_text(text)
+        (self.work / "intent.md").write_text(INTENT)
+        (self.work / "exploration.md").write_text(text)
 
     def plan(self):
         self.ok("approve", "--quote", "yes")
@@ -271,16 +272,16 @@ class SuiteTests(Flow):
         self.assertEqual(self.state["test_commands"], [])
         self.plan()
         self.ok("wave")
-        self.assertIn("None yet", (self.dir / "extracts/task-1.md").read_text())
+        self.assertIn("None yet", (self.work / "extracts/task-1.md").read_text())
 
     def test_the_start_command_runs_before_each_verify_command(self):
-        mark = f".specs/{self.name}/logs/started.txt"
+        mark = f".specs/{self.name}/.flow/logs/started.txt"
         self.explore(f"**Test command:** `{SUITE}` (exit 0)\n**Start:** `python3 -c \"open('{mark}', 'a').write('x')\"`\n")
         self.assertIn("START exit=0", self.ok("gate"))
         self.plan()
         self.first_wave()
         self.assertEqual((self.repo / mark).read_text(), "x" * 5)  # intake, red 1, green 1, green 2, wave check
-        self.assertIn("spec.py` runs", (self.dir / "extracts/task-1.md").read_text())
+        self.assertIn("spec.py` runs", (self.work / "extracts/task-1.md").read_text())
         self.ok("wave")
         self.ok("set", "start_command", "false")
         self.assertIn("START failed", self.stops(5, "red", "3"))
@@ -309,10 +310,10 @@ class BugfixFix(Flow):
             self.phase(kind)
         self.ok("next")
         self.ok("extract", "2")
-        text = (self.dir / "extracts/task-2.md").read_text()
+        text = (self.work / "extracts/task-2.md").read_text()
         self.assertNotIn("## Design: Fix Implementation", text)
         self.assertIn("task-2-fix.md", text)
-        self.assertIn("Fix Implementation", (self.dir / "extracts/task-2-fix.md").read_text())
+        self.assertIn("Fix Implementation", (self.work / "extracts/task-2-fix.md").read_text())
 
 
 class E2ETests(Flow):
@@ -375,6 +376,7 @@ class ResumeTests(Flow):
         out = self.ok("next")
         self.assertIn("PHASE requirements", out)
         self.assertIn("phases/artifact.md", out)
+        self.assertIn("templates/rules.md", self.brief)
         self.assertLess(len(out), 500)
         self.assertTrue(Path(re.search(r"READ (\S+)", out).group(1)).is_file())
 
@@ -405,12 +407,30 @@ class ExecuteTests(Flow):
         self.review(1)
         self.assertIn("TASKS 4/4 FULL SUITE exit=0", self.ok("gate"))
         self.assertIn("DONE", self.ok("approve", "--quote", "ship it"))
-        self.assertEqual(self.state["status"], "done")
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["design.md", "requirements.md", "tasks.md"])
+        self.assertEqual((self.repo / ".specs/.gitignore").read_text(), "*/.flow/\n")
+        self.assertIn("There is no open spec", self.run_cmd("status")[1])
+        # a later change: the committed spec is the approved one
+        git = lambda *c: subprocess.run(["git", *c], cwd=self.repo, check=True, capture_output=True)
+        git("add", "-A"); git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "spec")
+        self.assertIn("IN SYNC", self.ok("sync"))
+        self.change("requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on")
+        out = self.ok("sync")
+        self.assertIn("STALE requirements design tasks", out)
+        self.assertEqual(self.state["test_commands"], [SUITE])
+        self.ok("next")
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.ok("next")
+        self.assertIn("NO CHANGE design", self.ok("gate"))
+        self.ok("next")
+        self.assertIn("NO CHANGE tasks", self.ok("gate"))
+        self.assertEqual({t: v["status"] for t, v in self.state["tasks"].items()}, {"1": "pending", "2": "done", "3": "done", "4": "pending"})
 
     def test_extract_has_only_the_parts_of_the_task(self):
         self.to_execute()
         self.ok("wave")
-        text = (self.dir / "extracts/task-1.md").read_text()
+        text = (self.work / "extracts/task-1.md").read_text()
         for part in ("1.1 WHEN a member renews", "TC-1", "Library.renew", SUITE, "**S1**", "a loan from 2026-03-01"):
             self.assertIn(part, text)
         for part in ("TC-2", "1.2 IF", "Alternatives Considered", "Property 1"):
@@ -441,7 +461,7 @@ class ExecuteTests(Flow):
         out = self.ok("optional", "property", "--quote", "yes, the property tests")
         self.assertIn("CHOSEN property", out)
         self.assertIn("TASK 1 kind=behavior", self.ok("wave"))
-        text = (self.dir / "extracts/task-1.md").read_text()
+        text = (self.work / "extracts/task-1.md").read_text()
         self.assertIn("Property 1", text)
         self.assertIn("1.3* Write property tests", text)
         self.assertIn("only the optional property tests", text)
@@ -483,7 +503,7 @@ class ExecuteTests(Flow):
         self.stops(5, "wave")
         self.assertIn("BLOCKED task 1", self.ok("next", "--take"))
         self.ok("unblock", "1", "--note", "Use timedelta.")
-        self.assertIn("Use timedelta.", (self.dir / "extracts/task-1.md").read_text())
+        self.assertIn("Use timedelta.", (self.work / "extracts/task-1.md").read_text())
         self.code(RENEW)
         self.ok("green", "1")
 
@@ -552,7 +572,7 @@ class ReviewTests(Flow):
             self.review(n, [self.FINDING], "changes")
             self.assertIn(f"REWORK round {n} of 2: task 3", self.ok("gate"))
             self.assertIn("TASK 3", self.ok("wave"))
-            self.assertIn("the limit has no name", (self.dir / "extracts/task-3.md").read_text())
+            self.assertIn("the limit has no name", (self.work / "extracts/task-3.md").read_text())
             self.ok("green", "3")
             self.assertIn("ALL TASKS DONE", self.ok("wave"))
             self.assertIn("earlier round", self.stops(1, "gate"))
@@ -569,7 +589,7 @@ class ReviewTests(Flow):
         self.assertIn("REWORK task 3, 1", self.ok("reject", "--note", "Correct both."))
         self.assertEqual([t for t, v in self.state["tasks"].items() if v["status"] == "pending"], ["1", "3", "4"])
         self.assertIn("TASK 1", self.ok("wave"))
-        text = (self.dir / "extracts/task-1.md").read_text()
+        text = (self.work / "extracts/task-1.md").read_text()
         self.assertIn("The user said: Correct both.", text)
         self.assertIn("no test for id 0", text)
 
@@ -584,7 +604,7 @@ class ReviewTests(Flow):
     def test_wrong_review_file(self):
         self.to_execute()
         self.all_waves()
-        self.put(f".specs/{self.name}/reports/review-1.json", '{"verdict": "fine"}')
+        self.put(f".specs/{self.name}/.flow/reports/review-1.json", '{"verdict": "fine"}')
         self.assertIn('"verdict"', self.stops(1, "gate"))
 
 
@@ -603,7 +623,7 @@ class SyncTests(Flow):
         self.ok("gate")
         self.ok("approve", "--quote", "yes")
         self.assertIn("sync.md", self.ok("next"))
-        self.assertIn("+1. WHEN a member renews one active", (self.dir / "reports/change.diff").read_text())
+        self.assertIn("+1. WHEN a member renews one active", (self.work / "reports/change.diff").read_text())
         self.assertIn("NO CHANGE design", self.ok("gate"))
         self.ok("next")
         self.assertIn("NO CHANGE tasks", self.ok("gate"))
@@ -657,7 +677,11 @@ class Quick(Flow):
 
     def test_one_gate_for_three_artifacts(self):
         self.intake()
-        self.assertIn("PHASE quick", self.ok("next"))
+        out = self.ok("next")
+        self.assertIn("PHASE quick", out)
+        self.assertIn("phases/quick.md", out)  # the main agent writes the artifacts
+        self.assertIn("templates/rules.md", self.brief)
+        self.assertNotIn("REPORT", self.brief)
         self.artifact("requirements")
         self.assertIn("MISSING", self.stops(1, "gate"))
         self.artifact("design")

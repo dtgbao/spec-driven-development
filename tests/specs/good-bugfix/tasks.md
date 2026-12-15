@@ -49,12 +49,10 @@ _Bugfix: 1.1, 2.1_
     "2": {
       "design": ["Fix Implementation"],
       "files": ["src/lending/loans.py", "tests/test_due_date.py"],
-      "depends_on": ["1"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_due_date"
     },
     "3": {
       "kind": "final",
-      "depends_on": ["2"],
       "verify": "PYTHONPATH=src python3 -m unittest discover -s tests"
     }
   }

@@ -59,15 +59,12 @@ _Requirements: 1.1, 2.1_
     },
     "4": {
       "kind": "e2e",
-      "design": ["TC-4"],
       "files": ["e2e/renew.spec.ts"],
-      "depends_on": ["1", "2"],
       "verify": "npx playwright test e2e/renew.spec.ts"
     },
     "5": {
       "kind": "final",
       "design": ["Blast Radius"],
-      "depends_on": ["4"],
       "verify": "<full test command from state.json>"
     }
   }
@@ -91,14 +88,13 @@ _Requirements: 1.1, 2.1_
 - End-to-end tests (the cases of End-to-End Tests) go in one `e2e` task just before the last task. Each of its steps is optional. The user chooses the optional steps after the required tasks. If the user does not select them, the task does not run. `spec-e2e`, a light model, writes them. The last task does not run the end-to-end command. Leave out the task if the design has no End-to-End Tests.
 - You can also use another short layout: a checkbox for each task, its steps below it, and one `_Requirements_` line below a step. Use one layout in one file.
 - The text has only what a person reads. What the scripts need goes into `details`, with one entry for each task:
-  - `design`: the headings of design.md that the implementer needs. The implementer gets only these parts and the test cases. Name test cases and properties by ID, not by a heading such as `Testing Strategy` or `Unit Tests`. The extract has the test setup already.
+  - `design`: the headings of design.md that the implementer needs, such as a component signature. Leave it out if there is none. The extract also gets each test case and property that a step names, such as `(TC-3)`. Do not name a heading such as `Testing Strategy` or `Unit Tests`. The extract has the test setup already.
   - `files`: each file that the task changes or makes, tests included. The scripts reject other changes.
   - `verify`: one command that runs only the tests of this task. Run the command form in the repository before you use it. Do not start a service in it: `spec.py` runs the `START` command of the brief first.
-  - `depends_on`: task IDs. Leave it out when there is none.
   - `kind`: leave it out for a behavior, where the test fails before the code. Use `guard` for a test that passes before the change, for unchanged behavior or the safety fact. Use `setup` for files with no behavior: a project scaffold, configuration, a migration tool. A setup task has no file limit and names no test case. Its `verify` must pass, for example a build or a test collection. Use `e2e` for the task of end-to-end tests. Use `final` for the last task.
 - One task before the last one implements the `**Proof:**` test case. In most specs, this is a `guard` in wave 0. No other task has only tests.
 - `_Requirements_` names each criterion. "All" is not permitted. In the bugfix workflow, use `_Bugfix: 1.1, 2.1_`.
-- A task is in a later wave than each task that it depends on. Two tasks in one wave have no file in common.
+- The waves give the order, as in Kiro. A task is in a later wave than each task whose code it uses. Two tasks in one wave have no file in common.
 - The graph has only top-level IDs: `"1"`, not `"1.1"` and not a title.
 - Limits for one task: 5 files.
 - Optional section `Notes`: a constraint that applies to many tasks.

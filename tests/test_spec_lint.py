@@ -63,7 +63,7 @@ BAD = [
     ("GRAPH_ID", "error", F, "tasks.md", '"tasks": ["3"]', '"tasks": ["3. Reject a second renewal"]', 'Use "3"'),
     ("GRAPH_ID", "error", F, "tasks.md", '["1", "2"]', '["1.1", "1", "2"]', "subtask"),
     ("GRAPH_COVER", "error", F, "tasks.md", '["1", "2"]', '["1"]', "task 2"),
-    ("GRAPH_ORDER", "error", F, "tasks.md", '"depends_on": ["1"]', '"depends_on": ["4"]', "depends on 4"),
+    ("TASK_FIELD", "error", F, "tasks.md", '"files": ["src/lending/loans.py", "tests/test_renew.py"],', '"depends_on": ["1"], "files": ["src/lending/loans.py", "tests/test_renew.py"],', "unknown keys: depends_on"),
     ("WAVE_FILE", "error", F, "tasks.md", '["tests/test_fee_guard.py"]', '["tests/test_renew.py"]', "tests/test_renew.py"),
     ("FACT_TASK", "error", F, "tasks.md", "before the change (TC-4)", "before the change", "safety fact"),
     ("LAST_TASK", "error", F, "tasks.md", '"kind": "final"', '"kind": "guard"', "final"),
@@ -99,7 +99,7 @@ BAD = [
     ("CRIT_UNTESTED", "error", F, "design.md", "→ due is 2026-03-29 (1.1)", "→ due is 2026-03-29 (2.1)", "only a property or an end-to-end case covers criterion 1.1"),
     ("TASK_WIDE", "warning", F, "tasks.md", '"design": ["Error Handling"]', '"design": ["Error Handling", "Testing Strategy"]', "Testing Strategy"),
     ("TASK_FIELD", "error", F, "tasks.md", '"kind": "guard"', '"kind": "setup"', "is a setup task"),
-    ("VERIFY_START", "warning", F, "state.json", '"workflow": "requirements-first"', '"workflow": "requirements-first", "start_command": "PYTHONPATH=src"', "runs the start command"),
+    ("VERIFY_START", "warning", F, ".flow/state.json", '"workflow": "requirements-first"', '"workflow": "requirements-first", "start_command": "PYTHONPATH=src"', "runs the start command"),
     ("SEAM_SIZE", "warning", F, "design.md", "- **S1** (small):", "- **S1**:", "S1 has no size"),
     ("TASK_FORMAT", "error", F, "design.md", "- **S1** (small):", "- **S1** (large):", "which use a large seam"),
     ("SEAM_TOOL", "warning", F, "design.md", "- **S1** (small):", "- **S1** (large):", "names no framework"),
@@ -143,9 +143,9 @@ def add_e2e_tasks(folder, required):
         f"### 4. Check the renewal end to end\n\n_Requirements: 1.1_\n\n- [ ] 4.1{star} Write end-to-end tests (TC-5)\n\n**Acceptance:** the browser shows the new due date.\n\n"
         "### 5. Verify the full suite\n\n- [ ] 5.1 Run all tests\n- [ ] 5.2 Check")
     text = text.replace('{ "id": 2, "tasks": ["4"] }', '{ "id": 2, "tasks": ["4"] },\n    { "id": 3, "tasks": ["5"] }')
-    text = text.replace('"4": {\n      "kind": "final",\n      "design": ["Blast Radius"],\n      "depends_on": ["2", "3"],',
-        '"4": {\n      "kind": "e2e",\n      "design": ["TC-5"],\n      "files": ["tests/test_e2e.py"],\n      "depends_on": ["3"],\n'
-        '      "verify": "PYTHONPATH=src python3 -m unittest tests.test_e2e"\n    },\n    "5": {\n      "kind": "final",\n      "design": ["Blast Radius"],\n      "depends_on": ["2", "4"],')
+    text = text.replace('"4": {\n      "kind": "final",\n      "design": ["Blast Radius"],',
+        '"4": {\n      "kind": "e2e",\n      "files": ["tests/test_e2e.py"],\n'
+        '      "verify": "PYTHONPATH=src python3 -m unittest tests.test_e2e"\n    },\n    "5": {\n      "kind": "final",\n      "design": ["Blast Radius"],')
     t.write_text(text)
 
 
@@ -257,13 +257,13 @@ class FormatTests(LintCase):
         folder = self.copy(F)
         suite = "PYTHONPATH=src python3 -m unittest discover -s tests"
         start = "docker compose up -d --wait db"
-        (folder / "state.json").write_text(json.dumps({"test_commands": [suite, "npx vitest run"], "start_command": start}))
+        (folder / ".flow" / "state.json").write_text(json.dumps({"test_commands": [suite, "npx vitest run"], "start_command": start}))
         p = folder / "tasks.md"
         p.write_text(p.read_text().replace('"verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"', f'"verify": "{start} && PYTHONPATH=src python3 -m unittest tests.test_renew"', 1))
         found = spec_lint.lint(folder)
         self.assertTrue([f for f in found if f.rule == "VERIFY_START" and f.severity == "warning"])
         self.assertTrue([f for f in found if f.rule == "LAST_TASK" and "npx vitest run" in f.message and suite not in f.message])
-        (folder / "state.json").write_text(json.dumps({"test_command": "npx vitest run"}))  # an older state
+        (folder / ".flow" / "state.json").write_text(json.dumps({"test_command": "npx vitest run"}))  # an older state
         self.assertTrue([f for f in spec_lint.lint(folder) if f.rule == "LAST_TASK"])
 
     def test_end_to_end_tests_are_an_optional_task_before_the_final_task(self):
@@ -279,8 +279,12 @@ class FormatTests(LintCase):
 
     def test_details_are_fields_of_the_task(self):
         t = spec_lint.Spec(SPECS / F).tasks[2]
-        self.assertEqual((t.files, t.depends, t.verify), (["src/lending/loans.py", "tests/test_renew.py"], ["1"], "PYTHONPATH=src python3 -m unittest tests.test_renew"))
+        self.assertEqual((t.files, t.verify), (["src/lending/loans.py", "tests/test_renew.py"], "PYTHONPATH=src python3 -m unittest tests.test_renew"))
         self.assertEqual(t.fields["design"], "Error Handling; TC-2; TC-3")
+        folder = self.copy(F)  # a task with no "design" key gets the case IDs of its steps
+        p = folder / "tasks.md"
+        p.write_text(p.read_text().replace('"design": ["Error Handling"],\n', ""))
+        self.assertEqual(spec_lint.Spec(folder).tasks[2].fields["design"], "TC-2; TC-3")
 
     def test_checkbox_states(self):
         folder = self.copy(F)

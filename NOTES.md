@@ -260,6 +260,9 @@ Known limits:
 | "Brief and to the point". The sections were an example of a style | Optional headings. Length limits (`LONG`). Two or three sentences in each Introduction |
 | Copy the structure and format of Kiro | The layout of `loan-renewal`: an empty line after headings, `---` between parts, tables and Mermaid, signature headings |
 | "What do you call these format" (topic parts, steps, grouped tests of `book-holds`) | Topic parts, numbered process steps, test groups Unit, Integration and Edge Cases |
+| "The workflow should only end with 3 files like Kiro". You thought that the other files were only for the evals | The working files go to `.flow/`, and the done run deletes it. The run still needs them between the gates, because each gate ends a session |
+| Quick Spec is not only for small changes. The Kiro docs say: well-understood features, and rapid prototypes. Use the main agent to write the quick spec | `SKILL.md` and the README describe quick by trust, not by size. The main agent writes the quick artifacts with `phases/quick.md`. There is no size check |
+| Drop the Task Dependency Graph? You chose to keep it, with a smaller `details` | Kiro writes the `waves` block too. Inline `_Files_` and `_Verify_` lines would make each task longer, and a missing `_Depends on_` line would let a task run before the code that it needs |
 | The task format of `book-holds` is "super easy to read" | `### N.` headings, short checkboxes, one acceptance sentence. The script fields moved to `details` in the JSON block |
 | "Did you update the spec_lint to make sure it follow format?" | Nine more checks, each with a test row |
 | "Don't run all tests and real sessions" | Only affected tests. A real session only when you ask |

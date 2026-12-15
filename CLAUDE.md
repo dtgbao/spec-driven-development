@@ -29,9 +29,9 @@ claude plugin validate --strict .
 
 ## Architecture
 
-- `skills/spec-flow/scripts/spec.py` is the only writer of `.specs/<name>/state.json`. It selects the phase, opens and closes gates, writes the task extracts and runs the verify commands.
+- `skills/spec-flow/scripts/spec.py` is the only writer of `.specs/<name>/.flow/state.json`. It selects the phase, opens and closes gates, writes the task extracts and runs the verify commands.
 - `skills/spec-flow/scripts/spec_lint.py` checks each artifact. `spec.py` imports its parsers (`Spec`, `parse_tasks`, `parse_graph`).
-- `skills/spec-flow/templates/` are the source of truth for the spec format. Only `agents/spec-author.md` reads them.
+- `skills/spec-flow/templates/` are the source of truth for the spec format. `templates/rules.md` has the writing rules. `spec-author` reads them, and the main agent reads them in a quick spec (`phases/quick.md`).
 - `skills/spec-flow/phases/` hold the steps of the main agent for each phase. `SKILL.md` only routes.
 - The scripts are inside the skill folder, because each harness knows only the skill base folder.
 - `tests/specs/` and `examples/book-holds/` are good specs. They must lint with 0 errors and 0 warnings.

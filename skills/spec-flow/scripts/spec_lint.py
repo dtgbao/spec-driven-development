@@ -167,11 +167,6 @@ class Task:
         return [re.sub(r"^\./", "", f.strip().strip("`")) for f in raw.split(",") if f.strip().strip("`")]
 
     @property
-    def depends(self) -> list[str]:
-        raw = self.fields.get("depends on", "")
-        return [] if raw.strip().lower() in ("", "none") else re.findall(r"\d+(?:\.\d+)?", raw)
-
-    @property
     def verify(self) -> str:
         raw = self.fields.get("verify", "").strip()
         m = re.search(r"(`+)(.+?)\1", raw)
@@ -334,8 +329,7 @@ def add_details(doc: Doc, tasks: list[Task]) -> None:
     details = data.get("details") if isinstance(data, dict) else None
     for t in tasks:
         info = details.get(t.id) if isinstance(details, dict) else None
-        if not isinstance(info, dict):
-            continue
+        info = info if isinstance(info, dict) else {}  # the case IDs still come from the steps
         join = lambda v: ", ".join(map(str, v)) if isinstance(v, list) else str(v)
         ids = dict.fromkeys(re.findall(r"\b(?:TC-\d+|P\d+)\b", t.text))
         parts = info.get("design") or []
@@ -343,7 +337,7 @@ def add_details(doc: Doc, tasks: list[Task]) -> None:
         if info.get("verify"):
             tick = "``" if "`" in str(info["verify"]) else "`"
             info["verify"] = f"{tick}{info['verify']}{tick}"
-        for key in ("kind", "design", "files", "depends_on", "verify"):
+        for key in ("kind", "design", "files", "verify"):
             name = key.replace("_", " ")
             if info.get(key):
                 t.fields[name] = join(info[key])
@@ -459,7 +453,7 @@ class Spec:
         self.proof = parse_proof(design) if design else []
 
     def _workflow(self) -> str:
-        for name, key in (("state.json", "workflow"), (".config.kiro", "workflowType")):
+        for name, key in ((".flow/state.json", "workflow"), (".config.kiro", "workflowType")):
             p = self.folder / name
             if p.is_file():
                 try:
@@ -469,7 +463,7 @@ class Spec:
         return "requirements-first"
 
     def state_value(self, key: str):
-        p = self.folder / "state.json"
+        p = self.folder / ".flow" / "state.json"
         try:
             return json.loads(p.read_text(encoding="utf-8")).get(key) if p.is_file() else None
         except ValueError:
@@ -773,7 +767,7 @@ class Linter:
                 self.add(doc, t.line, "error", "TASK_FORMAT", f"task {t.id} is already on line {numbers[t.id]}.", t.id)
             numbers.setdefault(t.id, t.line)
         _, json_line, data, json_error = graph_json(doc)
-        allowed = {"kind", "design", "files", "depends_on", "verify"}
+        allowed = {"kind", "design", "files", "verify"}  # the waves give the order
         details = data.get("details", {}) if isinstance(data, dict) else {}
         for tid, info in (details.items() if isinstance(details, dict) else []):
             if tid not in numbers:
@@ -954,11 +948,6 @@ class Linter:
                 absent = [x for x in subs if x not in wave_of]
                 if not subs or absent:
                     self.add(doc, t.line, "error", "GRAPH_COVER", f"no wave has {'task ' + t.id if not subs or len(absent) == len(subs) else ', '.join(absent)}.", t.id)
-            for d in t.depends:
-                if d not in valid:
-                    self.add(doc, t.line, "error", "GRAPH_ORDER", f"task {t.id} depends on {d}, which does not exist.", t.id)
-                elif t.id in wave_of and d in wave_of and wave_of[d] >= wave_of[t.id]:
-                    self.add(doc, t.line, "error", "GRAPH_ORDER", f"task {t.id} depends on {d}, but {d} is not in an earlier wave.", t.id)
         for wid, entries in waves:
             parents = dict.fromkeys(e.split(".")[0] for e in entries if e in valid)
             group = [by_id[e] for e in parents if e in by_id]

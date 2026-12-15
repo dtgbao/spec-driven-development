@@ -103,37 +103,31 @@ _Requirements: 9.1, 9.2, 9.3_
     "2": {
       "design": ["Data Models", "Library.place_hold", "Library.hold_queue", "Queue Order"],
       "files": ["src/lending/loans.py", "src/lending/__init__.py", "tests/test_holds.py"],
-      "depends_on": ["1"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_holds.PlaceHoldTests"
     },
     "3": {
       "design": ["Placing a Hold", "Error Handling"],
       "files": ["src/lending/loans.py", "tests/test_holds.py"],
-      "depends_on": ["2"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_holds.HoldRefusalTests"
     },
     "4": {
       "design": ["Creating Reservations", "Last Collection Day", "Library.checkout", "Error Handling"],
       "files": ["src/lending/loans.py", "tests/test_holds.py"],
-      "depends_on": ["3"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_holds.ReservationTests"
     },
     "5": {
       "design": ["Collecting a Reserved Book"],
       "files": ["src/lending/loans.py", "tests/test_holds.py"],
-      "depends_on": ["4"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_holds.CollectTests"
     },
     "6": {
       "design": ["Processing Expired Reservations"],
       "files": ["src/lending/loans.py", "tests/test_holds.py"],
-      "depends_on": ["5"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_holds.PassOnTests"
     },
     "7": {
       "kind": "final",
       "design": ["Blast Radius"],
-      "depends_on": ["1", "2", "3", "4", "5", "6"],
       "verify": "PYTHONPATH=src python3 -m unittest discover -s tests"
     }
   }

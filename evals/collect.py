@@ -5,6 +5,7 @@ Usage: collect.py WORK_DIR RUN TARGET
 Writes transcript.md (the conversation), summary.json, specs/ (the artifacts), change.diff (the code) and turns/ (the full streams).
 """
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -55,7 +56,12 @@ def main() -> int:
     if paths and has_head:  # an empty repository has no code to compare
         subprocess.run(["git", "add", "-N", *paths], cwd=repo, check=True)
         (target / "change.diff").write_text(subprocess.run(["git", "diff", "HEAD", "--", *paths], cwd=repo, capture_output=True, text=True).stdout)
-    state = json.loads(next((repo / ".specs").glob("*/state.json")).read_text())
+    found = list((repo / ".specs").glob("*/.flow/state.json"))
+    if found:
+        state = json.loads(found[0].read_text())
+    else:  # a done run deletes .flow/. The final task has the full suite
+        tasks = next((repo / ".specs").glob("*/tasks.md")).read_text()
+        state = {"workflow": None, "phase": "done", "status": "done", "test_commands": re.findall(r'"verify": "([^"]+)"', tasks)[-1:]}
     commands = state.get("test_commands") or ([state["test_command"]] if state.get("test_command") else [])
     runs = [subprocess.run(c, shell=True, cwd=repo, capture_output=True, text=True) for c in commands]
     suite = {"exit": max((r.returncode for r in runs), default=None),  # None: no suite yet

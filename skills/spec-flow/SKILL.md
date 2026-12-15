@@ -26,7 +26,7 @@ You talk to the user and keep the gates. Subagents explore, write, implement and
 1. Select the workflow. If the user did not name one, recommend one and ask.
    - `bugfix`: the behavior is wrong today.
    - `design-first`: the user brings a technical design. Ask for the level: `high` (systems) or `low` (signatures).
-   - `quick`: a small change. All questions come first, then one gate before the code.
+   - `quick`: a well-understood change of any size. The user trusts the output and does not need to iterate on the requirements or the design. You write the three artifacts, then one gate comes before the code.
    - `requirements-first`: all other features.
 2. Select a name of two to four lowercase words with hyphens.
 3. Give the exact request on standard input:
@@ -42,6 +42,7 @@ REQUEST
 - `next` prints the phase. Read only the file on its `READ` line, and do what it says.
 - Do not read the artifacts. Use the output of `TOOL` and the reports of the subagents.
 - Do not edit `state.json` or the checkboxes. `TOOL` writes them.
+- `.specs/<name>/` holds only the artifacts. The working files are in `.specs/<name>/.flow/`. `TOOL` deletes that folder after the user approves the review.
 - The prompt of a subagent is the `BRIEF` line or the `TASK` line that `TOOL` printed, and nothing else.
 - Write each command in full. A shell variable for `TOOL` makes the harness ask for permission.
 - Start each subagent by its name: `spec-explorer`, `spec-author`, `spec-analyst`, `spec-implementer`, `spec-e2e`, `spec-reviewer`. Use the name exactly as your list of agents shows it. If the list shows `spec-driven-development:spec-author`, a name without the prefix fails. In Codex, set `agent_type` to the name.

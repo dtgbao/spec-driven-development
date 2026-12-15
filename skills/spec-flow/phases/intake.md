@@ -39,7 +39,7 @@ The interview is complete when you can predict the answers to your next three qu
 
 ## 3. Restate
 
-Write `.specs/<name>/intent.md`, one list item for each field:
+Write `.specs/<name>/.flow/intent.md`, one list item for each field:
 
 ```
 - **Outcome:** …

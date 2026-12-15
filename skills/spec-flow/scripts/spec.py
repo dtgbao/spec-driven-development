@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Own the state of each spec in .specs/<name>/. This script is the only writer of state.json.
+"""Own the state of each spec in .specs/<name>/.flow/. This script is the only writer of state.json.
+
+The spec folder holds only the artifacts. .flow/ holds the working files of an open run. It is deleted when the run is done.
 
 A gate ends a run. Each command reads its input from files and writes its result to files.
 Run `spec.py <command> --help` for the arguments.
@@ -13,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -37,6 +40,8 @@ LEASE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
 MAX_REVIEWS = 2  # rework rounds
 EXTRACT_CHARS = 6000  # about 1,500 tokens
+WORK = ".flow"
+ARTIFACTS = ("requirements", "bugfix", "design", "tasks")  # the only files that stay, as in Kiro
 MARK = {"pending": " ", "queued": "~", "red": "-", "failed": "-", "blocked": "-", "done": "x"}
 NO_TESTS = re.compile(r"^(NO TESTS RAN|Ran 0 tests|no tests ran|collected 0 items)", re.M)
 
@@ -63,25 +68,32 @@ def sha(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def text_digest(kind: str, text: str) -> str:
+    if kind == "tasks":  # the checkboxes are a view of the state
+        text = re.sub(r"^(\s*- )\[.\]", r"\1[ ]", text, flags=re.M)
+    return sha(text)
+
+
 def repo_root() -> Path:
     r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     return Path(r.stdout.strip()) if r.returncode == 0 else Path.cwd()
 
 
 class Store:
-    """state.json and the folder of one spec."""
+    """The artifacts of one spec, and its working files in .flow/."""
 
     def __init__(self, root: Path, name: str):
         if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
             raise Stop(f'"{name}" is not a correct name. Use lowercase words with hyphens, for example "book-holds".', 2)
         self.root, self.name = root, name
         self.dir = root / ".specs" / name
-        self.path = self.dir / "state.json"
+        self.work = self.dir / WORK  # deleted when the run is done
+        self.path = self.work / "state.json"
 
     @contextlib.contextmanager
     def edit(self):
         """Read, change and write the state with a lock, because implementers run in parallel."""
-        with open(self.dir / ".lock", "w") as lock:
+        with open(self.work / ".lock", "w") as lock:
             with contextlib.suppress(ImportError):
                 import fcntl
                 fcntl.flock(lock, fcntl.LOCK_EX)
@@ -102,16 +114,13 @@ class Store:
         return os.path.relpath(path, self.root)
 
     def artifact(self, kind: str) -> Path:
-        return self.dir / f"{kind}.md"
+        return (self.dir if kind in ARTIFACTS else self.work) / f"{kind}.md"
 
     def digest(self, kind: str) -> str | None:
         p = self.artifact(kind)
         if not p.is_file():
             return None
-        text = p.read_text(encoding="utf-8")
-        if kind == "tasks":  # the checkboxes are a view of the state
-            text = re.sub(r"^(\s*- )\[.\]", r"\1[ ]", text, flags=re.M)
-        return sha(text)
+        return text_digest(kind, p.read_text(encoding="utf-8"))
 
     def spec(self) -> spec_lint.Spec:
         return spec_lint.Spec(self.dir)
@@ -163,7 +172,7 @@ def advance(state: dict) -> None:
 def record(store: Store, state: dict, result: str, **extra) -> None:
     """Write the result of this run to a file, for a later orchestrator."""
     run = (state.get("lease") or {}).get("run") or f"r{len(state['runs']) + 1}"
-    path = store.dir / "reports" / f"{run}.json"
+    path = store.work / "reports" / f"{run}.json"
     path.parent.mkdir(exist_ok=True)
     body = {"run": run, "phase": state["phase"], "result": result, "at": stamp(now()), **extra}
     path.write_text(json.dumps(body, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -215,19 +224,19 @@ def open_gate(store: Store, state: dict, **result) -> None:
 
 
 def phase_file(phase: str) -> Path:
-    return PHASE_DIR / (f"{phase}.md" if phase in ("intake", "execute", "review") else "artifact.md")
+    return PHASE_DIR / (f"{phase}.md" if phase in ("intake", "quick", "execute", "review") else "artifact.md")
 
 
 def save_change(store: Store, state: dict, kinds: list[str]) -> None:
     """During a sync, keep the differences of each artifact for the author of the next one."""
-    old_dir = store.dir / "approved"
+    old_dir = store.work / "approved"
     old_dir.mkdir(exist_ok=True)
     for k in kinds:
         new, old = store.artifact(k), old_dir / f"{k}.md"
         if state["artifacts"].get(k, {}).get("stale") and old.is_file():
             diff = "".join(difflib.unified_diff(old.read_text(encoding="utf-8").splitlines(True), new.read_text(encoding="utf-8").splitlines(True),
                                                 f"approved/{k}.md", f"{k}.md", n=1))
-            with open(store.dir / "reports" / "change.diff", "a", encoding="utf-8") as f:
+            with open(store.work / "reports" / "change.diff", "a", encoding="utf-8") as f:
                 f.write(diff)
         old.write_text(new.read_text(encoding="utf-8"), encoding="utf-8")
 
@@ -252,8 +261,8 @@ def cmd_new(store: Store, a) -> None:
     if not request:
         raise Stop("--request must hold the exact request of the user.", 2)
     for d in ("reports", "extracts", "logs"):
-        (store.dir / d).mkdir(parents=True, exist_ok=True)
-    (store.dir.parent / ".gitignore").write_text("*/extracts/\n*/logs/\n*/.lock\n*/brief.md\n", encoding="utf-8")
+        (store.work / d).mkdir(parents=True, exist_ok=True)
+    (store.dir.parent / ".gitignore").write_text(f"*/{WORK}/\n", encoding="utf-8")
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=store.root, capture_output=True, text=True)
     state = {
         "schema": 1, "name": store.name, "workflow": a.workflow, "design_level": a.design_level,
@@ -261,7 +270,7 @@ def cmd_new(store: Store, a) -> None:
         "phase": "intake", "status": "running", "lease": None, "artifacts": {}, "warnings": [], "tasks": {},
         "deviations": [], "reviews": 0, "runs": [], "created": stamp(now()),
     }
-    (store.dir / "request.md").write_text(request + "\n", encoding="utf-8")
+    (store.work / "request.md").write_text(request + "\n", encoding="utf-8")
     store.path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     print(f"CREATED {store.rel(store.dir)} workflow={a.workflow}")
     cmd_next(store, argparse.Namespace(run=None, take=False))
@@ -307,15 +316,16 @@ def write_brief(store: Store, state: dict) -> Path:
     kinds = outputs(state, phase)
     lines = [f"SPEC {store.name} WORKFLOW {state['workflow']} PHASE {phase}", f"TOOL {TOOL}"]
     if phase == "review":
-        n = len(list((store.dir / "reports").glob("review-*.json"))) + 1
+        n = len(list((store.work / "reports").glob("review-*.json"))) + 1
         files = [store.artifact(i) for i in ["intent"] + order(state)]
-        out = [store.dir / "reports" / f"review-{n}.json"]
+        out = [store.work / "reports" / f"review-{n}.json"]
         lines.append(f"BASE {state['base_commit'] or 'none'}")
     elif phase == "intake":
-        files, out = [store.dir / "request.md"], [store.artifact("exploration")]
+        files, out = [store.work / "request.md"], [store.artifact("exploration")]
     else:
         files, out = [store.artifact(i) for i in inputs(state, phase)], [store.artifact(k) for k in kinds]
         lines.append(f"TEMPLATE {' '.join(str(SKILL / 'templates' / (k + '.md')) for k in (kinds if phase == 'quick' else [phase]))}")
+        lines.append(f"RULES {SKILL / 'templates' / 'rules.md'}")
         lines.append(f"LINT python3 {SKILL / 'scripts' / 'spec_lint.py'} {store.rel(store.dir)}")
     lines.append(f"IN {' '.join(store.rel(f) for f in files if f.is_file())}")
     lines.append(f"OUT {' '.join(store.rel(f) for f in out)}")
@@ -324,26 +334,27 @@ def write_brief(store: Store, state: dict) -> Path:
         lines.append(f"START {state['start_command']} (spec.py runs it before each verify command)")
     if state.get("design_level") and phase == "design":
         lines.append(f"LEVEL {state['design_level']}")
-    notes = sorted((store.dir / "reports").glob(f"feedback-{phase}-*.md"), key=lambda p: p.stat().st_mtime)
+    notes = sorted((store.work / "reports").glob(f"feedback-{phase}-*.md"), key=lambda p: p.stat().st_mtime)
     if notes:
         lines.append(f"FEEDBACK {store.rel(notes[-1])}")
     if store.artifact("interview").is_file() and phase not in ("intake", "review"):
         lines.append(f"ANSWERS {store.rel(store.artifact('interview'))}")
-    change = store.dir / "reports" / "change.diff"
+    change = store.work / "reports" / "change.diff"
     if change.is_file() and any(v.get("stale") for v in state["artifacts"].values()):
         lines.append(f"CHANGE {store.rel(change)}")
-    lines.append("REPORT Your last message is the four report lines of your instructions, and no other text.")
-    path = store.dir / "brief.md"
+    if phase != "quick":  # in quick, the main agent writes the artifacts
+        lines.append("REPORT Your last message is the four report lines of your instructions, and no other text.")
+    path = store.work / "brief.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
 
 
 def cmd_status(store: Store | None, a) -> None:
-    folders = [store.dir] if store else sorted(p.parent for p in (repo_root() / ".specs").glob("*/state.json"))
-    if not folders:
-        print("There is no spec in .specs/.")
-    for folder in folders:
-        s = json.loads((folder / "state.json").read_text(encoding="utf-8"))
+    paths = [store.path] if store else sorted((repo_root() / ".specs").glob(f"*/{WORK}/state.json"))
+    if not paths:
+        print("There is no open spec in .specs/.")
+    for path in paths:
+        s = json.loads(path.read_text(encoding="utf-8"))
         done = sum(t["status"] == "done" for t in s["tasks"].values())
         tasks = f" tasks={done}/{len(s['tasks'])}" if s["tasks"] else ""
         print(f"{s['name']} workflow={s['workflow']} phase={s['phase']} status={s['status']}{tasks}")
@@ -547,6 +558,8 @@ def cmd_approve(store: Store, a) -> None:
             state["optional"] = None  # the user chooses after the required tasks
         after_approval(store, state)
         new = state["phase"]
+    if new == "done":  # only the artifacts stay, as in Kiro
+        shutil.rmtree(store.work)
     print(f"APPROVED {phase}")
     print(f"NEXT {new}. Run: spec.py next {store.name}" if new != "done" else f"DONE {store.name}. The plugin made no commit. The changes are in the working tree.")
 
@@ -557,8 +570,8 @@ def cmd_reject(store: Store, a) -> None:
         if state["status"] != "awaiting_approval":
             raise Stop("no gate is open.", 2)
         phase = state["phase"]
-        n = len(list((store.dir / "reports").glob(f"feedback-{phase}-*.md"))) + 1
-        path = store.dir / "reports" / f"feedback-{phase}-{n}.md"
+        n = len(list((store.work / "reports").glob(f"feedback-{phase}-*.md"))) + 1
+        path = store.work / "reports" / f"feedback-{phase}-{n}.md"
         path.write_text(a.note + "\n", encoding="utf-8")
         state["status"] = "running"
         if phase == "review":  # the implementer needs the findings, not only the words of the user
@@ -574,6 +587,34 @@ def cmd_reject(store: Store, a) -> None:
     if phase == "review":
         print(f"REWORK task {', '.join(tasks)}")
     print(f"FEEDBACK {store.rel(path)}\nNEXT {state['phase']}. Run: spec.py next {store.name}")
+
+
+def rebuild_state(store: Store) -> None:
+    """A done spec has no .flow/. Rebuild its state, with the committed artifacts as the approved ones."""
+    found = [k for k in ARTIFACTS if store.artifact(k).is_file()]
+    if "tasks" not in found:
+        raise Stop(f"there is no spec {store.name} in {store.root / '.specs'}.", 2)
+    old = store.work / "approved"
+    old.mkdir(parents=True)
+    for d in ("reports", "extracts", "logs"):
+        (store.work / d).mkdir()
+    for k in found:  # the version in HEAD is the approved one. Else nothing changed after the run
+        head = subprocess.run(["git", "show", f"HEAD:./{store.rel(store.artifact(k))}"], cwd=store.root, capture_output=True, text=True)
+        (old / f"{k}.md").write_text(head.stdout if head.returncode == 0 else store.artifact(k).read_text(encoding="utf-8"), encoding="utf-8")
+    spec = spec_lint.Spec(old)
+    last = spec.tasks[-1]
+    verify = (last.fields.get("verify") or "").strip(" `")
+    state = {
+        "schema": 1, "name": store.name, "workflow": "bugfix" if "bugfix" in found else "requirements-first", "design_level": None,
+        "base_commit": None, "test_commands": [verify] if verify else [], "start_command": None, "baseline": None,
+        "phase": "done", "status": "done", "lease": None, "warnings": [], "deviations": [], "reviews": 0, "runs": [],
+        "artifacts": {k: {"sha256": text_digest(k, (old / f"{k}.md").read_text(encoding="utf-8")), "approved": {"quote": "the committed spec"}} for k in found},
+        "tasks": {t.id: {"status": "done", "attempts": 0, "kind": spec_lint.Linter.kind(t, last), "fingerprint": fingerprint(store, spec, t)}
+                  for t in spec.tasks},
+        "optional": None, "created": stamp(now()),
+    }
+    store.path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    print(f"REOPENED {store.name}. The committed artifacts are the approved ones.")
 
 
 def cmd_sync(store: Store, a) -> None:
@@ -597,7 +638,7 @@ def cmd_sync(store: Store, a) -> None:
             if art and (k in rest or k in changed):
                 art["stale"] = True
         state["phase"], state["status"], state["lease"] = first, "running", None
-        (store.dir / "reports" / "change.diff").unlink(missing_ok=True)
+        (store.work / "reports" / "change.diff").unlink(missing_ok=True)
         state["reviews"] = 0
         stale = [k for k in order(state) if state["artifacts"].get(k, {}).get("stale")]
     print(f"CHANGED {' '.join(changed)}\nSTALE {' '.join(stale)}\nREAD {PHASE_DIR / 'sync.md'}\nNEXT {first}. Run: spec.py next {store.name}")
@@ -721,7 +762,7 @@ def start_wave(store: Store) -> list[str]:
                 return []
             wid, ready = todo[0]
             state["wave"] = {"id": wid, "tasks": ready}
-            snap = store.dir / "logs" / "snapshot.json"
+            snap = store.work / "logs" / "snapshot.json"
             snap.parent.mkdir(exist_ok=True)
             snap.write_text(json.dumps(snapshot(store)), encoding="utf-8")
         print(f"WAVE {wid}")
@@ -839,7 +880,7 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
             else:
                 out += part
     if fix_part:
-        fix_path = store.dir / "extracts" / f"task-{task_id}-fix.md"
+        fix_path = store.work / "extracts" / f"task-{task_id}-fix.md"
         fix_path.parent.mkdir(exist_ok=True)
         fix_path.write_text("\n".join([f"# Task {task.id}: the fix"] + fix_part) + "\n", encoding="utf-8")
         out += ["", "## Fix", "", f"The fix is in `{store.rel(fix_path)}`. Read it only after `RED` is accepted. Write the test from the expected behavior, not from the fix."]
@@ -849,7 +890,7 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
         out += ["", f"`spec.py` runs `{state['start_command']}` before each verify command. Do not run it in the verify command."]
     out.append("")
     text = "\n".join(out)
-    path = store.dir / "extracts" / f"task-{task_id}.md"
+    path = store.work / "extracts" / f"task-{task_id}.md"
     path.parent.mkdir(exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return store.rel(path), len(text)
@@ -879,7 +920,7 @@ def skip_limit(store: Store, state: dict, info: dict) -> int:
 
 
 def run_command(store: Store, command: str, label: str) -> tuple[int, Path]:
-    logs = store.dir / "logs"
+    logs = store.work / "logs"
     logs.mkdir(exist_ok=True)
     n = len(list(logs.glob(f"{label}-*.log"))) + 1
     log = logs / f"{label}-{n}.log"
@@ -940,7 +981,7 @@ def cmd_red(store: Store, a) -> None:
         state["tasks"][a.task].update(status="red", red={"exit": code, "log": store.rel(log), "tests": tests})
         show_marks(store, state)
     print(f"RED {a.task} exit={code} LOG {store.rel(log)}\n{failures(log)}\nMake sure that this is the failure that you expect.")
-    fix = store.dir / "extracts" / f"task-{a.task}-fix.md"
+    fix = store.work / "extracts" / f"task-{a.task}-fix.md"
     if fix.is_file():
         print(f"FIX PART {store.rel(fix)}. Read it now, then write the fix.")
 
@@ -1007,7 +1048,7 @@ def cmd_wave_check(store: Store, a) -> None:
         code, log = run_command(store, command, f"wave-{wave['id']}")
         if code:
             problems.append(f"REGRESSION task {', '.join(ids)} exit={code} LOG {store.rel(log)}\n{failures(log)}")
-    before = json.loads((store.dir / "logs" / "snapshot.json").read_text(encoding="utf-8"))
+    before = json.loads((store.work / "logs" / "snapshot.json").read_text(encoding="utf-8"))
     after = snapshot(store)
     changed = {f for f in before.keys() | after.keys() if before.get(f) != after.get(f)}
     declared = {f for t in wave["tasks"] for f in by_id[t].files} | {d["file"] for d in state["deviations"]}
@@ -1043,9 +1084,9 @@ def cmd_unblock(store: Store, a) -> None:
 # --- commands: review
 
 def latest_review(store: Store) -> tuple[Path, dict]:
-    found = sorted((store.dir / "reports").glob("review-*.json"), key=lambda p: int(re.sub(r"\D", "", p.stem) or 0))
+    found = sorted((store.work / "reports").glob("review-*.json"), key=lambda p: int(re.sub(r"\D", "", p.stem) or 0))
     if not found:
-        raise Stop(f"MISSING {store.rel(store.dir / 'reports' / 'review-1.json')}. Start spec-reviewer.")
+        raise Stop(f"MISSING {store.rel(store.work / 'reports' / 'review-1.json')}. Start spec-reviewer.")
     try:
         body = json.loads(found[-1].read_text(encoding="utf-8"))
         assert body["verdict"] in ("pass", "changes") and isinstance(body["findings"], list)
@@ -1132,6 +1173,8 @@ def main(argv: list[str] | None = None) -> int:
     a = parser().parse_args(argv)
     try:
         store = Store(repo_root(), a.name) if getattr(a, "name", None) else None
+        if store and a.command == "sync" and not store.path.is_file():
+            rebuild_state(store)
         if store and a.command != "new":
             store.load()
         a.fn(store, a)
