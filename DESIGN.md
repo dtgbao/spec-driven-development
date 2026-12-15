@@ -106,7 +106,7 @@ For each wave:
 
 1. `spec.py extract <task>` writes the criteria, design parts, test cases, files and verify command of one task. It leaves out the optional steps, if the user did not select them.
 2. One `spec-implementer` for each task runs in parallel. Two tasks in a wave share no file.
-3. `spec.py task red <id>` runs the verify command and needs a failure. `task green <id>` runs it again and needs a pass. The script runs the command, so an agent cannot only claim a result.
+3. `spec.py task red <id>` runs the verify command and needs a failure. `task green <id>` runs it again and needs a pass, with no more skipped tests than before. In a bugfix, the fix part of the design is in a separate file, which `red` names. The script runs the command, so an agent cannot only claim a result.
 4. After the wave, the script runs all verify commands of the wave again. It also compares the changed files with the declared files.
 5. A task that fails three times stops the run with status `blocked`.
 
@@ -171,7 +171,7 @@ The templates in `skills/spec-flow/templates/` are the source of truth. This sec
 - **Design**: the Kiro parts stay at the `##` level. The plugin additions are `###` parts below them: `Systems Touched` and `Alternatives Considered` (two shapes with signatures, the reason) in Architecture, `Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`) in Testing Strategy.
 - **Components**: the heading is the signature. Then one sentence and `**Raises:**`. Code only for a calculation.
 - **Topic parts**: optional `##` parts for a process, a queue or a state that changes with time. A process is a trigger line and numbered steps. A calculation is code.
-- **Testing Strategy**: seams (`S1`: what it catches, what it misses). Then Unit Tests, Integration Tests and Edge Cases. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. The lint also reads the old case table.
+- **Testing Strategy**: seams with a size (`S1` (small): what it catches, what it misses). Small has no I/O, medium uses localhost, large uses a browser or an external service. Cases at a large seam go only in the optional group End-to-End Tests. Then Unit Tests, Integration Tests, Edge Cases and, for a user flow, End-to-End Tests. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. The lint also reads the old case table.
 - **Correctness Properties**: properties, or `**No property:** <reason>`.
 - **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties.
 - **Task**: a heading, the criteria, short checkboxes and one acceptance sentence. The `details` of the JSON block hold what only the scripts need. The checkbox layout of the Kiro export spec is also permitted: one checkbox for each task, its steps below, one `_Requirements_` line below a step.
@@ -204,7 +204,7 @@ _Requirements: 2.1, 2.2_
 ```
 ````
 
-`guard` is a test that passes before the change, for example unchanged behavior or the safety fact. It needs no red result. `setup` is files with no behavior: a scaffold, configuration, a migration tool. It needs no red result, has no file limit, names no test case and covers no criterion. `final` is the last task: the full suite and the blast-radius checks.
+`guard` is a test that passes before the change, for example unchanged behavior or the safety fact. It needs no red result. `setup` is files with no behavior: a scaffold, configuration, a migration tool. It needs no red result, has no file limit, names no test case and covers no criterion. `e2e` is the task of end-to-end tests, just before `final`. Each of its steps is optional, so the wave skips it unless the user selected the optional steps. `final` does not run its command. `final` is the last task: the full suite and the blast-radius checks.
 
 ## 8. Lint rules
 
@@ -232,8 +232,8 @@ Counts come from the samples: 3 requirements files, 1 bugfix file, 4 designs, 4 
 | error, requirements | `REQ_HEADING`, `REQ_STORY`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT` |
-| error, tasks | `TASK_FORMAT` (also a task with no checkbox, or an optional step that is not a property test), `TASK_FIELD` (also an unknown key in `details`, or a setup task that names a test case), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `GRAPH_ORDER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
-| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE`, `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first subtask is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command) |
+| error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, or an end-to-end case outside the e2e task, or a required step in the e2e task), `TASK_FIELD` (also an unknown key in `details`, or a setup task that names a test case), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `GRAPH_ORDER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
+| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE`, `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first subtask is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size) |
 | info | `OPTIONAL` |
 
 Expected reports on your known findings: `GRAPH_ID` and `TEST_SLICE` for book-holds. `CRIT_UNCOVERED` 5.1 and 5.2 for catalog-search. `CRIT_UNCOVERED` 1.1 and 3.5 and `GRAPH_MISSING` for fix-due-date-late-fee.
@@ -337,3 +337,5 @@ For a change of the format:
 | New rule `TASK_WIDE` | In a real session, task 1 named all of Testing Strategy. Its extract then held all 18 test cases |
 | `CLAUDE.md` with the steps for a change of the format | You asked for a check that the lint follows each format change. The templates changed twice before the lint |
 | A list of test commands, `**Test command:** none`, the `setup` kind and a start command | The full-stack shop session on an empty repository had two suites, no suite yet, setup tasks of up to 17 files and a database in Docker |
+| Seam sizes, end-to-end cases in optional steps, the order of test doubles, no new skipped tests, a hidden fix part in a bugfix | Patterns from the `test-driven-development` skill of addyosmani/agent-skills, which you find useful. "One result in each case" stays a review rule: as a lint check it reported lists of values in the shop spec |
+| End-to-End Tests in the design, and one optional `e2e` task before the final task | You asked for it. An end-to-end flow goes through many slices, so a step in one behavior task cannot run until later tasks exist |

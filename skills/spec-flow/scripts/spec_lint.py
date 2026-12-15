@@ -79,7 +79,8 @@ MANDATORY = {
     ],
 }
 # The newest Kiro bugfix has none of these. A small fix changes no signature and no data.
-KINDS = ("behavior", "guard", "setup", "final")
+KINDS = ("behavior", "guard", "setup", "e2e", "final")
+E2E_GROUP = "End-to-End Tests"
 # A task that names one of these parts gets each test case of the spec in its extract.
 WIDE_PARTS = {"testing strategy", "test cases", "unit tests", "integration tests", "edge cases",
               "exploration tests", "preservation tests", "correctness properties"}
@@ -383,6 +384,15 @@ def parse_seams(doc: Doc) -> dict[str, int]:
     return out
 
 
+def seam_sizes(doc: Doc) -> dict[str, str]:
+    """S1 -> small, medium or large: the resources that its tests use. Empty if the line names no size."""
+    out = {}
+    for sid, n in parse_seams(doc).items():
+        m = re.search(r"\((small|medium|large)\)", doc.lines[n - 1], re.I)
+        out[sid] = m.group(1).lower() if m else ""
+    return out
+
+
 def parse_properties(doc: Doc) -> dict[str, tuple[Section, list[str]]]:
     out = {}
     for s in doc.sections:
@@ -440,6 +450,11 @@ class Spec:
         design = self.docs.get("design")
         self.cases = parse_cases(design) if design else {}
         self.seams = parse_seams(design) if design else {}
+        sizes = seam_sizes(design) if design else {}
+        self.seam_sizes = sizes
+        # End-to-end cases. Like properties, they run only in an optional step.
+        self.large_cases = {c for c, (_, cells) in self.cases.items() if cells
+                            and any(sizes.get(s) == "large" for s in re.findall(r"S\d+", cells[0]))}
         self.properties = parse_properties(design) if design else {}
         self.proof = parse_proof(design) if design else []
 
@@ -660,10 +675,16 @@ class Linter:
         tables = [line for line, _ in spec.cases.values() if doc.lines[line - 1].lstrip().startswith("|")]
         if tables:
             self.add(doc, tables[0], "warning", "LAYOUT", 'write the test cases as a list: "- **TC-1**: <scenario> → <expected> (1.1)", in the groups Unit Tests, Integration Tests and Edge Cases.', "case table")
-        groups = ("unit tests", "integration tests", "edge cases") + (("exploration tests", "preservation tests") if spec.bugfix else ())
-        for s in doc.children(testing) if testing else []:
-            if s.level == 3 and s.title.lower() not in groups and any(s.line < line <= s.end and line not in tables for line, _ in spec.cases.values()):
-                self.add(doc, s.line, "warning", "LAYOUT", f'"{s.title}" is not a test group. Use {", ".join(g.title() for g in groups)}.', f"group {s.title}")
+        names = ("Unit Tests", "Integration Tests", "Edge Cases", E2E_GROUP) + (("Exploration Tests", "Preservation Tests") if spec.bugfix else ())
+        groups = [s for s in doc.children(testing) if s.level == 3] if testing else []
+        for s in groups:
+            if s.title.lower() not in {g.lower() for g in names} and any(s.line < line <= s.end and line not in tables for line, _ in spec.cases.values()):
+                self.add(doc, s.line, "warning", "LAYOUT", f'"{s.title}" is not a test group. Use {", ".join(names)}.', f"group {s.title}")
+        for case, (line, _) in spec.cases.items():
+            group = next((s.title for s in groups if s.line < line <= s.end), "")
+            in_e2e = group.lower() == E2E_GROUP.lower()
+            if in_e2e != (case in spec.large_cases):
+                self.add(doc, line, "warning", "LAYOUT", f"{case} is in {group or 'no group'}. A case at a large seam goes in {E2E_GROUP}, and only such a case." , f"e2e {case}")
         for case, (line, cells) in spec.cases.items():
             if not doc.lines[line - 1].lstrip().startswith("|") and re.search(r"`[^`]*[(=][^`]*`", " ".join(cells[1:3])):
                 self.add(doc, line, "warning", "LAYOUT", f"{case} has code. Write the scenario and the result in plain words, with the exact values.", case)
@@ -690,11 +711,14 @@ class Linter:
         props = doc.find(r"correctness properties", (2,))
         if props and not spec.properties and len(re.sub(r"\W+", " ", doc.body(props)).split()) < 8:
             self.add(doc, props.line, "error", "PROP_NONE", 'no property and no reason. Add "### Property 1: …" or "**No property:** <reason>".', "properties")
-        by_case = {i for _, (_, cells) in spec.cases.items() if len(cells) == 4 for i in re.findall(ID, cells[3])}
+        for sid, n in spec.seams.items():
+            if not spec.seam_sizes.get(sid):
+                self.add(doc, n, "warning", "SEAM_SIZE", f'{sid} has no size. Write "- **{sid}** (small): …". Small: no I/O. Medium: localhost, a database. Large: a browser or external services.', sid)
+        by_case = {i for c, (_, cells) in spec.cases.items() if len(cells) == 4 and c not in spec.large_cases for i in re.findall(ID, cells[3])}
         if spec.cases:
             for c in spec.criteria:
                 if c.id in covered and c.id not in by_case:
-                    self.add(doc, at, "error", "CRIT_UNTESTED", f"only a property covers criterion {c.id}. Property tests are optional, so add a test case.", c.id)
+                    self.add(doc, at, "error", "CRIT_UNTESTED", f"only a property or an end-to-end case covers criterion {c.id}. Those steps are optional, so add a test case at a small or medium seam.", c.id)
                 elif c.id not in covered:
                     self.add(doc, at, "error", "CRIT_UNTESTED", f"no test case and no property covers criterion {c.id}.", c.id)
         alt = doc.find(r"alternatives considered")
@@ -759,9 +783,18 @@ class Linter:
             if t.heading and not t.subtasks:
                 self.add(doc, t.line, "error", "TASK_FORMAT", f'task {t.id} has no checkbox. Add its steps: "- [ ] {t.id}.1 Write failing tests (TC-1)".', t.id)
             steps = {sid: title for sid, title, _ in t.subtasks}
-            wrong = [sid for sid in t.optional_steps if not (ids := re.findall(r"\b(?:TC-\d+|P\d+)\b", steps[sid])) or any(not i.startswith("P") for i in ids)]
+            def may_skip(i: str) -> bool:
+                return i.startswith("P") or i in spec.large_cases
+            wrong = [sid for sid in t.optional_steps if not (ids := re.findall(r"\b(?:TC-\d+|P\d+)\b", steps[sid])) or not all(map(may_skip, ids))]
             if t.optional or wrong:
-                self.add(doc, t.line, "error", "TASK_FORMAT", f'{"task " + t.id if t.optional else "step " + wrong[0]} is optional. Only a step of property tests can be optional: "- [ ] {t.id}.3* Write property tests (P1)".', f"optional {t.id}")
+                self.add(doc, t.line, "error", "TASK_FORMAT", f'{"task " + t.id if t.optional else "step " + wrong[0]} is optional. Only a step of property tests or end-to-end tests can be optional: "- [ ] {t.id}.3* Write property tests (P1)".', f"optional {t.id}")
+            e2e = self.kind(t, None) == "e2e"
+            for sid, title, n in t.subtasks:
+                large = [i for i in re.findall(r"\bTC-\d+\b", title) if i in spec.large_cases]
+                if large and not e2e:
+                    self.add(doc, n, "error", "TASK_FORMAT", f"step {sid} names {', '.join(large)}, which use a large seam. Put end-to-end cases in the e2e task before the final task.", f"large {sid}")
+                elif e2e and sid not in t.optional_steps:
+                    self.add(doc, n, "error", "TASK_FORMAT", f'step {sid} of the e2e task is required. End-to-end tests are optional: "- [ ] {sid}* Write end-to-end tests (TC-9)".', f"large {sid}")
             for n, key in (t.loose if details else [])[:1]:
                 self.add(doc, n, "warning", "LAYOUT", f'task {t.id} has "_{key.capitalize()}_" in the text. Move it to "details" in the JSON block. The scripts read "details" first.', f"loose {t.id}")
             for a in t.acceptance:
@@ -778,7 +811,7 @@ class Linter:
             unknown = [i for i in t.requirements if i not in known]
             if unknown and known:
                 self.add(doc, t.line, "error", "TASK_REF", f"task {t.id} cites criteria that do not exist: {', '.join(dict.fromkeys(unknown))}.", t.id)
-            if kind != "setup":  # a setup task has no behavior, so it covers no criterion
+            if kind not in ("setup", "e2e"):  # a setup task has no behavior, and the e2e steps are optional
                 covered |= set(t.requirements)
             self.task_slice(doc, t, kind, code_ids)
             start = spec.state_value("start_command")
@@ -841,7 +874,7 @@ class Linter:
         if missing:
             self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} does not have: {', '.join(missing)}.", t.id)
         if t.fields.get("kind") and t.fields["kind"].lower() not in KINDS:
-            self.add(doc, t.line, "error", "TASK_FIELD", f'task {t.id}: kind "{t.fields["kind"]}" is not behavior, guard, setup or final.', t.id)
+            self.add(doc, t.line, "error", "TASK_FIELD", f'task {t.id}: kind "{t.fields["kind"]}" is not behavior, guard, setup, e2e or final.', t.id)
 
     def task_slice(self, doc: Doc, t: Task, kind: str, code_ids: list[int]) -> None:
         if kind != "behavior":

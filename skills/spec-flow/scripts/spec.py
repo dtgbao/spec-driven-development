@@ -49,6 +49,8 @@ class Stop(Exception):
         self.code = code
 
 
+FIX_PART = re.compile(r"fix implementation|root cause", re.I)
+
 def now() -> datetime:
     return datetime.now(timezone.utc).replace(microsecond=0)
 
@@ -625,7 +627,9 @@ def show_marks(store: Store, state: dict) -> None:
         if m and (m.group(1) == "" or m.group(4)):
             current = m.group(3)
             if current in state["tasks"]:
-                lines[i] = re.sub(r"- \[.\]", f"- [{MARK[state['tasks'][current]['status']]}]", line, count=1)
+                info = state["tasks"][current]
+                mark = " " if info.get("skipped") else MARK[info["status"]]  # a skipped e2e task did not run
+                lines[i] = re.sub(r"- \[.\]", f"- [{mark}]", line, count=1)
     p.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -664,6 +668,8 @@ def cmd_wave(store: Store, a) -> None:
         if wave and not wave.get("checked") and all(state["tasks"][t]["status"] == "done" for t in wave["tasks"]):
             cmd_wave_check(store, a)
         ready = start_wave(store)
+        if not ready and store.load()["phase"] == "execute":
+            continue  # each task of this wave was skipped, so check it and go on
         if not ready or any(store.load()["tasks"][t]["kind"] != "final" for t in ready):
             return
         for t in ready:  # the final task has no code to write, so it needs no subagent
@@ -697,6 +703,11 @@ def start_wave(store: Store) -> list[str]:
             snap.parent.mkdir(exist_ok=True)
             snap.write_text(json.dumps(snapshot(store)), encoding="utf-8")
         print(f"WAVE {wid}")
+        for t in list(ready):
+            if state["tasks"][t]["kind"] == "e2e" and not state.get("optional"):  # each step is optional
+                state["tasks"][t].update(status="done", skipped=True)
+                ready.remove(t)
+                print(f"TASK {t} kind=e2e SKIPPED. The user did not select the optional steps.")
         for t in ready:
             if state["tasks"][t]["status"] == "pending":
                 state["tasks"][t]["status"] = "queued"
@@ -715,7 +726,7 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
     design = spec.docs["design"]
     refs = [r.strip(" `") for r in re.split(r"[;,]", task.fields.get("design", "")) if r.strip()]
     skipped = [] if state.get("optional") else [(sid, title, n) for sid, title, n in task.subtasks if sid in task.optional_steps]
-    left_out = {i for _, title, _ in skipped for i in re.findall(r"\bP\d+\b", title)}
+    left_out = {i for _, title, _ in skipped for i in re.findall(r"\b(?:P\d+|TC-\d+)\b", title)}
     refs = [r for r in refs if r not in left_out]
     crits = [c for c in spec.criteria if c.id in task.requirements]
     out = [f"# Task {task.id}: {task.title}", "", f"Spec: {store.rel(store.dir)}", ""]
@@ -745,6 +756,9 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
             setup = "\n".join(design.lines[testing.line:first - 1]).strip()
             out += ["", "## Test setup", "", setup] if setup else []
     seen: set[int] = set()
+    info_kind = state["tasks"].get(task_id, {}).get("kind")
+    hide_fix = state.get("workflow") == "bugfix" and info_kind == "behavior"  # the test comes before the fix is known
+    fix_part: list[str] = []
     for ref in refs:
         if ref in spec.properties:
             section = spec.properties[ref][0]
@@ -754,7 +768,16 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
             section = spec_lint.match_section(design, ref)
         if section and section.line not in seen:
             seen.add(section.line)
-            out += ["", f"## Design: {section.title}", "", design.body(section).strip()]
+            part = ["", f"## Design: {section.title}", "", design.body(section).strip()]
+            if hide_fix and FIX_PART.search(section.title):
+                fix_part += part
+            else:
+                out += part
+    if fix_part:
+        fix_path = store.dir / "extracts" / f"task-{task_id}-fix.md"
+        fix_path.parent.mkdir(exist_ok=True)
+        fix_path.write_text("\n".join([f"# Task {task.id}: the fix"] + fix_part) + "\n", encoding="utf-8")
+        out += ["", "## Fix", "", f"The fix is in `{store.rel(fix_path)}`. Read it only after `RED` is accepted. Write the test from the expected behavior, not from the fix."]
     commands = test_commands(state)
     out += ["", "## Full test commands", ""] + ([f"- `{c}`" for c in commands] or ["None yet. The last task runs the suites that the tasks create."])
     if state.get("start_command"):
@@ -770,6 +793,24 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
 def cmd_extract(store: Store, a) -> None:
     path, size = write_extract(store, store.load(), a.task)
     print(f"EXTRACT {path} characters={size}")
+
+
+def skipped(log: Path) -> int:
+    """The number of skipped tests that the log reports: pytest, unittest, Vitest and Jest forms."""
+    if not log.is_file():
+        return 0
+    text = log.read_text(encoding="utf-8", errors="replace")
+    return sum(int(a or b) for a, b in re.findall(r"\b(\d+) skipped\b|\bskipped=(\d+)", text))
+
+
+def skip_limit(store: Store, state: dict, info: dict) -> int:
+    """A task can keep the skipped tests that existed before it. It adds none."""
+    if info.get("red"):
+        return skipped(store.root / info["red"]["log"])
+    if info["kind"] == "final":
+        runs = (state.get("baseline") or {}).get("runs", [])
+        return sum(skipped(store.root / r["log"]) for r in runs if not r.get("start"))
+    return 0
 
 
 def run_command(store: Store, command: str, label: str) -> tuple[int, Path]:
@@ -834,6 +875,9 @@ def cmd_red(store: Store, a) -> None:
         state["tasks"][a.task].update(status="red", red={"exit": code, "log": store.rel(log), "tests": tests})
         show_marks(store, state)
     print(f"RED {a.task} exit={code} LOG {store.rel(log)}\n{failures(log)}\nMake sure that this is the failure that you expect.")
+    fix = store.dir / "extracts" / f"task-{a.task}-fix.md"
+    if fix.is_file():
+        print(f"FIX PART {store.rel(fix)}. Read it now, then write the fix.")
 
 
 def cmd_green(store: Store, a) -> None:
@@ -848,7 +892,8 @@ def cmd_green(store: Store, a) -> None:
     start_services(store, state)
     code, log = run_command(store, task.verify, f"task-{a.task}-green")
     empty = ran_no_tests(code, log) and info["kind"] != "setup"  # a setup task can have no test yet
-    ok = code == 0 and not empty and not absent
+    extra_skips = skipped(log) - skip_limit(store, state, info)
+    ok = code == 0 and not empty and not absent and extra_skips <= 0
     with store.edit() as state:
         info = state["tasks"][a.task]
         info["log"] = store.rel(log)
@@ -866,7 +911,8 @@ def cmd_green(store: Store, a) -> None:
     if ok:
         print(f"GREEN {a.task} LOG {store.rel(log)}")
         return
-    why = f"declared files are absent: {', '.join(absent)}" if absent else "the command ran no test" if empty else f"exit {code}"
+    why = (f"declared files are absent: {', '.join(absent)}" if absent else "the command ran no test" if empty else f"exit {code}" if code
+           else f"{extra_skips} more tests are skipped than before the task. Do not skip or disable a test")
     raise Stop(f"NOT GREEN {a.task} attempt {info['attempts']} of {MAX_ATTEMPTS}: {why}. LOG {store.rel(log)}\n{failures(log)}"
                + ("\nBLOCKED. Stop and report." if info["status"] == "blocked" else ""), 5 if info["status"] == "blocked" else 1)
 
@@ -886,7 +932,7 @@ def cmd_wave_check(store: Store, a) -> None:
     problems = []
     commands: dict[str, list[str]] = {}
     for t, v in state["tasks"].items():
-        if v["status"] == "done" and t in by_id:
+        if v["status"] == "done" and t in by_id and not v.get("skipped"):
             commands.setdefault(by_id[t].verify, []).append(t)
     if commands:
         start_services(store, state)

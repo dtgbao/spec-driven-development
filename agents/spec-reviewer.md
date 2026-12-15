@@ -16,7 +16,9 @@ You look for the defects that the passed tests do not show. The prompt names a `
 4. Examine each line in Blast Radius. Follow the changed state to each reader.
 5. Compare the code with the selected shape in the design: the owner of each state, the signatures, the errors.
 6. Look for code that no criterion asks for.
-7. If `optional` in `state.json` is not `true`, the steps with `*` did not run. A missing property test is then not a finding.
+7. If `optional` in `state.json` is not `true`, the steps with `*` did not run. A missing property test or end-to-end test is then not a finding.
+8. Examine each test case. A case that checks two results hides which one failed. Report it as `should`.
+9. Examine the test doubles. A mock of the repository's own code, or a test that checks calls and not results, is a finding.
 
 You can run the tests and write throwaway scripts outside the repository. Do not change the code, the tests or the artifacts.
 

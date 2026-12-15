@@ -103,6 +103,7 @@ FX records `workflowType: requirements-first` and `specType: bugfix`.
 | writing-for-agents | Checkable completion criteria. Disclose reference behind pointers. One source of truth. Positive wording. No no-ops |
 | skill-creator | Description is the trigger. SKILL.md below 500 lines. Scripts for repeated work |
 | asd-ste100 | 20 words for instructions, 25 for descriptions. Active voice. No semicolons, no phrasal verbs. One word for one thing. `scripts/ste-lint.py` checks the structure |
+| test-driven-development (addyosmani/agent-skills) | Test sizes by resources: small, medium, large. Real, then fake, then stub, then mock. End-to-end tests only for critical flows. No skipped tests. One result in each test. A reproduction test before the fix is known. Not taken: refactor in each loop (it can touch the files of another task in the wave) and the 80/15/5 pyramid (the plugin tests at confirmed seams, not at internal functions) |
 | software-factory | Task, trigger, run, runner, ticket tracker, ticket source, git host, orchestrator, observability platform. A run never waits for a human. The runner keeps nothing, so state must reach the git host. Brakes: automated checks, automated review, human review. Five questions for each task |
 
 ## 4. kiro-cli 3.10.2 observations
@@ -267,6 +268,8 @@ Known limits:
 | The export layout is also "short, brief and to the point" | The checkbox layout is permitted, with a criteria line below each step |
 | A real session to check the format, with no build | All three artifacts linted clean. New rule `TASK_WIDE`, because task 1 named all of Testing Strategy |
 | Check the lint each time the format changes | `CLAUDE.md` lists the steps for a change of the format |
+| An e2e test group in the design and an optional e2e task before the final task | End-to-End Tests group, kind `e2e`, skipped unless selected at the tasks gate |
+| Take the patterns of the `test-driven-development` skill | Seam sizes, optional end-to-end steps, test doubles in order, no new skipped tests, a hidden fix part in a bugfix |
 
 ## 11. Layout of the Kiro specs
 

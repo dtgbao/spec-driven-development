@@ -203,9 +203,9 @@ The new file `tests/test_holds.py` extends the `unittest` suite. All cases use t
 
 ### Seams
 
-- **S1**: `Library.hold_queue(isbn, today)`. Catches: wrong queue order, wrong last day, a missed expiry. Misses: who can check out.
-- **S2**: `Library.checkout(member_id, isbn, today)`. Catches: a wrong member takes a reserved book, a wrong guard order. Misses: queue order.
-- **S3**: `Library.place_hold(member_id, isbn, today)` refusals. Catches: a missing or wrong guard. Misses: the queue after a hold (S1).
+- **S1** (small): `Library.hold_queue(isbn, today)`. Catches: wrong queue order, wrong last day, a missed expiry. Misses: who can check out.
+- **S2** (small): `Library.checkout(member_id, isbn, today)`. Catches: a wrong member takes a reserved book, a wrong guard order. Misses: queue order.
+- **S3** (small): `Library.place_hold(member_id, isbn, today)` refusals. Catches: a missing or wrong guard. Misses: the queue after a hold (S1).
 
 ### Unit Tests
 

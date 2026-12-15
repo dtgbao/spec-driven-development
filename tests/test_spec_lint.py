@@ -36,7 +36,7 @@ BAD = [
     ("BUG_FORM", "error", B, "bugfix.md", "SHALL CONTINUE TO charge 0.75", "SHALL charge 0.75", "3.1"),
     ("BUG_FORM", "error", B, "bugfix.md", "the system charges", "the system SHALL charge", "1.1"),
     ("BUG_REPRO", "error", B, "bugfix.md", "### Reproduction Steps", "How it occurs:", "Reproduction"),
-    ("SEAM_NONE", "error", F, "design.md", "- **S1**: `Library`", "- `Library`", "seam"),
+    ("SEAM_NONE", "error", F, "design.md", "- **S1** (small): `Library`", "- `Library`", "seam"),
     ("CASE_NONE", "error", B, "design.md", "- **TC-", "- **Case ", "no test case"),
     ("CASE_FIELD", "error", F, "design.md", "→ due is 2026-03-29", "", "TC-1"),
     ("CASE_REF", "error", F, "design.md", "(1.2)", "(9.9)", "9.9"),
@@ -96,10 +96,12 @@ BAD = [
     ("LAYOUT", "warning", F, "design.md", "### Unit Tests", "### Happy Paths", "not a test group"),
     ("LAYOUT", "warning", F, "design.md", "- **TC-1**: loan due 2026-03-15, renew on 2026-03-10 → due is 2026-03-29 (1.1)", "| TC-1 | S1 | loan due 2026-03-15 | due is 2026-03-29 | 1.1 |", "as a list"),
     ("TASK_FORMAT", "error", F, "tasks.md", "- [ ] 1.2 Add the smallest", "- [ ] 1.2* Add the smallest", "step 1.2 is optional"),
-    ("CRIT_UNTESTED", "error", F, "design.md", "→ due is 2026-03-29 (1.1)", "→ due is 2026-03-29 (2.1)", "only a property covers criterion 1.1"),
+    ("CRIT_UNTESTED", "error", F, "design.md", "→ due is 2026-03-29 (1.1)", "→ due is 2026-03-29 (2.1)", "only a property or an end-to-end case covers criterion 1.1"),
     ("TASK_WIDE", "warning", F, "tasks.md", '"design": ["Error Handling"]', '"design": ["Error Handling", "Testing Strategy"]', "Testing Strategy"),
     ("TASK_FIELD", "error", F, "tasks.md", '"kind": "guard"', '"kind": "setup"', "is a setup task"),
     ("VERIFY_START", "warning", F, "state.json", '"workflow": "requirements-first"', '"workflow": "requirements-first", "start_command": "PYTHONPATH=src"', "runs the start command"),
+    ("SEAM_SIZE", "warning", F, "design.md", "- **S1** (small):", "- **S1**:", "S1 has no size"),
+    ("TASK_FORMAT", "error", F, "design.md", "- **S1** (small):", "- **S1** (large):", "which use a large seam"),
     ("LONG", "warning", F, "requirements.md", "Keep the late fee correct", "Keep the late fee correct for each loan that a member renews", "Requirement 2"),
     ("LONG", "warning", F, "requirements.md", "This feature lets", "word " * 60 + "This feature lets", "introduction"),
     ("LONG", "warning", F, "requirements.md", "to 14 days after the old due date", "to 14 days after the old due date" + " word" * 20, "criterion 1.1"),
@@ -111,6 +113,39 @@ BAD = [
     ("LONG", "warning", F, "tasks.md", "1.1 Write failing tests", "1.1 Write failing tests" + " word" * 20, "subtask"),
     ("OPTIONAL", "info", F, "tasks.md", "## Notes", "## Other", "Notes"),
 ]
+
+
+def add_e2e(folder, required=False, group="End-to-End Tests", files=("design", "tasks")):
+    """Give the good feature spec a browser seam, one end-to-end case and the e2e task before the final task."""
+    if "design" in files:
+        add_e2e_design(folder, group)
+    if "tasks" in files:
+        add_e2e_tasks(folder, required)
+
+
+def add_e2e_design(folder, group):
+    d = folder / "design.md"
+    text = d.read_text().replace("Misses: report totals.\n", "Misses: report totals.\n- **S2** (large): the app in a browser. Catches: broken wiring. Misses: the fee rules.\n", 1)
+    case = "- **TC-5**: renew in the browser → due is 2026-03-29 (1.1)\n\n"
+    if group == "End-to-End Tests":
+        text = text.replace("### Blast Radius", f"### End-to-End Tests\n\nTest the renewal in the browser (S2):\n\n{case}### Blast Radius", 1)
+    else:
+        tc4 = "- **TC-4**: loan with no renewal, return on 2026-03-18 → fee 0.75 (2.1)\n"
+        text = text.replace(tc4, f"{tc4}\nTest the renewal in the browser (S2):\n\n{case}", 1)
+    d.write_text(text)
+
+
+def add_e2e_tasks(folder, required):
+    t = folder / "tasks.md"
+    star = "" if required else "*"
+    text = t.read_text().replace("### 4. Verify the full suite\n\n- [ ] 4.1 Run all tests\n- [ ] 4.2 Check",
+        f"### 4. Check the renewal end to end\n\n_Requirements: 1.1_\n\n- [ ] 4.1{star} Write end-to-end tests (TC-5)\n\n**Acceptance:** the browser shows the new due date.\n\n"
+        "### 5. Verify the full suite\n\n- [ ] 5.1 Run all tests\n- [ ] 5.2 Check")
+    text = text.replace('{ "id": 2, "tasks": ["4"] }', '{ "id": 2, "tasks": ["4"] },\n    { "id": 3, "tasks": ["5"] }')
+    text = text.replace('"4": {\n      "kind": "final",\n      "design": ["Blast Radius"],\n      "depends_on": ["2", "3"],',
+        '"4": {\n      "kind": "e2e",\n      "design": ["TC-5"],\n      "files": ["tests/test_e2e.py"],\n      "depends_on": ["3"],\n'
+        '      "verify": "PYTHONPATH=src python3 -m unittest tests.test_e2e"\n    },\n    "5": {\n      "kind": "final",\n      "design": ["Blast Radius"],\n      "depends_on": ["2", "4"],')
+    t.write_text(text)
 
 
 class LintCase(unittest.TestCase):
@@ -229,6 +264,17 @@ class FormatTests(LintCase):
         self.assertTrue([f for f in found if f.rule == "LAST_TASK" and "npx vitest run" in f.message and suite not in f.message])
         (folder / "state.json").write_text(json.dumps({"test_command": "npx vitest run"}))  # an older state
         self.assertTrue([f for f in spec_lint.lint(folder) if f.rule == "LAST_TASK"])
+
+    def test_end_to_end_tests_are_an_optional_task_before_the_final_task(self):
+        folder = self.copy(F)
+        add_e2e(folder)
+        self.assertEqual([str(f) for f in spec_lint.lint(folder) if f.severity != "info"], [])
+        folder = self.copy(F)
+        add_e2e(folder, required=True)
+        self.assertTrue([f for f in spec_lint.lint(folder) if f.rule == "TASK_FORMAT" and "e2e task is required" in f.message])
+        folder = self.copy(F)
+        add_e2e(folder, group="Integration Tests")
+        self.assertTrue([f for f in spec_lint.lint(folder) if f.rule == "LAYOUT" and "goes in End-to-End Tests" in f.message])
 
     def test_details_are_fields_of_the_task(self):
         t = spec_lint.Spec(SPECS / F).tasks[2]

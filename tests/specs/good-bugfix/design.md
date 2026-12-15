@@ -88,7 +88,7 @@ No new error.
 
 ## Testing Strategy
 
-- **S1**: `Library.return_book`. Catches: a wrong fee. Misses: report totals.
+- **S1** (small): `Library.return_book`. Catches: a wrong fee. Misses: report totals.
 
 ### Exploration Tests
 

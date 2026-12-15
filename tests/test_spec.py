@@ -283,6 +283,81 @@ class SuiteTests(Flow):
         self.assertEqual(self.state["tasks"]["3"]["attempts"], 0)
 
 
+class SkipTests(Flow):
+    def test_green_refuses_a_new_skipped_test(self):
+        self.to_execute()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW)
+        self.ok("red", "1")
+        self.code(RENEW)
+        self.put("tests/test_renew.py", TEST_RENEW + "\n\nclass Later(unittest.TestCase):\n    @unittest.skip('later')\n    def test_later(self):\n        pass\n")
+        self.assertIn("more tests are skipped", self.stops(1, "green", "1"))
+        self.put("tests/test_renew.py", TEST_RENEW)
+        self.ok("green", "1")
+
+
+class BugfixFix(Flow):
+    name, good, workflow = "late-fee", "good-bugfix", "bugfix"
+
+    def test_the_fix_waits_until_red(self):
+        self.intake()
+        for kind in ("bugfix", "design", "tasks"):
+            self.phase(kind)
+        self.ok("next")
+        self.ok("extract", "2")
+        text = (self.dir / "extracts/task-2.md").read_text()
+        self.assertNotIn("## Design: Fix Implementation", text)
+        self.assertIn("task-2-fix.md", text)
+        self.assertIn("Fix Implementation", (self.dir / "extracts/task-2-fix.md").read_text())
+
+
+class E2ETests(Flow):
+    def artifact(self, kind):
+        super().artifact(kind)
+        if kind in ("design", "tasks"):
+            from tests.test_spec_lint import add_e2e
+            add_e2e(self.dir, files=(kind,))
+
+    def test_the_e2e_task_runs_only_when_selected(self):
+        self.to_execute()
+        self.all_waves_e2e()
+        self.assertTrue(self.state["tasks"]["4"].get("skipped"))
+        self.assertIn("- [ ] 4.1* Write end-to-end tests", (self.dir / "tasks.md").read_text())
+
+    def test_the_e2e_task_runs_when_selected(self):
+        self.intake()
+        for kind in ("requirements", "design"):
+            self.phase(kind)
+        self.ok("next")
+        self.artifact("tasks")
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes, with the optional steps", "--optional")
+        self.ok("next")
+        self.first_wave()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW + TEST_LIMIT)
+        self.ok("red", "3")
+        p = self.repo / "src/lending/loans.py"
+        p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
+        self.ok("green", "3")
+        self.assertIn("TASK 4 kind=e2e EXTRACT", self.ok("wave"))
+        self.put("tests/test_e2e.py", TEST_RENEW.replace("class ", "class E2E", 1))
+        self.ok("green", "4")
+        self.assertIn("ALL TASKS DONE", self.ok("wave"))
+
+    def all_waves_e2e(self):
+        self.first_wave()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW + TEST_LIMIT)
+        self.ok("red", "3")
+        p = self.repo / "src/lending/loans.py"
+        p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
+        self.ok("green", "3")
+        out = self.ok("wave")
+        for part in ("TASK 4 kind=e2e SKIPPED", "GREEN 5", "ALL TASKS DONE"):
+            self.assertIn(part, out)
+
+
 class ResumeTests(Flow):
     def test_next_is_the_same_from_disk(self):
         self.intake()

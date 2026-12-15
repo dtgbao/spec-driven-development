@@ -26,6 +26,14 @@ _Requirements: 1.1, 1.2_
 
 …
 
+### 4. Check the critical flows end to end
+
+_Requirements: 1.1, 2.1_
+
+- [ ] 4.1* Write end-to-end tests (TC-4)
+
+**Acceptance:** a member can renew a loan in the browser.
+
 ### 5. Verify the full suite
 
 - [ ] 5.1 Run all tests
@@ -40,7 +48,8 @@ _Requirements: 1.1, 1.2_
   "waves": [
     { "id": 0, "tasks": ["1"] },
     { "id": 1, "tasks": ["2"] },
-    { "id": 2, "tasks": ["5"] }
+    { "id": 2, "tasks": ["4"] },
+    { "id": 3, "tasks": ["5"] }
   ],
   "details": {
     "1": {
@@ -48,10 +57,17 @@ _Requirements: 1.1, 1.2_
       "files": ["src/lending/loans.py", "tests/test_renew.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
     },
+    "4": {
+      "kind": "e2e",
+      "design": ["TC-4"],
+      "files": ["e2e/renew.spec.ts"],
+      "depends_on": ["1", "2"],
+      "verify": "npx playwright test e2e/renew.spec.ts"
+    },
     "5": {
       "kind": "final",
       "design": ["Blast Radius"],
-      "depends_on": ["1", "2"],
+      "depends_on": ["4"],
       "verify": "<full test command from state.json>"
     }
   }
@@ -71,14 +87,15 @@ _Requirements: 1.1, 1.2_
 - A checkbox is one short action, as a line on a list: "Add validation: the book must be on loan". Use one checkbox for each rule.
 - The first checkbox writes the failing tests. It names each test case and property in parentheses. Each ID is in one task, with one exception: the last task names the proof again.
 - `Acceptance` is one sentence: what is true when the task is complete.
-- Property tests are an optional step at the end of their task, with `*` after the number. They run only if the user selects them at the gate. A step with a test case or code is never optional.
-- Another short layout is permitted: a checkbox for each task, its steps below it, and one `_Requirements_` line below a step. Use one layout in one file.
+- Property tests are an optional step at the end of their task, with `*` after the number. They run only if the user selects them at the gate. Another test case or code is never in an optional step.
+- End-to-end tests (the cases of End-to-End Tests) go in one `e2e` task just before the last task. Each of its steps is optional. If the user does not select them, the task does not run. The last task does not run the end-to-end command. Leave out the task if the design has no End-to-End Tests.
+- You can also use another short layout: a checkbox for each task, its steps below it, and one `_Requirements_` line below a step. Use one layout in one file.
 - The text has only what a person reads. What the scripts need goes into `details`, with one entry for each task:
   - `design`: the headings of design.md that the implementer needs. The implementer gets only these parts and the test cases. Name test cases and properties by ID, not by a heading such as `Testing Strategy` or `Unit Tests`. The extract has the test setup already.
   - `files`: each file that the task changes or makes, tests included. The scripts reject other changes.
   - `verify`: one command that runs only the tests of this task. Run the command form in the repository before you use it. Do not start a service in it: `spec.py` runs the `START` command of the brief first.
   - `depends_on`: task IDs. Leave it out when there is none.
-  - `kind`: leave it out for a behavior, where the test fails before the code. Use `guard` for a test that passes before the change, for unchanged behavior or the safety fact. Use `setup` for files with no behavior: a project scaffold, configuration, a migration tool. A setup task has no file limit and names no test case. Its `verify` must pass, for example a build or a test collection. Use `final` for the last task.
+  - `kind`: leave it out for a behavior, where the test fails before the code. Use `guard` for a test that passes before the change, for unchanged behavior or the safety fact. Use `setup` for files with no behavior: a project scaffold, configuration, a migration tool. A setup task has no file limit and names no test case. Its `verify` must pass, for example a build or a test collection. Use `e2e` for the task of end-to-end tests. Use `final` for the last task.
 - One task before the last one implements the `**Proof:**` test case. In most specs, this is a `guard` in wave 0. No other task has only tests.
 - `_Requirements_` names each criterion. "All" is not permitted. In the bugfix workflow, use `_Bugfix: 1.1, 2.1_`.
 - A task is in a later wave than each task that it depends on. Two tasks in one wave have no file in common.

@@ -66,7 +66,7 @@ The new tests extend the `unittest` suite. All cases use a loan from 2026-03-01.
 
 ### Seams
 
-- **S1**: `Library` public methods. Catches: wrong dates, fees and errors. Misses: report totals.
+- **S1** (small): `Library` public methods. Catches: wrong dates, fees and errors. Misses: report totals.
 
 ### Unit Tests
 
