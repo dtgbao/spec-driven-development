@@ -50,8 +50,11 @@ def main() -> int:
         text += [f"## Turn {n}", "", f"**User:** {prompt}", "", f"*Main agent context: {peak:,} tokens. Subagents: {', '.join(agents) or 'none'}.*", "", reply, ""]
     (target / "transcript.md").write_text("\n".join(text))
     shutil.copytree(repo / ".specs", target / "specs", ignore=shutil.ignore_patterns(".lock"))
-    subprocess.run(["git", "add", "-N", "src", "tests"], cwd=repo, check=True)
-    (target / "change.diff").write_text(subprocess.run(["git", "diff", "HEAD", "--", "src", "tests"], cwd=repo, capture_output=True, text=True).stdout)
+    paths = [p for p in ("src", "tests") if (repo / p).exists()]
+    has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=repo, capture_output=True).returncode == 0
+    if paths and has_head:  # an empty repository has no code to compare
+        subprocess.run(["git", "add", "-N", *paths], cwd=repo, check=True)
+        (target / "change.diff").write_text(subprocess.run(["git", "diff", "HEAD", "--", *paths], cwd=repo, capture_output=True, text=True).stdout)
     state = json.loads(next((repo / ".specs").glob("*/state.json")).read_text())
     suite = subprocess.run(state["test_command"], shell=True, cwd=repo, capture_output=True, text=True)
     body = {"workflow": state["workflow"], "phase": state["phase"], "status": state["status"],

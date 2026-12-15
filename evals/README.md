@@ -13,6 +13,7 @@ Real sessions on the fixture app, 2026-12-14. The user answers are scripted. Cla
 | [requirements format, Sonnet 5.5 medium](claude-code/requirements-format-sonnet-medium/transcript.md) | stopped by plan after `requirements.md` | 46,817 | baseline only | 0.35 |
 | [Kiro layout, Sonnet 5.5 medium](claude-code/kiro-layout-sonnet-medium/transcript.md) | stopped after `tasks.md` | 49,556 | not run | 2.03, build not included |
 | [Kiro format with optional property steps, Sonnet 5.5 medium](claude-code/kiro-format-sonnet-medium/transcript.md) | stopped by plan at the `tasks.md` gate | 50,861 | baseline only | 1.58 |
+| [Full-stack shop on an empty repository, Sonnet 5.5 high](claude-code/shop-fullstack-sonnet-high/transcript.md) | stopped by plan at the `tasks.md` gate | 61,516 | no code yet | 4.51 |
 
 The baseline with the test settings and no plugin is 33,035 tokens. The plugin was corrected between turns, so the first four runs did not use one fixed version. The two runs "new sessions" and "sync" used the final scripts from the bugfix gate and the requirements gate to the end. After them, one line about agent names in `SKILL.md` changed. One more session checked that line.
 

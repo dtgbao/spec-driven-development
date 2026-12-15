@@ -2,7 +2,7 @@
 """Play one user turn of an eval in a real Claude Code session.
 
 Usage: run_turn.py WORK_DIR RUN "message" [--new-session]
-EVAL_MODEL and EVAL_EFFORT set the main agent. Defaults: sonnet, and the effort of the harness.
+--model=X and --effort=Y (or EVAL_MODEL and EVAL_EFFORT) set the main agent. Defaults: sonnet, and the effort of the harness.
 WORK_DIR gets RUN/ (a repository of the fixture app), RUN-N.jsonl (one stream for each turn) and RUN.json (the totals).
 The flags turn off the user plugins for this session only, and the sandbox keeps writes in the repository.
 """
@@ -22,7 +22,8 @@ def context(event: dict) -> int:
 
 
 def main() -> int:
-    args = [a for a in sys.argv[1:] if a != "--new-session"]
+    opts = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith(("--model=", "--effort=")))
+    args = [a for a in sys.argv[1:] if a != "--new-session" and not a.startswith(("--model=", "--effort="))]
     if len(args) != 3:
         print(__doc__, file=sys.stderr)
         return 2
@@ -33,11 +34,12 @@ def main() -> int:
         subprocess.run([sys.executable, str(PLUGIN / "fixture/make_repo.py"), str(repo)], check=True, stdout=subprocess.DEVNULL)
     m = json.loads(meta.read_text()) if meta.exists() else {"turns": []}
     session = None if "--new-session" in sys.argv or not m["turns"] else m["turns"][-1]["session"]
-    command = ["claude", "-p", "--model", os.environ.get("EVAL_MODEL", "sonnet"), "--plugin-dir", str(PLUGIN), "--setting-sources", "project", "--strict-mcp-config",
+    command = ["claude", "-p", "--model", opts.get("model") or os.environ.get("EVAL_MODEL", "sonnet"), "--plugin-dir", str(PLUGIN), "--setting-sources", "project", "--strict-mcp-config",
                "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits", "--settings", json.dumps(SETTINGS),
                "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,Agent,Task,Skill"]
-    if os.environ.get("EVAL_EFFORT"):
-        command += ["--effort", os.environ["EVAL_EFFORT"]]
+    effort = opts.get("effort") or os.environ.get("EVAL_EFFORT")
+    if effort:
+        command += ["--effort", effort]
     command += (["--resume", session] if session else []) + ["--", message]
     log = work / f"{run}-{len(m['turns']) + 1}.jsonl"
     with open(log, "w") as f:

@@ -1,0 +1,12 @@
+{
+  "run": "r4",
+  "phase": "tasks",
+  "result": "awaiting_approval",
+  "at": "2026-12-15T03:35:27Z",
+  "paths": [
+    ".specs/shop-core/tasks.md"
+  ],
+  "errors": 0,
+  "warnings": 4,
+  "info": 0
+}

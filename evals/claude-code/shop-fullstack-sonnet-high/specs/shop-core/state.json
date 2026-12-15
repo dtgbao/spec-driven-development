@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "name": "shop-core",
+  "workflow": "requirements-first",
+  "design_level": null,
+  "base_commit": null,
+  "test_command": "cd backend && pytest",
+  "baseline": {
+    "exit": 1,
+    "log": ".specs/shop-core/logs/baseline-1.log"
+  },
+  "phase": "tasks",
+  "status": "awaiting_approval",
+  "lease": null,
+  "artifacts": {
+    "intent": {
+      "sha256": "437c858d090402cb0bf73a05545a3c756fdcbfa92ac0ba6cfbda0ad7a21cc791",
+      "approved": {
+        "at": "2026-12-15T03:17:11Z",
+        "quote": "Yes, the intent is correct."
+      }
+    },
+    "requirements": {
+      "sha256": "3015bbc5f31cdb76d53f2e87268348b401c28c6ffaee5958d89d604de29d0e02",
+      "approved": {
+        "at": "2026-12-15T03:19:43Z",
+        "quote": "Yes, approved. No analyze. Continue."
+      },
+      "inputs": {
+        "intent": "437c858d090402cb0bf73a05545a3c756fdcbfa92ac0ba6cfbda0ad7a21cc791"
+      }
+    },
+    "design": {
+      "sha256": "fb1151dd99849b2d248e4e91c86ffd6f5d8cee55a5cbbf2a9568430e62cfbe6f",
+      "approved": {
+        "at": "2026-12-15T03:25:39Z",
+        "quote": "Yes, approved. Leave out Migration and Compatibility and Glossary. Continue."
+      },
+      "inputs": {
+        "intent": "437c858d090402cb0bf73a05545a3c756fdcbfa92ac0ba6cfbda0ad7a21cc791",
+        "requirements": "3015bbc5f31cdb76d53f2e87268348b401c28c6ffaee5958d89d604de29d0e02"
+      }
+    }
+  },
+  "warnings": [
+    {
+      "rule": "TASK_SIZE",
+      "file": "tasks.md",
+      "where": "2",
+      "reason": "Greenfield: the first database slice creates Postgres, Alembic and the test fixtures; each file has no behavior of its own to test."
+    },
+    {
+      "rule": "TASK_SIZE",
+      "file": "tasks.md",
+      "where": "6",
+      "reason": "Greenfield: the first UI slice creates the Next.js, Tailwind and shadcn/ui shell; the config files have no behavior of their own to test."
+    },
+    {
+      "rule": "TASK_SIZE",
+      "file": "tasks.md",
+      "where": "9",
+      "reason": "The session needs a cart route, so two migrations, two models and the router mount come together."
+    },
+    {
+      "rule": "TASK_SIZE",
+      "file": "tasks.md",
+      "where": "15",
+      "reason": "Each Alembic revision is its own file, and an Order cannot exist without its order lines."
+    }
+  ],
+  "tasks": {},
+  "deviations": [],
+  "reviews": 0,
+  "runs": [
+    {
+      "id": "r1",
+      "phase": "intake",
+      "result": ".specs/shop-core/reports/r1.json"
+    },
+    {
+      "id": "r2",
+      "phase": "requirements",
+      "result": ".specs/shop-core/reports/r2.json"
+    },
+    {
+      "id": "r3",
+      "phase": "design",
+      "result": ".specs/shop-core/reports/r3.json"
+    },
+    {
+      "id": "r4",
+      "phase": "tasks",
+      "result": ".specs/shop-core/reports/r4.json"
+    }
+  ],
+  "created": "2026-12-15T03:15:54Z",
+  "shown": {
+    "tasks": "752d9baa01b10cee32ce430a98a0bcc67a7c3b2bad25907102d9b5ffa72637b0"
+  }
+}
