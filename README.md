@@ -1,4 +1,4 @@
-# spec-driven-development
+# Spec-Driven Development
 
 A plugin that turns a request into tested code through three artifacts: requirements, design and tasks. It has three rules:
 
@@ -65,11 +65,11 @@ claude --plugin-dir <plugin>
 For all sessions:
 
 ```bash
-claude plugin marketplace add <plugin>
+claude plugin marketplace add dtgbao/spec-driven-development
 ```
 
 ```bash
-claude plugin install spec-driven-development@spec-driven-development-local
+claude plugin install spec-driven-development@spec-driven-development
 ```
 
 No setup is necessary. To prevent permission prompts, allow the state script in the settings: `Bash(python3 <plugin>/skills/spec-flow/scripts/spec.py:*)`. For an installed plugin, use the path that the first prompt shows.
@@ -77,11 +77,11 @@ No setup is necessary. To prevent permission prompts, allow the state script in 
 ### Codex
 
 ```bash
-codex plugin marketplace add <plugin>
+codex plugin marketplace add dtgbao/spec-driven-development
 ```
 
 ```bash
-codex plugin add spec-driven-development@spec-driven-development-local
+codex plugin add spec-driven-development@spec-driven-development
 ```
 
 Then set the subagents. This writes `~/.codex/agents/spec-*.toml`:
@@ -96,7 +96,7 @@ python3 <plugin>/skills/spec-setup/scripts/spec_setup.py write codex --scope use
 copilot --plugin-dir <plugin> --add-dir <plugin>
 ```
 
-For all sessions, use `copilot plugin marketplace add <plugin>` and `copilot plugin install spec-driven-development@spec-driven-development-local`. Copilot refuses this if your `settings.json` has comments.
+For all sessions, use `copilot plugin marketplace add dtgbao/spec-driven-development` and `copilot plugin install spec-driven-development@spec-driven-development`. Copilot refuses this if `~/.copilot/settings.json` has comments or a JSON error.
 
 Then, in your repository. This writes `.github/agents/spec-*.agent.md`:
 

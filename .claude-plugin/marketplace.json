@@ -1,6 +1,6 @@
 {
-  "name": "spec-driven-development-local",
-  "description": "Local marketplace for the spec-driven-development plugin.",
+  "name": "spec-driven-development",
+  "description": "Marketplace for the spec-driven-development plugin.",
   "owner": {
     "name": "baodang"
   },
