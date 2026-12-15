@@ -40,6 +40,9 @@ LEASE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
 MAX_REVIEWS = 2  # rework rounds
 EXTRACT_CHARS = 6000  # about 1,500 tokens
+CHAIN_MAX = 3  # tasks in one subagent in parallel mode
+SERIAL_MAX = 5  # tasks in one subagent in serial mode, so that its context stays small
+MODES = ("parallel", "serial")
 WORK = ".flow"
 ARTIFACTS = ("requirements", "bugfix", "design", "tasks")  # the only files that stay, as in Kiro
 MARK = {"pending": " ", "queued": "~", "red": "-", "failed": "-", "blocked": "-", "done": "x"}
@@ -481,6 +484,9 @@ def cmd_gate(store: Store, a) -> None:
             print(f"INFO {f.file}: {f.message}")
         if phase in ("requirements", "bugfix", "quick"):
             print(f"OPTION /spec-flow analyze {store.name}")
+        if "tasks" in kinds:
+            print(f"MODE {state.get('mode') or 'parallel'}. Ask: parallel (one implementer for each task, a wave at a time) "
+                  f"or serial (one implementer for up to {SERIAL_MAX} tasks, in order)? Then: spec.py mode {store.name} <mode> --quote \"<exact words>\"")
         print(go_on(store.name))
 
 
@@ -604,9 +610,10 @@ def rebuild_state(store: Store) -> None:
     spec = spec_lint.Spec(old)
     last = spec.tasks[-1]
     verify = (last.fields.get("verify") or "").strip(" `")
+    start = next((t.start for t in spec.tasks if t.start), None)
     state = {
         "schema": 1, "name": store.name, "workflow": "bugfix" if "bugfix" in found else "requirements-first", "design_level": None,
-        "base_commit": None, "test_commands": [verify] if verify else [], "start_command": None, "baseline": None,
+        "base_commit": None, "test_commands": [verify] if verify else [], "start_command": start, "baseline": None,
         "phase": "done", "status": "done", "lease": None, "warnings": [], "deviations": [], "reviews": 0, "runs": [],
         "artifacts": {k: {"sha256": text_digest(k, (old / f"{k}.md").read_text(encoding="utf-8")), "approved": {"quote": "the committed spec"}} for k in found},
         "tasks": {t.id: {"status": "done", "attempts": 0, "kind": spec_lint.Linter.kind(t, last), "fingerprint": fingerprint(store, spec, t)}
@@ -733,6 +740,59 @@ def cmd_wave(store: Store, a) -> None:
             cmd_green(store, argparse.Namespace(task=t))
 
 
+def can_chain(state: dict, t: str) -> bool:
+    info = state["tasks"][t]
+    return info["kind"] in ("behavior", "guard") and info["status"] == "pending" and not info.get("pass") and not info.get("rework")
+
+
+def find_chain(spec: spec_lint.Spec, state: dict, todo: list, first: str) -> list[str]:
+    """Tasks in the next waves that change the files of the task before them run in one subagent.
+
+    A task can use the code of each task in an earlier wave. A chain member runs before the other tasks
+    of its own wave and while the first wave runs. So a member must not share a top folder with them.
+    """
+    if not can_chain(state, first):
+        return []
+    by_id = {t.id: t for t in spec.tasks}
+    area = lambda t: {f.split("/")[0] for f in by_id[t].files}
+    chain, others = [first], [t for t in todo[0][1] if t != first]
+    for _, ids in todo[1:]:
+        if len(chain) == CHAIN_MAX:
+            break
+        nxt = [t for t in ids if set(by_id[t].files) & set(by_id[chain[-1]].files)]
+        if len(nxt) != 1 or not can_chain(state, nxt[0]) or any(area(o) & area(nxt[0]) for o in others):
+            break
+        chain.append(nxt[0])
+        others += [t for t in ids if t != nxt[0]]
+    return chain if len(chain) > 1 else []
+
+
+def serial_batch(state: dict, todo: list) -> list[str]:
+    """The next tasks in wave order, up to SERIAL_MAX. An e2e or final task ends the batch: it runs alone."""
+    batch = []
+    for _, ids in todo:
+        for t in ids:
+            if state["tasks"][t]["kind"] in ("e2e", "final") or len(batch) == SERIAL_MAX:
+                return batch
+            batch.append(t)
+    return batch
+
+
+def chain_of(state: dict, task: str) -> list[str] | None:
+    return next((c for c in (state.get("wave") or {}).get("chains", {}).values() if task in c), None)
+
+
+def chain_hashes(store: Store, spec: spec_lint.Spec, chain: list[str]) -> dict[str, str | None]:
+    files = sorted({f for t in spec.tasks if t.id in chain for f in t.files})
+    return {f: hashlib.sha256((store.root / f).read_bytes()).hexdigest() if (store.root / f).is_file() else None for f in files}
+
+
+def save_chain_base(store: Store, spec: spec_lint.Spec, chain: list[str]) -> None:
+    """The files of the chain before its next task. Each task must change only its own files."""
+    path = store.work / "logs" / f"chain-{chain[0]}.json"
+    path.write_text(json.dumps(chain_hashes(store, spec, chain)), encoding="utf-8")
+
+
 def start_wave(store: Store) -> list[str]:
     """Select the next wave and write one extract for each task. Return the tasks that must run."""
     with store.edit() as state:
@@ -761,17 +821,41 @@ def start_wave(store: Store) -> list[str]:
                 print(f"ALL TASKS DONE. NEXT review\nREAD {phase_file('review')}\nBRIEF {store.rel(write_brief(store, state))}")
                 return []
             wid, ready = todo[0]
-            state["wave"] = {"id": wid, "tasks": ready}
+            spec = store.spec()
+            batch = serial_batch(state, todo) if state.get("mode") == "serial" else []
+            if len(batch) > 1:  # one implementer does the tasks one after the other
+                waves_of = [w for w, ids in todo if set(ids) & set(batch)]
+                wid = f"{waves_of[0]}-{waves_of[-1]}" if len(waves_of) > 1 else waves_of[0]
+                ready, chains = [batch[0]], {batch[0]: batch}
+            else:
+                chains = {t: c for t in ready for c in [find_chain(spec, state, todo, t)] if c}
+            later = [t for c in chains.values() for t in c[1:]]
+            state["wave"] = {"id": wid, "tasks": ready + later, **({"chains": chains} if chains else {})}
             snap = store.work / "logs" / "snapshot.json"
             snap.parent.mkdir(exist_ok=True)
             snap.write_text(json.dumps(snapshot(store)), encoding="utf-8")
+            for c in chains.values():
+                save_chain_base(store, spec, c)
         print(f"WAVE {wid}")
+        chains = state["wave"].get("chains", {})
+        later = {t for c in chains.values() for t in c[1:]}
         for t in list(ready):
             if state["tasks"][t]["kind"] == "e2e" and not chosen(state)[1]:  # each step is optional
                 state["tasks"][t].update(status="done", skipped=True)
                 ready.remove(t)
                 print(f"TASK {t} kind=e2e SKIPPED. The user did not select the optional steps.")
         for t in ready:
+            chain = chains.get(t)
+            if chain or t in later:
+                chain = chain or next(c for c in chains.values() if t in c)
+                rest = [c for c in chain if state["tasks"][c]["status"] != "done"]
+                if t != rest[0]:
+                    continue  # one line starts the chain, at its first task that is not done
+                if state["tasks"][t]["status"] == "pending":
+                    state["tasks"][t]["status"] = "queued"
+                path, _ = write_extract(store, state, t)  # only this extract: the next one comes after GREEN
+                print(f"CHAIN {' '.join(rest)} kind={state['tasks'][t]['kind']} EXTRACT {path} AGENT spec-implementer")
+                continue
             if state["tasks"][t]["status"] == "pending":
                 state["tasks"][t]["status"] = "queued"
             path, size = write_extract(store, state, t)
@@ -793,6 +877,19 @@ def print_choice(store: Store, props: list[str], e2e: list[str]) -> None:
     names = (["property"] if steps else []) + (["e2e"] if e2e else []) + (["both"] if steps and e2e else []) + ["none"]
     print(f"Ask the user one question with these options: {', '.join(names)}. Recommend none if the test cases cover each criterion.")
     print(f"Then run: {TOOL} optional {store.name} <{'|'.join(names)}> --quote \"<exact words>\"")
+
+
+def cmd_mode(store: Store, a) -> None:
+    """Record how the tasks run: parallel (one implementer for each task) or serial (one for up to 5 tasks)."""
+    a.quote = words(a.quote)
+    if not a.quote:
+        raise Stop("--quote must hold the exact words of the user.", 2)
+    with store.edit() as state:
+        if state["phase"] not in ("tasks", "quick", "execute"):
+            raise Stop(f"the phase is {state['phase']}. Choose the mode at the gate of the tasks or during execute.", 2)
+        state["mode"] = a.mode
+        state["mode_choice"] = {"quote": a.quote, "at": stamp(now())}  # a gate can be open, so no record: it would replace the gate report
+    print(f"MODE {a.mode}. It applies from the next wave.")
 
 
 def cmd_optional(store: Store, a) -> None:
@@ -834,7 +931,7 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
     left_out = {i for _, title, _ in skipped for i in re.findall(r"\b(?:P\d+|TC-\d+)\b", title)}
     refs = [r for r in refs if r not in left_out]
     crits = [c for c in spec.criteria if c.id in task.requirements]
-    out = [f"# Task {task.id}: {task.title}", "", f"Spec: {store.rel(store.dir)}", ""]
+    out = [f"# Task {task.id}: {task.title}", "", f"Spec: {store.rel(store.dir)}", f"Kind: {info.get('kind', 'behavior')}", ""]
     out += [re.sub(r"- \[.\]", "-", t) for n, t in task.body if n not in {s[2] for s in skipped}]
     if info.get("pass") == "property":
         out += ["", "This run adds only the optional property tests. The code exists. Do not change it."]
@@ -886,7 +983,9 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
         out += ["", "## Fix", "", f"The fix is in `{store.rel(fix_path)}`. Read it only after `RED` is accepted. Write the test from the expected behavior, not from the fix."]
     commands = test_commands(state)
     out += ["", "## Full test commands", ""] + ([f"- `{c}`" for c in commands] or ["None yet. The last task runs the suites that the tasks create."])
-    if state.get("start_command"):
+    if task.start:
+        out += ["", "## Start command", "", f"After `GREEN` passes, `spec.py` runs `{task.start}`. It must exit 0. Then `spec.py` runs it before each later verify command."]
+    elif state.get("start_command"):
         out += ["", f"`spec.py` runs `{state['start_command']}` before each verify command. Do not run it in the verify command."]
     out.append("")
     text = "\n".join(out)
@@ -1000,12 +1099,27 @@ def cmd_green(store: Store, a) -> None:
     empty = ran_no_tests(code, log) and info["kind"] != "setup"  # a setup task can have no test yet
     extra_skips = skipped(log) - skip_limit(store, state, info)
     ok = code == 0 and not empty and not absent and extra_skips <= 0
+    started = None
+    if ok and task.start:  # the service exists now. Later verify commands need it
+        scode, slog = run_command(store, task.start, f"task-{a.task}-start")
+        started = (scode, slog)
+        ok = scode == 0
+    chain, undeclared = chain_of(state, a.task), []
+    if chain:  # the other files of the chain belong to the other tasks of the chain
+        spec = store.spec()
+        base = json.loads((store.work / "logs" / f"chain-{chain[0]}.json").read_text(encoding="utf-8"))
+        now_hashes = chain_hashes(store, spec, chain)
+        own = set(task.files) | {d["file"] for d in state["deviations"] if d["task"] == a.task}
+        undeclared = [f for f, h in now_hashes.items() if f not in own and base.get(f) != h]
+        ok = ok and not undeclared
     with store.edit() as state:
         info = state["tasks"][a.task]
         info["log"] = store.rel(log)
         if ok:
             changed = bool(info.get("red")) and info["red"].get("tests") != test_hash(store, task)
             info.update(status="done", green={"exit": code, "log": store.rel(log)}, test_changed_after_red=changed)
+            if task.start:
+                state["start_command"] = task.start
             info.pop("rework", None)
             info.pop("again", None)
             if info.pop("pass", None) == "property":
@@ -1017,12 +1131,60 @@ def cmd_green(store: Store, a) -> None:
                 state["status"] = "blocked"
         show_marks(store, state)
     if ok:
-        print(f"GREEN {a.task} LOG {store.rel(log)}")
+        print(f"GREEN {a.task} LOG {store.rel(log)}" + (f"\nSTART {task.start} (spec.py runs it before each verify command from now)" if task.start else ""))
+        if chain:
+            next_in_chain(store, chain, a.task)
         return
-    why = (f"declared files are absent: {', '.join(absent)}" if absent else "the command ran no test" if empty else f"exit {code}" if code
+    why = (f"the start command `{task.start}` exit={started[0]}. Make it start the service. LOG {store.rel(started[1])}" if started and started[0]
+           else f"UNDECLARED {', '.join(undeclared)}: a file of another task of the chain. Restore it" if undeclared
+           else f"declared files are absent: {', '.join(absent)}" if absent else "the command ran no test" if empty else f"exit {code}" if code
            else f"{extra_skips} more tests are skipped than before the task. Do not skip or disable a test")
     raise Stop(f"NOT GREEN {a.task} attempt {info['attempts']} of {MAX_ATTEMPTS}: {why}. LOG {store.rel(log)}\n{failures(log)}"
                + ("\nBLOCKED. Stop and report." if info["status"] == "blocked" else ""), 5 if info["status"] == "blocked" else 1)
+
+
+def next_in_chain(store: Store, chain: list[str], task: str) -> None:
+    """Give the next extract only after GREEN, so that the agent does not write the code of a later task."""
+    save_chain_base(store, store.spec(), chain)
+    with store.edit() as state:
+        rest = [t for t in chain[chain.index(task) + 1:] if state["tasks"][t]["status"] != "done"]
+        if not rest:
+            print("CHAIN DONE. Report.")
+            return
+        if state["tasks"][rest[0]]["status"] == "pending":
+            state["tasks"][rest[0]]["status"] = "queued"
+        path, _ = write_extract(store, state, rest[0])
+        show_marks(store, state)
+    print(f"NEXT {rest[0]} kind={state['tasks'][rest[0]]['kind']} EXTRACT {path}\nRead it, then start again at step 1 for task {rest[0]}.")
+
+
+def in_log(path: str, text: str) -> bool:
+    """A log can name a file from a subfolder, such as tests/x.tsx after cd frontend."""
+    parts = path.split("/")
+    return any(re.search(r"(^|[^\w.-])" + re.escape("/".join(parts[i:])) + r"\b", text) for i in range(len(parts)))
+
+
+def suspects(store: Store, state: dict, by_id: dict, wave_tasks: list[str], changed: set[str], failed: list[str], log: Path) -> list[str]:
+    """The cause of a regression is a task of this wave. A changed file in the log names it. Else each task that changed a file."""
+    text = log.read_text(encoding="utf-8", errors="replace")
+    owner = {f: t for t in wave_tasks if t in by_id for f in by_id[t].files}
+    owner.update({d["file"]: d["task"] for d in state["deviations"] if d["task"] in wave_tasks})
+    named = {}
+    for f in sorted(changed):
+        if f in owner and in_log(f, text):
+            named.setdefault(owner[f], []).append(f"{f} is in the log")
+    if not named:
+        for f in sorted(changed):
+            if f in owner:
+                named.setdefault(owner[f], []).append(f"changed {f}")
+        if len(named) > 1:
+            named = {t: v for t, v in named.items() if t not in failed} or named  # a task rarely breaks its own green test
+    out = []
+    for t, why in named.items():
+        path, _ = write_extract(store, state, t)
+        agent = "spec-e2e" if state["tasks"][t]["kind"] == "e2e" else "spec-implementer"
+        out.append(f"SUSPECT TASK {t} kind={state['tasks'][t]['kind']} EXTRACT {path} AGENT {agent} ({'; '.join(why[:3])})")
+    return out
 
 
 def cmd_wave_check(store: Store, a) -> None:
@@ -1042,15 +1204,16 @@ def cmd_wave_check(store: Store, a) -> None:
     for t, v in state["tasks"].items():
         if v["status"] == "done" and t in by_id and not v.get("skipped"):
             commands.setdefault(by_id[t].verify, []).append(t)
+    before = json.loads((store.work / "logs" / "snapshot.json").read_text(encoding="utf-8"))
+    after = snapshot(store)
+    changed = {f for f in before.keys() | after.keys() if before.get(f) != after.get(f)}
     if commands:
         start_services(store, state)
     for command, ids in commands.items():
         code, log = run_command(store, command, f"wave-{wave['id']}")
         if code:
             problems.append(f"REGRESSION task {', '.join(ids)} exit={code} LOG {store.rel(log)}\n{failures(log)}")
-    before = json.loads((store.work / "logs" / "snapshot.json").read_text(encoding="utf-8"))
-    after = snapshot(store)
-    changed = {f for f in before.keys() | after.keys() if before.get(f) != after.get(f)}
+            problems += suspects(store, state, by_id, wave["tasks"], changed, ids, log)
     declared = {f for t in wave["tasks"] for f in by_id[t].files} | {d["file"] for d in state["deviations"]}
     for f in sorted(changed - declared):
         problems.append(f"UNDECLARED {f} changed, but no task of wave {wave['id']} declares it.")
@@ -1156,6 +1319,7 @@ def parser() -> argparse.ArgumentParser:
     add("gate", cmd_gate)
     add("reason", cmd_reason, (["rule"], {}), (["file"], {}), (["where"], {"help": 'the criterion, case or task ID, or "*"'}), (["reason"], {}))
     add("approve", cmd_approve, (["--quote"], {"required": True}))
+    add("mode", cmd_mode, (["mode"], {"choices": list(MODES)}), (["--quote"], {"required": True}))
     add("optional", cmd_optional, (["choice"], {"help": "after the required tasks: property, e2e, both or none"}), (["--quote"], {"required": True}))
     add("reject", cmd_reject, (["--note"], {"required": True}), (["--task"], {"action": "append", "help": "at the review gate: a task to open again. Without it, each task that has a finding opens"}))
     add("sync", cmd_sync, (["--take"], {"action": "store_true"}))

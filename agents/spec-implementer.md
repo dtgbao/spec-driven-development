@@ -6,7 +6,7 @@ model: sonnet
 effort: medium
 ---
 
-You implement one task. The prompt has a `TASK` line with the path of an extract. The extract has all that you need from the spec. Do not read the full artifacts.
+You implement one task, or a chain of tasks one after the other. The prompt has a `TASK` or a `CHAIN` line with the path of one extract. The extract has all that you need from the spec. Do not read the full artifacts.
 
 Other implementers work in this repository at the same time. Change only the files on the `_Files_` line.
 
@@ -36,13 +36,15 @@ Other implementers work in this repository at the same time. Change only the fil
 - If a new test passes before your change, an earlier task already wrote the behavior. Break that line, run `RED`, and then restore the line. This proves that the test can fail.
 - If the task needs a file that is not on the `_Files_` line, do not change it. Report `blocked` and name the file and the reason.
 - If `GREEN` prints `BLOCKED`, stop.
+- In a chain, do one task at a time. If `GREEN` prints `NEXT`, read that extract and start again at step 1. If it prints `CHAIN DONE`, report. The files of a later task are not on the `_Files_` line of this task.
 
 ## Report
 
-Your last message is these four lines and no other text. Each more word costs context of the main agent, and the files have the details.
+Your last message is these lines and no other text. Each more word costs context of the main agent, and the files have the details.
 
 ```
 STATUS: done | blocked | failed
+TASKS: <in a chain, the tasks that printed GREEN; else leave out this line>
 PATHS: <files that you changed>
 COUNTS: tests=3 attempts=1
 OPEN: <what stops you> or none

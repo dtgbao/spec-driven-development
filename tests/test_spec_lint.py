@@ -103,6 +103,8 @@ BAD = [
     ("SEAM_SIZE", "warning", F, "design.md", "- **S1** (small):", "- **S1**:", "S1 has no size"),
     ("TASK_FORMAT", "error", F, "design.md", "- **S1** (small):", "- **S1** (large):", "which use a large seam"),
     ("SEAM_TOOL", "warning", F, "design.md", "- **S1** (small):", "- **S1** (large):", "names no framework"),
+    ("TASK_FIELD", "error", F, "tasks.md", '"design": ["Library.renew"],', '"design": ["Library.renew"], "start": "docker compose up -d --wait db",', "Only the setup task that makes the service"),
+    ("START_MISSING", "warning", F, "tasks.md", '"files": ["tests/test_fee_guard.py"]', '"files": ["tests/test_fee_guard.py", "docker-compose.yml"]', "no task gives the start command"),
     ("LONG", "warning", F, "requirements.md", "Keep the late fee correct", "Keep the late fee correct for each loan that a member renews", "Requirement 2"),
     ("LONG", "warning", F, "requirements.md", "This feature lets", "word " * 60 + "This feature lets", "introduction"),
     ("LONG", "warning", F, "requirements.md", "to 14 days after the old due date", "to 14 days after the old due date" + " word" * 20, "criterion 1.1"),

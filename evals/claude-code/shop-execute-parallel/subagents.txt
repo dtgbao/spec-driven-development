@@ -1,0 +1,25 @@
+prompt                                             turns  peak   cache_rd  cache_wr  output  usd
+CHAIN 8 9 kind=behavior EXTRACT .specs/shop-core/.     8  25126    133987    18668    3429 0.16
+TASK 1 kind=setup EXTRACT .specs/shop-core/.flow/e     5  14634     49927    14632    2217 0.10
+TASK 10 kind=behavior EXTRACT .specs/shop-core/.fl     6  15853     72723     9395    1385 0.08
+TASK 11 kind=behavior EXTRACT .specs/shop-core/.fl     6  23995     93309    17537    3818 0.15
+TASK 12 kind=behavior EXTRACT .specs/shop-core/.fl     8  18911    110460    12453    2462 0.12
+TASK 13 kind=behavior EXTRACT .specs/shop-core/.fl     4  13783     42470     7325    1121 0.06
+TASK 14 kind=behavior EXTRACT .specs/shop-core/.fl     5  13683     55017     7225     911 0.06
+TASK 15 kind=behavior EXTRACT .specs/shop-core/.fl     5  15072     57277     8614    1670 0.07
+TASK 16 kind=behavior EXTRACT .specs/shop-core/.fl     5  18082     61518    11624    2535 0.10
+TASK 17 kind=behavior EXTRACT .specs/shop-core/.fl     6  17887     77619    11429    2168 0.10
+TASK 18 kind=behavior EXTRACT .specs/shop-core/.fl     6  17765     77797    11307    1895 0.09
+TASK 19 kind=behavior EXTRACT .specs/shop-core/.fl     7  19721     96437    13263    2840 0.12
+TASK 2 kind=setup EXTRACT .specs/shop-core/.flow/e     7  21554    104962    15096    4454 0.15
+TASK 20 kind=behavior EXTRACT .specs/shop-core/.fl     8  17942    107921    11484    3019 0.12
+TASK 21 kind=behavior EXTRACT .specs/shop-core/.fl     6  17711     77429    11253    1740 0.09
+TASK 22 kind=behavior EXTRACT .specs/shop-core/.fl     7  17803     93567    11345    2572 0.11
+TASK 3 kind=setup EXTRACT .specs/shop-core/.flow/e     5  16247     55564     9789    3216 0.10
+TASK 4 kind=behavior EXTRACT .specs/shop-core/.flo     7  19687     99154    13229    3105 0.13
+TASK 5 kind=behavior EXTRACT .specs/shop-core/.flo     5  16191     60536     9733    1381 0.08
+TASK 6 kind=behavior EXTRACT .specs/shop-core/.flo     6  18072     77659    11614    2536 0.10
+TASK 7 kind=behavior EXTRACT .specs/shop-core/.flo     9  21334    139879    14876    3324 0.15
+subagents=21 turns=131 output=51798 usd=2.25 mean_peak=18145
+main turns=48 peak=69905 output=7981 usd=1.12
+total_estimate_usd=3.36

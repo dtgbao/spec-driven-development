@@ -12,6 +12,7 @@ This file is for the phases `requirements`, `bugfix`, `design` and `tasks`. `qui
    - Each warning with its reason. Each `INFO` line as one short item.
    - What a yes means (see the table).
    - The `OPTIONAL` line, if the gate has one. Tell the user that they choose these steps after the required tasks.
+   - The `MODE` line, if the gate has one. Ask for the mode in the same question as the approval. Recommend parallel.
    - The `CONTINUE` line.
 5. Stop.
 
@@ -24,6 +25,6 @@ This file is for the phases `requirements`, `bugfix`, `design` and `tasks`. `qui
 
 After the answer:
 
-- Yes: `TOOL approve <name> --quote "<exact words>"`, then `TOOL next <name>`.
+- Yes: if the user named a mode, run `TOOL mode <name> <mode> --quote "<exact words>"`. Then `TOOL approve <name> --quote "<exact words>"`, then `TOOL next <name>`.
 - A change: `TOOL reject <name> --note "<exact words>"`, then `TOOL next <name>`. `spec-author` reads the `FEEDBACK` file.
 - A question: start `spec-analyst` with the question and the artifact path. Give its answer, then ask for the approval again.

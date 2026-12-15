@@ -1,0 +1,39 @@
+{
+ "workflow": "requirements-first",
+ "phase": "execute",
+ "status": "awaiting_choice",
+ "full_suite": {
+  "exit": null,
+  "tail": []
+ },
+ "peak_context": 52032,
+ "sessions": 1,
+ "cost_usd": 1.42,
+ "turns": [
+  {
+   "turn": 1,
+   "context_start": 36441,
+   "context_peak": 47334,
+   "subagents": [
+    "spec-implementer",
+    "spec-implementer",
+    "spec-implementer",
+    "spec-implementer"
+   ],
+   "denied": 0,
+   "session": "b96066bc-284a-4d80-a5ef-bc12d3b7044f"
+  },
+  {
+   "turn": 2,
+   "context_start": 48010,
+   "context_peak": 52032,
+   "subagents": [
+    "spec-implementer",
+    "spec-implementer",
+    "spec-implementer"
+   ],
+   "denied": 0,
+   "session": "b96066bc-284a-4d80-a5ef-bc12d3b7044f"
+  }
+ ]
+}

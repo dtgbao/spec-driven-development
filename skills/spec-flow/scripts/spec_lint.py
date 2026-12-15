@@ -104,6 +104,7 @@ PLACEHOLDER = re.compile(r"\b(TBD|TODO|FIXME|XXX)\b|\?\?\?|<(describe|name|fill|
 CITE = re.compile(r"[\w./-]+\.\w+:\d+")
 TEST_WORD = re.compile(r"\btests?\b", re.I)
 TEST_FILE = re.compile(r"(^|/)(tests?|__tests__|spec|specs)/|(^|/)test_[^/]*$|[._-](test|spec)\.[^/]+$", re.I)
+COMPOSE = re.compile(r"(^|/)(docker-)?compose\.ya?ml$")
 STEP_TITLE = re.compile(r"^(implement|create|add|write|set ?up|define|extend|update|refactor|build|modify)\b", re.I)
 FULL_RUN_TITLE = re.compile(r"\b(run|verify|prove)\b.*\b(all|full|tests?|suite|implementation)\b", re.I)
 ID = r"\d+\.\d+"
@@ -168,7 +169,14 @@ class Task:
 
     @property
     def verify(self) -> str:
-        raw = self.fields.get("verify", "").strip()
+        return self.command("verify")
+
+    @property
+    def start(self) -> str:
+        return self.command("start")
+
+    def command(self, key: str) -> str:
+        raw = self.fields.get(key, "").strip()
         m = re.search(r"(`+)(.+?)\1", raw)
         return (m.group(2) if m else raw).strip()
 
@@ -334,10 +342,11 @@ def add_details(doc: Doc, tasks: list[Task]) -> None:
         ids = dict.fromkeys(re.findall(r"\b(?:TC-\d+|P\d+)\b", t.text))
         parts = info.get("design") or []
         info = dict(info, design="; ".join([*(parts if isinstance(parts, list) else [str(parts)]), *ids]))
-        if info.get("verify"):
-            tick = "``" if "`" in str(info["verify"]) else "`"
-            info["verify"] = f"{tick}{info['verify']}{tick}"
-        for key in ("kind", "design", "files", "verify"):
+        for key in ("verify", "start"):
+            if info.get(key):
+                tick = "``" if "`" in str(info[key]) else "`"
+                info[key] = f"{tick}{info[key]}{tick}"
+        for key in ("kind", "design", "files", "verify", "start"):
             name = key.replace("_", " ")
             if info.get(key):
                 t.fields[name] = join(info[key])
@@ -767,7 +776,7 @@ class Linter:
                 self.add(doc, t.line, "error", "TASK_FORMAT", f"task {t.id} is already on line {numbers[t.id]}.", t.id)
             numbers.setdefault(t.id, t.line)
         _, json_line, data, json_error = graph_json(doc)
-        allowed = {"kind", "design", "files", "verify"}  # the waves give the order
+        allowed = {"kind", "design", "files", "verify", "start"}  # the waves give the order
         details = data.get("details", {}) if isinstance(data, dict) else {}
         for tid, info in (details.items() if isinstance(details, dict) else []):
             if tid not in numbers:
@@ -798,6 +807,13 @@ class Linter:
                     self.add(doc, t.line, "warning", "LAYOUT", f"the acceptance of task {t.id} has more than one sentence. Write one sentence.", f"acceptance {t.id}")
         last = tasks[-1] if tasks else None
         code_ids = [int(t.id) for t in tasks if not self.only_tests(t) and self.kind(t, last) == "behavior"]
+        starters = [t for t in tasks if t.start]
+        for t in starters[1:]:
+            self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} has a start command, and task {starters[0].id} has one too. Use one command for all services.", t.id)
+        compose = [t for t in tasks if any(COMPOSE.search(f) for f in t.files)]
+        if compose and not starters and not spec.state_value("start_command"):
+            t = compose[0]
+            self.add(doc, t.line, "warning", "START_MISSING", f'task {t.id} makes a service file, and no task gives the start command. Add "start" to its details, for example "docker compose up -d --wait db".', t.id)
         covered: set[str] = set()
         for t in tasks:
             kind = self.kind(t, last)
@@ -810,7 +826,9 @@ class Linter:
             if kind not in ("setup", "e2e"):  # a setup task has no behavior, and the e2e steps are optional
                 covered |= set(t.requirements)
             self.task_slice(doc, t, kind, code_ids)
-            start = spec.state_value("start_command")
+            if t.start and kind != "setup":
+                self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} has a start command, but it is a {kind} task. Only the setup task that makes the service gives it.", t.id)
+            start = spec.state_value("start_command") or (starters[0].start if starters else "")
             if start and start in t.verify:
                 self.add(doc, t.line, "warning", "VERIFY_START", f"task {t.id} runs the start command in _Verify_. spec.py runs `{start}` before each verify command. Remove it.", t.id)
             if kind != "setup" and (len(t.files) > 5 or len(t.acceptance) > 3):

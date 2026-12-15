@@ -288,6 +288,56 @@ class SuiteTests(Flow):
         self.assertEqual(self.state["tasks"]["3"]["attempts"], 0)
 
 
+class StartTests(Flow):
+    """A setup task makes the service and gives the start command. spec.py runs it from then on."""
+    MARK = ".specs/loan-renewal/.flow/logs/started.txt"  # the file check ignores .specs/
+
+    def artifact(self, kind):
+        super().artifact(kind)
+        if kind != "tasks":
+            return
+        p = self.dir / "tasks.md"
+        text = p.read_text()
+        text = text.replace("### 4. Verify the full suite", "### 4. Add the service script\n\n- [ ] 4.1 Add `service.py`\n\n"
+                            "**Acceptance:** the service starts.\n\n### 5. Verify the full suite")
+        text = text.replace("- [ ] 4.1 Run all tests\n- [ ] 4.2 Check", "- [ ] 5.1 Run all tests\n- [ ] 5.2 Check")
+        text = text.replace('{ "id": 2, "tasks": ["4"] }', '{ "id": 2, "tasks": ["4"] },\n    { "id": 3, "tasks": ["5"] }')
+        text = text.replace('"4": {\n      "kind": "final",',
+                            f'"4": {{\n      "kind": "setup",\n      "files": ["service.py"],\n      "verify": "python3 service.py",\n'
+                            f'      "start": "python3 service.py --start"\n    }},\n    "5": {{\n      "kind": "final",')
+        p.write_text(text)
+
+    def test_the_start_command_runs_after_the_setup_task(self):
+        self.to_execute()
+        out = self.to_setup_task()
+        self.assertIn("TASK 4 kind=setup", out)
+        self.assertIn("## Start command", (self.work / "extracts/task-4.md").read_text())
+        self.put("service.py", "import sys\nif '--start' in sys.argv:\n    open('.specs/loan-renewal/.flow/logs/started.txt', 'a').write('x')\n")
+        self.assertIn("START python3 service.py --start", self.ok("green", "4"))
+        self.assertEqual(self.state["start_command"], "python3 service.py --start")
+        self.assertIn("CHOOSE", self.ok("wave"))
+        self.ok("optional", "none", "--quote", "none")
+        self.assertIn("GREEN 5", self.ok("wave"))
+        self.assertEqual((self.repo / self.MARK).read_text(), "xxxx")  # green 4, the check of wave 2, green 5, the check of wave 3
+
+    def test_a_failed_start_command_is_not_green(self):
+        self.to_execute()
+        self.to_setup_task()
+        self.put("service.py", "import sys\nsys.exit(3 if '--start' in sys.argv else 0)\n")
+        self.assertIn("the start command `python3 service.py --start` exit=3", self.stops(1, "green", "4"))
+        self.assertIsNone(self.state["start_command"])
+
+    def to_setup_task(self):
+        self.first_wave()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW + TEST_LIMIT)
+        self.ok("red", "3")
+        p = self.repo / "src/lending/loans.py"
+        p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
+        self.ok("green", "3")
+        return self.ok("wave")
+
+
 class SkipTests(Flow):
     def test_green_refuses_a_new_skipped_test(self):
         self.to_execute()
@@ -521,7 +571,12 @@ class ExecuteTests(Flow):
         self.assertIn("UNDECLARED src/lending/extra.py", self.stops(1, "wave-check"))
         self.ok("allow", "3", "src/lending/extra.py", "shared constant")
         p.write_text(good.replace('Decimal("0.25")', 'Decimal("0.30")'))
-        self.assertIn("REGRESSION task 2", self.stops(1, "wave-check"))
+        out = self.stops(1, "wave-check")
+        self.assertIn("REGRESSION task 2", out)
+        self.assertIn("SUSPECT TASK 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-3.md AGENT spec-implementer (changed src/lending/extra.py; changed src/lending/loans.py; changed tests/test_renew.py)", out)
+        p.write_text(good.replace('Decimal("0.25")', 'Decimal("0.25") + undefined_name'))
+        out = self.stops(1, "wave-check")  # the traceback names loans.py
+        self.assertIn("(src/lending/loans.py is in the log)", out)
         p.write_text(good)
         self.ok("wave-check")
 
@@ -560,6 +615,156 @@ class ExecuteTests(Flow):
         out = self.ok("red", "1")
         self.assertNotIn("noise", out)
         self.assertLess(len(out.splitlines()), 23)
+
+
+class ChainTests(Flow):
+    """Task 3 changes the files of task 1 in the next wave, so one implementer does both."""
+    waves = '{ "id": 0, "tasks": ["1"] },\n    { "id": 1, "tasks": ["3"] },\n    { "id": 2, "tasks": ["2"] },\n    { "id": 3, "tasks": ["4"] }'
+    extra_file = None
+
+    def artifact(self, kind):
+        super().artifact(kind)
+        if kind == "tasks" and self.waves:
+            p = self.dir / "tasks.md"
+            text = re.sub(r'\{ "id": 0.*?"tasks": \["4"\] \}', self.waves, p.read_text(), flags=re.S)
+            if self.extra_file:
+                text = text.replace('"design": ["Error Handling"],\n      "files": ["src/lending/loans.py"',
+                                    f'"design": ["Error Handling"],\n      "files": ["{self.extra_file}", "src/lending/loans.py"')
+            p.write_text(text)
+
+    def limit(self):
+        self.put("tests/test_renew.py", TEST_RENEW + TEST_LIMIT)
+        self.ok("red", "3")
+        p = self.repo / "src/lending/loans.py"
+        p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
+
+    def test_one_line_starts_the_chain_with_the_first_extract_only(self):
+        self.to_execute()
+        out = self.ok("wave")
+        self.assertIn("CHAIN 1 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-1.md AGENT spec-implementer", out)
+        self.assertNotIn("TASK 1", out)
+        self.assertFalse((self.work / "extracts/task-3.md").exists())
+        self.put("tests/test_renew.py", TEST_RENEW)
+        self.ok("red", "1")
+        self.code(RENEW)
+        out = self.ok("green", "1")
+        self.assertIn("NEXT 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-3.md", out)
+        self.assertTrue((self.work / "extracts/task-3.md").exists())
+        self.limit()
+        self.assertIn("CHAIN DONE", self.ok("green", "3"))
+        out = self.ok("wave")
+        self.assertIn("WAVE 0 OK", out)
+        self.assertIn("WAVE 2\nTASK 2 kind=guard", out)  # task 3 is done, so wave 1 is empty
+
+    def test_no_next_extract_before_green(self):
+        self.to_execute()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW)
+        self.ok("red", "1")
+        out = self.stops(1, "green", "1")
+        self.assertIn("NOT GREEN 1", out)
+        self.assertNotIn("NEXT", out)
+        self.assertFalse((self.work / "extracts/task-3.md").exists())
+
+    def test_a_stopped_chain_starts_again_at_its_first_open_task(self):
+        self.to_execute()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW)
+        self.ok("red", "1")
+        self.code(RENEW)
+        self.ok("green", "1")
+        out = self.ok("wave")  # the implementer stopped after task 1
+        self.assertIn("CHAIN 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-3.md", out)
+        self.assertNotIn("TASK 1", out)
+
+
+class ChainFileTests(ChainTests):
+    extra_file = "src/lending/limit.py"
+
+    def test_a_file_of_a_later_task_is_undeclared(self):
+        self.to_execute()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW)
+        self.ok("red", "1")
+        self.code(RENEW)
+        self.put("src/lending/limit.py", "LIMIT = 1\n")
+        out = self.stops(1, "green", "1")
+        self.assertIn("UNDECLARED src/lending/limit.py: a file of another task of the chain", out)
+        (self.repo / "src/lending/limit.py").unlink()
+        self.assertIn("NEXT 3", self.ok("green", "1"))
+        self.put("src/lending/limit.py", "LIMIT = 1\n")
+        self.limit()
+        self.assertIn("CHAIN DONE", self.ok("green", "3"))  # task 3 declares the file
+
+    test_one_line_starts_the_chain_with_the_first_extract_only = None
+    test_no_next_extract_before_green = None
+    test_a_stopped_chain_starts_again_at_its_first_open_task = None
+
+
+class NoChainTests(ChainTests):
+    waves = None  # tasks 1 and 2 run in wave 0. Task 2 is in tests/, and task 3 also changes tests/
+
+    def test_no_chain_when_a_task_of_the_wave_shares_a_top_folder(self):
+        self.to_execute()
+        out = self.ok("wave")
+        self.assertNotIn("CHAIN", out)
+        self.assertIn("TASK 1 kind=behavior", out)
+        self.assertIn("TASK 2 kind=guard", out)
+
+    test_one_line_starts_the_chain_with_the_first_extract_only = None
+    test_no_next_extract_before_green = None
+    test_a_stopped_chain_starts_again_at_its_first_open_task = None
+
+
+class SerialTests(Flow):
+    """In serial mode, one implementer does up to 5 tasks in wave order."""
+    def to_tasks_gate(self):
+        self.intake()
+        for kind in ("requirements", "design"):
+            self.phase(kind)
+        self.ok("next")
+        self.artifact("tasks")
+        return self.ok("gate")
+
+    def test_the_tasks_gate_asks_for_the_mode_and_parallel_is_the_default(self):
+        self.assertIn("MODE parallel. Ask: parallel", self.to_tasks_gate())
+        self.ok("approve", "--quote", "approved")
+        self.ok("next")
+        out = self.ok("wave")
+        self.assertIn("TASK 1 kind=behavior", out)
+        self.assertIn("TASK 2 kind=guard", out)
+
+    def test_the_mode_needs_the_tasks_phase_or_later(self):
+        self.ok("new", "--workflow", self.workflow, "--request", "renew a loan")
+        self.assertIn("Choose the mode at the gate", self.stops(2, "mode", "serial", "--quote", "serial"))
+
+    def test_one_implementer_does_the_tasks_in_wave_order(self):
+        self.to_tasks_gate()
+        self.assertIn("MODE serial", self.ok("mode", "serial", "--quote", "approved, one at a time"))
+        self.ok("approve", "--quote", "approved, one at a time")
+        self.ok("next")
+        out = self.ok("wave")
+        self.assertIn("WAVE 0-1\nCHAIN 1 2 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-1.md AGENT spec-implementer", out)
+        self.assertNotIn("TASK", out)
+        self.put("tests/test_renew.py", TEST_RENEW)
+        self.ok("red", "1")
+        self.code(RENEW)
+        self.assertIn("NEXT 2 kind=guard EXTRACT", self.ok("green", "1"))
+        self.assertIn("Kind: guard", (self.work / "extracts/task-2.md").read_text())
+        self.put("tests/test_fee_guard.py", TEST_GUARD)
+        self.assertIn("NEXT 3 kind=behavior", self.ok("green", "2"))
+        self.put("tests/test_renew.py", TEST_RENEW + TEST_LIMIT)
+        self.ok("red", "3")
+        p = self.repo / "src/lending/loans.py"
+        p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
+        self.assertIn("CHAIN DONE", self.ok("green", "3"))
+        out = self.ok("wave")
+        self.assertIn("WAVE 0-1 OK", out)
+        self.assertIn("CHOOSE", out)
+        self.ok("optional", "none", "--quote", "none")
+        out = self.ok("wave")
+        for part in ("GREEN 4", "ALL TASKS DONE"):
+            self.assertIn(part, out)
 
 
 class ReviewTests(Flow):

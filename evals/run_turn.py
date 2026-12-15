@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Play one user turn of an eval in a real Claude Code session.
 
-Usage: run_turn.py WORK_DIR RUN "message" [--new-session]
+Usage: run_turn.py WORK_DIR RUN "message" [--new-session] [--services]
 --model=X and --effort=Y (or EVAL_MODEL and EVAL_EFFORT) set the main agent. Defaults: sonnet, and the effort of the harness.
 WORK_DIR gets RUN/ (a repository of the fixture app), RUN-N.jsonl (one stream for each turn) and RUN.json (the totals).
 The flags turn off the user plugins for this session only, and the sandbox keeps writes in the repository.
+--services lets the sandbox reach the package registries, Docker and localhost, for an app with a database in Docker.
 """
 import json
 import os
@@ -14,6 +15,13 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1]
 SETTINGS = {"sandbox": {"enabled": True, "autoAllowBashIfSandboxed": True, "allowUnsandboxedCommands": False}}
+HOME = Path.home()
+SERVICES = {  # for this eval session only
+    "network": {"allowedDomains": ["registry.npmjs.org", "pypi.org", "files.pythonhosted.org", "registry-1.docker.io", "*.docker.io"],
+                "allowLocalBinding": True,  # the tests reach Postgres on localhost
+                "allowUnixSockets": [str(HOME / ".docker/run/docker.sock"), "/var/run/docker.sock"]},  # spec.py runs docker compose
+    "filesystem": {"allowWrite": [str(HOME / ".npm"), str(HOME / ".cache"), str(HOME / "Library/Caches"), str(HOME / ".docker")]},
+}
 
 
 def context(event: dict) -> int:
@@ -21,9 +29,15 @@ def context(event: dict) -> int:
     return sum(u.get(k, 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
 
 
+def settings() -> dict:
+    if "--services" not in sys.argv:
+        return SETTINGS
+    return {"sandbox": {**SETTINGS["sandbox"], **SERVICES}}
+
+
 def main() -> int:
     opts = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith(("--model=", "--effort=")))
-    args = [a for a in sys.argv[1:] if a != "--new-session" and not a.startswith(("--model=", "--effort="))]
+    args = [a for a in sys.argv[1:] if a not in ("--new-session", "--services") and not a.startswith(("--model=", "--effort="))]
     if len(args) != 3:
         print(__doc__, file=sys.stderr)
         return 2
@@ -35,7 +49,7 @@ def main() -> int:
     m = json.loads(meta.read_text()) if meta.exists() else {"turns": []}
     session = None if "--new-session" in sys.argv or not m["turns"] else m["turns"][-1]["session"]
     command = ["claude", "-p", "--model", opts.get("model") or os.environ.get("EVAL_MODEL", "sonnet"), "--plugin-dir", str(PLUGIN), "--setting-sources", "project", "--strict-mcp-config",
-               "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits", "--settings", json.dumps(SETTINGS),
+               "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits", "--settings", json.dumps(settings()),
                "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,Agent,Task,Skill"]
     effort = opts.get("effort") or os.environ.get("EVAL_EFFORT")
     if effort:

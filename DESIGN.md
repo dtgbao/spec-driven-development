@@ -111,10 +111,12 @@ For each wave:
 
 1. `spec.py extract <task>` writes the criteria, design parts, test cases, files and verify command of one task. It leaves out the optional steps, if the user did not select them.
 2. One `spec-implementer` for each task runs in parallel. Two tasks in a wave share no file.
+   A chain is the exception. It has up to 3 tasks in the next waves. Each task changes files of the task before it. `wave` prints one `CHAIN` line and the first extract only. `green` prints the next extract only after a pass, so the agent cannot write the code of a later task. `green` also refuses a change to a file of another task of the chain. A chain member can use the code of each task in an earlier wave. So it must not share a top folder with the other tasks of these waves. A stopped chain starts again at its first open task.
 3. `spec.py task red <id>` runs the verify command and needs a failure. `task green <id>` runs it again and needs a pass, with no more skipped tests than before. In a bugfix, the fix part of the design is in a separate file, which `red` names. The script runs the command, so an agent cannot only claim a result.
-4. After the wave, the script runs all verify commands of the wave again. It also compares the changed files with the declared files.
+4. After the wave, the script runs the verify commands of all done tasks again. It also compares the changed files with the declared files. A failed command gives `REGRESSION` for the task that owns the command. That task is the victim. The cause is a task of this wave, so `SUSPECT` lines name it. First choice: a task whose changed file is in the log. Else each task of the wave that changed a file. The main agent restarts the suspects, not the victim.
 5. A task that fails three times stops the run with status `blocked`.
-6. When only the e2e and final tasks remain, and the spec has optional steps, `wave` prints `CHOOSE` and the run ends. The user selects property tests, end-to-end tests, both or none. `spec.py optional` records the exact words. Property steps then run as a second pass of their tasks, with no `red`, because the code exists. The e2e task runs with `spec-e2e`.
+6. Serial mode is an option. `wave` makes a batch of up to 5 tasks in wave order, and one implementer does them as a chain. An e2e or final task ends a batch. The wave check runs after each batch. Parallel mode stays the default until two real sessions compare the cost, the time and the test results.
+7. When only the e2e and final tasks remain, and the spec has optional steps, `wave` prints `CHOOSE` and the run ends. The user selects property tests, end-to-end tests, both or none. `spec.py optional` records the exact words. Property steps then run as a second pass of their tasks, with no `red`, because the code exists. The e2e task runs with `spec-e2e`.
 
 After the last wave, `spec-reviewer` reads the full diff against the spec. It can start two rework rounds at most. Then the final gate opens.
 
@@ -127,7 +129,7 @@ The plugin makes no commit in version 1. The gate prints the files to commit.
 | `spec-explorer` | How and why | `exploration.md` | sonnet, medium |
 | `spec-author` | One artifact, lint until no error. Not in Quick Spec | the artifact | opus, high |
 | `spec-analyst` | Analyze, sync impact | `analysis.md` | opus, high |
-| `spec-implementer` | One task, test first | code, tests | sonnet, medium |
+| `spec-implementer` | One task, one chain or one serial batch, test first | code, tests | sonnet, medium |
 | `spec-e2e` | The end-to-end tests of the e2e task | tests | haiku, medium |
 | `spec-reviewer` | Diff against spec | `reports/review-N.json` | opus, high |
 
@@ -155,7 +157,7 @@ OPEN: <decisions for the user, or none>
     "requirements": {"sha256": "…", "inputs": {"intent": "…"}, "approved": {"at": "…", "quote": "yes, approved"}}
   },
   "warnings": [{"rule": "CRIT_VAGUE", "where": "1.3", "reason": "…"}],
-  "optional": false,
+  "optional": false, "mode": "parallel",
   "tasks": {"1": {"status": "done", "attempts": 1, "red": {"exit": 1, "log": "…"}, "green": {"exit": 0, "log": "…"}}},
   "runs": [{"id": "r7", "phase": "design", "result": "reports/r7.json"}]
 }
@@ -163,8 +165,9 @@ OPEN: <decisions for the user, or none>
 
 - `status`: `running`, `awaiting_approval`, `blocked`, `done`.
 - `test_commands`: one command for each suite. An empty list means that the repository has no suite yet. An older state holds one string in `test_command`.
-- `start_command`: `spec.py` runs it before the baseline, `red`, `green` and the wave check. A failure stops the run, and the attempt does not count.
+- `start_command`: from `**Start:**` in `exploration.md`, or from `start` of the setup task after it passes. `spec.py` runs it before the baseline, `red`, `green` and the wave check. A failure stops the run, and the attempt does not count.
 - The lease stops two runs on the same spec.
+- `mode`: `parallel` or `serial`. The tasks gate asks for it, and `spec.py mode` records it with the exact words in `mode_choice`. A missing value means `parallel`.
 - `optional`: the choice of the user after the required tasks, `{"property": true, "e2e": false, "quote": "…"}`. `null` until then.
 - The checkboxes in `tasks.md` are a view. `spec.py` writes them, and the artifact hash ignores them.
 
@@ -181,7 +184,7 @@ The templates in `skills/spec-flow/templates/` are the source of truth. This sec
 - **Testing Strategy**: seams with a size (`S1` (small): what it catches, what it misses). Small has no I/O, medium uses localhost, large uses a browser or an external service. Cases at a large seam go only in the optional group End-to-End Tests. Then Unit Tests, Integration Tests, Edge Cases and, for a user flow, End-to-End Tests. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. The lint also reads the old case table.
 - **Correctness Properties**: properties, or `**No property:** <reason>`.
 - **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties.
-- **Task**: a heading, the criteria, short checkboxes and one acceptance sentence. The `details` of the JSON block hold what only the scripts need: `kind`, `design`, `files` and `verify`. The waves give the order, as in Kiro, so there is no `depends_on`. The extract gets each test case and property that a step names, so `design` names only headings, such as a component signature. The checkbox layout of the Kiro export spec is also permitted: one checkbox for each task, its steps below, one `_Requirements_` line below a step.
+- **Task**: a heading, the criteria, short checkboxes and one acceptance sentence. The `details` of the JSON block hold what only the scripts need: `kind`, `design`, `files` and `verify`. The setup task that makes a service also gives `start`. The waves give the order, as in Kiro, so there is no `depends_on`. The extract gets each test case and property that a step names, so `design` names only headings, such as a component signature. The checkbox layout of the Kiro export spec is also permitted: one checkbox for each task, its steps below, one `_Requirements_` line below a step.
 - **Optional steps**: property tests are a step with `*`, such as `- [ ] 2.3* Write property tests (P1)`. The extract leaves them out. The user selects them after the required tasks. Each criterion needs a test case, because a property can stay unrun.
 
 ````markdown
@@ -238,8 +241,8 @@ Counts come from the samples: 3 requirements files, 1 bugfix file, 4 designs, 4 
 | error, requirements | `REQ_HEADING`, `REQ_STORY`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT` |
-| error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, or an end-to-end case outside the e2e task, or a required step in the e2e task), `TASK_FIELD` (also an unknown key in `details`, or a setup task that names a test case), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
-| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE`, `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first subtask is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework) |
+| error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, or an end-to-end case outside the e2e task, or a required step in the e2e task), `TASK_FIELD` (also an unknown key in `details`, or a setup task that names a test case, or `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
+| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE`, `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first subtask is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `START_MISSING` (a task makes a compose file, and no task or intake gives the start command) |
 | info | `OPTIONAL` |
 
 Expected reports on your known findings: `GRAPH_ID` and `TEST_SLICE` for book-holds. `CRIT_UNCOVERED` 5.1 and 5.2 for catalog-search. `CRIT_UNCOVERED` 1.1 and 3.5 and `GRAPH_MISSING` for fix-due-date-late-fee.
@@ -349,3 +352,7 @@ For a change of the format:
 | The working files move to `.specs/<name>/.flow/`. Git ignores it, and the approval of the review deletes it. `sync` on a finished spec rebuilds the state from the artifacts in `HEAD` | You want only the three Kiro files at the end. The run still needs its state between the gates |
 | In Quick Spec, the main agent writes the three artifacts. `phases/quick.md` holds its steps. The writing rules move from `spec-author.md` to `templates/rules.md`, and each brief names them on a `RULES` line | You asked for it. `spec-author` on Opus with high effort thought for 4 to 5 minutes before each write. Quick is for well-scoped work of any size, as the Kiro docs say, so it has no size limit |
 | `details` gets smaller. `depends_on` is gone, because the waves give the order. The case IDs of the steps go into the extract with no `design` entry. `TASK_FIELD` reports an old `depends_on` key | You asked for a smaller `details` object. Kiro has only `waves` |
+| Chain batching: one implementer runs up to 3 tasks of the next waves that change the same files | You asked to save subagents. A task-size rule with the 5-file limit merged only 1 pair in the shop spec. Chain detection finds 8 → 9 there. Task 10 does not join, because task 11 also shares a file with task 9 |
+| Serial mode: `spec.py mode <name> serial`, one implementer for up to 5 tasks in wave order. The tasks gate asks for the mode | You asked for one implementer for all tasks. Each tool call sends the full context again, so one long agent can cost more than many short ones. The limit of 5 keeps each context small. Two real sessions decide the default |
+| `start` in the details of the setup task. After that task passes, `spec.py` runs it and records it as the start command. New rule `START_MISSING` | In the shop session, task 1 made `docker-compose.yml`, but no step set the start command. The backend tests would fail with no database |
+| `SUSPECT` lines after a `REGRESSION` | In the serial shop run, a test of task 16 broke the `tsc` check of task 2. `REGRESSION` named only task 2, so task 2 was restarted 3 times and blocked. On that log, the new match names only task 16 |
