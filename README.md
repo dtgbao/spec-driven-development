@@ -21,8 +21,11 @@ flowchart TD
   T[tasks] --> G5{{gate}} --> W
   G0 -->|quick| A[requirements + design + tasks] --> G5
   W["wave: one implementer for each task<br/>red → code → green → wave check"] -->|next wave| W
-  W --> V[review] -->|must findings, 2 rounds| W
-  V --> G6{{gate}} --> F[done, no commit]
+  W --> V["review: Spec and Standards axes, in parallel"] -->|proven P0/P1, once| W
+  V --> G6{{"gate: you decide each finding"}} -->|fix| W2[one implementer] --> G7{{another review?}}
+  G7 -->|yes| V
+  G7 -->|no| F[done, no commit]
+  G6 -->|no fix| G7
 ```
 
 Each gate ends the run. You answer in the same session, or later in a new one with `/spec-flow continue <name>`. For a long workflow, start a new session after each gate: the main agent then keeps a small context.
@@ -144,13 +147,14 @@ It proposes topics for each project type: backend, frontend, web, desktop, mobil
 | `spec-analyst` | Analyzes requirements | opus, high |
 | `spec-implementer` | Implements one task, test first | sonnet, medium |
 | `spec-e2e` | Writes the end-to-end tests of the optional e2e task | haiku, medium |
-| `spec-reviewer` | Reviews the complete change | opus, high |
+| `spec-reviewer` | Reviews the change on one axis: Spec or Standards | opus, high |
 
 ## Files in your repository
 
 ```
 .specs/<name>/
   requirements.md | bugfix.md   design.md   tasks.md     the result, as in Kiro
+  reviews/review-<n>.md         each review report, with your decision for each finding
   .flow/                        working files of an open run, not in Git
     request.md  exploration.md  interview.md  intent.md
     state.json                  only spec.py writes it
@@ -158,7 +162,7 @@ It proposes topics for each project type: backend, frontend, web, desktop, mobil
     reports/  logs/  extracts/  brief.md
 ```
 
-The review gate deletes `.flow/`. Only the three artifacts stay. To change a finished spec, edit an artifact and run `/spec-flow sync <name>`: the committed version is the approved one.
+The review gate deletes `.flow/`. Only the three artifacts and the review reports stay. To change a finished spec, edit an artifact and run `/spec-flow sync <name>`: the committed version is the approved one.
 
 ## Lint
 

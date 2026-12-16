@@ -456,7 +456,9 @@ def lint_reference(p: Path, text: str, add, ids: dict, prefixes: dict, root: Pat
         if not ev or not re.search(r"`[^`]+`|\b[0-9a-f]{7,40}\b|\buser\b", ev[1][13:]):
             add(p, ev[0] if ev else n, "RULE_EVIDENCE", f"`{rid}` needs \"**Evidence:**\" with a `file:line`, "
                 "a commit hash or \"user\" with the date of the answer.")
-        elif root:
+        elif (k := next(j for j, (m, _, _) in enumerate(lines) if m == ev[0])) and lines[k - 1][1].strip():
+            add(p, ev[0], "RULE_PARAGRAPH", f"`{rid}`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above.")
+        if ev and root:
             for ref in re.findall(r"`([^`:]+)(?::\d+(?:-\d+)?)?`", ev[1]):
                 if not (root / ref).exists():
                     add(p, ev[0], "EVIDENCE_PATH", f"`{rid}`: {ref} does not exist in {root}.", "warning")
@@ -513,6 +515,9 @@ def main(argv: list[str] | None = None) -> int:
             root = repo_root(Path.cwd())
             target = root / FOLDERS[a.harness] / NAME
             print(f"{'PRESENT' if (target / 'SKILL.md').is_file() else 'ABSENT'} {target}")
+            r = subprocess.run(["git", "-C", str(root), "check-ignore", "-v", "--no-index", str(target / "SKILL.md")], capture_output=True, text=True)
+            if r.returncode == 0:  # a global rule can ignore .claude/, and then the team never gets the skill
+                print(f"IGNORED by {r.stdout.split(chr(9))[0]}. Tell the user: commit with git add -f, or change the rule.")
         else:
             found = lint(a.skill_dir, a.root.resolve() if a.root else None)
             if a.json:

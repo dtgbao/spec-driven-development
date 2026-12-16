@@ -246,6 +246,29 @@ The full-stack shop session (Sonnet 5.5 high, empty repository, stopped at the t
 - Setup tasks of 11 and 17 files got `TASK_SIZE`. Configuration files have no behavior to test.
 - Each verify command started Docker. A Docker failure would show as a failing test.
 
+The lending run with steering and the two-axis review (2026-12-16) showed these defects, all corrected:
+
+- The lint read `P4` in `Fix [R1 P4-2]` as design property P4. A fix of any P-severity finding failed when the design had no property of that number. A unit test covers it.
+- `decide` wrote the decisions into `review-1.md` before the lint of `tasks.md` refused them. The report now comes last.
+- The main agent rewrote the report in its own words. The gate now puts `REPORT START` and `REPORT END` around it, with an order to copy it unchanged.
+- A global gitignore rule of the user ignored `.claude/`, so the new skill was not in Git. `steering.py folder` now prints `IGNORED`.
+
+What worked: spec-steering judged a library with no manifest, and asked 4 questions. It found the bug that the fixture has, where a return on the due date pays a fee. The explorer gave the `**Standards:**` line, and the author added a criterion for an unknown loan because of a rule in `error-handling.md`. The two reviewers ran in parallel. The spec reviewer proved the change with a script and mutation checks, at level 4. The standards reviewer found two code smells as P4. The second review got `PREVIOUS` and `CHANGED`, and showed `(delta since review-1.md)`.
+
+The shop run with steering and the review loop (2026-12-16) showed these defects, all corrected:
+
+- After `set base_commit`, `phases/review.md` told the agent to run `next`. The lease of the same run refused it. `set` now writes the briefs again and prints the `BRIEF` lines.
+- The fix diff of P2-2 changed `frontend/lib/api.ts`, which no task declares. The implementer kept to the declared files and put a copy of the helper in each page. `decide` now allows each file of the fix diff for the task of the finding.
+- In review 1, the Spec axis and the Standards axis reported the same bug as P1-1 and P2-2. Each reviewer has its own context, so neither saw the other. The gate now merges two findings of different axes when their lines overlap. You decided this on 2026-12-16.
+- Markdown joined the `**Impact:**` and `**Evidence:**` lines into one paragraph. The template has an empty line between them, and `RULE_PARAGRAPH` checks it.
+
+What worked: spec-steering found 3 project types and wrote 58 rules in 13 references. The `IGNORED` warning showed. Spec-steering found the `set_quantity` bug, and both reviewers found it too. The spec reviewer proved it at level 4, so the automatic rework fixed it, and review 2 started with no human. The main agent copied the report unchanged.
+
+Open:
+
+- `claude -p` refuses each write into `.claude/skills/`. The run wrote the skill into another folder, and I moved it. An interactive session asks the user.
+- Reviewers write a Description of 3 sentences. The limit is 2. Both runs showed it. `spec.py` does not check it.
+
 Known limits:
 
 - `red` needs one failing test. It does not show that each new test fails. The reviewer found such tests in the holds run.
@@ -330,3 +353,24 @@ Project skill folders, from the docs of each harness:
 | Devin CLI | `.agents/skills/`, `.devin/skills/`, `.windsurf/skills/`, `.kiro/skills/`. It also reads `.claude/skills/` and `.github/skills/` | https://docs.devin.ai/cli/extensibility/skills/overview |
 
 Rule format: the `react-best-practices` skill of vercel-labs/agent-skills has one file for each rule, with `title`, `impact` and `tags`. The Incorrect example comes before the Correct example. Each label has a reason in parentheses. You asked for both examples in each rule. `coding-standard` keeps one file for each topic, so that a repository has a small number of files.
+
+## 13. Review on two axes (2026-12-16)
+
+From your `code-review` skill:
+
+- Two axes in parallel subagents, each with a fresh context. A change can pass one axis and fail the other.
+- The Standards axis always has a baseline of 12 Fowler code smells. A documented rule overrides a smell, and each smell is a judgement call.
+- The skill checks that the fixed point resolves and that the diff is not empty before it starts the subagents.
+
+From your message: the proof levels 1 to 5, the search for the one fact that makes the change safe, the severity table P0 to P4, the verdict rules and the report template.
+
+Your decisions on 2026-12-16:
+
+| Question | Decision |
+|---|---|
+| Where the report lives | `.specs/<name>/reviews/review-<n>.md`. It stays after the run. On 2026-12-16 you moved it from the spec folder into `reviews/` |
+| How a fix enters `tasks.md` | An open step of the task that owns the file |
+| Automatic rework | Only for P0 and P1 findings with proof at level 4 or 5, one round |
+| Smell baseline | Yes, P3 or P4 only |
+
+The two axes keep their own counts on the `AXIS` lines of the gate. The report puts all findings in one list, P0 to P4, because your template has one list. In one severity, the Spec findings come first.

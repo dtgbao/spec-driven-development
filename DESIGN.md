@@ -120,7 +120,7 @@ For each wave:
 6. Serial mode is an option. `wave` makes a batch of up to 5 tasks in wave order, and one implementer does them as a chain. Single mode has no limit: one implementer does all the required tasks, and the check runs once at the end. An e2e or final task ends a batch. The wave check runs after each batch. The tasks gate shows the three modes with their cost and speed: single (lowest cost, slowest), serial (medium cost, medium speed) and parallel (highest cost, fastest). If the approval names no mode, the main agent asks for the mode alone. If the user does not choose, the mode is parallel.
 7. When only the e2e and final tasks remain, and the spec has optional steps, `wave` prints `CHOOSE` and the run ends. The user selects property tests, end-to-end tests, both or none. `spec.py optional` records the exact words. Property steps then run as a second pass of their tasks, with no `red`, because the code exists. The e2e task runs with `spec-e2e`.
 
-After the last wave, `spec-reviewer` reads the full diff against the spec. It can start two rework rounds at most. Then the final gate opens.
+After the last wave, two `spec-reviewer` agents review the diff since `BASE`, in parallel and each with a fresh context: one for the Spec axis, one for the Standards axis. Section 16 has the review loop.
 
 The plugin makes no commit in version 1. The gate prints the files to commit.
 
@@ -133,7 +133,7 @@ The plugin makes no commit in version 1. The gate prints the files to commit.
 | `spec-analyst` | Analyze, sync impact | `analysis.md` | opus, high |
 | `spec-implementer` | One task, one chain or one batch, test first | code, tests | sonnet, medium |
 | `spec-e2e` | The end-to-end tests of the e2e task | tests | haiku, medium |
-| `spec-reviewer` | Diff against spec | `reports/review-N.json` | opus, high |
+| `spec-reviewer` | One review axis: Spec or Standards, with proof | `reports/review-N-<axis>.json` | opus, high |
 
 Each agent returns this report and nothing else:
 
@@ -323,7 +323,7 @@ For a change of the format:
 | 2 | Quick Spec gate | One gate after the three artifacts, before the code |
 | 3 | Spec folder | `.specs/<name>/` |
 | 4 | Commits | The plugin makes none in version 1 |
-| 5 | Review | One review after the last wave. The script checks each task |
+| 5 | Review | Two axes after the last wave. You decide each finding. You choose if another review runs. The script checks each task |
 
 ## 14. Changes during the build
 
@@ -361,6 +361,8 @@ For a change of the format:
 | `spec-steering` writes a project skill `coding-standard`. Section 15 has the format | You asked for Kiro steering files that each harness reads. Each harness reads skills, not `.kiro/steering/` |
 | `**Standards:**` in `exploration.md`. `spec.py` puts the paths on a `STANDARDS` line of each brief and in a `Standards` part of each extract | The author, the implementer and the reviewer then obey the standards. The explorer selects only the references that the change touches |
 | `spec-setup` recommends `/spec-steering` when the repository has no `coding-standard` skill | You asked for it |
+| The review has two axes, Spec and Standards, with two parallel reviewers. Each finding has a severity P0 to P4 and a proof level 1 to 5. `reviews/review-<n>.md` stays in the spec folder. You decide each finding, and a fix becomes an open step of its task. Section 16 has the loop | You asked for the two axes, the proof levels, the severity table and the report template of your `code-review` skill. Two rework rounds with no human became one round, only for P0 and P1 findings with proof at level 4 or 5 |
+| An empty line comes before `**Evidence:**` in each rule of a `coding-standard` reference. `RULE_PARAGRAPH` checks it | Without it, Markdown shows Impact and Evidence as one paragraph. You saw it in the shop skill |
 | `SUSPECT` lines after a `REGRESSION` | In the serial shop run, a test of task 16 broke the `tsc` check of task 2. `REGRESSION` named only task 2, so task 2 was restarted 3 times and blocked. On that log, the new match names only task 16 |
 
 ## 15. Steering
@@ -393,4 +395,33 @@ Each rule has an ID `<prefix>-<words>`, an impact (`CRITICAL`, `HIGH`, `MEDIUM`,
 
 `topics.md` has the topics for each project type: all, backend, frontend, web, desktop, mobile, library. `steering.py detect` finds the types from the manifests, and proposes the topics.
 
-`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `GENERATED`, `TOPIC_TABLE`, `TOPIC_TRIGGER`, `GLOB`, `GLOB_NO_MATCH`, `TOPIC_FILE`, `TOPIC_ORPHAN`, `SECRET`, `REF_TITLE`, `RULE_INDEX`, `RULE_HEADING`, `RULE_ID`, `RULE_IMPACT`, `RULE_WHY`, `RULE_ORDER`, `RULE_EVIDENCE`, `EVIDENCE_PATH`, `RULE_EXAMPLE`. With `--root`, it also checks that each glob and each evidence path exists. `update` uses these warnings to find old rules.
+`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `GENERATED`, `TOPIC_TABLE`, `TOPIC_TRIGGER`, `GLOB`, `GLOB_NO_MATCH`, `TOPIC_FILE`, `TOPIC_ORPHAN`, `SECRET`, `REF_TITLE`, `RULE_INDEX`, `RULE_HEADING`, `RULE_ID`, `RULE_IMPACT`, `RULE_WHY`, `RULE_ORDER`, `RULE_EVIDENCE`, `RULE_PARAGRAPH`, `EVIDENCE_PATH`, `RULE_EXAMPLE`. `RULE_PARAGRAPH` needs an empty line before `**Evidence:**`, because Markdown joins two adjacent lines into one paragraph. With `--root`, it also checks that each glob and each evidence path exists. `update` uses these warnings to find old rules.
+
+## 16. Review
+
+```mermaid
+flowchart TD
+  N["next: two briefs"] --> S[spec-reviewer, Spec axis] & T[spec-reviewer, Standards axis]
+  S & T --> G{gate}
+  G -->|proven P0 or P1, once| X[execute: one implementer]
+  X --> N
+  G -->|report review-n.md| U([user decides each finding])
+  U -->|"decide: fix, won't fix, later"| F[fix steps in tasks.md]
+  F --> X2[execute: one implementer] --> C([user: another review?])
+  C -->|review| N
+  C -->|approve| D[done]
+  U -->|no fix| C
+```
+
+| Axis | Reads | Looks for |
+|---|---|---|
+| Spec | intent, answers, requirements or bugfix, design, tasks | Missed or partial criteria, wrong behavior for an input that no test has, tests that prove nothing, broken readers in Blast Radius, scope creep |
+| Standards | `coding-standard` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, other docs, `templates/smells.md` | Breaks of a documented rule. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
+
+- `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point.
+- Each reviewer writes JSON. `spec.py` numbers the findings P0 to P4, writes `reviews/review-<n>.md` without the proofs, and prints the report with the proofs for the chat.
+- Two axes can find one bug, because each reviewer has its own context. When a finding of each axis names the same file and their line ranges overlap, the report keeps one finding. The more severe one leads, and an `Also found by` line names the other axis. The `AXIS` lines still count each axis alone.
+- The verdict comes from the severities: P0 or P1 is Changes Required, P2 is Conditionally Approved, else Approved.
+- `decide` needs one decision for each finding. A fix becomes the step `Fix [R<n> <ID>] <title>` of the task that declares the file. Each file of the fix diff becomes an allowed file of that task. A later item becomes a line in `## Notes`. The lint must pass on the new `tasks.md`, and the decision approves it.
+- One implementer fixes all the open tasks. Then the final task runs the full suite.
+- A review after the first one gets `PREVIOUS` and `CHANGED`, and marks each new finding.

@@ -42,7 +42,7 @@ REQUEST
 - `next` prints the phase. Read only the file on its `READ` line, and do what it says.
 - Do not read the artifacts. Use the output of `TOOL` and the reports of the subagents.
 - Do not edit `state.json` or the checkboxes. `TOOL` writes them.
-- `.specs/<name>/` holds only the artifacts. The working files are in `.specs/<name>/.flow/`. `TOOL` deletes that folder after the user approves the review.
+- `.specs/<name>/` holds only the artifacts and the review reports in `reviews/`. The working files are in `.specs/<name>/.flow/`. `TOOL` deletes that folder after the user approves the review.
 - The prompt of a subagent is the `BRIEF` line or the `TASK` line that `TOOL` printed, and nothing else.
 - Write each command in full. A shell variable for `TOOL` makes the harness ask for permission.
 - Start each subagent by its name: `spec-explorer`, `spec-author`, `spec-analyst`, `spec-implementer`, `spec-e2e`, `spec-reviewer`. Use the name exactly as your list of agents shows it. If the list shows `spec-driven-development:spec-author`, a name without the prefix fails. In Codex, set `agent_type` to the name.

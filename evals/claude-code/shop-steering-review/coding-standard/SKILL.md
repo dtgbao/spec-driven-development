@@ -1,0 +1,74 @@
+---
+name: coding-standard
+description: Coding standards of this repository, with the reason for each rule. Use before you write, change, review or plan code here.
+---
+
+# Coding standard
+
+This skill holds the rules that the code and its configs do not show. The configs stay the source of truth for what they hold: `frontend/tsconfig.json` (strict TypeScript, `@/*` alias), `frontend/components.json` (shadcn), `frontend/vitest.config.ts`, `backend/pytest.ini`, `docker-compose.yml`. The repository has no linter and no formatter config.
+
+## Product
+
+A small guest shop. A visitor searches products, fills a cart, pays with a fake payment and sees past orders. There are no accounts: a cookie holds a guest session.
+
+The rule that shapes the code most: stock never goes below zero, even with two checkouts at one time. The database enforces it, not only the code.
+
+## Stack
+
+| Area | Use | Why |
+|---|---|---|
+| API | FastAPI 0.115, Pydantic 2.11, Python 3.12 | |
+| Data | PostgreSQL 17.4 in Docker, SQLAlchemy 2.0 (psycopg 3), Alembic | Locks, constraints and threads need a real database |
+| Web | Next.js 15 (App Router), React 19, TypeScript 5.8 strict | |
+| Styles | Tailwind 4, shadcn (new-york), lucide icons | |
+| Backend tests | pytest 8 and httpx on the database `shop_test` | Real commits are needed |
+| Frontend tests | Vitest 3, Testing Library, jsdom | Small seam, no browser |
+| Browser to API | Next.js rewrite of `/api/*` | One origin: first-party cookie, no CORS |
+
+Each dependency has an exact version: `==` in `requirements.txt`, no `^` or `~` in `package.json`.
+
+## Structure
+
+```
+backend/app/        one router module for each resource, plus db.py, models.py, schemas.py, session.py
+backend/alembic/    one migration for each table. No app logic.
+backend/tests/      pytest. Real database. Names start with test_tc<N>_
+db/init/            SQL that creates shop_test on first start
+frontend/app/       Next.js routes. A page fetches data and passes it to one component.
+frontend/components/  components that take props. No fetch. ui/ holds shadcn primitives.
+frontend/lib/       pure logic (money, cart, address), API client, types
+frontend/tests/     Vitest. fixtures.ts holds shared data.
+.specs/             specs. The TC numbers of tests come from here.
+```
+
+## Topics
+
+Read each reference whose row matches your task. Read it before you write code. Each rule has an ID. Cite the ID when you apply a rule or when you find a break.
+
+| Topic | Read when you touch | Or when you | File |
+|---|---|---|---|
+| Code conventions | `backend/app/**/*.py`, `frontend/lib/**/*.ts` | add a module, move logic, compute money | references/code-conventions.md |
+| Testing standards | `backend/tests/**/*.py`, `frontend/tests/**/*.{ts,tsx}` | write or change a test, change `README.md` run steps | references/testing-standards.md |
+| Security policies | `backend/app/session.py`, `backend/app/catalog.py` | read a cookie, filter by owner, accept user text | references/security-policies.md |
+| Error handling | `backend/app/**/*.py`, `frontend/app/**/*.tsx` | raise or show an error | references/error-handling.md |
+| API standards | `backend/app/*.py`, `backend/app/schemas.py` | add or change a route or a schema | references/api-standards.md |
+| Data access | `backend/app/models.py`, `backend/alembic/versions/*.py`, `backend/app/checkout.py` | write a query, a migration or a transaction | references/data-access.md |
+| Configuration | `backend/app/db.py`, `frontend/next.config.ts`, `backend/tests/conftest.py` | read an environment variable | references/configuration.md |
+| Components | `frontend/components/**/*.tsx` | add or change a component | references/components.md |
+| State management | `frontend/app/**/*.tsx`, `frontend/lib/api.ts` | keep data in state or fetch data | references/state-management.md |
+| Styling | `frontend/components/**/*.tsx`, `frontend/app/globals.css` | add a class or a variant | references/styling.md |
+| Forms and validation | `frontend/components/CheckoutForm.tsx`, `frontend/lib/address.ts` | add a form or a field check | references/forms-validation.md |
+| Rendering | `frontend/app/**/*.tsx` | choose server or client, read `params` | references/rendering.md |
+| Routing | `frontend/next.config.ts`, `frontend/app/**/page.tsx` | add a page, a link or an API call from the browser | references/routing.md |
+
+## Open
+
+The team did not decide these items. Ask the user before you choose.
+
+- Lint and format: no ruff, ESLint or Prettier. Code style follows the existing files only.
+- Cookie `Secure` flag: `session.py` does not set it. A production deploy is not defined.
+- Exact dependency pins: `design.md` of `shop-core` requires them. No tool checks them.
+- Git workflow and deployment: not covered. The repository has no commits and no CI.
+- Environment file: the repository has no `.env.example`. Local credentials sit in `docker-compose.yml` and `backend/app/db.py`.
+
+Generated by spec-steering from commit none (the repository has no commit yet).

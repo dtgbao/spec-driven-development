@@ -2,7 +2,7 @@
 """Copy one finished eval from its work folder to evals/<target>/.
 
 Usage: collect.py WORK_DIR RUN TARGET
-Writes transcript.md (the conversation), summary.json, specs/ (the artifacts), change.diff (the code) and turns/ (the full streams).
+Writes transcript.md (the conversation), summary.json, specs/ (the artifacts), coding-standard/ (if spec-steering wrote one),\nchange.diff (the code) and turns/ (the full streams).
 """
 import json
 import re
@@ -51,6 +51,10 @@ def main() -> int:
         text += [f"## Turn {n}", "", f"**User:** {prompt}", "", f"*Main agent context: {peak:,} tokens. Subagents: {', '.join(agents) or 'none'}.*", "", reply, ""]
     (target / "transcript.md").write_text("\n".join(text))
     shutil.copytree(repo / ".specs", target / "specs", ignore=shutil.ignore_patterns(".lock"))
+    for skill in (repo / d / "coding-standard" for d in (".claude/skills", ".agents/skills", ".github/skills")):
+        if (skill / "SKILL.md").is_file():  # the result of spec-steering
+            shutil.copytree(skill, target / "coding-standard")
+            break
     paths = [p for p in ("src", "tests") if (repo / p).exists()]
     has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=repo, capture_output=True).returncode == 0
     if paths and has_head:  # an empty repository has no code to compare

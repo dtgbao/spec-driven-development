@@ -9,6 +9,7 @@
 ## `<prefix>-<words>`: <the rule, as an instruction>
 
 **Impact:** <LEVEL>. <What goes wrong without the rule. One or two sentences.>
+
 **Evidence:** <`file:line`, a commit hash, or "user, <date>">
 
 **Incorrect (<why it is wrong>):**

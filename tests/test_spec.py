@@ -157,8 +157,12 @@ class Flow(unittest.TestCase):
         for part in ("GREEN 4", "WAVE 2 OK", "ALL TASKS DONE"):
             self.assertIn(part, out)
 
-    def review(self, n, findings=(), verdict="pass"):
-        self.put(f".specs/{self.name}/.flow/reports/review-{n}.json", json.dumps({"verdict": verdict, "findings": list(findings)}))
+    def review(self, n, spec=(), standards=()):
+        for axis, found in (("spec", spec), ("standards", standards)):
+            body = {"axis": axis, "does": f"{axis}: renew adds 14 days", "findings": list(found), "cleared": ["late_fee: no caller changed"],
+                    "safe_because": {"fact": "renew changes only the due date", "level": 4, "proof": "$ python3 check.py\nOK"},
+                    "before_merge": "python3 check.py"}
+            self.put(f".specs/{self.name}/.flow/reports/review-{n}-{axis}.json", json.dumps(body))
 
 
 class GateTests(Flow):
@@ -468,14 +472,15 @@ class ExecuteTests(Flow):
     def test_full_run(self):
         self.to_execute()
         self.all_waves()
-        self.assertIn("reports/review-1.json", self.brief)
+        self.assertIn("reports/review-1-spec.json", (self.work / "brief-review-spec.md").read_text())
         open_steps = [l for l in (self.dir / "tasks.md").read_text().splitlines() if "[ ]" in l]
         self.assertEqual(open_steps, ["- [ ] 1.3* Write property tests (P1)"])  # the user chose none
         self.stops(1, "gate")
         self.review(1)
         self.assertIn("TASKS 4/4 FULL SUITE exit=0", self.ok("gate"))
         self.assertIn("DONE", self.ok("approve", "--quote", "ship it"))
-        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["design.md", "requirements.md", "tasks.md"])
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["design.md", "requirements.md", "reviews", "tasks.md"])
+        self.assertEqual([p.name for p in (self.dir / "reviews").iterdir()], ["review-1.md"])
         self.assertEqual((self.repo / ".specs/.gitignore").read_text(), "*/.flow/\n")
         self.assertIn("There is no open spec", self.run_cmd("status")[1])
         # a later change: the committed spec is the approved one
@@ -801,49 +806,156 @@ class BatchTests(unittest.TestCase):
 
 
 class ReviewTests(Flow):
-    FINDING = {"severity": "must", "task": "3", "where": "src/lending/loans.py:80", "text": "the limit has no name"}
+    P1 = {"severity": "P1", "title": "Second renewal keeps the old due date", "task": "3", "where": "src/lending/loans.py:80",
+          "description": "A second renewal raises no error.", "impact": "A member keeps a book for ever.", "level": 2,
+          "proof": "loans.py:80 has no check", "fix": "--- a/src/lending/loans.py\n+++ b/src/lending/loans.py\n+    check()"}
+    P3 = dict(P1, severity="P3", title="Possible Mysterious Name", task="1", where="src/lending/catalog.py:5",
+              description="The name `x` tells nothing.", impact="Slower reading.")
+    P4 = dict(P1, severity="P4", title="Typo in a comment", task="1", where="src/lending/report.py:2", description="`renwal` in a comment.", impact="None.")
 
-    def test_rework_then_gate_after_two_rounds(self):
+    def done(self):
         self.to_execute()
         self.all_waves()
-        for n in (1, 2):
-            self.review(n, [self.FINDING], "changes")
-            self.assertIn(f"REWORK round {n} of 2: task 3", self.ok("gate"))
-            self.assertIn("TASK 3", self.ok("wave"))
-            self.assertIn("the limit has no name", (self.work / "extracts/task-3.md").read_text())
-            self.ok("green", "3")
-            self.assertIn("ALL TASKS DONE", self.ok("wave"))
-            self.assertIn("earlier round", self.stops(1, "gate"))
-        self.review(3, [self.FINDING], "changes")
+
+    def test_two_briefs_with_their_sources(self):
+        self.put("CLAUDE.md", "# Rules\n")
+        self.put(".claude/skills/coding-standard/SKILL.md", "---\n")
+        self.put(".claude/skills/coding-standard/references/api-standards.md", "# API\n")
+        self.done()
+        spec, standards = ((self.work / f"brief-review-{a}.md").read_text() for a in ("spec", "standards"))
+        self.assertIn("AXIS spec ROUND 1", spec)
+        self.assertRegex(spec, r"IN \S*intent.md \S*requirements.md \S*design.md \S*tasks.md")
+        self.assertIn(f"DIFF git diff --merge-base {self.state['base_commit']}", spec)
+        self.assertNotIn("SOURCES", spec)
+        self.assertIn("SOURCES .claude/skills/coding-standard/SKILL.md .claude/skills/coding-standard/references/api-standards.md CLAUDE.md", standards)
+        self.assertIn("templates/smells.md", standards)
+        self.assertNotIn("PREVIOUS", standards)
+
+    def test_gate_needs_both_axes_in_the_right_form(self):
+        self.done()
+        self.review(1)
+        (self.work / "reports/review-1-standards.json").unlink()
+        self.assertIn("MISSING", self.stops(1, "gate"))
+        self.put(f".specs/{self.name}/.flow/reports/review-1-standards.json", '{"axis": "standards", "findings": [{"severity": "high"}]}')
+        self.assertIn('"severity": "P0-P4"', self.stops(1, "gate"))
+
+    def test_report_decisions_fix_and_next_review(self):
+        self.done()
+        self.review(1, spec=[self.P1], standards=[self.P3, self.P4])
+        out = self.ok("gate")
+        for part in ("## 🛑 Changes Required", "- 🟠 [P1-1] [High] Second renewal keeps the old due date", "### 🔵 [P3-1] [Low]",
+                     "**Proof:** level 2", "AXIS spec P0=0 P1=1", "AXIS standards P0=0 P1=0 P2=0 P3=1 P4=1", "Safe because: renew changes only the due date (level 4"):
+            self.assertIn(part, out)
+        report = (self.dir / "reviews/review-1.md").read_text()
+        self.assertNotIn("**Proof:**", report)
+        self.assertIn("```diff", report)
+        self.assertIn("decide each finding", self.stops(2, "approve", "--quote", "ship it"))
+        self.assertIn("no decision for P4-1", self.stops(2, "decide", "--fix", "P1-1", "--wontfix", "P3-1=team style", "--quote", "x"))
+        self.assertIn("needs ID=reason", self.stops(2, "decide", "--fix", "P1-1", "--wontfix", "P3-1", "--later", "P4-1", "--quote", "x"))
+        out = self.ok("decide", "--fix", "P1-1", "--wontfix", "P3-1=team style", "--later", "P4-1", "--quote", "fix the first, skip the name")
+        self.assertIn("REWORK task 3", out)
+        tasks = (self.dir / "tasks.md").read_text()
+        self.assertIn("- [ ] 3.3 Fix [R1 P1-1] Second renewal keeps the old due date", tasks)
+        self.assertIn("- Later: [R1 P4-1] Typo in a comment. See reviews/review-1.md.", tasks)
+        report = (self.dir / "reviews/review-1.md").read_text()
+        for part in ("**Decision:** fix, in task 3", "**Decision:** won't fix: team style", "**Decision:** fix later"):
+            self.assertIn(part, report)
+        self.assertEqual([t for t, v in self.state["tasks"].items() if v["status"] == "pending"], ["3", "4"])
+        self.assertIn("TASK 3", self.ok("wave"))
+        extract = (self.work / "extracts/task-3.md").read_text()
+        self.assertIn("[P1-1] src/lending/loans.py:80", extract)
+        self.assertIn("fix the first, skip the name", extract)
+        self.ok("green", "3")
+        out = self.ok("wave")
+        self.assertIn("FIXED review 1", out)
+        self.assertIn("- [x] 3.3 Fix [R1 P1-1]", (self.dir / "tasks.md").read_text())
+        self.assertIn("FIXED", self.ok("gate"))
+        self.assertIn("BRIEF", self.ok("review"))
+        standards = (self.work / "brief-review-standards.md").read_text()
+        self.assertIn("ROUND 2", standards)
+        self.assertIn(f"PREVIOUS .specs/{self.name}/reviews/review-1.md", standards)
+        self.assertIn("CHANGED ", standards)
+        self.review(2, standards=[dict(self.P3, new=True)])
+        out = self.ok("gate")
+        self.assertIn("## Report (delta since review-1.md)", out)
+        self.assertIn("## ✅ Approved", out)
+        self.assertIn("[P3-1] [Low] Possible Mysterious Name · New", out)
+        self.ok("decide", "--wontfix", "P3-1=team style", "--quote", "no")
+        self.assertIn("DONE", self.ok("approve", "--quote", "ship it"))
+        self.assertEqual(sorted(p.name for p in (self.dir / "reviews").glob("review-*.md")), ["review-1.md", "review-2.md"])
+
+    def test_proven_p1_reworks_once(self):
+        self.done()
+        proven = dict(self.P1, level=4, proof="$ python3 renew_twice.py\nno error")
+        self.review(1, spec=[proven])
+        self.assertIn("REWORK automatic, 1 round at most: P1-1 task 3", self.ok("gate"))
+        self.assertIn("fix (automatic", (self.dir / "reviews/review-1.md").read_text())
+        self.assertIn("TASK 3", self.ok("wave"))
+        self.ok("green", "3")
+        self.assertIn("ALL TASKS DONE. NEXT review", self.ok("wave"))
+        self.review(2, spec=[proven])
         out = self.ok("gate")
         self.assertIn("GATE review", out)
-        self.assertIn("FINDING must task 3", out)
+        self.assertIn("[P1-1] [High]", out)
 
-    def test_reject_opens_the_tasks_with_findings(self):
-        self.to_execute()
-        self.all_waves()
-        self.review(1, [dict(self.FINDING, severity="should"), dict(self.FINDING, severity="should", task="1", text="no test for id 0")])
+    def test_fix_of_a_p4_finding_is_not_a_property(self):
+        self.done()
+        self.review(1, standards=[dict(self.P4, task="3")])
         self.ok("gate")
-        self.assertIn("REWORK task 3, 1", self.ok("reject", "--note", "Correct both."))
-        self.assertEqual([t for t, v in self.state["tasks"].items() if v["status"] == "pending"], ["1", "3", "4"])
-        self.assertIn("TASK 1", self.ok("wave"))
-        text = (self.work / "extracts/task-1.md").read_text()
-        self.assertIn("The user said: Correct both.", text)
-        self.assertIn("no test for id 0", text)
+        self.assertIn("REWORK task 3", self.ok("decide", "--fix", "P4-1", "--quote", "fix it"))
+        self.assertIn("- [ ] 3.3 Fix [R1 P4-1] Typo in a comment", (self.dir / "tasks.md").read_text())
+        self.assertIn("**Decision:** fix, in task 3", (self.dir / "reviews/review-1.md").read_text())
 
-    def test_reject_with_no_finding_needs_a_task(self):
-        self.to_execute()
-        self.all_waves()
+    def test_one_bug_of_two_axes_is_one_finding(self):
+        self.done()
+        twin = dict(self.P3, severity="P2", title="Renew raises no error twice", where="src/lending/loans.py:79-81", description="Breaks err-loan-error.")
+        other = dict(self.P4, where="src/lending/catalog.py:3")
+        self.review(1, spec=[self.P1], standards=[twin, other])
+        out = self.ok("gate")
+        self.assertIn("AXIS standards P0=0 P1=0 P2=1 P3=0 P4=1 WORST P1-1", out)
+        self.assertIn("- **Also found by the Standards axis (P2):** Renew raises no error twice. Breaks err-loan-error.", out)
+        self.assertNotIn("[P2-1]", out)
+        self.assertEqual([f["id"] for f in self.state["review"]["findings"]], ["P1-1", "P4-1"])
+        self.assertIn("REWORK task 3", self.ok("decide", "--fix", "P1-1", "--later", "P4-1", "--quote", "fix the bug"))
+
+    def test_files_of_a_fix_are_allowed_for_its_task(self):
+        self.done()
+        fix = "--- a/README.md\n+++ b/README.md\n+Renew a loan once.\n--- a/src/lending/loans.py\n+++ b/src/lending/loans.py\n+    check()"
+        self.review(1, spec=[dict(self.P1, fix=fix)])
+        self.ok("gate")
+        self.ok("decide", "--fix", "P1-1", "--quote", "fix it")
+        self.assertEqual([(d["task"], d["file"]) for d in self.state["deviations"]], [("3", "README.md")])
+        self.ok("wave")
+        self.assertIn("You may also change: README.md.", (self.work / "extracts/task-3.md").read_text())
+
+    def test_fix_of_the_final_task_goes_to_the_owner_of_the_file(self):
+        self.done()
+        self.review(1, spec=[dict(self.P1, task="4")])
+        self.ok("gate")
+        self.assertIn("REWORK task 1", self.ok("decide", "--fix", "P1-1", "--quote", "fix it"))
+        self.assertIn("- [ ] 1.4 Fix [R1 P1-1]", (self.dir / "tasks.md").read_text())
+
+    def test_no_finding_finishes_or_reviews_again(self):
+        self.done()
+        self.review(1)
+        self.assertIn("## ✅ Approved", self.ok("gate"))
+        self.assertIn("ROUND 2", (self.ok("review"), (self.work / "brief-review-spec.md").read_text())[1])
+
+    def test_reject_needs_a_task(self):
+        self.done()
         self.review(1)
         self.ok("gate")
         self.assertIn("--task", self.stops(2, "reject", "--note", "Rename it."))
         self.assertIn("REWORK task 1", self.ok("reject", "--note", "Rename it.", "--task", "1"))
 
-    def test_wrong_review_file(self):
-        self.to_execute()
-        self.all_waves()
-        self.put(f".specs/{self.name}/.flow/reports/review-1.json", '{"verdict": "fine"}')
-        self.assertIn('"verdict"', self.stops(1, "gate"))
+    def test_fixed_point(self):
+        self.done()
+        self.assertIn("not a commit", self.stops(2, "set", "base_commit", "no-such-ref"))
+        out = self.ok("set", "base_commit", "HEAD")
+        self.assertRegex(out, r"SET base_commit=[0-9a-f]{40}")
+        self.assertIn("REVIEW round 1.", out)
+        head = self.state["base_commit"]
+        self.assertIn(f"BASE {head}", (self.work / "brief-review-spec.md").read_text())
 
 
 class SyncTests(Flow):

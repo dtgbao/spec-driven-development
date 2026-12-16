@@ -3,6 +3,7 @@
 
 Usage: run_turn.py WORK_DIR RUN "message" [--new-session] [--services]
 --model=X and --effort=Y (or EVAL_MODEL and EVAL_EFFORT) set the main agent. Defaults: sonnet, and the effort of the harness.
+--allow=RULE adds one permission rule, for example --allow="Write(.claude/skills/**)". Claude Code protects .claude/.
 WORK_DIR gets RUN/ (a repository of the fixture app), RUN-N.jsonl (one stream for each turn) and RUN.json (the totals).
 The flags turn off the user plugins for this session only, and the sandbox keeps writes in the repository.
 --services lets the sandbox reach the package registries, Docker and localhost, for an app with a database in Docker.
@@ -37,7 +38,8 @@ def settings() -> dict:
 
 def main() -> int:
     opts = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith(("--model=", "--effort=")))
-    args = [a for a in sys.argv[1:] if a not in ("--new-session", "--services") and not a.startswith(("--model=", "--effort="))]
+    allow = [a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--allow=")]
+    args = [a for a in sys.argv[1:] if a not in ("--new-session", "--services") and not a.startswith(("--model=", "--effort=", "--allow="))]
     if len(args) != 3:
         print(__doc__, file=sys.stderr)
         return 2
@@ -50,7 +52,7 @@ def main() -> int:
     session = None if "--new-session" in sys.argv or not m["turns"] else m["turns"][-1]["session"]
     command = ["claude", "-p", "--model", opts.get("model") or os.environ.get("EVAL_MODEL", "sonnet"), "--plugin-dir", str(PLUGIN), "--setting-sources", "project", "--strict-mcp-config",
                "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits", "--settings", json.dumps(settings()),
-               "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,Agent,Task,Skill"]
+               "--allowedTools", ",".join(["Bash", "Read", "Write", "Edit", "Glob", "Grep", "Agent", "Task", "Skill", *allow])]
     effort = opts.get("effort") or os.environ.get("EVAL_EFFORT")
     if effort:
         command += ["--effort", effort]

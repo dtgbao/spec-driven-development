@@ -339,7 +339,8 @@ def add_details(doc: Doc, tasks: list[Task]) -> None:
         info = details.get(t.id) if isinstance(details, dict) else None
         info = info if isinstance(info, dict) else {}  # the case IDs still come from the steps
         join = lambda v: ", ".join(map(str, v)) if isinstance(v, list) else str(v)
-        ids = dict.fromkeys(re.findall(r"\b(?:TC-\d+|P\d+)\b", t.text))
+        text = re.sub(r"\[R\d+ P\d-\d+\]", "", t.text)  # a review finding, for example [R1 P4-2], is not property P4
+        ids = dict.fromkeys(re.findall(r"\b(?:TC-\d+|P\d+)\b", text))
         parts = info.get("design") or []
         info = dict(info, design="; ".join([*(parts if isinstance(parts, list) else [str(parts)]), *ids]))
         for key in ("verify", "start"):

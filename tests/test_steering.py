@@ -2,12 +2,15 @@
 import contextlib
 import io
 import json
+import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "skills/spec-steering/scripts/steering.py"
@@ -55,6 +58,7 @@ BAD = [
     ("RULE_ORDER", "error", T, "| `test-fixed-day` | HIGH | Use one constant date in each test |\n| `test-public-entry` | MEDIUM | Test through the package entry |",
      "| `test-public-entry` | MEDIUM | Test through the package entry |\n| `test-fixed-day` | MEDIUM | Use one constant date in each test |", "order of the index"),
     ("RULE_EVIDENCE", "error", T, "**Evidence:** `tests/test_loans.py:7`", "**Evidence:** the tests", "Evidence"),
+    ("RULE_PARAGRAPH", "error", T, "\n\n**Evidence:** `tests/test_loans.py:7`", "\n**Evidence:** `tests/test_loans.py:7`", "empty line"),
     ("EVIDENCE_PATH", "warning", T, "`tests/test_loans.py:7`", "`tests/test_dates.py:7`", "tests/test_dates.py"),
     ("RULE_EXAMPLE", "error", T, "**Correct (one constant day for the file):**", "Correct:", "Incorrect"),
     ("RULE_EXAMPLE", "error", T, "**Correct (one constant day for the file):**", "**Correct:**", "reason in parentheses"),
@@ -211,7 +215,18 @@ class DetectTests(unittest.TestCase):
                                             "copilot": ".github/skills", "devin": ".agents/skills"})
         code, out, _ = run("folder", "claude")
         self.assertEqual(code, 0)
-        self.assertRegex(out, r"^(ABSENT|PRESENT) .+/\.claude/skills/coding-standard\n$")
+        self.assertRegex(out, r"^(ABSENT|PRESENT) .+/\.claude/skills/coding-standard\n")
+
+    def test_folder_that_git_ignores(self):
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        make(self.root, {".gitignore": ".claude\n"})
+        cwd = os.getcwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, cwd)
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": os.devnull}):
+            out = run("folder", "claude")[1]
+            self.assertIn("IGNORED by .gitignore:1:.claude", out)
+            self.assertNotIn("IGNORED", run("folder", "codex")[1])
 
 
 if __name__ == "__main__":

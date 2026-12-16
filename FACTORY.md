@@ -9,7 +9,7 @@ Version 1 of the plugin runs on one computer, and a person starts each phase. Th
 | A run never waits for a human | A gate ends the run. It writes the result and frees the lease |
 | A runner keeps nothing | Each phase starts with `spec.py next`, which reads only files |
 | The orchestrator starts the next run | `state.json` gives the phase and the status. `reports/rN.json` gives the result of each run |
-| Loops have a limit | 3 attempts for one task, 2 rework rounds after review, then a human |
+| Loops have a limit | 3 attempts for one task, 1 automatic rework round for proven P0 and P1 findings, then a human |
 
 ## Flow
 
@@ -78,8 +78,8 @@ With one runner for each task, a wave can run on many machines. Two tasks of one
 ### 4. Review (phase `review`)
 
 1. **Trigger:** the last wave ended.
-2. **Work:** `spec-reviewer` reads the diff with no memory of the implementation. Reads the git host, and writes the findings as PR comments and `reports/review-N.json`.
-3. **Next:** `implement`, for `must` findings, two rounds maximum. Else nothing.
+2. **Work:** two `spec-reviewer` runs, one for each axis, read the diff with no memory of the implementation. Each writes `reports/review-N-<axis>.json`. `spec.py gate` writes `reviews/review-N.md`, which becomes the PR review.
+3. **Next:** `implement` once for proven P0 and P1 findings. Else the human decides each finding, and `spec.py decide` opens the tasks.
 4. **Human:** reviews the code PR and merges it. What the human finds becomes a new lint rule or a new check of the reviewer.
 5. **No double work:** the number of the review is in the state. A review of the same commit does not start again.
 
