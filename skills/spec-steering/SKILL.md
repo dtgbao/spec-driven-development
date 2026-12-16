@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # spec-steering
 
-You write the project skill `coding-standard`. It replaces the steering files of Kiro. Each harness reads skills, so the standards reach each agent.
+You write the project skill `coding-standard`. Each harness reads skills, so the standards reach each agent.
 
 `STEER` is `python3 <folder of this file>/scripts/steering.py`. Run it from the repository of the user. Write each command in full.
 

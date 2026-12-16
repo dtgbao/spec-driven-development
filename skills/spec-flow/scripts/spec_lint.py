@@ -26,7 +26,7 @@ INTENT = {
     "Out of scope": r"out of scope",
 }
 
-# The most words for one item. The numbers are the maximums of seven Kiro specs, with some space for exact values.
+# The most words for one item. The numbers come from the reference specs, with some space for exact values.
 LIMIT = {
     "introduction": 70,
     "paragraph": 55,
@@ -78,7 +78,7 @@ MANDATORY = {
         ("Tasks", r"tasks", "It holds the slices."),
     ],
 }
-# The newest Kiro bugfix has none of these. A small fix changes no signature and no data.
+# A bugfix design has none of these. A small fix changes no signature and no data.
 KINDS = ("behavior", "guard", "setup", "e2e", "final")
 E2E_GROUP = "End-to-End Tests"
 # A task that names one of these parts gets each test case of the spec in its extract.
@@ -270,7 +270,7 @@ def parse_criteria(doc: Doc, bugfix: bool) -> list[Criterion]:
 
 
 def parse_tasks(doc: Doc) -> list[Task]:
-    """Read top-level tasks. Reads the two Kiro formats: a checkbox, or a '### N.' heading."""
+    """Read top-level tasks. Reads the two formats: a checkbox, or a '### N.' heading."""
     tasks: list[Task] = []
     cur: Task | None = None
     in_accept = False
@@ -521,7 +521,7 @@ class Linter:
                 self.add(doc, n, "warning", "PLACEHOLDER", f'"{m.group(0)}" is not final text. Write the content or remove it.', m.group(0))
 
     def layout(self, kind: str, doc: Doc) -> None:
-        """The look of a Kiro spec: empty lines, a line between large parts, numbered criteria."""
+        """The look of a spec: empty lines, a line between large parts, numbered criteria."""
         def first(key: str, hits: list[int], message: str) -> None:
             if hits:
                 more = f" {len(hits) - 1} more in this file." if len(hits) > 1 else ""

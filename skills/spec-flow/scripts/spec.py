@@ -45,7 +45,7 @@ SERIAL_MAX = 5  # tasks in one subagent in serial mode, so that its context stay
 MODES = ("parallel", "serial", "single")
 BATCH = {"serial": SERIAL_MAX, "single": None}  # tasks in one implementer. None: no limit
 WORK = ".flow"
-ARTIFACTS = ("requirements", "bugfix", "design", "tasks")  # the only files that stay, as in Kiro
+ARTIFACTS = ("requirements", "bugfix", "design", "tasks")  # the only files that stay
 MARK = {"pending": " ", "queued": "~", "red": "-", "failed": "-", "blocked": "-", "done": "x"}
 NO_TESTS = re.compile(r"^(NO TESTS RAN|Ran 0 tests|no tests ran|collected 0 items)", re.M)
 
@@ -580,7 +580,7 @@ def cmd_approve(store: Store, a) -> None:
             state["optional"] = None  # the user chooses after the required tasks
         after_approval(store, state)
         new = state["phase"]
-    if new == "done":  # only the artifacts stay, as in Kiro
+    if new == "done":  # only the artifacts stay
         shutil.rmtree(store.work)
     print(f"APPROVED {phase}")
     print(f"NEXT {new}. Run: spec.py next {store.name}" if new != "done" else f"DONE {store.name}. The plugin made no commit. The changes are in the working tree.")

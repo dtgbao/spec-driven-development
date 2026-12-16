@@ -126,7 +126,7 @@ Start a new session after setup. `spec_setup.py models <harness>` lists the mode
 
 ## Coding standards
 
-`/spec-steering` reads your code, its configs and its history. It asks you only what the code does not show. Then it writes the skill `coding-standard`, as Kiro writes steering files:
+`/spec-steering` reads your code, its configs and its history. It asks you only what the code does not show. Then it writes the skill `coding-standard`:
 
 ```
 .claude/skills/coding-standard/      .agents/skills/ for Codex and Devin, .github/skills/ for Copilot
@@ -153,7 +153,7 @@ It proposes topics for each project type: backend, frontend, web, desktop, mobil
 
 ```
 .specs/<name>/
-  requirements.md | bugfix.md   design.md   tasks.md     the result, as in Kiro
+  requirements.md | bugfix.md   design.md   tasks.md     the result
   reviews/review-<n>.md         each review report, with your decision for each finding
   .flow/                        working files of an open run, not in Git
     request.md  exploration.md  interview.md  intent.md
@@ -186,4 +186,4 @@ python3 -m unittest discover -s tests
 - `spec.py` trusts the agent to give your exact words as the approval.
 - The lease is a local file. It does not stop two computers.
 
-[evals/](evals/README.md) has the real sessions. [DESIGN.md](DESIGN.md) has the decisions. [NOTES.md](NOTES.md) has the study of `kiro-cli` and of each harness, and the test results.
+[evals/](evals/README.md) has the real sessions. [DESIGN.md](DESIGN.md) has the decisions. [NOTES.md](NOTES.md) has the study of the reference specs and of each harness, and the test results.

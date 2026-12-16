@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A plugin that copies the Kiro spec workflows. [DESIGN.md](DESIGN.md) has the decisions. [NOTES.md](NOTES.md) has the evidence and the user's feedback. [FACTORY.md](FACTORY.md) has the plan after version 1. [evals/README.md](evals/README.md) has the real sessions.
+A plugin for spec-driven development: requirements, design, tasks, then tested code. [DESIGN.md](DESIGN.md) has the decisions. [NOTES.md](NOTES.md) has the evidence and the user's feedback. [FACTORY.md](FACTORY.md) has the plan after version 1. [evals/README.md](evals/README.md) has the real sessions.
 
 ## Commands
 
@@ -55,12 +55,25 @@ A format change is not complete until the lint checks it. For each change of a t
 
 A rule that needs judgment goes into `agents/spec-author.md` and `agents/spec-reviewer.md`, not into the lint.
 
+## Push to main
+
+Each push to `main` needs a new version. The version is in `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`. The two values must be the same.
+
+1. Run `git fetch origin`. Then list the commits that are not on the remote and that changed the version:
+
+   ```bash
+   git log --oneline -G '"version"' origin/main..HEAD -- .claude-plugin/plugin.json .codex-plugin/plugin.json
+   ```
+
+2. If the command lists a commit, keep that version. One push gets one bump.
+3. If the command lists no commit, bump the version in a new commit before the push. Use a minor bump for a new feature or a change of the spec format. Use a patch bump for all other changes.
+
 ## Constraints
 
 - The scripts use only the Python standard library.
-- Write all plugin prose in ASD-STE100. EARS keywords, code and quoted Kiro headings are exempt.
-- Copy the Kiro layout and style. Its example sections are not mandatory sections.
-- Do not read the older `sdd` plugin. Do not run `kiro-cli`: its 3 uses are spent.
+- Write all plugin prose in ASD-STE100. EARS keywords, code and quoted headings of the reference specs are exempt.
+- Copy the layout and style of the reference specs (NOTES.md §11). Their example sections are not mandatory sections.
+- Do not read the older `sdd` plugin. Do not run the reference CLI of NOTES.md §4: its 3 uses are spent.
 - A real session costs credits. Run one only when the user asks, and ask where it stops. A format check stops at the gate of `tasks.md`.
 - `evals/run.py` runs the evals of `evals/evals.json`. `evals/grade.py` and `evals/benchmark.py` grade an iteration. A change of an eval script needs no real session: grade `evals/iteration-1` again.
 - Tests leave no files in the user's harness configuration. Use project files or a temporary folder.

@@ -95,7 +95,7 @@ _Requirements: 1.1, 2.1_
   - `kind`: leave it out for a behavior, where the test fails before the code. Use `guard` for a test that passes before the change, for unchanged behavior or the safety fact. Use `setup` for files with no behavior: a project scaffold, configuration, a migration tool. A setup task has no file limit and names no test case. Its `verify` must pass, for example a build or a test collection. Use `e2e` for the task of end-to-end tests. Use `final` for the last task.
 - One task before the last one implements the `**Proof:**` test case. In most specs, this is a `guard` in wave 0. No other task has only tests.
 - `_Requirements_` names each criterion. "All" is not permitted. In the bugfix workflow, use `_Bugfix: 1.1, 2.1_`.
-- The waves give the order, as in Kiro. A task is in a later wave than each task whose code it uses. Two tasks in one wave have no file in common.
+- The waves give the order. A task is in a later wave than each task whose code it uses. Two tasks in one wave have no file in common.
 - The graph has only top-level IDs: `"1"`, not `"1.1"` and not a title.
 - Limits for one task: 5 files.
 - Optional section `Notes`: a constraint that applies to many tasks.

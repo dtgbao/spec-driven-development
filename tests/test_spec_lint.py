@@ -234,7 +234,7 @@ class FormatTests(LintCase):
         self.assertEqual([f.rule for f in spec_lint.lint(folder) if f.severity == "error"], ["GRAPH_JSON"])
 
     def test_checkbox_layout_is_also_brief(self):
-        """The layout of the Kiro export spec: a checkbox for each task, and a criteria line below each step."""
+        """The checkbox layout: a checkbox for each task, and a criteria line below each step."""
         folder = self.copy(F)
         p = folder / "tasks.md"
         text = re.sub(r"^### (\d+)\. ", r"- [ ] \1. ", p.read_text(), flags=re.M)
@@ -324,7 +324,7 @@ class CommandTests(LintCase):
 SAMPLES = ROOT.parent
 
 
-@unittest.skipUnless((SAMPLES / "book-holds/tasks.md").is_file(), "the Kiro samples are not next to the plugin")
+@unittest.skipUnless((SAMPLES / "book-holds/tasks.md").is_file(), "the sample specs are not next to the plugin")
 class SampleTests(unittest.TestCase):
     def found(self, name, rule):
         return [f for f in spec_lint.lint(SAMPLES / name) if f.rule == rule]
