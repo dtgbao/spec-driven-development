@@ -52,10 +52,11 @@ BAD = [
     ("RULE_ID", "error", T, "## `test-public-entry`", "## `code-loan-error`", "unique"),
     ("RULE_ID", "error", T, "## `test-fixed-day`", "## `code-fixed-day`", "also the prefix"),
     ("RULE_IMPACT", "error", T, "| `test-fixed-day` | HIGH |", "| `test-fixed-day` | URGENT |", "one of"),
-    ("RULE_IMPACT", "error", T, "**Impact:** HIGH. A test", "**Impact:** URGENT. A test", "then a period"),
-    ("RULE_IMPACT", "error", T, "**Impact:** HIGH. A test", "**Impact:** MEDIUM. A test", "the index says HIGH"),
-    ("RULE_IMPACT", "error", T, "**Impact:** HIGH. A test with today's date fails on some days, for example at the end of a month.\n", "", "needs the line"),
-    ("RULE_WHY", "error", T, "**Impact:** HIGH. A test with today's date fails on some days, for example at the end of a month.", "**Impact:** HIGH.", "reason"),
+    ("RULE_IMPACT", "error", T, "Use one constant date in each test (HIGH)", "Use one constant date in each test", "level at the end"),
+    ("RULE_IMPACT", "error", T, "Use one constant date in each test (HIGH)", "Use one constant date in each test (URGENT)", "one of"),
+    ("RULE_IMPACT", "error", T, "Use one constant date in each test (HIGH)", "Use one constant date in each test (MEDIUM)", "the index says HIGH"),
+    ("RULE_WHY", "error", T, "A test with today's date fails on some days, for example at the end of a month.\n\n", "", "what goes wrong"),
+    ("IMPACT_LINE", "warning", T, "A test with today's date fails", "**Impact:** HIGH. A test with today's date fails", "into the heading"),
     ("RULE_ORDER", "error", T, "| `test-fixed-day` | HIGH |", "| `test-fixed-day` | LOW |", "CRITICAL to LOW"),
     ("RULE_ORDER", "error", T, "| `test-fixed-day` | HIGH | Use one constant date in each test |\n| `test-public-entry` | MEDIUM | Test through the package entry |",
      "| `test-public-entry` | MEDIUM | Test through the package entry |\n| `test-fixed-day` | MEDIUM | Use one constant date in each test |", "order of the index"),
@@ -69,6 +70,7 @@ BAD = [
     ("REFERENCE_LIST", "error", C, "- decimal, Decimal.quantize: https", "- https", "one URL"),
     ("REFERENCE_LIST", "error", C, "\n## Reference\n", "\n## Reference\n\n## `code-x-y`: X\n", "last section"),
     ("REFERENCE_LIST", "error", C, "\n- decimal, Decimal.quantize: https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize\n", "\n", "empty"),
+    ("TOPIC_MIXED", "warning", C, "\n## Reference\n", "\n```tsx\nconst fee = 0.5;\n```\n\n## Reference\n", "Python and TypeScript"),
     ("RULE_EXAMPLE", "error", T, "**Correct (one constant day for the file):**", "Correct:", "Incorrect"),
     ("RULE_EXAMPLE", "error", T, "**Correct (one constant day for the file):**", "**Correct:**", "reason in parentheses"),
     ("RULE_EXAMPLE", "error", T, "**Incorrect (the result depends on the day of the run):**\n\n```python", "**Incorrect (the result depends on the day of the run):**\n\nToday:\n\n```python", "code block"),
@@ -133,6 +135,34 @@ class LintTests(unittest.TestCase):
         self.assertEqual({(f.rule, f.severity) for f in found}, {("EVIDENCE_LINE", "warning")})
         p.write_text(p.read_text(encoding="utf-8").replace("\n## Reference\n", "\nSee https://docs.python.org/3.11/library/decimal.html.\n\n## Reference\n"), encoding="utf-8")
         self.assertEqual({f.rule for f in steering.lint(self.dir, APP)}, {"EVIDENCE_LINE"})
+
+    def area_split(self, old="test-", new="be-test-"):
+        """Move the testing topic into references/backend/, as a topic of one area."""
+        (self.dir / "references/backend").mkdir()
+        src, dst = self.dir / T, self.dir / "references/backend/testing-standards.md"
+        dst.write_text(src.read_text(encoding="utf-8").replace(f"`{old}", f"`{new}"), encoding="utf-8")
+        src.unlink()
+        s = self.dir / S
+        s.write_text(s.read_text(encoding="utf-8").replace("| Testing | `tests/**/*.py` | add or change a test | references/testing-standards.md |",
+                                                            "| Testing (backend) | `tests/**/*.py` | add or change a test | references/backend/testing-standards.md |"), encoding="utf-8")
+        return dst
+
+    def test_area_file_lints_clean(self):
+        self.area_split()
+        self.assertEqual(steering.lint(self.dir, APP), [])
+
+    def test_area_id_needs_the_area_prefix(self):
+        self.area_split(new="")  # `fixed-day`: only two words
+        self.assertTrue(any(f.rule == "RULE_ID" and "<area>-<prefix>-<words>" in f.message for f in steering.lint(self.dir, APP)))
+
+    def test_area_files_share_one_short_name(self):
+        dst = self.area_split()
+        other = dst.with_name("api.md")
+        other.write_text(dst.read_text(encoding="utf-8").replace("`be-test-", "`back-api-").replace("# Testing standards", "# API"), encoding="utf-8")
+        s = self.dir / S
+        s.write_text(s.read_text(encoding="utf-8").replace("references/backend/testing-standards.md |",
+                     "references/backend/testing-standards.md |\n| API (backend) | `src/**/*.py` | add a route | references/backend/api.md |"), encoding="utf-8")
+        self.assertTrue(any(f.rule == "RULE_ID" and "the prefix of the area backend/" in f.message for f in steering.lint(self.dir, APP)))
 
     def test_exit_codes_and_output(self):
         self.assertEqual(run("lint", GOOD)[0], 0)

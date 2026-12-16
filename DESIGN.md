@@ -368,6 +368,8 @@ For a change of the format:
 | `## Stack` has a Docs column. The output skill tells agents to read that page for an API that no rule covers | You asked for source-driven rules in the output skill too |
 | A `coding-standard` skill holds rules only. It has no `## Open` section. spec-steering asks each undecided item, and a `BREAK` question for code that breaks a rule. An item with no answer gets no rule. Bugs and debt go into the report. `OPEN_SECTION` warns on an Open section | You said on 2026-12-16 that the section must not exist, and that the skill must ask these questions. The shop skill of eval 10 had 7 Open items: one decided item, 4 bugs or debts, one gap and only one real decision |
 | A rule of a `coding-standard` reference has no Evidence line. A reference that uses an outside page ends with `## Reference`: one `- <title>: <URL>` item for each page. `REFERENCE_LIST` and `REFERENCE_MISSING` check it. `EVIDENCE_LINE` warns on the old form | You said on 2026-12-16 that a rule needs no evidence, and that a list of the websites at the end is enough. The cost: `update` no longer finds a rule whose `file:line` is gone, and a reviewer cannot see the source of a rule. `git log` and the user still give the reason |
+| The impact level of a rule is at the end of its heading: `## `<id>`: <rule> (CRITICAL)`. The rule has no `**Impact:**` line. Its reason is a plain paragraph under the heading. `RULE_IMPACT` checks the level, `RULE_WHY` the reason, and `IMPACT_LINE` warns on the old line | You asked for it on 2026-12-16, after you read the `sec-session-scope` rule of the shop skill |
+| A topic with rules for more than one area splits into `references/<area>/<topic>.md`, one file and one Topics row for each area. A rule for all areas stays in `references/<topic>.md`. The IDs of an area file are `<area>-<prefix>-<words>`, for example `be-err-missing-row`. `TOPIC_MIXED` warns on a topic file with examples in two languages. spec-flow and the graders read the area folders | You said that a backend-only change still read the frontend rules of a topic. An agent reads a whole file, and the Topics table already routes by file. In the shop skill, 5 of 13 topic files mixed Python and TypeScript |
 | `SUSPECT` lines after a `REGRESSION` | In the serial shop run, a test of task 16 broke the `tsc` check of task 2. `REGRESSION` named only task 2, so task 2 was restarted 3 times and blocked. On that log, the new match names only task 16 |
 
 ## 15. Steering
@@ -387,6 +389,7 @@ The skill asks for a yes before it writes in a folder.
 coding-standard/
   SKILL.md               Product, Stack, Structure, Topics, and the commit of the last run
   references/<topic>.md  an index table, then one section for each rule
+  references/<area>/<topic>.md   the same, for a topic with rules for more than one area
 ```
 
 | Kiro | `coding-standard` |
@@ -396,7 +399,7 @@ coding-standard/
 | `inclusion: auto` | The column "Or when you" |
 | The size warning of 40,000 characters | `SIZE` warning for a reference. SKILL.md has 500 lines maximum |
 
-Each rule has an ID `<prefix>-<words>`, an impact (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), a reason, an Incorrect example and a Correct example. A rule has no Evidence line. A reference that uses outside websites ends with `## Reference`, a list of these pages. The code and the doc files of the repository are not listed. The form comes from the `react-best-practices` skill of vercel-labs. The index is sorted by impact. The reviewer cites the ID.
+Each rule has an ID `<prefix>-<words>`, an impact (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`) at the end of its heading, as `## `<id>`: <rule> (HIGH)`, a reason paragraph, an Incorrect example and a Correct example. A rule has no Evidence line. A reference that uses outside websites ends with `## Reference`, a list of these pages. The code and the doc files of the repository are not listed. The form comes from the `react-best-practices` skill of vercel-labs. The index is sorted by impact. The reviewer cites the ID.
 
 `topics.md` has the topics for each project type: all, backend, frontend, web, desktop, mobile, library. `steering.py detect` finds the types from the manifests, and proposes the topics. Its `STACK` lines give the version of each framework, of the main libraries and of the language. The version comes from the lock file (`package-lock.json`, `uv.lock`, `poetry.lock`, `Cargo.lock`, `Gemfile.lock`), else from the manifest.
 
@@ -411,7 +414,7 @@ no rule from the code ───→ steering.py skills ──→ SKILL.md on GitH
 
 `steering.py skills <query> [--owner] [--min] [--limit]` prints `SKILL <installs> <source>@<skill> <GitHub URL> [OWNER]`. A popular skill on another host is a `SKIP` line, because it can copy a known name. The search has no token, and it is the only network call of the script.
 
-`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `STACK_TABLE`, `GENERATED`, `TOPIC_TABLE`, `TOPIC_TRIGGER`, `GLOB`, `GLOB_NO_MATCH`, `TOPIC_FILE`, `TOPIC_ORPHAN`, `SECRET`, `REF_TITLE`, `RULE_INDEX`, `RULE_HEADING`, `RULE_ID`, `RULE_IMPACT`, `RULE_WHY`, `RULE_ORDER`, `RULE_PARAGRAPH`, `RULE_EXAMPLE`, `DOC_SOURCE`, `REFERENCE_LIST`, `REFERENCE_MISSING`, `EVIDENCE_LINE`, `OPEN_SECTION`. `STACK_TABLE`, `EVIDENCE_LINE` and `OPEN_SECTION` are warnings, so that old skills still pass. `update` uses them to find the old form. `DOC_SOURCE` reports a URL that is not https, or that is on a forum, a blog host, skills.sh or a link shortener. `REFERENCE_LIST` needs `## Reference` as the last section, with one `- <title>: <URL>` item for each page. `REFERENCE_MISSING` reports a URL in a rule that `## Reference` does not list. `RULE_PARAGRAPH` needs an empty line before `**Incorrect`, because Markdown joins two adjacent lines into one paragraph. With `--root`, it also checks that each glob matches a file.
+`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `STACK_TABLE`, `GENERATED`, `TOPIC_TABLE`, `TOPIC_TRIGGER`, `GLOB`, `GLOB_NO_MATCH`, `TOPIC_FILE`, `TOPIC_ORPHAN`, `SECRET`, `REF_TITLE`, `RULE_INDEX`, `RULE_HEADING`, `RULE_ID`, `RULE_IMPACT`, `RULE_WHY`, `RULE_ORDER`, `RULE_PARAGRAPH`, `RULE_EXAMPLE`, `DOC_SOURCE`, `REFERENCE_LIST`, `REFERENCE_MISSING`, `EVIDENCE_LINE`, `OPEN_SECTION`, `IMPACT_LINE`, `TOPIC_MIXED`. `STACK_TABLE`, `EVIDENCE_LINE`, `OPEN_SECTION`, `IMPACT_LINE` and `TOPIC_MIXED` are warnings, so that old skills still pass. `update` uses them to find the old form. `DOC_SOURCE` reports a URL that is not https, or that is on a forum, a blog host, skills.sh or a link shortener. `REFERENCE_LIST` needs `## Reference` as the last section, with one `- <title>: <URL>` item for each page. `REFERENCE_MISSING` reports a URL in a rule that `## Reference` does not list. `RULE_PARAGRAPH` needs an empty line before `**Incorrect`, because Markdown joins two adjacent lines into one paragraph. With `--root`, it also checks that each glob matches a file.
 
 ## 16. Review
 

@@ -7,9 +7,9 @@ Routes, startup and prices in `app/`.
 | `api-cents` | CRITICAL | Keep each price in integer cents |
 | `api-lifespan` | HIGH | Load the data in a lifespan handler |
 
-## `api-cents`: Keep each price in integer cents
+## `api-cents`: Keep each price in integer cents (CRITICAL)
 
-**Impact:** CRITICAL. A float price showed 19.990000001 on a receipt.
+A float price showed 19.990000001 on a receipt.
 
 **Incorrect (a float price):**
 
@@ -23,9 +23,9 @@ price = 19.99
 price_cents = 1999
 ```
 
-## `api-lifespan`: Load the data in a lifespan handler
+## `api-lifespan`: Load the data in a lifespan handler (HIGH)
 
-**Impact:** HIGH. FastAPI deprecates the startup event, and a lifespan handler disables it.
+FastAPI deprecates the startup event, and a lifespan handler disables it.
 
 **Incorrect (a deprecated startup event):**
 

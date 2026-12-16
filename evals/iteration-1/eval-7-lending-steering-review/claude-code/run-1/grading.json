@@ -6,12 +6,12 @@
     {
       "text": "The coding standard has SKILL.md and at least 6 references",
       "passed": true,
-      "evidence": "['code-conventions.md', 'dependencies.md', 'error-handling.md', 'git-workflow.md', 'public-api.md', 'testing-standards.md']"
+      "evidence": "['references/code-conventions.md', 'references/dependencies.md', 'references/error-handling.md', 'references/git-workflow.md', 'references/public-api.md', 'references/testing-standards.md']"
     },
     {
       "text": "steering lint finds 0 errors in the coding standard, against the lending fixture",
       "passed": true,
-      "evidence": "errors=0 warnings=26 "
+      "evidence": "errors=0 warnings=44 "
     },
     {
       "text": "The coding standard records the due-date fee rule and flags it as a bug",

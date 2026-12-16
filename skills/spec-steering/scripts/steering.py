@@ -447,6 +447,10 @@ def matches(root: Path, g: str) -> bool:
     return False
 
 
+LANGS = {**dict.fromkeys(["py", "python"], "Python"),
+         **dict.fromkeys(["ts", "tsx", "typescript", "js", "jsx", "javascript", "mjs"], "TypeScript"),
+         "go": "Go", "rust": "Rust", "rs": "Rust", "java": "Java", "kotlin": "Kotlin", "kt": "Kotlin",
+         "swift": "Swift", "ruby": "Ruby", "rb": "Ruby", "php": "PHP", "csharp": "C#", "cs": "C#", "dart": "Dart"}
 OPEN_MSG = ("a skill holds rules only. Ask the user each open item, then write a rule or nothing. "
             "Put a bug or a debt into the report, not into the skill.")
 
@@ -510,21 +514,21 @@ def lint(folder: Path, root: Path | None = None) -> list[Finding]:
                         add(skill, n, "GLOB", f"{topic}: `{g}` {why}.")
                     elif root and not matches(root, g):
                         add(skill, n, "GLOB_NO_MATCH", f"{topic}: `{g}` matches no file in {root}.", "warning")
-                m = re.fullmatch(r"`?(references/[\w.-]+\.md)`?", file)
+                m = re.fullmatch(r"`?(references/(?:[a-z0-9-]+/)?[\w.-]+\.md)`?", file)
                 if not m:
-                    add(skill, n, "TOPIC_FILE", f"{topic}: the file must be references/<topic>.md.")
+                    add(skill, n, "TOPIC_FILE", f"{topic}: the file must be references/<topic>.md, or references/<area>/<topic>.md.")
                 elif not (folder / m.group(1)).is_file():
                     add(skill, n, "TOPIC_FILE", f"{topic}: {m.group(1)} does not exist.")
                 else:
                     listed[m.group(1)] = n
-    for p in sorted((folder / "references").glob("*.md")):
+    for p in reference_files(folder):
         rel = p.relative_to(folder).as_posix()
         if rel not in listed:
             add(p, 1, "TOPIC_ORPHAN", "has no row in the Topics table of SKILL.md. No agent reads it.")
 
     ids: dict[str, str] = {}
     prefixes: dict[str, str] = {}
-    for p in [skill] + sorted((folder / "references").glob("*.md")):
+    for p in [skill] + reference_files(folder):
         t = read(p)
         for pattern in SECRETS:
             for m in re.finditer(pattern, t):
@@ -534,6 +538,10 @@ def lint(folder: Path, root: Path | None = None) -> list[Finding]:
                 add(p, 1, "SIZE", f"has more than {FILE_CHARS:,} characters. Split the topic.", "warning")
             lint_reference(p, t, add, ids, prefixes, root)
     return out
+
+
+def reference_files(folder: Path) -> list[Path]:
+    return sorted((folder / "references").rglob("*.md"))
 
 
 def urls_in(line: str) -> list[str]:
@@ -563,8 +571,11 @@ def lint_reference(p: Path, text: str, add, ids: dict, prefixes: dict, root: Pat
                 add(p, n, "RULE_INDEX", "needs 3 cells.")
                 continue
             index.append((n, cells[0].strip("`"), cells[1], cells[2]))
-    heads = [(i, n, m.group(1), m.group(2).strip()) for i, (n, line, f) in enumerate(lines)
-             if not f and (m := re.match(r"## `([^`]+)`:\s*(.*)$", line))]
+    heads, head_level = [], {}
+    for i, (n, line, f) in enumerate(lines):
+        if not f and (m := re.match(r"## `([^`]+)`:\s*(.*?)(?:\s*\(([A-Za-z]+)\))?\s*$", line)):
+            heads.append((i, n, m.group(1), m.group(2).strip()))
+            head_level[m.group(1)] = m.group(3)
     sections = [(i, n, line[3:].strip()) for i, (n, line, f) in enumerate(lines)
                 if not f and line.startswith("## ") and not re.match(r"## `", line)]
     for i, n, name in sections:
@@ -576,20 +587,32 @@ def lint_reference(p: Path, text: str, add, ids: dict, prefixes: dict, root: Pat
     listed = lint_reference_list(p, lines, ref_at, add)
     old_form = any(not f and line.startswith("**Evidence:**") for _, line, f in lines)  # warnings only, as EVIDENCE_LINE
 
+    area = p.parent.name if p.parent.name != "references" else None
+    name = f"{area}/{p.name}" if area else p.name
     for _, n, rid, _ in heads:
-        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)+", rid):
-            add(p, n, "RULE_ID", f"`{rid}` must be <prefix>-<words>, in lowercase with hyphens.")
+        words = 3 if area else 2  # an area file: <area>-<prefix>-<words>, for example be-err-missing-row
+        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+){%d,}" % (words - 1), rid):
+            add(p, n, "RULE_ID", f"`{rid}` must be " + ("<area>-<prefix>-<words>" if area else "<prefix>-<words>")
+                + ", in lowercase with hyphens.")
             continue
         if rid in ids:
             add(p, n, "RULE_ID", f"`{rid}` is also in {ids[rid]}. Each ID must be unique.")
-        ids.setdefault(rid, p.name)
-        prefix = rid.split("-")[0]
-        own = prefixes.setdefault(p.name, prefix)
+        ids.setdefault(rid, name)
+        prefix = "-".join(rid.split("-")[:words - 1])
+        if area:
+            short = prefixes.setdefault(f"area:{area}", rid.split("-")[0])
+            if rid.split("-")[0] != short:
+                add(p, n, "RULE_ID", f"`{rid}` must start with \"{short}-\", the prefix of the area {area}/.")
+        own = prefixes.setdefault(name, prefix)
         if prefix != own:
             add(p, n, "RULE_ID", f"`{rid}` must start with \"{own}-\", the prefix of this file.")
-        owner = next((f for f, x in prefixes.items() if x == prefix and f != p.name), None)
+        owner = next((f for f, x in prefixes.items() if x == prefix and f != name and not f.startswith("area:")), None)
         if owner and own == prefix:
             add(p, n, "RULE_ID", f"the prefix \"{prefix}\" is also the prefix of {owner}.")
+    langs = sorted({LANGS[x] for x in re.findall(r"^```(\w+)", text, re.M) if x.lower() in LANGS})
+    if not area and len(langs) > 1:
+        add(p, 1, "TOPIC_MIXED", f"has examples in {' and '.join(langs)}. If the rules belong to different areas, "
+            "split the topic into references/<area>/<topic>.md, one file for each area.", "warning")
 
     by_id = {h[2]: h for h in heads}
     for n, rid, impact, rule in index:
@@ -614,17 +637,7 @@ def lint_reference(p: Path, text: str, add, ids: dict, prefixes: dict, root: Pat
         end = min([end] + [s for s, _, _ in sections if i < s])
         block = lines[i + 1:end]
         plain = [(m, line) for m, line, f in block if not f]
-        impact = next(((m, line) for m, line in plain if line.startswith("**Impact:**")), None)
-        if not impact:
-            add(p, n, "RULE_IMPACT", f"`{rid}` needs the line \"**Impact:** <LEVEL>. <reason>\".")
-        else:
-            m = re.match(r"\*\*Impact:\*\*\s*([A-Z]+)\.\s*(.*)$", impact[1])
-            if not m or m.group(1) not in IMPACT:
-                add(p, impact[0], "RULE_IMPACT", f"`{rid}`: the impact must be one of {', '.join(IMPACT)}, then a period.")
-            elif not m.group(2).strip():
-                add(p, impact[0], "RULE_WHY", f"`{rid}` needs the reason after the impact level.")
-            elif (row := next((r for r in index if r[1] == rid), None)) and row[2] != m.group(1):
-                add(p, impact[0], "RULE_IMPACT", f"`{rid}`: the index says {row[2]}, the rule says {m.group(1)}.")
+        lint_level(p, rid, n, head_level.get(rid), plain, block, index, add)
         ev = next(((m, line) for m, line in plain if line.startswith("**Evidence:**")), None)
         if ev:
             add(p, ev[0], "EVIDENCE_LINE", f"`{rid}`: a rule has no Evidence line. Put each outside page into \"## Reference\".", "warning")
@@ -637,6 +650,29 @@ def lint_reference(p: Path, text: str, add, ids: dict, prefixes: dict, root: Pat
         if label and block[label - 1][1].strip():
             add(p, block[label][0], "RULE_PARAGRAPH", f"`{rid}`: put an empty line before \"**Incorrect\". Else Markdown joins it to the line above.")
         lint_examples(p, rid, n, block, add)
+
+
+def lint_level(p: Path, rid: str, n: int, level: str | None, plain, block, index, add) -> None:
+    """The level at the end of the heading, then one or two sentences: what goes wrong without the rule."""
+    row = next((r for r in index if r[1] == rid), None)
+    old = next(((m, line) for m, line in plain if line.startswith("**Impact:**")), None)  # the form before 2026-12-16
+    reason = ""
+    if old:
+        add(p, old[0], "IMPACT_LINE", f"`{rid}`: move the level into the heading, as \"## `{rid}`: <rule> (<LEVEL>)\". "
+            "Keep the reason as a paragraph.", "warning")
+        m = re.match(r"\*\*Impact:\*\*\s*([A-Z]+)\.\s*(.*)$", old[1])
+        level = level or (m.group(1) if m else None)
+        reason = m.group(2).strip() if m else ""
+    if not level:
+        add(p, n, "RULE_IMPACT", f"`{rid}`: the heading needs the level at the end, as \"## `{rid}`: <rule> (<LEVEL>)\".")
+    elif level not in IMPACT:
+        add(p, n, "RULE_IMPACT", f"`{rid}`: the level must be one of {', '.join(IMPACT)}, in capitals.")
+    elif row and row[2] != level:
+        add(p, n, "RULE_IMPACT", f"`{rid}`: the index says {row[2]}, the heading says {level}.")
+    label = next((k for k, (_, line, f) in enumerate(block) if not f and line.startswith("**Incorrect")), len(block))
+    text = [line for _, line, f in block[:label] if not f and line.strip() and not line.startswith(("**Impact:**", "**Evidence:**"))]
+    if not text and not reason:
+        add(p, n, "RULE_WHY", f"`{rid}` needs one or two sentences under the heading: what goes wrong without the rule.")
 
 
 def lint_reference_list(p: Path, lines, ref_at, add) -> set[str]:

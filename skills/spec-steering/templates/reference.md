@@ -6,9 +6,9 @@
 |---|---|---|
 | `<prefix>-<words>` | <CRITICAL, HIGH, MEDIUM or LOW> | <the rule, as an instruction> |
 
-## `<prefix>-<words>`: <the rule, as an instruction>
+## `<prefix>-<words>`: <the rule, as an instruction> (<CRITICAL, HIGH, MEDIUM or LOW>)
 
-**Impact:** <LEVEL>. <What goes wrong without the rule. One or two sentences.>
+<What goes wrong without the rule. One or two sentences.>
 
 **Incorrect (<why it is wrong>):**
 

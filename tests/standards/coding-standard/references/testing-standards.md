@@ -7,9 +7,9 @@ Test layout and test data in `tests/`.
 | `test-fixed-day` | HIGH | Use one constant date in each test |
 | `test-public-entry` | MEDIUM | Test through the package entry |
 
-## `test-fixed-day`: Use one constant date in each test
+## `test-fixed-day`: Use one constant date in each test (HIGH)
 
-**Impact:** HIGH. A test with today's date fails on some days, for example at the end of a month.
+A test with today's date fails on some days, for example at the end of a month.
 
 **Incorrect (the result depends on the day of the run):**
 
@@ -24,9 +24,9 @@ DAY = date(2026, 3, 1)
 loan = self.library.checkout("m1", "isbn-1", DAY)
 ```
 
-## `test-public-entry`: Test through the package entry
+## `test-public-entry`: Test through the package entry (MEDIUM)
 
-**Impact:** MEDIUM. A test of a private name breaks when the module changes inside.
+A test of a private name breaks when the module changes inside.
 
 **Incorrect (an import of a module inside the package):**
 

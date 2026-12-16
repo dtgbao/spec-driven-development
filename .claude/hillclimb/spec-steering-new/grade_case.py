@@ -67,10 +67,11 @@ def fact(r: Run, f: dict) -> tuple[bool, str]:
         hit = [x for x in rows if rx.search(x)]
         return bool(hit), hit[0][:120] if hit else f"{len(rows)} Stack rows, none match"
     if k == "refs":
-        refs = sorted(p.stem for p in (r.standard / "references").glob("*.md"))
+        refs = sorted(p.relative_to(r.standard).as_posix() for p in (r.standard / "references").rglob("*.md"))
         return len(refs) >= f["n"], f"{len(refs)} references"
     if k == "topic":
-        return (r.standard / "references" / f"{f['name']}.md").is_file(), f"references/{f['name']}.md"
+        hit = sorted((r.standard / "references").rglob(f"{f['name']}.md"))  # references/<topic>.md or references/<area>/<topic>.md
+        return bool(hit), ", ".join(p.relative_to(r.standard).as_posix() for p in hit) or f"no references/**/{f['name']}.md"
     if k == "glob":
         skill = (r.standard / "SKILL.md").read_text(errors="replace")
         return f["value"] in skill, f["value"]

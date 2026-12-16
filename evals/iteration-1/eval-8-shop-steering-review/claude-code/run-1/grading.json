@@ -6,12 +6,12 @@
     {
       "text": "The coding standard has SKILL.md and at least 10 references",
       "passed": true,
-      "evidence": "['api-standards.md', 'code-conventions.md', 'components.md', 'configuration.md', 'data-access.md', 'error-handling.md', 'forms-validation.md', 'rendering.md', 'routing.md', 'security-policies.md', 'state-management.md', 'styling.md', 'testing-standards.md']"
+      "evidence": "['references/api-standards.md', 'references/code-conventions.md', 'references/components.md', 'references/configuration.md', 'references/data-access.md', 'references/error-handling.md', 'references/forms-validation.md', 'references/rendering.md', 'references/routing.md', 'references/security-policies.md', 'references/state-management.md', 'references/styling.md', 'references/testing-standards.md']"
     },
     {
       "text": "steering lint finds 0 errors in the coding standard",
       "passed": true,
-      "evidence": "errors=0 warnings=65 "
+      "evidence": "errors=0 warnings=129 "
     },
     {
       "text": "spec_lint finds 0 errors in the spec",

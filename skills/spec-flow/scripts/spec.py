@@ -1289,7 +1289,7 @@ def standards_sources(store: Store) -> list[str]:
     found = []
     for folder in SKILL_FOLDERS:
         skill = store.root / folder / "coding-standard"
-        found += [skill / "SKILL.md"] * (skill / "SKILL.md").is_file() + sorted((skill / "references").glob("*.md"))
+        found += [skill / "SKILL.md"] * (skill / "SKILL.md").is_file() + sorted((skill / "references").rglob("*.md"))
     found += [store.root / f for f in STANDARD_FILES]
     for pattern in STANDARD_GLOBS:
         found += [p for p in sorted(store.root.glob(pattern)) if "node_modules" not in p.parts]

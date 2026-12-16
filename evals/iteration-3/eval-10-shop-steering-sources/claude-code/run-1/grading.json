@@ -6,12 +6,12 @@
     {
       "text": "The coding standard has SKILL.md and at least 10 references",
       "passed": true,
-      "evidence": "['api-standards.md', 'code-conventions.md', 'components.md', 'configuration.md', 'data-access.md', 'deployment-workflow.md', 'error-handling.md', 'forms-validation.md', 'rendering.md', 'routing.md', 'security-policies.md', 'state-management.md', 'testing-standards.md']"
+      "evidence": "['references/api-standards.md', 'references/code-conventions.md', 'references/components.md', 'references/configuration.md', 'references/data-access.md', 'references/deployment-workflow.md', 'references/error-handling.md', 'references/forms-validation.md', 'references/rendering.md', 'references/routing.md', 'references/security-policies.md', 'references/state-management.md', 'references/testing-standards.md']"
     },
     {
       "text": "steering lint finds 0 errors in the coding standard, against the shop fixture",
       "passed": true,
-      "evidence": "errors=0 warnings=1 "
+      "evidence": "errors=0 warnings=62 "
     },
     {
       "text": "The Stack table has a Docs column with an https URL in each row",

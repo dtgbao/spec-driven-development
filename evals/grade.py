@@ -151,7 +151,7 @@ def no_denials(r: Run):
 
 def references(n: int):
     def check(r: Run):
-        refs = sorted(p.name for p in (r.standard / "references").glob("*.md"))
+        refs = sorted(p.relative_to(r.standard).as_posix() for p in (r.standard / "references").rglob("*.md"))
         return R((r.standard / "SKILL.md").is_file() and len(refs) >= n, refs)
     return check
 
@@ -190,12 +190,12 @@ def stack_names(*patterns: str):
 def docs_pages(r: Run) -> dict[str, set[str]]:
     """The official docs pages of each reference file: its "## Reference" items, or its old Evidence lines."""
     out: dict[str, set[str]] = {}
-    for p in sorted((r.standard / "references").glob("*.md")) if r.standard.is_dir() else []:
+    for p in sorted((r.standard / "references").rglob("*.md")) if r.standard.is_dir() else []:
         text = p.read_text(errors="replace")
         ref = re.search(r"^## Reference\n(.*)", text, re.S | re.M)
         lines = [l for l in (ref.group(1) if ref else "").splitlines() if l.startswith("- ")]
         lines += [l for l in text.splitlines() if l.startswith("**Evidence:**")]
-        out[p.name] = {u.rstrip(".,;:") for l in lines for u in URL.findall(l) if not NOT_DOCS.search(u)}
+        out[p.relative_to(r.standard).as_posix()] = {u.rstrip(".,;:") for l in lines for u in URL.findall(l) if not NOT_DOCS.search(u)}
     return out
 
 

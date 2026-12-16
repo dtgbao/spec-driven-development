@@ -82,6 +82,9 @@ A kept candidate or a docs form adds its docs page to `## Reference`. If the use
 ## 5. Write and lint
 
 1. Write `SKILL.md` and one file in `references/` for each topic, in the form of the templates. Each row of `## Stack` gets the official docs URL of its version. A rule has no Evidence line. If a reference uses an outside website, it ends with `## Reference`: one `- <title>: <URL>` line for each page. A rule from the code or from a doc file of the repository gets no line. Put `git rev-parse --short HEAD` into the last line.
+   - An agent reads a whole file. So a topic file holds the rules of one area only. If a topic has rules for more than one area of the repository, for example `backend/` and `frontend/`, write one file for each area: `references/<area>/<topic>.md`. The area name is a project type of `STEER detect`.
+   - Give each area file its own row in `## Topics`, with the globs of that area only. A rule that holds for each area stays in `references/<topic>.md`.
+   - The IDs of an area file start with a short name of the area, then the prefix of the topic: `be-err-missing-row`, `fe-err-catch-api-error`. All the files of one area use the same short name.
 2. Run `STEER lint <folder> --root .` and correct each error. Correct each warning, or tell the user why it stays.
 3. Report: the folder, the number of rules for each topic by source (code, code and docs, outside skill), the conflicts, the breaks, the debt that no rule covers, and the items that the user did not decide.
 4. Tell the user to read the files and to commit them. A team reviews a standard as it reviews code. If the harness does not show the skill, start a new session.

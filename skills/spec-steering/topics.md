@@ -1,6 +1,6 @@
 # Topics
 
-`steering.py detect` reads this file. Each `##` heading is a project type, and each row is one topic. The first column is the file name in `references/`. The prefix starts each rule ID in that file.
+`steering.py detect` reads this file. Each `##` heading is a project type, and each row is one topic. The first column is the file name in `references/`, or in `references/<area>/` when the topic splits by area. The prefix starts each rule ID in that file.
 
 Cover a topic only if the code, its history or the user gives a rule. A topic with no rule gets no file.
 
