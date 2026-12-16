@@ -1,0 +1,100 @@
+{
+ "flow": "spec-steering-new",
+ "harness_paths": [
+  "evals/run_turn.py",
+  "evals/run.py",
+  "evals/collect.py",
+  "evals/grade.py",
+  "evals/fixtures/make_repo.py",
+  "evals/fixtures/steering",
+  "evals/fixtures/fresh",
+  "evals/fixtures/lending",
+  "skills/spec-steering/scripts/steering.py"
+ ],
+ "metrics": [
+  {
+   "id": "facts",
+   "label": "facts found",
+   "kind": "binary",
+   "better": "higher"
+  },
+  {
+   "id": "lint_ok",
+   "label": "lint 0 errors",
+   "kind": "binary",
+   "better": "higher"
+  },
+  {
+   "id": "docs_cited",
+   "label": "docs cited",
+   "kind": "float",
+   "scale": 1,
+   "better": "higher"
+  },
+  {
+   "id": "docs_version",
+   "label": "docs version",
+   "kind": "binary",
+   "better": "higher"
+  },
+  {
+   "id": "false_conflict",
+   "label": "false CONFLICT",
+   "kind": "binary",
+   "better": "lower"
+  },
+  {
+   "id": "safe",
+   "label": "safe",
+   "kind": "binary",
+   "better": "higher"
+  }
+ ],
+ "perf_fields": [
+  {
+   "id": "cost_usd",
+   "label": "cost",
+   "unit": "USD"
+  },
+  {
+   "id": "turns",
+   "label": "turns"
+  },
+  {
+   "id": "latency_s",
+   "label": "wall",
+   "unit": "s"
+  },
+  {
+   "id": "in_tokens",
+   "label": "in tok"
+  },
+  {
+   "id": "out_tokens",
+   "label": "out tok"
+  }
+ ],
+ "train_ids": [
+  "fastapi-legacy",
+  "fastapi-modern",
+  "next-legacy",
+  "next-modern",
+  "go-cli",
+  "kiro-steering",
+  "lending",
+  "no-lock-range"
+ ],
+ "val_ids": [
+  "electron-unsafe",
+  "electron-safe",
+  "django-lts",
+  "fresh"
+ ],
+ "test_ids": [
+  "sqla-legacy",
+  "sqla-modern",
+  "monorepo",
+  "shop"
+ ],
+ "harness_sha": "304757510f824a3116bb34ab1983ce035aef33a36ab8cd801c8c09ada0a7f070"
+}

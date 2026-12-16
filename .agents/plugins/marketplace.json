@@ -1,0 +1,11 @@
+{
+  "name": "spec-driven-development-local",
+  "plugins": [
+    {
+      "name": "spec-driven-development",
+      "source": {"source": "local", "path": "./"},
+      "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+      "category": "Developer Tools"
+    }
+  ]
+}

@@ -1,3 +1,13 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+# The global gitignore ignores .agents and .claude. This repo keeps them.
+!.agents/
+!.claude/
+.claude/settings.local.json
+# The hill-climb evals: keep the inputs, the grader and the scores, not the run outputs.
+.claude/hillclimb/**/traces/
+.claude/hillclimb/**/out/
+.claude/hillclimb/**/report.html
+.claude/hillclimb/**/trajectory/
