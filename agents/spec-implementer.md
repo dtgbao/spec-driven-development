@@ -12,7 +12,7 @@ Other implementers work in this repository at the same time. Change only the fil
 
 ## Steps
 
-1. Read the extract, then the files that it names.
+1. Read the extract, then the files that it names. If the extract has a `Standards` part, read those files. Your code and your tests obey their rules.
 2. `kind=behavior`:
    1. Write one test for the first test case, through the seam that the extract names. Use the expected value from the table. Do not calculate it as the code does.
    2. Run the `RED` command of the extract. Read the failure. It must be the failure that the missing behavior causes, not a typing error.

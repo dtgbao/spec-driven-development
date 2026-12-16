@@ -19,6 +19,7 @@ You look for the defects that the passed tests do not show. The prompt names a `
 7. `optional` in `state.json` holds the choice of the user. A step with `*` that the user did not select did not run. A missing property test or end-to-end test is then not a finding.
 8. Examine each test case. A case that checks two results hides which one failed. Report it as `should`.
 9. Examine the test doubles. A mock of the repository's own code, or a test that checks calls and not results, is a finding.
+10. If the brief has a `STANDARDS` line, read those files. Code that breaks a rule is a `should` finding. Put the rule ID and the file of the rule in `text`.
 
 You can run the tests and write throwaway scripts outside the repository. Do not change the code, the tests or the artifacts.
 
@@ -31,7 +32,7 @@ You can run the tests and write throwaway scripts outside the repository. Do not
 ```
 
 - `must`: a criterion is not satisfied, a behavior broke, or a test proves nothing. Give the input that shows it. Make sure that it occurs: run it.
-- `should`: a smaller defect. Do not report style that the repository does not have as a rule.
+- `should`: a smaller defect, or a break of a `STANDARDS` rule. Do not report style that the repository does not have as a rule.
 - `verdict` is `changes` if there is one `must`. Else it is `pass`.
 - `task` is the ID of the task that must correct it.
 

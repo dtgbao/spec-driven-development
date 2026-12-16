@@ -21,6 +21,10 @@ python3 -B skills/spec-flow/scripts/spec_lint.py tests/specs/good-feature
 ```
 
 ```bash
+python3 -B -m unittest tests.test_steering
+```
+
+```bash
 claude plugin validate --strict .
 ```
 
@@ -35,6 +39,7 @@ claude plugin validate --strict .
 - `skills/spec-flow/phases/` hold the steps of the main agent for each phase. `SKILL.md` only routes.
 - The scripts are inside the skill folder, because each harness knows only the skill base folder.
 - `tests/specs/` and `examples/book-holds/` are good specs. They must lint with 0 errors and 0 warnings.
+- `skills/spec-steering/scripts/steering.py` finds the project types and lints a `coding-standard` skill. `topics.md` is its topic list. `tests/standards/coding-standard/` is the good example: it must lint with 0 errors and 0 warnings against `fixture/app`.
 
 ## Change of the spec format
 

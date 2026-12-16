@@ -310,3 +310,23 @@ Your criteria need some differences from Kiro. The plugin keeps them:
 - Tests before code, and an acceptance sentence for each task.
 - Test case IDs, seams and the blast radius.
 - The script fields in `details`.
+
+## 12. Steering and skill folders (2026-12-16)
+
+Kiro steering, from https://kiro.dev/docs/steering/:
+
+- Three foundation files: `product.md`, `tech.md`, `structure.md`. They load in each interaction.
+- Inclusion modes in the frontmatter: `always`, `fileMatch` with `fileMatchPattern`, `manual`, and `auto` with `name` and `description`.
+- Example topics: `api-standards.md`, `testing-standards.md`, `code-conventions.md`, `security-policies.md`, `deployment-workflow.md`. They cover a backend only.
+- The IDE warns above 40,000 characters for one file, and above 100,000 characters for all `always` files.
+
+Project skill folders, from the docs of each harness:
+
+| Harness | Folders | Source |
+|---|---|---|
+| Claude Code | `.claude/skills/` only | https://code.claude.com/docs/en/skills |
+| Codex | `.agents/skills/`, in each folder from the working folder to the repository root | https://learn.chatgpt.com/docs/build-skills |
+| Copilot | `.github/skills/`, `.claude/skills/`, `.agents/skills/` | https://docs.github.com/en/copilot/concepts/agents/about-agent-skills |
+| Devin CLI | `.agents/skills/`, `.devin/skills/`, `.windsurf/skills/`, `.kiro/skills/`. It also reads `.claude/skills/` and `.github/skills/` | https://docs.devin.ai/cli/extensibility/skills/overview |
+
+Rule format: the `react-best-practices` skill of vercel-labs/agent-skills has one file for each rule, with `title`, `impact` and `tags`. The Incorrect example comes before the Correct example. Each label has a reason in parentheses. You asked for both examples in each rule. `coding-standard` keeps one file for each topic, so that a repository has a small number of files.

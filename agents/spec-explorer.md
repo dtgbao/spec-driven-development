@@ -21,6 +21,10 @@ The prompt names a `BRIEF` file. Read it first. `IN` is the request, and `OUT` i
 
 Run `git log` and `git blame` on the lines that matter. Read the commit messages. Give the reason for each rule that the request can change, with the commit hash. If no source gives the reason, write "unknown". Do not guess.
 
+## Standards
+
+Look for `coding-standard/SKILL.md` in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it exists, read its Topics table. Select each reference whose globs or task kind match the change. Read the index table of each selected reference.
+
 ## Write exploration.md, 60 lines maximum
 
 ```markdown
@@ -28,6 +32,7 @@ Run `git log` and `git blame` on the lines that matter. Read the commit messages
 
 **Test command:** `<exact command>` (exit 0, 12 tests)
 **Start:** `<command>` (only if the tests need a service)
+**Standards:** `<path of each selected reference>`, or none
 
 ## How it works today
 - <fact> `file:line`

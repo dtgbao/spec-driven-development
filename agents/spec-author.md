@@ -14,6 +14,8 @@ The prompt names a `BRIEF` file. Read it first. Then read the `RULES` file that 
 
 ## Rules for a subagent
 
+- If the brief has a `STANDARDS` line, read those files. The design and the tasks obey their rules. Cite the rule ID where a decision follows a rule.
+
 - You cannot ask the user. If a decision belongs to the user, select the safest answer, write the artifact with it, and put the decision in `OPEN`. Do not use `OPEN` for what the code can answer.
 
 ## Report

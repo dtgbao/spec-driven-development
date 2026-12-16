@@ -288,6 +288,24 @@ class SuiteTests(Flow):
         self.assertEqual(self.state["tasks"]["3"]["attempts"], 0)
 
 
+    def test_standards_reach_the_brief_and_the_extract(self):
+        ref = ".claude/skills/coding-standard/references/testing-standards.md"
+        self.put(ref, "# Testing standards\n")
+        self.explore(f"**Test command:** `{SUITE}` (exit 0)\n**Standards:** `{ref}`, `.claude/skills/coding-standard/references/gone.md`\n")
+        self.ok("gate")
+        self.assertEqual(self.state["standards"], [ref])
+        self.plan()
+        self.ok("wave")
+        self.assertIn(f"- `{ref}`", (self.work / "extracts/task-1.md").read_text())
+        self.assertIn(f"STANDARDS {ref}", (self.work / "brief.md").read_text())
+
+    def test_no_standards_line_gives_no_standards(self):
+        self.intake()
+        self.ok("next")
+        self.assertNotIn("STANDARDS", (self.work / "brief.md").read_text())
+        self.assertNotIn("standards", self.state)
+
+
 class StartTests(Flow):
     """A setup task makes the service and gives the start command. spec.py runs it from then on."""
     MARK = ".specs/loan-renewal/.flow/logs/started.txt"  # the file check ignores .specs/

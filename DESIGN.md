@@ -39,8 +39,9 @@ spec-driven-development/
   skills/spec-flow/templates/  one template for each artifact, with EARS forms
   skills/spec-flow/scripts/    spec.py, spec_lint.py
   skills/spec-setup/           SKILL.md, scripts/spec_setup.py
+  skills/spec-steering/        SKILL.md, topics.md, templates/, scripts/steering.py
   fixture/                     lending app, and a script that makes its git history
-  tests/                       unit tests, and good example specs in tests/specs/
+  tests/                       unit tests, good example specs in tests/specs/, a good coding-standard skill in tests/standards/
   examples/book-holds/         the holds spec in the current format, converted by hand
   evals/                       real sessions: transcripts, specs, costs
   CLAUDE.md                    commands, and the steps for a change of the format
@@ -68,6 +69,7 @@ The approval of the review gate deletes `.flow/`. `sync` on a finished spec buil
 |---|---|---|
 | `spec-flow` | `new <name>`, `continue <name>`, `analyze <name>`, `sync <name>`, `run <name>`, `status` | Model and user |
 | `spec-setup` | `<harness>` | User only |
+| `spec-steering` | `new`, `update` | User only |
 
 The name `spec-flow` does not conflict with skills named `spec-driven-development` or with `/spec` commands.
 
@@ -356,4 +358,39 @@ For a change of the format:
 | Serial mode: `spec.py mode <name> serial`, one implementer for up to 5 tasks in wave order. The tasks gate asks for the mode | You asked for one implementer for all tasks. Each tool call sends the full context again, so one long agent can cost more than many short ones. The limit of 5 keeps each context small. Two real sessions decide the default |
 | Single mode: one implementer for all the required tasks. The tasks gate shows the three modes as a choice, with the cost and the speed of each, and asks again if the approval names no mode | You asked for both. On the shop spec, single cost 66, serial 76 and parallel 100 (relative). Single took 485 s and parallel 468 s |
 | `start` in the details of the setup task. After that task passes, `spec.py` runs it and records it as the start command. New rule `START_MISSING` | In the shop session, task 1 made `docker-compose.yml`, but no step set the start command. The backend tests would fail with no database |
+| `spec-steering` writes a project skill `coding-standard`. Section 15 has the format | You asked for Kiro steering files that each harness reads. Each harness reads skills, not `.kiro/steering/` |
+| `**Standards:**` in `exploration.md`. `spec.py` puts the paths on a `STANDARDS` line of each brief and in a `Standards` part of each extract | The author, the implementer and the reviewer then obey the standards. The explorer selects only the references that the change touches |
+| `spec-setup` recommends `/spec-steering` when the repository has no `coding-standard` skill | You asked for it |
 | `SUSPECT` lines after a `REGRESSION` | In the serial shop run, a test of task 16 broke the `tsc` check of task 2. `REGRESSION` named only task 2, so task 2 was restarted 3 times and blocked. On that log, the new match names only task 16 |
+
+## 15. Steering
+
+`/spec-steering` writes the project skill `coding-standard`. Each harness reads skills, so the standards reach each agent.
+
+| Harness | Folder | Source |
+|---|---|---|
+| Claude Code | `.claude/skills/` | It reads only this folder |
+| Codex | `.agents/skills/` | |
+| Copilot | `.github/skills/` | It also reads `.claude/skills/` and `.agents/skills/` |
+| Devin | `.agents/skills/` | It also reads `.claude/skills/` and `.github/skills/` |
+
+The skill asks for a yes before it writes in a folder.
+
+```
+coding-standard/
+  SKILL.md               Product, Stack, Structure, Topics, Open, and the commit of the last run
+  references/<topic>.md  an index table, then one section for each rule
+```
+
+| Kiro | `coding-standard` |
+|---|---|
+| `inclusion: always`: product, tech, structure | The body of SKILL.md |
+| `inclusion: fileMatch` | The column "Read when you touch" of the Topics table |
+| `inclusion: auto` | The column "Or when you" |
+| The size warning of 40,000 characters | `SIZE` warning for a reference. SKILL.md has 500 lines maximum |
+
+Each rule has an ID `<prefix>-<words>`, an impact (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), a reason, evidence, an Incorrect example and a Correct example. The form comes from the `react-best-practices` skill of vercel-labs. The index is sorted by impact. The reviewer cites the ID.
+
+`topics.md` has the topics for each project type: all, backend, frontend, web, desktop, mobile, library. `steering.py detect` finds the types from the manifests, and proposes the topics.
+
+`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `GENERATED`, `TOPIC_TABLE`, `TOPIC_TRIGGER`, `GLOB`, `GLOB_NO_MATCH`, `TOPIC_FILE`, `TOPIC_ORPHAN`, `SECRET`, `REF_TITLE`, `RULE_INDEX`, `RULE_HEADING`, `RULE_ID`, `RULE_IMPACT`, `RULE_WHY`, `RULE_ORDER`, `RULE_EVIDENCE`, `EVIDENCE_PATH`, `RULE_EXAMPLE`. With `--root`, it also checks that each glob and each evidence path exists. `update` uses these warnings to find old rules.

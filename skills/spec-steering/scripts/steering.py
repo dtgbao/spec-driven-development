@@ -1,0 +1,535 @@
+#!/usr/bin/env python3
+"""Find the project types, and lint a coding-standard skill. Standard library only.
+
+  steering.py detect [ROOT] [--json]
+  steering.py folder HARNESS
+  steering.py lint SKILL_DIR [--root REPO] [--json]
+
+lint output: file:line severity RULE message. Exit code: 0 no error, 1 one or more errors, 2 wrong usage.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import re
+import signal
+import subprocess
+import sys
+import tomllib
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+TOPICS = Path(__file__).resolve().parents[1] / "topics.md"
+NAME = "coding-standard"
+FOLDERS = {"claude": ".claude/skills", "codex": ".agents/skills", "copilot": ".github/skills", "devin": ".agents/skills"}
+TYPES = ["backend", "frontend", "web", "desktop", "mobile", "library"]
+SKIP = {".git", "node_modules", "vendor", "dist", "build", "out", "target", ".venv", "venv", "env", "__pycache__",
+        ".next", ".nuxt", ".svelte-kit", ".output", "Pods", "DerivedData", ".gradle", "coverage", ".specs", ".tox",
+        ".mypy_cache", ".pytest_cache", ".ruff_cache", ".turbo", ".cache", ".expo"}
+DEPTH = 5
+IMPACT = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+SECTIONS = ["Product", "Stack", "Structure", "Topics"]
+TOPIC_HEAD = ["topic", "read when you touch", "or when you", "file"]
+SKILL_LINES = 500
+FILE_CHARS = 40_000  # the size warning of Kiro for one steering file
+
+# dependency name -> project type. Names are lowercase, with "-" for "_".
+DEPS = {
+    "backend": ["express", "fastify", "@nestjs/core", "koa", "hono", "@hapi/hapi", "django", "fastapi", "flask",
+                "starlette", "aiohttp", "sanic", "litestar", "github.com/gin-gonic/gin", "github.com/labstack/echo",
+                "github.com/gofiber/fiber", "github.com/go-chi/chi", "axum", "actix-web", "rocket", "warp", "rails",
+                "sinatra", "hanami", "laravel/framework", "symfony/framework-bundle", "slim/slim"],
+    "frontend": ["react", "vue", "svelte", "@angular/core", "solid-js", "preact", "lit"],
+    "web": ["next", "nuxt", "@remix-run/react", "@sveltejs/kit", "astro", "gatsby", "@react-router/dev"],
+    "desktop": ["electron", "@tauri-apps/api", "@tauri-apps/cli", "tauri", "pyside6", "pyqt5", "pyqt6", "wxpython"],
+    "mobile": ["react-native", "expo", "@capacitor/core", "@nativescript/core"],
+    "library": ["github.com/spf13/cobra", "github.com/urfave/cli", "clap"],
+}
+DEP_TYPE = {d: t for t, names in DEPS.items() for d in names}
+# (glob, kind) of the files that hold rules, or that a reference cites
+CONFIGS = [
+    ("**/.editorconfig", "format"), ("**/.prettierrc*", "format"), ("**/prettier.config.*", "format"),
+    ("**/rustfmt.toml", "format"), ("**/biome.json*", "lint"), ("**/.eslintrc*", "lint"), ("**/eslint.config.*", "lint"),
+    ("**/ruff.toml", "lint"), ("**/.ruff.toml", "lint"), ("**/.flake8", "lint"), ("**/.golangci.y*ml", "lint"),
+    ("**/.swiftlint.yml", "lint"), ("**/detekt.yml", "lint"), ("**/clippy.toml", "lint"), ("**/mypy.ini", "types"),
+    ("**/tsconfig*.json", "types"), ("**/.pre-commit-config.yaml", "hooks"), ("**/commitlint.config.*", "git"),
+    (".github/workflows/*.y*ml", "ci"), (".gitlab-ci.yml", "ci"), (".circleci/config.yml", "ci"),
+    ("azure-pipelines.yml", "ci"), ("Jenkinsfile", "ci"), ("**/Dockerfile", "deploy"), ("**/docker-compose*.y*ml", "deploy"),
+    ("**/compose*.y*ml", "deploy"), ("**/*.tf", "deploy"), ("AGENTS.md", "guide"), ("**/AGENTS.md", "guide"),
+    ("CLAUDE.md", "guide"), ("CONTRIBUTING.md", "guide"), (".github/copilot-instructions.md", "guide"),
+    (".github/pull_request_template.md", "git"), (".github/CODEOWNERS", "git"), ("CODEOWNERS", "git"),
+    (".cursor/rules/*", "guide"), (".kiro/steering/*.md", "guide"),
+]
+
+
+class Stop(Exception):
+    pass
+
+
+def repo_root(start: Path) -> Path:
+    r = subprocess.run(["git", "-C", str(start), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    return Path(r.stdout.strip()) if r.returncode == 0 else start.resolve()
+
+
+def walk(root: Path):
+    """Each file to DEPTH folders, without the folders in SKIP."""
+    stack = [(root, 0)]
+    while stack:
+        folder, depth = stack.pop()
+        try:
+            items = sorted(folder.iterdir())
+        except OSError:
+            continue
+        for p in items:
+            if p.is_dir() and not p.is_symlink():
+                if p.name not in SKIP and depth < DEPTH and not p.name.endswith(".xcodeproj"):
+                    stack.append((p, depth + 1))
+                if p.name.endswith(".xcodeproj"):
+                    yield p
+            elif p.is_file():
+                yield p
+
+
+def norm(name: str) -> str:
+    return name.strip().lower().replace("_", "-")
+
+
+def py_name(spec: str) -> str:
+    m = re.match(r"\s*([A-Za-z0-9_.\-]+)", spec)
+    return norm(m.group(1)) if m else ""
+
+
+def read(p: Path) -> str:
+    try:
+        return p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def signals(p: Path) -> list[tuple[str, str]]:
+    """(type, signal) for one manifest. A manifest with no app signal gives ("", "")."""
+    text, out = read(p), []
+    name = p.name
+
+    def deps(names):
+        for d in names:
+            if norm(d) in DEP_TYPE:
+                out.append((DEP_TYPE[norm(d)], norm(d)))
+
+    if name == "package.json":
+        with contextlib.suppress(ValueError):
+            data = json.loads(text)
+            deps(k for key in ("dependencies", "devDependencies", "peerDependencies") for k in data.get(key) or {})
+            if data.get("bin"):
+                out.append(("library", "bin"))
+    elif name in ("pyproject.toml", "Cargo.toml"):
+        with contextlib.suppress(tomllib.TOMLDecodeError):
+            data = tomllib.loads(text)
+            if name == "pyproject.toml":
+                project = data.get("project", {})
+                specs = list(project.get("dependencies", []))
+                specs += [s for group in project.get("optional-dependencies", {}).values() for s in group]
+                specs += list(data.get("tool", {}).get("poetry", {}).get("dependencies", {}))
+                deps(py_name(s) for s in specs)
+                if project.get("scripts"):
+                    out.append(("library", "project.scripts"))
+            else:
+                deps(data.get("dependencies", {}))
+                if data.get("bin") or (p.parent / "src/main.rs").is_file() and not out:
+                    out.append(("library", "bin"))
+    elif re.fullmatch(r"requirements.*\.txt", name):
+        deps(py_name(line) for line in text.splitlines() if line.strip() and not line.lstrip().startswith(("#", "-")))
+    elif name == "go.mod":
+        deps(m.group(1) for m in re.finditer(r"^\s*(?:require\s+)?([\w./-]+)\s+v\d", text, re.M))
+        deps(re.sub(r"/v\d+$", "", d) for d in re.findall(r"^\s*(?:require\s+)?([\w./-]+/v\d+)\s+v\d", text, re.M))
+    elif name == "pubspec.yaml" and re.search(r"^\s+sdk:\s*flutter\b", text, re.M):
+        out.append(("mobile", "flutter"))
+        if any((p.parent / d).is_dir() for d in ("macos", "windows", "linux")):
+            out.append(("desktop", "flutter desktop"))
+    elif name == "pom.xml" or name.startswith("build.gradle"):
+        for pattern, kind in ((r"spring-boot", "backend"), (r"io\.ktor", "backend"), (r"quarkus", "backend"),
+                              (r"micronaut", "backend"), (r"com\.android\.application", "mobile")):
+            if re.search(pattern, text):
+                out.append((kind, pattern.replace("\\", "")))
+    elif name.endswith(".csproj"):
+        for pattern, kind in ((r'Sdk="Microsoft\.NET\.Sdk\.Web"', "backend"), (r"<UseWPF>true", "desktop"),
+                              (r"<UseWindowsForms>true", "desktop"), (r"<UseMaui>true", "mobile"),
+                              (r"<UseMaui>true", "desktop"), (r"Components\.WebAssembly", "frontend")):
+            if re.search(pattern, text):
+                out.append((kind, re.sub(r"[\\<>\"]|true", "", pattern)))
+    elif name == "Gemfile":
+        deps(re.findall(r"""^\s*gem\s+["']([\w-]+)["']""", text, re.M))
+    elif name == "composer.json":
+        with contextlib.suppress(ValueError):
+            deps(json.loads(text).get("require") or {})
+    elif name == "Package.swift" and ".executable(" in text:
+        out.append(("library", "executable"))
+    elif name.endswith(".xcodeproj"):
+        pbx = read(p / "project.pbxproj")
+        if "SDKROOT = iphoneos" in pbx:
+            out.append(("mobile", "iphoneos"))
+        if "SDKROOT = macosx" in pbx:
+            out.append(("desktop", "macosx"))
+    else:
+        return []
+    return out or [("", "")]
+
+
+MANIFEST = re.compile(r"package\.json|pyproject\.toml|Cargo\.toml|requirements.*\.txt|go\.mod|pubspec\.yaml|pom\.xml|"
+                      r"build\.gradle(\.kts)?|.+\.csproj|Gemfile|composer\.json|Package\.swift|.+\.xcodeproj")
+
+
+def topics() -> dict[str, list[dict]]:
+    """Project type -> rows of topics.md."""
+    out: dict[str, list[dict]] = {}
+    kind = None
+    for line in read(TOPICS).splitlines():
+        if line.startswith("## "):
+            kind = line[3:].strip()
+            out[kind] = []
+        elif kind and line.startswith("|") and not re.match(r"\|\s*(Topic|-+)\s*\|", line):
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            out[kind].append({"topic": cells[0], "prefix": cells[1], "cover": cells[2], "evidence": cells[3]})
+    return out
+
+
+def present(root: Path) -> list[str]:
+    folders = dict.fromkeys(FOLDERS.values())
+    return [f"{f}/{NAME}" for f in folders if (root / f / NAME / "SKILL.md").is_file()]
+
+
+def detect(root: Path) -> dict:
+    found, configs, manifests = [], [], 0
+    for p in walk(root):
+        rel = p.relative_to(root).as_posix()
+        if MANIFEST.fullmatch(p.name):
+            manifests += 1
+            for kind, sig in signals(p):
+                if kind:
+                    found.append({"type": kind, "signal": sig, "path": rel})
+    for pattern, kind in CONFIGS:
+        for p in sorted(root.glob(pattern)):
+            parts = p.relative_to(root).parts
+            if p.is_file() and not SKIP.intersection(parts[:-1]) and len(parts) <= DEPTH + 1:
+                configs.append({"kind": kind, "path": p.relative_to(root).as_posix()})
+    configs = list({c["path"]: c for c in configs}.values())
+    kinds = {f["type"] for f in found}
+    if not kinds - {"library"} and manifests:
+        kinds.add("library")
+        if not found:
+            found.append({"type": "library", "signal": "no app framework", "path": "."})
+    if "web" in kinds:
+        kinds.add("frontend")
+    table = topics()
+    order = ["all"] + [t for t in TYPES if t in kinds]
+    return {"root": str(root), "types": found, "topics": {t: [r["topic"] for r in table.get(t, [])] for t in order},
+            "configs": configs, "skills": present(root)}
+
+
+# --- lint
+
+@dataclass
+class Finding:
+    file: str
+    line: int
+    severity: str
+    rule: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"{self.file}:{self.line} {self.severity} {self.rule} {self.message}"
+
+
+def body_lines(text: str) -> list[tuple[int, str, bool]]:
+    """(line number, text, inside a code fence)."""
+    out, fence = [], None
+    for n, line in enumerate(text.splitlines(), 1):
+        m = re.match(r"\s*(```+|~~~+)", line)
+        if fence:
+            out.append((n, line, True))
+            if m and m.group(1).startswith(fence):
+                fence = None
+            continue
+        if m:
+            fence = m.group(1)
+            out.append((n, line, True))
+            continue
+        out.append((n, line, False))
+    return out
+
+
+def table_at(lines, start: int) -> list[tuple[int, list[str]]]:
+    """The rows of the first table after index start: (line, cells). The first row is the header."""
+    rows = []
+    for n, line, fenced in lines[start:]:
+        if fenced:
+            break
+        if line.startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if not all(re.fullmatch(r":?-+:?", c) for c in cells):
+                rows.append((n, cells))
+        elif rows:
+            break
+    return rows
+
+
+SECRETS = [
+    r"AKIA[0-9A-Z]{16}", r"-----BEGIN [A-Z ]*PRIVATE KEY-----", r"gh[pousr]_[A-Za-z0-9]{36}", r"sk-[A-Za-z0-9_-]{20,}",
+    r"xox[abprs]-[A-Za-z0-9-]{10,}",
+    r"""(?i)\b(password|passwd|secret|api[_-]?key|token)\b\s*[:=]\s*["'][^"'\s]{8,}["']""",
+]
+
+
+def glob_error(g: str) -> str:
+    if g.startswith("/") or re.match(r"[A-Za-z]:", g):
+        return "is an absolute path. Use a path from the repository root"
+    if "\\" in g or " " in g:
+        return "has a space or a backslash"
+    if g.count("[") != g.count("]") or g.count("{") != g.count("}"):
+        return "has a bracket with no pair"
+    return ""
+
+
+def expand(g: str) -> list[str]:
+    m = re.search(r"\{([^{}]*)\}", g)
+    return [x for part in m.group(1).split(",") for x in expand(g[:m.start()] + part + g[m.end():])] if m else [g]
+
+
+def matches(root: Path, g: str) -> bool:
+    for pattern in expand(g):
+        for p in root.glob(pattern):
+            if not SKIP.intersection(p.relative_to(root).parts):
+                return True
+    return False
+
+
+def lint(folder: Path, root: Path | None = None) -> list[Finding]:
+    out: list[Finding] = []
+    skill = folder / "SKILL.md"
+    if not skill.is_file():
+        raise Stop(f"{folder} has no SKILL.md.")
+
+    def add(path: Path, line: int, rule: str, message: str, severity: str = "error"):
+        out.append(Finding(path.relative_to(folder).as_posix(), line, severity, rule, message))
+
+    text = read(skill)
+    lines = body_lines(text)
+    head = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    meta = dict(re.findall(r"^([\w-]+):\s*(.*)$", head.group(1), re.M)) if head else {}
+    if meta.get("name") != NAME:
+        add(skill, 1, "FRONTMATTER", f"needs the line \"name: {NAME}\" in the frontmatter.")
+    if not meta.get("description", "").strip():
+        add(skill, 1, "FRONTMATTER", "needs a description in the frontmatter. It tells the agent when to read the skill.")
+    elif len(meta["description"]) > 1024:
+        add(skill, 1, "FRONTMATTER", "has a description longer than 1,024 characters.")
+    if len(text.splitlines()) > SKILL_LINES:
+        add(skill, SKILL_LINES, "SIZE", f"has more than {SKILL_LINES} lines. Move a part to a reference.")
+    heads = {line[3:].strip(): (i, n) for i, (n, line, f) in enumerate(lines) if not f and line.startswith("## ")}
+    for name in SECTIONS:
+        if name not in heads:
+            add(skill, 1, "SECTION_MISSING", f"has no section \"## {name}\".")
+    if not re.search(r"^Generated by spec-steering from commit [0-9a-f]{7,40}\.$", text, re.M):
+        add(skill, len(text.splitlines()), "GENERATED", "has no line \"Generated by spec-steering from commit <hash>.\" "
+            "spec-steering update reads it.", "warning")
+
+    listed: dict[str, int] = {}
+    if "Topics" in heads:
+        rows = table_at(lines, heads["Topics"][0])
+        if not rows or [c.lower() for c in rows[0][1]] != TOPIC_HEAD:
+            add(skill, heads["Topics"][1], "TOPIC_TABLE", "needs the table | Topic | Read when you touch | Or when you | File |.")
+        else:
+            for n, cells in rows[1:]:
+                if len(cells) != 4:
+                    add(skill, n, "TOPIC_TABLE", "needs 4 cells.")
+                    continue
+                topic, touch, task, file = cells
+                globs = re.findall(r"`([^`]+)`", touch)
+                if not globs and not touch.strip() and not task.strip():
+                    add(skill, n, "TOPIC_TRIGGER", f"{topic}: needs a glob or a task. Else no agent reads the file.")
+                for g in globs:
+                    why = glob_error(g)
+                    if why:
+                        add(skill, n, "GLOB", f"{topic}: `{g}` {why}.")
+                    elif root and not matches(root, g):
+                        add(skill, n, "GLOB_NO_MATCH", f"{topic}: `{g}` matches no file in {root}.", "warning")
+                m = re.fullmatch(r"`?(references/[\w.-]+\.md)`?", file)
+                if not m:
+                    add(skill, n, "TOPIC_FILE", f"{topic}: the file must be references/<topic>.md.")
+                elif not (folder / m.group(1)).is_file():
+                    add(skill, n, "TOPIC_FILE", f"{topic}: {m.group(1)} does not exist.")
+                else:
+                    listed[m.group(1)] = n
+    for p in sorted((folder / "references").glob("*.md")):
+        rel = p.relative_to(folder).as_posix()
+        if rel not in listed:
+            add(p, 1, "TOPIC_ORPHAN", "has no row in the Topics table of SKILL.md. No agent reads it.")
+
+    ids: dict[str, str] = {}
+    prefixes: dict[str, str] = {}
+    for p in [skill] + sorted((folder / "references").glob("*.md")):
+        t = read(p)
+        for pattern in SECRETS:
+            for m in re.finditer(pattern, t):
+                add(p, t.count("\n", 0, m.start()) + 1, "SECRET", "looks like a secret. Remove it. The skill is part of the repository.")
+        if p != skill:
+            if len(t) > FILE_CHARS:
+                add(p, 1, "SIZE", f"has more than {FILE_CHARS:,} characters. Split the topic.", "warning")
+            lint_reference(p, t, add, ids, prefixes, root)
+    return out
+
+
+def lint_reference(p: Path, text: str, add, ids: dict, prefixes: dict, root: Path | None) -> None:
+    lines = body_lines(text)
+    title = next(((i, n) for i, (n, line, f) in enumerate(lines) if not f and line.startswith("# ")), None)
+    if not title:
+        add(p, 1, "REF_TITLE", "needs a title \"# <Topic>\".")
+    rows = table_at(lines, title[0] if title else 0)
+    index: list[tuple[int, str, str, str]] = []
+    if not rows or [c.lower() for c in rows[0][1]] != ["id", "impact", "rule"]:
+        add(p, 1, "RULE_INDEX", "needs the index table | ID | Impact | Rule | after the title.")
+    else:
+        for n, cells in rows[1:]:
+            if len(cells) != 3:
+                add(p, n, "RULE_INDEX", "needs 3 cells.")
+                continue
+            index.append((n, cells[0].strip("`"), cells[1], cells[2]))
+    heads = [(i, n, m.group(1), m.group(2).strip()) for i, (n, line, f) in enumerate(lines)
+             if not f and (m := re.match(r"## `([^`]+)`:\s*(.*)$", line))]
+    others = [n for n, line, f in lines if not f and line.startswith("## ") and not re.match(r"## `", line)
+              and line[3:].strip() != "Open"]
+    for n in others:
+        add(p, n, "RULE_HEADING", "a rule heading must be \"## `<id>`: <rule>\". The only other section is \"## Open\".")
+
+    for _, n, rid, _ in heads:
+        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)+", rid):
+            add(p, n, "RULE_ID", f"`{rid}` must be <prefix>-<words>, in lowercase with hyphens.")
+            continue
+        if rid in ids:
+            add(p, n, "RULE_ID", f"`{rid}` is also in {ids[rid]}. Each ID must be unique.")
+        ids.setdefault(rid, p.name)
+        prefix = rid.split("-")[0]
+        own = prefixes.setdefault(p.name, prefix)
+        if prefix != own:
+            add(p, n, "RULE_ID", f"`{rid}` must start with \"{own}-\", the prefix of this file.")
+        owner = next((f for f, x in prefixes.items() if x == prefix and f != p.name), None)
+        if owner and own == prefix:
+            add(p, n, "RULE_ID", f"the prefix \"{prefix}\" is also the prefix of {owner}.")
+
+    by_id = {h[2]: h for h in heads}
+    for n, rid, impact, rule in index:
+        if rid not in by_id:
+            add(p, n, "RULE_INDEX", f"`{rid}` has no section \"## `{rid}`: ...\".")
+        elif by_id[rid][3] != rule:
+            add(p, n, "RULE_INDEX", f"`{rid}`: the index says \"{rule}\", the heading says \"{by_id[rid][3]}\".")
+        if impact not in IMPACT:
+            add(p, n, "RULE_IMPACT", f"`{rid}`: the impact must be one of {', '.join(IMPACT)}.")
+    in_index = {r[1] for r in index}
+    for _, n, rid, _ in heads:
+        if index and rid not in in_index:
+            add(p, n, "RULE_INDEX", f"`{rid}` has no row in the index table.")
+    levels = [IMPACT.index(r[2]) for r in index if r[2] in IMPACT]
+    if levels != sorted(levels):
+        add(p, index[0][0], "RULE_ORDER", "sort the index from CRITICAL to LOW.")
+    if [r[1] for r in index if r[1] in by_id] != [h[2] for h in heads if h[2] in in_index]:
+        add(p, heads[0][1], "RULE_ORDER", "the rule sections must have the order of the index.")
+
+    ends = [h[0] for h in heads[1:]] + [len(lines)]
+    open_at = next((i for i, (n, line, f) in enumerate(lines) if not f and line.strip() == "## Open"), None)
+    for (i, n, rid, _), end in zip(heads, ends):
+        if open_at is not None and i < open_at < end:
+            end = open_at
+        block = lines[i + 1:end]
+        plain = [(m, line) for m, line, f in block if not f]
+        impact = next(((m, line) for m, line in plain if line.startswith("**Impact:**")), None)
+        if not impact:
+            add(p, n, "RULE_IMPACT", f"`{rid}` needs the line \"**Impact:** <LEVEL>. <reason>\".")
+        else:
+            m = re.match(r"\*\*Impact:\*\*\s*([A-Z]+)\.\s*(.*)$", impact[1])
+            if not m or m.group(1) not in IMPACT:
+                add(p, impact[0], "RULE_IMPACT", f"`{rid}`: the impact must be one of {', '.join(IMPACT)}, then a period.")
+            elif not m.group(2).strip():
+                add(p, impact[0], "RULE_WHY", f"`{rid}` needs the reason after the impact level.")
+            elif (row := next((r for r in index if r[1] == rid), None)) and row[2] != m.group(1):
+                add(p, impact[0], "RULE_IMPACT", f"`{rid}`: the index says {row[2]}, the rule says {m.group(1)}.")
+        ev = next(((m, line) for m, line in plain if line.startswith("**Evidence:**")), None)
+        if not ev or not re.search(r"`[^`]+`|\b[0-9a-f]{7,40}\b|\buser\b", ev[1][13:]):
+            add(p, ev[0] if ev else n, "RULE_EVIDENCE", f"`{rid}` needs \"**Evidence:**\" with a `file:line`, "
+                "a commit hash or \"user\" with the date of the answer.")
+        elif root:
+            for ref in re.findall(r"`([^`:]+)(?::\d+(?:-\d+)?)?`", ev[1]):
+                if not (root / ref).exists():
+                    add(p, ev[0], "EVIDENCE_PATH", f"`{rid}`: {ref} does not exist in {root}.", "warning")
+        lint_examples(p, rid, n, block, add)
+
+
+def lint_examples(p: Path, rid: str, n: int, block, add) -> None:
+    labels = [(i, m.group(1), m.group(2)) for i, (_, line, f) in enumerate(block)
+              if not f and (m := re.match(r"\*\*(Incorrect|Correct)\s*(?:\((.*)\))?:\*\*\s*$", line))]
+    kinds = [k for _, k, _ in labels]
+    if kinds != ["Incorrect", "Correct"]:
+        add(p, n, "RULE_EXAMPLE", f"`{rid}` needs one \"**Incorrect (<reason>):**\" example, then one \"**Correct (<reason>):**\" example.")
+        return
+    for i, kind, why in labels:
+        if not (why or "").strip():
+            add(p, block[i][0], "RULE_EXAMPLE", f"`{rid}`: the {kind} label needs a reason in parentheses.")
+        nxt = next(((line, f) for _, line, f in block[i + 1:] if line.strip()), ("", False))
+        if not nxt[1]:
+            add(p, block[i][0], "RULE_EXAMPLE", f"`{rid}`: a code block must follow the {kind} label.")
+
+
+# --- commands
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="command", required=True)
+    d = sub.add_parser("detect")
+    d.add_argument("root", nargs="?", type=Path)
+    d.add_argument("--json", action="store_true")
+    f = sub.add_parser("folder")
+    f.add_argument("harness", choices=list(FOLDERS))
+    lt = sub.add_parser("lint")
+    lt.add_argument("skill_dir", type=Path)
+    lt.add_argument("--root", type=Path, help="the repository: check that each glob and evidence path exists")
+    lt.add_argument("--json", action="store_true")
+    a = p.parse_args(argv)
+    try:
+        if a.command == "detect":
+            r = detect(repo_root(a.root or Path.cwd()) if not a.root else a.root.resolve())
+            if a.json:
+                print(json.dumps(r, indent=1))
+                return 0
+            print(f"ROOT {r['root']}")
+            for t in r["types"]:
+                print(f"TYPE {t['type']} {t['signal']} {t['path']}")
+            if not r["types"]:
+                print("TYPE none: no manifest. Ask the user for the project type.")
+            for kind, names in r["topics"].items():
+                print(f"TOPICS {kind}: {', '.join(names)}")
+            for c in r["configs"]:
+                print(f"CONFIG {c['kind']} {c['path']}")
+            print(f"SKILL {' '.join(r['skills']) or 'none'}")
+        elif a.command == "folder":
+            root = repo_root(Path.cwd())
+            target = root / FOLDERS[a.harness] / NAME
+            print(f"{'PRESENT' if (target / 'SKILL.md').is_file() else 'ABSENT'} {target}")
+        else:
+            found = lint(a.skill_dir, a.root.resolve() if a.root else None)
+            if a.json:
+                print(json.dumps([asdict(x) for x in found], indent=1, ensure_ascii=False))
+            else:
+                for x in found:
+                    print(x)
+            n = {s: sum(x.severity == s for x in found) for s in ("error", "warning")}
+            print(f"errors={n['error']} warnings={n['warning']}", file=sys.stderr)
+            return 1 if n["error"] else 0
+        return 0
+    except Stop as e:
+        print(e, file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    with contextlib.suppress(AttributeError, ValueError):  # "| head" must not cause a traceback
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    sys.exit(main())

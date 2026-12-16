@@ -23,5 +23,6 @@ Claude Code needs no setup. The plugin supplies the subagents with default model
 
 6. If the command prints `CONFLICT`, it wrote nothing. Setup did not write that file, or a person changed it. Show the difference to the user. Only after an explicit yes for that file, run the command again with `--overwrite <path>`. It keeps a `.bak` copy.
 7. Tell the user to start a new session, because a harness reads its subagents at the start.
+8. Look for `coding-standard/SKILL.md` in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it does not exist, recommend `/spec-steering`: it writes the standards of the repository, and the spec-flow subagents then obey them. If it exists, tell the user that `/spec-steering update` refreshes it. Do not start it.
 
 To remove the files: `SETUP remove <harness> --scope <scope>`. It deletes only files that setup wrote and that nobody changed.

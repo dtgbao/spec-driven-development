@@ -336,6 +336,8 @@ def write_brief(store: Store, state: dict) -> Path:
     lines += [f"TEST {c}" for c in test_commands(state)]
     if state.get("start_command"):
         lines.append(f"START {state['start_command']} (spec.py runs it before each verify command)")
+    if state.get("standards") and phase != "intake":
+        lines.append(f"STANDARDS {' '.join(state['standards'])}")
     if state.get("design_level") and phase == "design":
         lines.append(f"LEVEL {state['design_level']}")
     notes = sorted((store.work / "reports").glob(f"feedback-{phase}-*.md"), key=lambda p: p.stat().st_mtime)
@@ -512,6 +514,9 @@ def intake_gate(store: Store, state: dict) -> None:
     m = re.search(r"\*\*Start:?\*\*:?\s*`([^`]+)`", found, re.I)
     if m and not state.get("start_command"):
         state["start_command"] = m.group(1)
+    m = re.search(r"^\s*(?:[-*]\s+)?\*\*Standards:?\*\*:?(.*)$", found, re.I | re.M)
+    if m:  # the references of the coding-standard skill that the change touches
+        state["standards"] = [s for s in re.findall(r"`([^`]+)`", m.group(1)) if (store.root / s).is_file()]
     runs = []
     for command in test_commands(state):
         if not runs and state.get("start_command"):
@@ -986,6 +991,9 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
         fix_path.parent.mkdir(exist_ok=True)
         fix_path.write_text("\n".join([f"# Task {task.id}: the fix"] + fix_part) + "\n", encoding="utf-8")
         out += ["", "## Fix", "", f"The fix is in `{store.rel(fix_path)}`. Read it only after `RED` is accepted. Write the test from the expected behavior, not from the fix."]
+    if state.get("standards"):
+        out += ["", "## Standards", "", "Obey the rules of these files. Read the index table of each file, then the rules that apply to your files.", ""]
+        out += [f"- `{s}`" for s in state["standards"]]
     commands = test_commands(state)
     out += ["", "## Full test commands", ""] + ([f"- `{c}`" for c in commands] or ["None yet. The last task runs the suites that the tasks create."])
     if task.start:

@@ -38,6 +38,7 @@ Each gate ends the run. You answer in the same session, or later in a new one wi
 | `/spec-flow run <name>` | Runs the tasks of an approved plan |
 | `/spec-flow status` | Lists the specs |
 | `/spec-setup [harness]` | Sets the model and the effort of each subagent |
+| `/spec-steering [new\|update]` | Writes the coding standards of your repository as a skill |
 
 You can also write a normal request, for example "write a spec for holds on loaned books". If another plugin has a skill with the same name, use `/spec-driven-development:spec-flow`.
 
@@ -116,7 +117,23 @@ Then, in your repository. This writes `.devin/agents/spec-*.md`:
 python3 <plugin>/skills/spec-setup/scripts/spec_setup.py write devin --scope project --set all=swe-2-1:medium
 ```
 
+Then run `/spec-steering` once in each repository. Section [Coding standards](#coding-standards) tells what it writes.
+
 Start a new session after setup. `spec_setup.py models <harness>` lists the models and efforts. `spec_setup.py remove <harness> --scope <scope>` removes the files. Setup never overwrites a file that it did not write, unless you name that file with `--overwrite`.
+
+## Coding standards
+
+`/spec-steering` reads your code, its configs and its history. It asks you only what the code does not show. Then it writes the skill `coding-standard`, as Kiro writes steering files:
+
+```
+.claude/skills/coding-standard/      .agents/skills/ for Codex and Devin, .github/skills/ for Copilot
+  SKILL.md                           product, stack, structure, and a table of topics
+  references/<topic>.md              rules with an impact, a reason, evidence, and an Incorrect and a Correct example
+```
+
+It proposes topics for each project type: backend, frontend, web, desktop, mobile and library. It shows each path and writes only after your yes. Commit the folder and review it as code. `/spec-steering update` refreshes it after the code changes.
+
+`spec-explorer` selects the topics that a change touches. The author, the implementer and the reviewer then obey those rules.
 
 ## Subagents
 
