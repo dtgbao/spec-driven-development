@@ -66,7 +66,7 @@ class Flow(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.repo = Path(tmp.name).resolve() / "repo"
-        subprocess.run([sys.executable, str(ROOT / "fixture/make_repo.py"), str(self.repo)], check=True, capture_output=True)
+        subprocess.run([sys.executable, str(ROOT / "evals/fixtures/make_repo.py"), str(self.repo)], check=True, capture_output=True)
         self.dir = self.repo / ".specs" / self.name
         self.work = self.dir / ".flow"
 

@@ -40,10 +40,9 @@ spec-driven-development/
   skills/spec-flow/scripts/    spec.py, spec_lint.py
   skills/spec-setup/           SKILL.md, scripts/spec_setup.py
   skills/spec-steering/        SKILL.md, topics.md, templates/, scripts/steering.py
-  fixture/                     lending app, and a script that makes its git history
   tests/                       unit tests, good example specs in tests/specs/, a good coding-standard skill in tests/standards/
   examples/book-holds/         the holds spec in the current format, converted by hand
-  evals/                       real sessions: transcripts, specs, costs
+  evals/                       evals.json, run, grade and benchmark scripts, the fixtures, and the runs in iteration-N/
   CLAUDE.md                    commands, and the steps for a change of the format
 ```
 

@@ -15,7 +15,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "skills/spec-steering/scripts/steering.py"
 GOOD = ROOT / "tests/standards/coding-standard"
-APP = ROOT / "fixture/app"
+APP = ROOT / "evals/fixtures/lending"
 sys.path.insert(0, str(SCRIPT.parent))
 import steering  # noqa: E402
 

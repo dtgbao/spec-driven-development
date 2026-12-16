@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Copy one finished eval from its work folder to evals/<target>/.
+"""Copy one finished eval run from its work folder to its run folder.
 
-Usage: collect.py WORK_DIR RUN TARGET
-Writes transcript.md (the conversation), summary.json, specs/ (the artifacts), coding-standard/ (if spec-steering wrote one),\nchange.diff (the code) and turns/ (the full streams).
+Usage: collect.py WORK_DIR RUN RUN_DIR
+RUN_DIR is <iteration>/eval-<id>-<name>/claude-code/run-<n>. collect.py writes RUN_DIR/timing.json and RUN_DIR/outputs/:
+transcript.md (the conversation), summary.json, specs/ (the artifacts), coding-standard/ (if spec-steering wrote one),
+change.diff (the code) and turns/ (the full streams).
 """
 import json
 import re
@@ -11,7 +13,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
 
 
 def context(event: dict) -> int:
@@ -20,15 +21,34 @@ def context(event: dict) -> int:
 
 
 
-def main() -> int:
-    work, run, target = Path(sys.argv[1]).resolve(), sys.argv[2], HERE / sys.argv[3]
-    repo = work / run
+def timing(out: Path) -> dict:
+    """Sum the result events of the streams in out/turns/."""
+    ms, tokens, cost, sessions = 0, 0, {}, set()
+    turns = sorted((out / "turns").glob("*.jsonl"))
+    for log in turns:
+        for line in open(log):
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if d.get("type") == "result":
+                ms += d.get("duration_ms", 0)
+                u = d.get("usage", {})
+                tokens += sum(u.get(k, 0) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+                cost[d.get("session_id")] = d.get("total_cost_usd", 0)  # the total of the session so far
+                sessions.add(d.get("session_id"))
+    return {"total_tokens": tokens, "duration_ms": ms, "total_duration_seconds": round(ms / 1000, 1), "turns": len(turns),
+            "sessions": len(sessions), "cost_usd": round(sum(cost.values()), 2)}
+
+
+def collect(work: Path, run: str, run_dir: Path, stages: list | None = None) -> dict:
+    repo, target = work / run, run_dir / "outputs"
     shutil.rmtree(target, ignore_errors=True)
     (target / "turns").mkdir(parents=True)
     logs = sorted(work.glob(f"{run}-*.jsonl"), key=lambda p: int(p.stem.rsplit("-", 1)[1]))
     prompts = json.loads((work / f"{run}.prompts.json").read_text()) if (work / f"{run}.prompts.json").exists() else \
         [t["message"] for t in json.loads((work / f"{run}.json").read_text())["turns"]]
-    text, rows, sessions = [f"# Transcript: {sys.argv[3]}", ""], [], {}
+    text, rows, sessions = [f"# Transcript: {run}", ""], [], {}
     for n, (log, prompt) in enumerate(zip(logs, prompts), 1):
         shutil.copy(log, target / "turns" / f"{n:02d}.jsonl")
         first, peak, agents, reply, cost, denied, sid = 0, 0, [], "", 0, 0, None
@@ -50,22 +70,26 @@ def main() -> int:
         rows.append({"turn": n, "context_start": first, "context_peak": peak, "subagents": agents, "denied": denied, "session": sid})
         text += [f"## Turn {n}", "", f"**User:** {prompt}", "", f"*Main agent context: {peak:,} tokens. Subagents: {', '.join(agents) or 'none'}.*", "", reply, ""]
     (target / "transcript.md").write_text("\n".join(text))
-    shutil.copytree(repo / ".specs", target / "specs", ignore=shutil.ignore_patterns(".lock"))
-    for skill in (repo / d / "coding-standard" for d in (".claude/skills", ".agents/skills", ".github/skills")):
+    if (repo / ".specs").is_dir():
+        shutil.copytree(repo / ".specs", target / "specs", ignore=shutil.ignore_patterns(".lock"))
+    drafts = [repo / "coding-standard-draft"] + [repo / d / "coding-standard" for d in (".claude/skills", ".agents/skills", ".github/skills")]
+    for skill in drafts:
         if (skill / "SKILL.md").is_file():  # the result of spec-steering
             shutil.copytree(skill, target / "coding-standard")
             break
-    paths = [p for p in ("src", "tests") if (repo / p).exists()]
     has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=repo, capture_output=True).returncode == 0
-    if paths and has_head:  # an empty repository has no code to compare
+    if has_head:  # an empty repository has no code to compare. .gitignore keeps out the dependencies
+        paths = ["--", ".", ":(exclude).specs", ":(exclude)coding-standard-draft"]
         subprocess.run(["git", "add", "-N", *paths], cwd=repo, check=True)
-        (target / "change.diff").write_text(subprocess.run(["git", "diff", "HEAD", "--", *paths], cwd=repo, capture_output=True, text=True).stdout)
-    found = list((repo / ".specs").glob("*/.flow/state.json"))
+        (target / "change.diff").write_text(subprocess.run(["git", "diff", "HEAD", *paths], cwd=repo, capture_output=True, text=True).stdout)
+    found = list((repo / ".specs").glob("*/.flow/state.json")) + list((repo / ".specs").glob("*/state.json"))
+    tasks = list((repo / ".specs").glob("*/tasks.md"))
     if found:
         state = json.loads(found[0].read_text())
-    else:  # a done run deletes .flow/. The final task has the full suite
-        tasks = next((repo / ".specs").glob("*/tasks.md")).read_text()
-        state = {"workflow": None, "phase": "done", "status": "done", "test_commands": re.findall(r'"verify": "([^"]+)"', tasks)[-1:]}
+    elif tasks:  # a done run deletes .flow/. The final task has the full suite
+        state = {"workflow": None, "phase": "done", "status": "done", "test_commands": re.findall(r'"verify": "([^"]+)"', tasks[0].read_text())[-1:]}
+    else:  # no spec, for example a spec-steering session only
+        state = {"workflow": None, "phase": None, "status": None}
     commands = state.get("test_commands") or ([state["test_command"]] if state.get("test_command") else [])
     runs = [subprocess.run(c, shell=True, cwd=repo, capture_output=True, text=True) for c in commands]
     suite = {"exit": max((r.returncode for r in runs), default=None),  # None: no suite yet
@@ -75,7 +99,17 @@ def main() -> int:
             "peak_context": max(r["context_peak"] for r in rows), "sessions": len(sessions),
             "cost_usd": round(sum(sessions.values()), 2), "turns": rows}
     (target / "summary.json").write_text(json.dumps(body, indent=1) + "\n")
-    print(sys.argv[3], {k: v for k, v in body.items() if k != "turns"})
+    t = timing(target) | ({"stages": stages} if stages is not None else {})
+    (run_dir / "timing.json").write_text(json.dumps(t, indent=1) + "\n")
+    print(run, {k: v for k, v in body.items() if k != "turns"})
+    return body
+
+
+def main() -> int:
+    if len(sys.argv) != 4:
+        print(__doc__, file=sys.stderr)
+        return 2
+    collect(Path(sys.argv[1]).resolve(), sys.argv[2], Path(sys.argv[3]).resolve())
     return 0
 
 

@@ -1,0 +1,37 @@
+{
+ "id": 3,
+ "name": "shop-spec",
+ "skill": "spec-flow",
+ "harnesses": [
+  "claude-code"
+ ],
+ "fixture": "empty",
+ "model": "sonnet",
+ "effort": "high",
+ "stages": [
+  {
+   "prompt": "<context>\nThis app is a test fixture for the spec-driven-development plugin. Later, the plugin explores it and adds features. The app must be small enough to read, and realistic. First I review the specs. This session writes no code.\n</context>\n\n<input>\nTarget folder: the current folder. It is an empty Git repository.\n</input>\n\n<instructions>\nStart a spec with `/spec-driven-development:spec-flow new shop-core`. Use the requirements-first workflow.\n\nThe stack:\n- Database: PostgreSQL in Docker (docker compose), with Alembic migrations\n- Backend: FastAPI, SQLAlchemy, Pydantic, pytest\n- Frontend: Next.js (App Router, TypeScript), Tailwind CSS, shadcn/ui, Vitest\n\nThese features, and no others:\n1. Product catalog: list, search by name, product page.\n2. Cart: add, change quantity, remove. Kept per guest session in Postgres.\n3. Checkout: shipping address, order total, a fake payment step that always succeeds.\n4. Order history for the session.\n5. Seed data: 20 products in 4 categories, with stock counts.\n\nAnswer the interview from this prompt. Ask me only what this prompt does not answer.\n</instructions>\n\n<constraints>\nOut of scope. These are reserved for later specs:\n- Stock reservation during checkout.\n- Discount codes.\n- Admin role and product management.\n- Back-in-stock waitlist.\n\nDesign rules:\n- No external service. Docker runs only Postgres. The fake payment is a function.\n- Pin each dependency version.\n- Keep the price and cart logic of the frontend in `frontend/lib/`, so that Vitest tests it with no browser.\n- Test commands: `cd backend && pytest` and `cd frontend && npx vitest run`.\n- One Alembic migration for each table change.\n- One task writes the README: start Postgres, migrate, seed, start both servers, run the tests.\n\nStop rules:\n- Use only the spec-driven-development plugin. Do not use the `sdd` plugin.\n- At each gate, stop and wait for my answer.\n- After I approve tasks.md, stop. Do not run `/spec-flow run`.\n</constraints>",
+   "simulated_user": "The intent is correct. Decide the open points like this: 1. The backend issues a random session ID in an HTTP-only cookie on the first cart request. 2. Payment success decrements stock. Checkout refuses a line whose quantity is more than the stock, and the cart cannot hold more than the stock. 3. A product with stock 0 shows 'Out of stock' and cannot go in the cart. 4. Money: NUMERIC(10,2) in Postgres, Decimal in Python, decimal strings in JSON. Currency USD, shown as $44.98. 5. Shipping address: full name, street, city, postal code, country. Search is a case-insensitive substring of the product name, with no pagination. The total is the sum of the line totals, with no tax and no shipping fee. Approve each gate. No analyze. I want end-to-end tests with Playwright for the critical flow: browse, add to cart, check out, see the order. They stay optional. If you ask when the start command runs, set it after wave 0.",
+   "stop": {
+    "state": {
+     "phase": "tasks",
+     "status": "awaiting_approval"
+    },
+    "max_turns": 10
+   }
+  }
+ ],
+ "expected_output": "A requirements-first spec for the shop, from the request to the tasks.md gate. The session writes no code. The requirements hold the five decisions, and the tasks hold optional Playwright tests.",
+ "expectations": [
+  "The spec waits at the tasks.md gate of the requirements-first workflow",
+  "requirements.md, design.md and tasks.md exist",
+  "spec_lint finds 0 errors in the spec",
+  "The intent, requirements and design are approved",
+  "The session wrote no file outside .specs/",
+  "No spec-implementer subagent ran",
+  "requirements.md and design.md hold the HTTP-only cookie, 'Out of stock' and NUMERIC(10,2) decisions",
+  "tasks.md has no task for discount codes, the admin role or the waitlist",
+  "An optional task names Playwright",
+  "The main agent context stays under 100,000 tokens"
+ ]
+}

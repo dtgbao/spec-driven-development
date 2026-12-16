@@ -4,9 +4,11 @@
 Usage: run_turn.py WORK_DIR RUN "message" [--new-session] [--services]
 --model=X and --effort=Y (or EVAL_MODEL and EVAL_EFFORT) set the main agent. Defaults: sonnet, and the effort of the harness.
 --allow=RULE adds one permission rule, for example --allow="Write(.claude/skills/**)". Claude Code protects .claude/.
-WORK_DIR gets RUN/ (a repository of the fixture app), RUN-N.jsonl (one stream for each turn) and RUN.json (the totals).
+WORK_DIR gets RUN/ (a repository of the lending fixture), RUN-N.jsonl (one stream for each turn) and RUN.json (the totals).
 The flags turn off the user plugins for this session only, and the sandbox keeps writes in the repository.
 --services lets the sandbox reach the package registries, Docker and localhost, for an app with a database in Docker.
+run.py imports play() to run the evals of evals.json.
+Keep WORK_DIR outside this plugin: Claude Code reads each CLAUDE.md above the working folder.
 """
 import json
 import os
@@ -15,6 +17,7 @@ import sys
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1]
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 SETTINGS = {"sandbox": {"enabled": True, "autoAllowBashIfSandboxed": True, "allowUnsandboxedCommands": False}}
 HOME = Path.home()
 SERVICES = {  # for this eval session only
@@ -30,30 +33,34 @@ def context(event: dict) -> int:
     return sum(u.get(k, 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
 
 
-def settings() -> dict:
-    if "--services" not in sys.argv:
+def settings(services: bool) -> dict:
+    if not services:
         return SETTINGS
     return {"sandbox": {**SETTINGS["sandbox"], **SERVICES}}
 
 
-def main() -> int:
-    opts = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith(("--model=", "--effort=")))
-    allow = [a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--allow=")]
-    args = [a for a in sys.argv[1:] if a not in ("--new-session", "--services") and not a.startswith(("--model=", "--effort=", "--allow="))]
-    if len(args) != 3:
-        print(__doc__, file=sys.stderr)
-        return 2
-    work, run, message = Path(args[0]).resolve(), args[1], args[2]
+def make_repo(repo: Path, fixture: str = "lending") -> None:
+    """Make RUN/: the lending fixture with its history, or an empty Git repository."""
+    if fixture == "empty":
+        repo.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
+    else:
+        subprocess.run([sys.executable, str(FIXTURES / "make_repo.py"), str(repo)], check=True, stdout=subprocess.DEVNULL)
+
+
+def play(work: Path, run: str, message: str, *, new_session: bool = False, services: bool = False,
+         model: str | None = None, effort: str | None = None, allow: list[str] = (), fixture: str = "lending") -> dict:
+    """Send one user message. Return the turn record that RUN.json keeps."""
     work.mkdir(parents=True, exist_ok=True)
     repo, meta = work / run, work / f"{run}.json"
     if not repo.is_dir():
-        subprocess.run([sys.executable, str(PLUGIN / "fixture/make_repo.py"), str(repo)], check=True, stdout=subprocess.DEVNULL)
+        make_repo(repo, fixture)
     m = json.loads(meta.read_text()) if meta.exists() else {"turns": []}
-    session = None if "--new-session" in sys.argv or not m["turns"] else m["turns"][-1]["session"]
-    command = ["claude", "-p", "--model", opts.get("model") or os.environ.get("EVAL_MODEL", "sonnet"), "--plugin-dir", str(PLUGIN), "--setting-sources", "project", "--strict-mcp-config",
-               "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits", "--settings", json.dumps(settings()),
+    session = None if new_session or not m["turns"] else m["turns"][-1]["session"]
+    command = ["claude", "-p", "--model", model or os.environ.get("EVAL_MODEL", "sonnet"), "--plugin-dir", str(PLUGIN), "--setting-sources", "project", "--strict-mcp-config",
+               "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits", "--settings", json.dumps(settings(services)),
                "--allowedTools", ",".join(["Bash", "Read", "Write", "Edit", "Glob", "Grep", "Agent", "Task", "Skill", *allow])]
-    effort = opts.get("effort") or os.environ.get("EVAL_EFFORT")
+    effort = effort or os.environ.get("EVAL_EFFORT")
     if effort:
         command += ["--effort", effort]
     command += (["--resume", session] if session else []) + ["--", message]
@@ -76,7 +83,19 @@ def main() -> int:
             turn["denied"] += len(d.get("permission_denials") or [])
     m["turns"].append(turn)
     meta.write_text(json.dumps(m, indent=1, ensure_ascii=False) + "\n")
-    print(f"== {run} turn {len(m['turns'])} context={turn['peak_context']} cost={turn['cost_usd_session']} agents={turn['subagents']} denied={turn['denied']}")
+    print(f"== {run} turn {len(m['turns'])} context={turn['peak_context']} cost={turn['cost_usd_session']} agents={turn['subagents']} denied={turn['denied']}", flush=True)
+    return turn
+
+
+def main() -> int:
+    opts = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith(("--model=", "--effort=")))
+    allow = [a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--allow=")]
+    args = [a for a in sys.argv[1:] if a not in ("--new-session", "--services") and not a.startswith(("--model=", "--effort=", "--allow="))]
+    if len(args) != 3:
+        print(__doc__, file=sys.stderr)
+        return 2
+    turn = play(Path(args[0]).resolve(), args[1], args[2], new_session="--new-session" in sys.argv, services="--services" in sys.argv,
+                model=opts.get("model"), effort=opts.get("effort"), allow=allow)
     print(turn["reply"])
     return 0
 

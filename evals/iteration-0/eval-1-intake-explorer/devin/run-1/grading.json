@@ -1,0 +1,28 @@
+{
+  "eval_id": 1,
+  "eval_name": "intake-explorer",
+  "harness": "devin",
+  "expectations": [
+    {
+      "text": "The main agent started the spec-explorer subagent",
+      "passed": true,
+      "evidence": "all found"
+    },
+    {
+      "text": "The explorer returned STATUS: done and named exploration.md",
+      "passed": true,
+      "evidence": "all found"
+    },
+    {
+      "text": "The session wrote no interview.md",
+      "passed": true,
+      "evidence": "[]"
+    }
+  ],
+  "summary": {
+    "passed": 3,
+    "failed": 0,
+    "total": 3,
+    "pass_rate": 1.0
+  }
+}

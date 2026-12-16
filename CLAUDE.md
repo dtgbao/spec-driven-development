@@ -39,7 +39,7 @@ claude plugin validate --strict .
 - `skills/spec-flow/phases/` hold the steps of the main agent for each phase. `SKILL.md` only routes.
 - The scripts are inside the skill folder, because each harness knows only the skill base folder.
 - `tests/specs/` and `examples/book-holds/` are good specs. They must lint with 0 errors and 0 warnings.
-- `skills/spec-steering/scripts/steering.py` finds the project types and lints a `coding-standard` skill. `topics.md` is its topic list. `tests/standards/coding-standard/` is the good example: it must lint with 0 errors and 0 warnings against `fixture/app`.
+- `skills/spec-steering/scripts/steering.py` finds the project types and lints a `coding-standard` skill. `topics.md` is its topic list. `tests/standards/coding-standard/` is the good example: it must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
 
 ## Change of the spec format
 
@@ -61,4 +61,5 @@ A rule that needs judgment goes into `agents/spec-author.md` and `agents/spec-re
 - Copy the Kiro layout and style. Its example sections are not mandatory sections.
 - Do not read the older `sdd` plugin. Do not run `kiro-cli`: its 3 uses are spent.
 - A real session costs credits. Run one only when the user asks, and ask where it stops. A format check stops at the gate of `tasks.md`.
+- `evals/run.py` runs the evals of `evals/evals.json`. `evals/grade.py` and `evals/benchmark.py` grade an iteration. A change of an eval script needs no real session: grade `evals/iteration-1` again.
 - Tests leave no files in the user's harness configuration. Use project files or a temporary folder.

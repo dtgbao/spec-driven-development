@@ -1,0 +1,92 @@
+{
+  "skill_name": "spec-driven-development",
+  "date": "2026-12-16T06:36:10+00:00",
+  "summary": {
+    "codex": {
+      "runs": 1,
+      "passed": 3,
+      "total": 3,
+      "mean_pass_rate": 1.0,
+      "mean_seconds": null,
+      "cost_usd": null
+    },
+    "copilot": {
+      "runs": 1,
+      "passed": 3,
+      "total": 3,
+      "mean_pass_rate": 1.0,
+      "mean_seconds": null,
+      "cost_usd": null
+    },
+    "devin": {
+      "runs": 2,
+      "passed": 5,
+      "total": 5,
+      "mean_pass_rate": 1.0,
+      "mean_seconds": null,
+      "cost_usd": null
+    }
+  },
+  "runs": [
+    {
+      "eval_id": 1,
+      "eval": "intake-explorer",
+      "harness": "codex",
+      "passed": 3,
+      "failed": 0,
+      "total": 3,
+      "pass_rate": 1.0,
+      "seconds": null,
+      "turns": null,
+      "tokens": null,
+      "cost_usd": null,
+      "peak_context": null,
+      "failed_expectations": []
+    },
+    {
+      "eval_id": 1,
+      "eval": "intake-explorer",
+      "harness": "copilot",
+      "passed": 3,
+      "failed": 0,
+      "total": 3,
+      "pass_rate": 1.0,
+      "seconds": null,
+      "turns": null,
+      "tokens": null,
+      "cost_usd": null,
+      "peak_context": null,
+      "failed_expectations": []
+    },
+    {
+      "eval_id": 1,
+      "eval": "intake-explorer",
+      "harness": "devin",
+      "passed": 3,
+      "failed": 0,
+      "total": 3,
+      "pass_rate": 1.0,
+      "seconds": null,
+      "turns": null,
+      "tokens": null,
+      "cost_usd": null,
+      "peak_context": null,
+      "failed_expectations": []
+    },
+    {
+      "eval_id": 2,
+      "eval": "analyst-effort",
+      "harness": "devin",
+      "passed": 2,
+      "failed": 0,
+      "total": 2,
+      "pass_rate": 1.0,
+      "seconds": null,
+      "turns": null,
+      "tokens": null,
+      "cost_usd": null,
+      "peak_context": null,
+      "failed_expectations": []
+    }
+  ]
+}

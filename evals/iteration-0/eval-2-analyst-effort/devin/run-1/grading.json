@@ -1,0 +1,23 @@
+{
+  "eval_id": 2,
+  "eval_name": "analyst-effort",
+  "harness": "devin",
+  "expectations": [
+    {
+      "text": "The main agent started the spec-analyst profile",
+      "passed": true,
+      "evidence": "all found"
+    },
+    {
+      "text": "The answer names src/lending/loans.py",
+      "passed": true,
+      "evidence": "`late_fee` is defined in `src/lending/loans.py`, line 28. <ref_snippet file=\"/private/tmp/claude-501/s/086401439006/scratchpad/h2/src/lending/loans.py\" lines=\"28-28\" />"
+    }
+  ],
+  "summary": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  }
+}

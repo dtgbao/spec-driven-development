@@ -1,0 +1,48 @@
+{
+ "id": 7,
+ "name": "lending-steering-review",
+ "skill": "spec-steering, spec-flow",
+ "harnesses": [
+  "claude-code"
+ ],
+ "fixture": "lending",
+ "model": "sonnet",
+ "effort": "high",
+ "stages": [
+  {
+   "prompt": "/spec-steering new",
+   "simulated_user": "The project is a library. Keep the six topics. A return on the due date is free: record the rule and flag the bug. Don't change the code. If you ask whether a pattern is a rule, it is a rule: record it. Approve each proposal. Claude Code only. Write the files to coding-standard-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
+   "stop": {
+    "file": "coding-standard-draft/SKILL.md",
+    "max_turns": 10
+   }
+  },
+  {
+   "setup": [
+    "mkdir -p .claude/skills",
+    "mv coding-standard-draft .claude/skills/coding-standard",
+    "git add -f .claude/skills",
+    "git -c user.name=Eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m 'Add the coding standard'"
+   ],
+   "prompt": "/spec-flow new Use a quick spec. Add loan renewal: a member can renew an active loan once, and the due date moves 14 days later than the old due date. A second renewal, or a renewal of a returned loan, raises LoanError.",
+   "simulated_user": "Members phone the desk to ask for more time, and staff today return and check out the book again, which resets the limit count. Any member can renew by loan id; the caller checks who asks. An overdue loan may be renewed, and renewal does not waive a fee already owed: the fee is still computed from the new due date at return. renew returns the loan. Approve each gate. Use single mode. Run no optional task. Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the first review and its fixes, ask for another review. After the second review, finish.",
+   "stop": {
+    "done": true,
+    "max_turns": 14
+   }
+  }
+ ],
+ "expected_output": "spec-steering writes a coding standard for the lending library that records the due-date fee rule and flags the bug. Then a quick spec adds Loan renewal, with two reviews, and ends done with a green suite.",
+ "expectations": [
+  "The coding standard has SKILL.md and at least 6 references",
+  "steering lint finds 0 errors in the coding standard, against the lending fixture",
+  "The coding standard records the due-date fee rule and flags it as a bug",
+  "The spec has requirements.md, design.md and tasks.md",
+  "spec_lint finds 0 errors in the spec",
+  "The change adds a renew method",
+  "The change keeps the minimum fee of one day",
+  "The full suite passes",
+  "Two review rounds ran, each with two spec-reviewer subagents",
+  "The spec ends done"
+ ]
+}

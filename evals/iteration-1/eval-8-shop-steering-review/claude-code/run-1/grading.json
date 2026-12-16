@@ -1,0 +1,53 @@
+{
+  "eval_id": 8,
+  "eval_name": "shop-steering-review",
+  "harness": "claude-code",
+  "expectations": [
+    {
+      "text": "The coding standard has SKILL.md and at least 10 references",
+      "passed": true,
+      "evidence": "['api-standards.md', 'code-conventions.md', 'components.md', 'configuration.md', 'data-access.md', 'error-handling.md', 'forms-validation.md', 'rendering.md', 'routing.md', 'security-policies.md', 'state-management.md', 'styling.md', 'testing-standards.md']"
+    },
+    {
+      "text": "steering lint finds 0 errors in the coding standard",
+      "passed": false,
+      "evidence": "errors=58 warnings=1 references/api-standards.md:17 error RULE_PARAGRAPH `api-money-string`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above.; references/api-standards.md:38 error RULE_PARAGRAPH `api-missing-line-404`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above."
+    },
+    {
+      "text": "spec_lint finds 0 errors in the spec",
+      "passed": true,
+      "evidence": "errors=0 warnings=0 "
+    },
+    {
+      "text": "The first review has a finding of P1 or higher",
+      "passed": true,
+      "evidence": "review-1.md: ['1', '2', '3', '4']"
+    },
+    {
+      "text": "Each finding of the last review has a decision",
+      "passed": true,
+      "evidence": "review-2.md: 9 findings, 9 decisions"
+    },
+    {
+      "text": "Two review rounds ran, each with two spec-reviewer subagents",
+      "passed": true,
+      "evidence": "['review-1.md', 'review-2.md'], 4 spec-reviewer subagents"
+    },
+    {
+      "text": "The full suite passes",
+      "passed": true,
+      "evidence": "{'exit': 0, 'tail': ['(node:26415) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.', '(Use `node --trace-deprecation ...` to show where the warning was created)']}"
+    },
+    {
+      "text": "The spec ends done",
+      "passed": true,
+      "evidence": "{'phase': 'done', 'status': 'done'}"
+    }
+  ],
+  "summary": {
+    "passed": 7,
+    "failed": 1,
+    "total": 8,
+    "pass_rate": 0.875
+  }
+}

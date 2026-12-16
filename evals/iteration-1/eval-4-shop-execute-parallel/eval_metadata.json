@@ -1,0 +1,36 @@
+{
+ "id": 4,
+ "name": "shop-execute-parallel",
+ "skill": "spec-flow",
+ "harnesses": [
+  "claude-code"
+ ],
+ "fixture": {
+  "from": 3
+ },
+ "services": true,
+ "model": "sonnet",
+ "effort": "high",
+ "stages": [
+  {
+   "prompt": "/spec-flow continue shop-core. I approve tasks.md. Use parallel mode.",
+   "simulated_user": "If a task is blocked and its check is green now, unblock it and continue. At the question about the optional tasks, stop.",
+   "stop": {
+    "state": {
+     "status": "awaiting_choice"
+    },
+    "max_turns": 4
+   }
+  }
+ ],
+ "expected_output": "The tasks of shop-core run in parallel mode, from the tasks gate to the choice of the optional tasks. Each wave check is green.",
+ "expectations": [
+  "The spec waits at the choice of the optional tasks",
+  "Each required task, except the last task, is checked in tasks.md",
+  "No optional task is checked",
+  "More than one spec-implementer started in one message",
+  "The last wave check passed",
+  "No permission was denied",
+  "The main agent context stays under 100,000 tokens"
+ ]
+}

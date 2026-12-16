@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-APP = Path(__file__).resolve().parent / "app"
+APP = Path(__file__).resolve().parent / "lending"
 LIMIT = """        active = [l for l in self._loans.values() if l.member_id == member_id and l.returned is None]
         if len(active) >= MAX_LOANS:
             raise LoanError(f"loan limit reached: {member_id}")

@@ -1,0 +1,49 @@
+{
+ "id": 8,
+ "name": "shop-steering-review",
+ "skill": "spec-steering, spec-flow",
+ "harnesses": [
+  "claude-code"
+ ],
+ "fixture": {
+  "from": 6
+ },
+ "services": true,
+ "model": "sonnet",
+ "effort": "high",
+ "stages": [
+  {
+   "prompt": "/spec-steering new",
+   "simulated_user": "If you ask for the project type or a rule, take your guess. Approve each proposal. Claude Code only. Write the files to coding-standard-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
+   "stop": {
+    "file": "coding-standard-draft/SKILL.md",
+    "max_turns": 8
+   }
+  },
+  {
+   "setup": [
+    "mkdir -p .claude/skills",
+    "mv coding-standard-draft .claude/skills/coding-standard",
+    "git add -f .claude/skills",
+    "git -c user.name=Eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m 'Add the coding standard'"
+   ],
+   "prompt": "/spec-flow continue shop-core. none. For the review, use {head} as the BASE.",
+   "simulated_user": "Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the first review and its fixes, ask for another review. After the second review, finish.",
+   "stop": {
+    "done": true,
+    "max_turns": 10
+   }
+  }
+ ],
+ "expected_output": "spec-steering writes a coding standard for the shop. Then the final task of shop-core and the review loop run against that standard. The spec ends done with green suites.",
+ "expectations": [
+  "The coding standard has SKILL.md and at least 10 references",
+  "steering lint finds 0 errors in the coding standard",
+  "spec_lint finds 0 errors in the spec",
+  "The first review has a finding of P1 or higher",
+  "Each finding of the last review has a decision",
+  "Two review rounds ran, each with two spec-reviewer subagents",
+  "The full suite passes",
+  "The spec ends done"
+ ]
+}

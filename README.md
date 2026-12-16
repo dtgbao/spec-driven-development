@@ -178,7 +178,7 @@ It prints one finding on each line: `file:line severity RULE message`. The exit 
 python3 -m unittest discover -s tests
 ```
 
-`python3 fixture/make_repo.py <empty folder>` makes a small lending application with a Git history, to try the workflows.
+`python3 evals/fixtures/make_repo.py <empty folder>` makes a small lending application with a Git history, to try the workflows.
 
 ## Limits of version 1
 

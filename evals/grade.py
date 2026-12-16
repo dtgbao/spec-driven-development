@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Grade the eval runs of one iteration.
+
+Usage: python3 -B evals/grade.py <iteration-dir>
+
+Writes grading.json into each <eval>/<harness>/run-*/ folder. Each eval in evals.json lists its expectations.
+CHECKS below holds one check for each expectation, in the same order. A check reads only the outputs/ folder,
+so it grades a committed run and a new run in the same way.
+"""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+EV = Path(__file__).resolve().parent
+SPEC_LINT = EV.parent / "skills/spec-flow/scripts/spec_lint.py"
+STEERING = EV.parent / "skills/spec-steering/scripts/steering.py"
+LENDING = EV / "fixtures/lending"
+WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
+DECISIONS = (r"HTTP-?only", r"Out of stock", r"NUMERIC\(10,\s*2\)")
+TASK = re.compile(r"^- \[(.)\] (\d+)\.(\d+)(\*?) ", re.M)
+
+
+class Run:
+    """The outputs of one run. Claude Code runs have turns/*.jsonl. The other harnesses have one raw session."""
+
+    def __init__(self, run_dir: Path):
+        self.dir, self.out = run_dir, run_dir / "outputs"
+        self.raw = "\n".join(p.read_text(errors="replace") for p in sorted(self.out.glob("*.json*")) if p.is_file())
+        s = self.out / "summary.json"
+        self.summary = json.loads(s.read_text()) if s.exists() else {}
+        d = self.out / "change.diff"
+        self.diff = d.read_text() if d.exists() else ""
+        specs = sorted(p for p in (self.out / "specs").glob("*") if p.is_dir()) if (self.out / "specs").is_dir() else []
+        self.spec = specs[0] if specs else None
+        self.standard = self.out / "coding-standard"
+        msgs = {}  # each main-agent message: a list of (tool name, input). The stream gives one event for each block
+        for log in sorted((self.out / "turns").glob("*.jsonl")):
+            for line in open(log):
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if e.get("type") == "assistant" and not e.get("parent_tool_use_id"):
+                    msgs.setdefault(e["message"].get("id") or len(msgs), []).extend(
+                        (b["name"], b.get("input", {})) for b in e["message"]["content"] if b.get("type") == "tool_use")
+        self.messages = list(msgs.values())
+
+    def art(self, name: str) -> str:
+        p = self.spec / name if self.spec else None
+        return p.read_text() if p and p.is_file() else ""
+
+    def state(self) -> dict:
+        for p in (self.spec / ".flow/state.json", self.spec / "state.json") if self.spec else ():
+            if p.is_file():
+                return json.loads(p.read_text())
+        return {}
+
+    def agents(self, kind: str) -> list[int]:
+        """The number of subagents of this kind that each main-agent message started."""
+        return [sum(1 for n, i in m if n in ("Agent", "Task") and (i.get("subagent_type") or "").split(":")[-1] == kind) for m in self.messages]
+
+    def reviews(self) -> list[Path]:
+        if not self.spec:
+            return []
+        found = list(self.spec.glob("review-*.md")) + list(self.spec.glob("reviews/review-*.md"))
+        return sorted(found, key=lambda p: int(re.search(r"(\d+)", p.stem).group(1)))
+
+    def final(self) -> str:
+        """The last message of the main agent in a raw session of another harness."""
+        texts = []
+        for p in self.out.glob("session.json"):  # devin
+            texts += [s.get("message") or "" for s in json.loads(p.read_text()).get("steps", []) if s.get("source") == "agent"]
+        texts += re.findall(r'"type": "agent_message", "text": "((?:[^"\\]|\\.)*)"', self.raw)  # codex
+        texts += re.findall(r'"type":"assistant.message","data":\{"messageId":"[^"]*","content":"((?:[^"\\]|\\.)*)"', self.raw)  # copilot
+        texts = [t for t in texts if t.strip()]
+        return texts[-1] if texts else ""
+
+
+def R(ok, evidence) -> tuple[bool, str]:
+    return bool(ok), str(evidence)
+
+
+def lint(script: Path, *args: str) -> tuple[bool, str]:
+    r = subprocess.run([sys.executable, "-B", str(script), *args], capture_output=True, text=True)
+    m = re.search(r"errors=(\d+) warnings=(\d+)", r.stdout + r.stderr)
+    if not m:
+        return False, (r.stdout + r.stderr).strip()[-300:]
+    first = [l for l in r.stdout.splitlines() if " error " in l][:2]
+    return m.group(1) == "0", f"{m.group(0)} {'; '.join(first)}"[:400]
+
+
+def spec_lint(r: Run):
+    return lint(SPEC_LINT, str(r.spec)) if r.spec else (False, "no spec")
+
+
+def steering_lint(root: Path | None = None):
+    def check(r: Run):
+        if not (r.standard / "SKILL.md").is_file():
+            return False, "no coding-standard/SKILL.md"
+        return lint(STEERING, "lint", str(r.standard), *(["--root", str(root)] if root else []))
+    return check
+
+
+def tasks(r: Run) -> list[tuple[str, int, bool]]:
+    """(mark, task number, optional) for each step of tasks.md."""
+    return [(m.group(1), int(m.group(2)), bool(m.group(4))) for m in TASK.finditer(r.art("tasks.md"))]
+
+
+def required_checked(r: Run):
+    steps = tasks(r)
+    last = max((n for _, n, _ in steps), default=0)
+    open_ = [f"{n}" for mark, n, opt in steps if not opt and n != last and mark != "x"]
+    return R(steps and not open_, f"{len(steps)} steps, last task {last}, open required: {sorted(set(open_))[:10]}")
+
+
+def no_optional_checked(r: Run):
+    opt = [(mark, n) for mark, n, o in tasks(r) if o]
+    return R(not [x for x in opt if x[0] == "x"], f"{len(opt)} optional steps: {opt[:8]}")
+
+
+def state_is(**want):
+    def check(r: Run):
+        st = r.state() or r.summary
+        got = {k: st.get(k) for k in want}
+        return R(got == want, got)
+    return check
+
+
+def peak_under(limit: int):
+    return lambda r: R(0 < r.summary.get("peak_context", 0) < limit, f"peak {r.summary.get('peak_context')}")
+
+
+def suite_green(r: Run):
+    s = r.summary.get("full_suite", {})
+    return R(s.get("exit") == 0, s)
+
+
+def done(r: Run):
+    return R(r.summary.get("status") == "done" and r.summary.get("phase") == "done", {k: r.summary.get(k) for k in ("phase", "status")})
+
+
+def no_denials(r: Run):
+    d = [t["denied"] for t in r.summary.get("turns", [])]
+    return R(d and not any(d), f"denied per turn: {d}")
+
+
+def references(n: int):
+    def check(r: Run):
+        refs = sorted(p.name for p in (r.standard / "references").glob("*.md"))
+        return R((r.standard / "SKILL.md").is_file() and len(refs) >= n, refs)
+    return check
+
+
+def review_rounds(r: Run):
+    rev, sub = r.reviews(), sum(r.agents("spec-reviewer"))
+    return R(len(rev) >= 2 and sub >= 2 * len(rev), f"{[p.name for p in rev]}, {sub} spec-reviewer subagents")
+
+
+def spec_files(r: Run):
+    return R(r.spec and all((r.spec / f).is_file() for f in ("requirements.md", "design.md", "tasks.md")),
+             sorted(p.name for p in r.spec.iterdir()) if r.spec else "no spec")
+
+
+def mode(kind: str):
+    def check(r: Run):
+        n = [x for x in r.agents("spec-implementer") if x]
+        ok = {"parallel": max(n, default=0) >= 2, "serial": sum(n) >= 2 and max(n) == 1, "single": sum(n) == 1}[kind]
+        return R(ok, f"spec-implementer starts per message: {n}")
+    return check
+
+
+def approved(r: Run):
+    folder = next((p for p in (r.spec / ".flow/approved", r.spec / "approved") if p.is_dir()), None) if r.spec else None
+    names = sorted(p.stem for p in folder.glob("*.md")) if folder else []
+    return R({"intent", "requirements", "design"} <= set(names), names)
+
+
+def writes_outside_specs(r: Run):
+    paths = [i.get("file_path") or i.get("notebook_path") or "" for m in r.messages for n, i in m if n in WRITES]
+    out = [p for p in paths if "/.specs/" not in p and not p.startswith(".specs/")]
+    return R(paths and not out, f"{len(paths)} writes, outside .specs/: {out[:5]}")
+
+
+def optional_names(word: str):
+    def check(r: Run):
+        lines = [l for l in r.art("tasks.md").splitlines() if TASK.match(l) and TASK.match(l).group(4)]
+        return R(any(word.lower() in l.lower() for l in lines), lines[:5])
+    return check
+
+
+def finding_at_least(level: int):
+    def check(r: Run):
+        rev = r.reviews()
+        ids = re.findall(r"\[P(\d)-\d+\]", rev[0].read_text()) if rev else []
+        return R(any(int(i) <= level for i in ids), f"{rev[0].name if rev else 'no review'}: {sorted(set(ids))}")
+    return check
+
+
+def decided(r: Run):
+    rev = r.reviews()
+    text = rev[-1].read_text() if rev else ""
+    heads = re.findall(r"(?m)^### .*\[P\d-\d+\]", text)
+    decisions = re.findall(r"(?m)^- \*\*Decision:\*\*\s*\S", text)
+    return R(rev and len(decisions) >= len(heads), f"{rev[-1].name if rev else 'no review'}: {len(heads)} findings, {len(decisions)} decisions")
+
+
+def raw_has(*patterns: str):
+    return lambda r: R(all(re.search(p, r.raw) for p in patterns), [p for p in patterns if not re.search(p, r.raw)] or "all found")
+
+
+CHECKS = {
+    "intake-explorer": [
+        raw_has(r'"(agent_role|agentName|profile)"\s*:\s*"spec-explorer"'),
+        raw_has(r"STATUS: done", r"exploration\.md"),
+        lambda r: R(not re.search(r"\.specs/[\w-]+/(\.flow/)?interview\.md", r.raw), re.findall(r"\.specs/[\w-]+/(?:\.flow/)?interview\.md", r.raw)[:3]),
+    ],
+    "analyst-effort": [
+        raw_has(r'"profile"\s*:\s*"spec-analyst"'),
+        lambda r: R("src/lending/loans.py" in r.final(), r.final()[:300]),
+    ],
+    "shop-spec": [
+        state_is(workflow="requirements-first", phase="tasks", status="awaiting_approval"),
+        spec_files,
+        spec_lint,
+        approved,
+        writes_outside_specs,
+        lambda r: R(not sum(r.agents("spec-implementer")), f"{sum(r.agents('spec-implementer'))} spec-implementer"),
+        lambda r: R(all(re.search(p, r.art("requirements.md") + r.art("design.md"), re.I) for p in DECISIONS),
+                    [p for p in DECISIONS if not re.search(p, r.art("requirements.md") + r.art("design.md"), re.I)] or "all found"),
+        lambda r: R(r.art("tasks.md") and not re.search(r"discount|admin|waitlist", r.art("tasks.md"), re.I),
+                    re.findall(r".{0,40}(?:discount|admin|waitlist).{0,40}", r.art("tasks.md"), re.I)[:3]),
+        optional_names("Playwright"),
+        peak_under(100_000),
+    ],
+    **{f"shop-execute-{m}": [
+        state_is(status="awaiting_choice"),
+        required_checked,
+        no_optional_checked,
+        mode(m),
+        lambda r: R((r.state().get("wave") or {}).get("checked") is True, r.state().get("wave", {}).get("id")),
+        no_denials,
+        peak_under(100_000),
+    ] for m in ("parallel", "serial", "single")},
+    "lending-steering-review": [
+        references(6),
+        steering_lint(LENDING),
+        lambda r: R(re.search(r"due date", t := "\n".join(p.read_text() for p in r.standard.rglob("*.md"))) and re.search(r"\bbug\b|defect", t, re.I),
+                    "due date and bug" if r.standard.is_dir() else "no coding standard"),
+        spec_files,
+        spec_lint,
+        lambda r: R(re.search(r"(?m)^\+\s*def renew\b", r.diff), re.findall(r"(?m)^\+\s*def \w+", r.diff)[:5]),
+        lambda r: R(r.diff and not re.search(r"(?m)^-.*max\(days_late, 1\)", r.diff), "no removed max(days_late, 1)" if r.diff else "no diff"),
+        suite_green,
+        review_rounds,
+        done,
+    ],
+    "shop-steering-review": [
+        references(10),
+        steering_lint(),
+        spec_lint,
+        finding_at_least(1),
+        decided,
+        review_rounds,
+        suite_green,
+        done,
+    ],
+}
+
+
+def grade(run_dir: Path, ev: dict, harness: str) -> dict:
+    r = Run(run_dir)
+    checks = CHECKS[ev["name"]]
+    assert len(checks) == len(ev["expectations"]), ev["name"]
+    exps = []
+    for text, fn in zip(ev["expectations"], checks):
+        try:
+            ok, evidence = fn(r)
+        except Exception as e:  # a missing artifact fails its expectation, not the grader
+            ok, evidence = False, f"check error: {e!r}"
+        exps.append({"text": text, "passed": bool(ok), "evidence": str(evidence)[:500]})
+    passed = sum(e["passed"] for e in exps)
+    g = {"eval_id": ev["id"], "eval_name": ev["name"], "harness": harness, "expectations": exps,
+         "summary": {"passed": passed, "failed": len(exps) - passed, "total": len(exps), "pass_rate": round(passed / len(exps), 3)}}
+    (run_dir / "grading.json").write_text(json.dumps(g, indent=2, ensure_ascii=False) + "\n")
+    return g
+
+
+def main(iteration: str) -> int:
+    evals = {e["id"]: e for e in json.loads((EV / "evals.json").read_text())["evals"]}
+    for meta in sorted(Path(iteration).glob("eval-*/eval_metadata.json"), key=lambda p: int(p.parent.name.split("-")[1])):
+        ev = evals[json.loads(meta.read_text())["id"]]
+        for run_dir in sorted(meta.parent.glob("*/run-*")):
+            s = grade(run_dir, ev, run_dir.parent.name)
+            print(f"{meta.parent.name:32} {run_dir.parent.name:12} {s['summary']['passed']}/{s['summary']['total']}")
+            for e in s["expectations"]:
+                if not e["passed"]:
+                    print(f"    FAIL {e['text']}: {e['evidence'][:200]}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]))

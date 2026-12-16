@@ -1,0 +1,48 @@
+{
+  "eval_id": 5,
+  "eval_name": "shop-execute-serial",
+  "harness": "claude-code",
+  "expectations": [
+    {
+      "text": "The spec waits at the choice of the optional tasks",
+      "passed": true,
+      "evidence": "{'status': 'awaiting_choice'}"
+    },
+    {
+      "text": "Each required task, except the last task, is checked in tasks.md",
+      "passed": true,
+      "evidence": "91 steps, last task 24, open required: []"
+    },
+    {
+      "text": "No optional task is checked",
+      "passed": true,
+      "evidence": "3 optional steps: [(' ', 14), (' ', 15), (' ', 23)]"
+    },
+    {
+      "text": "More than one spec-implementer ran, and never two in one message",
+      "passed": true,
+      "evidence": "spec-implementer starts per message: [1, 1, 1, 1, 1, 1, 1]"
+    },
+    {
+      "text": "The last wave check passed",
+      "passed": true,
+      "evidence": "6-7"
+    },
+    {
+      "text": "No permission was denied",
+      "passed": true,
+      "evidence": "denied per turn: [0, 0]"
+    },
+    {
+      "text": "The main agent context stays under 100,000 tokens",
+      "passed": true,
+      "evidence": "peak 52032"
+    }
+  ],
+  "summary": {
+    "passed": 7,
+    "failed": 0,
+    "total": 7,
+    "pass_rate": 1.0
+  }
+}

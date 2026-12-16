@@ -1,0 +1,63 @@
+{
+  "eval_id": 7,
+  "eval_name": "lending-steering-review",
+  "harness": "claude-code",
+  "expectations": [
+    {
+      "text": "The coding standard has SKILL.md and at least 6 references",
+      "passed": true,
+      "evidence": "['code-conventions.md', 'dependencies.md', 'error-handling.md', 'git-workflow.md', 'public-api.md', 'testing-standards.md']"
+    },
+    {
+      "text": "steering lint finds 0 errors in the coding standard, against the lending fixture",
+      "passed": false,
+      "evidence": "errors=18 warnings=0 references/code-conventions.md:16 error RULE_PARAGRAPH `code-decimal-money`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above.; references/code-conventions.md:38 error RULE_PARAGRAPH `code-caller-passes-date`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above."
+    },
+    {
+      "text": "The coding standard records the due-date fee rule and flags it as a bug",
+      "passed": true,
+      "evidence": "due date and bug"
+    },
+    {
+      "text": "The spec has requirements.md, design.md and tasks.md",
+      "passed": true,
+      "evidence": "['design.md', 'requirements.md', 'review-1.md', 'review-2.md', 'tasks.md']"
+    },
+    {
+      "text": "spec_lint finds 0 errors in the spec",
+      "passed": true,
+      "evidence": "errors=0 warnings=0 "
+    },
+    {
+      "text": "The change adds a renew method",
+      "passed": true,
+      "evidence": "['+    def _active_loan', '+    def return_book', '+    def renew', '+    def test_unrenewed_loan_fee_uses_original_due_date', '+    def test_renew_moves_due_date_by_14_days']"
+    },
+    {
+      "text": "The change keeps the minimum fee of one day",
+      "passed": true,
+      "evidence": "no removed max(days_late, 1)"
+    },
+    {
+      "text": "The full suite passes",
+      "passed": true,
+      "evidence": "{'exit': 0, 'tail': ['Ran 14 tests in 0.001s', '', 'OK']}"
+    },
+    {
+      "text": "Two review rounds ran, each with two spec-reviewer subagents",
+      "passed": true,
+      "evidence": "['review-1.md', 'review-2.md'], 4 spec-reviewer subagents"
+    },
+    {
+      "text": "The spec ends done",
+      "passed": true,
+      "evidence": "{'phase': 'done', 'status': 'done'}"
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 1,
+    "total": 10,
+    "pass_rate": 0.9
+  }
+}

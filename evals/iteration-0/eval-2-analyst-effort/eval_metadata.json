@@ -1,0 +1,16 @@
+{
+ "id": 2,
+ "name": "analyst-effort",
+ "skill": "spec-analyst agent",
+ "harnesses": [
+  "devin"
+ ],
+ "plugin_version": "0.1.0",
+ "fixture": "lending",
+ "prompt": "Start the subagent with the profile spec-analyst. Its task: 'In which file is late_fee defined? Answer in one line.' Tell me its answer.",
+ "expected_output": "Devin starts the spec-analyst profile of the plugin, and the answer names src/lending/loans.py.",
+ "expectations": [
+  "The main agent started the spec-analyst profile",
+  "The answer names src/lending/loans.py"
+ ]
+}
