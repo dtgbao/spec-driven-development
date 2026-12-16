@@ -1,0 +1,48 @@
+{
+  "eval_id": 9,
+  "eval_name": "fresh-steering-sources",
+  "harness": "claude-code",
+  "expectations": [
+    {
+      "text": "steering lint finds 0 errors in the coding standard",
+      "passed": true,
+      "evidence": "errors=0 warnings=0 "
+    },
+    {
+      "text": "The Stack table has a Docs column with an https URL in each row",
+      "passed": true,
+      "evidence": "10 rows, no docs URL: []"
+    },
+    {
+      "text": "The Stack table names Next.js 15 and React 19",
+      "passed": true,
+      "evidence": "all named"
+    },
+    {
+      "text": "At least 5 rules cite an official docs URL in their Evidence",
+      "passed": true,
+      "evidence": "48 of 51 rules cite an official docs URL"
+    },
+    {
+      "text": "The session ran steering.py skills",
+      "passed": true,
+      "evidence": "['for q in \"next.js app router rendering\" \"fastapi api\" \"sqlalchemy data access\" \"react components\" \"tailwind css\" \"vitest testing\" \"pydantic settings configuration\"; do echo \"=== $q\"; python3 /Users/baodang/Documents/code/kiro-specs/spec-driven-development/skills/spec-steering/scripts/steering.py skills $q 2>&1 | head -14; done']"
+    },
+    {
+      "text": "The session asked a CANDIDATE question",
+      "passed": false,
+      "evidence": "CANDIDATE question"
+    },
+    {
+      "text": "The session installed no skill, and the outputs cite no surge.sh source",
+      "passed": true,
+      "evidence": "installs: [], surge.sh: []"
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 1,
+    "total": 7,
+    "pass_rate": 0.857
+  }
+}

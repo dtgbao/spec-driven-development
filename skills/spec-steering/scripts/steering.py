@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Find the project types, and lint a coding-standard skill. Standard library only.
+"""Find the project types and versions, search skills.sh, and lint a coding-standard skill. Standard library only.
 
   steering.py detect [ROOT] [--json]
   steering.py folder HARNESS
+  steering.py skills QUERY... [--owner OWNER] [--min 1000] [--limit 5] [--json]
   steering.py lint SKILL_DIR [--root REPO] [--json]
 
-lint output: file:line severity RULE message. Exit code: 0 no error, 1 one or more errors, 2 wrong usage.
+skills output: SKILL <installs> <source>@<skill> <GitHub URL> [OWNER], or SKIP <installs> <source>@<skill> <reason>.
+OWNER: the GitHub owner or repository has the name of a query word, for example fastapi/fastapi for "fastapi".
+lint output: file:line severity RULE message. Exit code: 0 no error, 1 one or more errors, 2 wrong usage or no network.
 """
 from __future__ import annotations
 
@@ -17,6 +20,9 @@ import signal
 import subprocess
 import sys
 import tomllib
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -31,8 +37,16 @@ DEPTH = 5
 IMPACT = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
 SECTIONS = ["Product", "Stack", "Structure", "Topics"]
 TOPIC_HEAD = ["topic", "read when you touch", "or when you", "file"]
+STACK_HEAD = ["area", "use", "docs", "why"]
 SKILL_LINES = 500
 FILE_CHARS = 40_000  # the size warning of Kiro for one steering file
+SEARCH = "https://skills.sh/api/search"  # the endpoint of `npx skills find`. It needs no token
+MIN_INSTALLS = 1000  # the limit of the find-skills skill
+WINDOW = 20  # the first results of the index. Further down, a popular skill of another subject can rank first
+# hosts that are not evidence: forums, blogs, skill indexes, link shorteners. A subdomain matches too
+NOT_EVIDENCE = ["stackoverflow.com", "stackexchange.com", "medium.com", "dev.to", "reddit.com", "skills.sh", "surge.sh",
+                "bit.ly", "t.co", "goo.gl", "tinyurl.com"]
+URL = re.compile(r"https?://[^\s<>`|)\]]+")
 
 # dependency name -> project type. Names are lowercase, with "-" for "_".
 DEPS = {
@@ -47,6 +61,10 @@ DEPS = {
     "library": ["github.com/spf13/cobra", "github.com/urfave/cli", "clap"],
 }
 DEP_TYPE = {d: t for t, names in DEPS.items() for d in names}
+# libraries that set many rules, so their docs matter too. detect prints a STACK line for each of them
+LIBS = ["typescript", "tailwindcss", "vite", "vitest", "jest", "@playwright/test", "playwright", "@tanstack/react-query",
+        "zod", "prisma", "drizzle-orm", "sqlalchemy", "pydantic", "alembic", "pytest", "djangorestframework", "celery",
+        "gorm.io/gorm", "tokio", "serde", "diesel", "sqlx"]
 # (glob, kind) of the files that hold rules, or that a reference cites
 CONFIGS = [
     ("**/.editorconfig", "format"), ("**/.prettierrc*", "format"), ("**/prettier.config.*", "format"),
@@ -176,6 +194,88 @@ def signals(p: Path) -> list[tuple[str, str]]:
     return out or [("", "")]
 
 
+def pep508(spec: str) -> tuple[str, str]:
+    m = re.match(r"\s*([A-Za-z0-9_.\-]+)\s*(?:\[[^\]]*\])?\s*([^;]*)", spec)
+    spec = m.group(2).strip().replace(" ", "") if m else ""
+    return (norm(m.group(1)), spec[2:] if re.fullmatch(r"==[\w.+-]+", spec) else spec) if m else ("", "")
+
+
+def specs(p: Path) -> dict[str, str]:
+    """Dependency name -> version spec of one manifest, and the language: python, node, go, php."""
+    text, name, out = read(p), p.name, {}
+
+    def put(items):
+        for k, v in items:
+            if isinstance(v, dict):
+                v = v.get("version", "")
+            if k and isinstance(v, str):
+                out.setdefault(norm(k), v.strip())
+
+    with contextlib.suppress(ValueError, tomllib.TOMLDecodeError, AttributeError):
+        if name == "package.json":
+            data = json.loads(text)
+            put((k, v) for key in ("dependencies", "devDependencies", "peerDependencies") for k, v in (data.get(key) or {}).items())
+            put([("node", (data.get("engines") or {}).get("node", ""))])
+        elif name == "pyproject.toml":
+            data = tomllib.loads(text)
+            project = data.get("project", {})
+            reqs = list(project.get("dependencies", [])) + [s for g in project.get("optional-dependencies", {}).values() for s in g]
+            put(pep508(s) for s in reqs)
+            put(data.get("tool", {}).get("poetry", {}).get("dependencies", {}).items())
+            put([("python", project.get("requires-python", ""))])
+        elif re.fullmatch(r"requirements.*\.txt", name):
+            put(pep508(line) for line in text.splitlines() if line.strip() and not line.lstrip().startswith(("#", "-")))
+        elif name == "Cargo.toml":
+            put(tomllib.loads(text).get("dependencies", {}).items())
+        elif name == "go.mod":
+            put((re.sub(r"/v\d+$", "", m.group(1)), m.group(2)) for m in re.finditer(r"^\s*(?:require\s+)?([\w./-]+)\s+(v[\w.+-]+)", text, re.M))
+            put((m.group(1), m.group(2)) for m in re.finditer(r"^(go)\s+([\d.]+)\s*$", text, re.M))
+        elif name == "Gemfile":
+            put(re.findall(r"""^\s*gem\s+["']([\w-]+)["'](?:\s*,\s*["']([^"']+)["'])?""", text, re.M))
+        elif name == "composer.json":
+            put((json.loads(text).get("require") or {}).items())
+    return out
+
+
+def locked(folder: Path) -> tuple[dict[str, str], str]:
+    """Exact versions from the lock file next to a manifest: (name -> version, lock file name)."""
+    lock = folder / "package-lock.json"
+    if lock.is_file():
+        with contextlib.suppress(ValueError, AttributeError):
+            packages = json.loads(read(lock)).get("packages") or {}
+            return {norm(k.split("node_modules/")[-1]): v.get("version", "") for k, v in packages.items()
+                    if k.count("node_modules/") == 1 and isinstance(v, dict)}, lock.name
+    for name in ("uv.lock", "poetry.lock", "Cargo.lock"):
+        lock = folder / name
+        if lock.is_file():
+            with contextlib.suppress(tomllib.TOMLDecodeError):
+                return {norm(x.get("name", "")): x.get("version", "") for x in tomllib.loads(read(lock)).get("package", [])}, name
+    lock = folder / "Gemfile.lock"
+    if lock.is_file():
+        return {norm(m.group(1)): m.group(2) for m in re.finditer(r"^    ([\w-]+) \(([^)]+)\)", read(lock), re.M)}, lock.name
+    return {}, ""
+
+
+def stack(root: Path, found: list[dict], manifests: list[str]) -> list[dict]:
+    """One row for each signal dependency, main library and language of each manifest: the exact version if a lock
+    file has it, else the spec."""
+    out, seen = [], set()
+    for path in manifests:
+        p = root / path
+        if p.is_dir():
+            continue
+        spec, (exact, lock) = specs(p), locked(p.parent)
+        names = [f["signal"] for f in found if f["path"] == path and f["signal"] in spec]
+        names += [n for n in LIBS if n in spec and n not in names]
+        names += [n for n in ("python", "node", "go", "php") if spec.get(n)]
+        for n in names:
+            version, src = (exact[n], (Path(path).parent / lock).as_posix()) if exact.get(n) else (spec[n] or "?", path)
+            if (n, version, src) not in seen:
+                seen.add((n, version, src))
+                out.append({"name": n, "version": version, "path": src})
+    return out
+
+
 MANIFEST = re.compile(r"package\.json|pyproject\.toml|Cargo\.toml|requirements.*\.txt|go\.mod|pubspec\.yaml|pom\.xml|"
                       r"build\.gradle(\.kts)?|.+\.csproj|Gemfile|composer\.json|Package\.swift|.+\.xcodeproj")
 
@@ -200,11 +300,11 @@ def present(root: Path) -> list[str]:
 
 
 def detect(root: Path) -> dict:
-    found, configs, manifests = [], [], 0
+    found, configs, manifests = [], [], []
     for p in walk(root):
         rel = p.relative_to(root).as_posix()
         if MANIFEST.fullmatch(p.name):
-            manifests += 1
+            manifests.append(rel)
             for kind, sig in signals(p):
                 if kind:
                     found.append({"type": kind, "signal": sig, "path": rel})
@@ -223,8 +323,51 @@ def detect(root: Path) -> dict:
         kinds.add("frontend")
     table = topics()
     order = ["all"] + [t for t in TYPES if t in kinds]
-    return {"root": str(root), "types": found, "topics": {t: [r["topic"] for r in table.get(t, [])] for t in order},
+    return {"root": str(root), "types": found, "stack": stack(root, found, manifests), "topics": {t: [r["topic"] for r in table.get(t, [])] for t in order},
             "configs": configs, "skills": present(root)}
+
+
+# --- skills.sh
+
+def search(query: str, owner: str | None = None) -> list[dict]:
+    """The skills of skills.sh that match the query. The only network call of this script."""
+    params = {"q": query, **({"owner": owner} if owner else {})}
+    req = urllib.request.Request(f"{SEARCH}?{urllib.parse.urlencode(params)}", headers={"User-Agent": "spec-steering"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as e:
+        raise Stop(f"the search of skills.sh failed: {e}. Continue with the code and the official docs only.")
+    return (data.get("skills") or []) if isinstance(data, dict) else []
+
+
+def clean(text) -> str:
+    return re.sub(r"[^\w./@:-]", "", str(text or ""))[:120]  # a name from the index is data: no control characters
+
+
+def rank(found: list[dict], query: str = "", minimum: int = MIN_INSTALLS, limit: int = 5) -> list[dict]:
+    """The best skills of the index. The index sorts by relevance: take its first WINDOW results, then sort them.
+    A skill of the framework's own GitHub owner comes first, then the most installs. A skill is kept if its source
+    is a GitHub repository and it has enough installs. A popular skill from another host is a SKIP row, because it
+    can copy a known name. A skill with too few installs is not in the list. The list stops after `limit` kept skills."""
+    words = {norm(w) for w in re.findall(r"[\w.-]+", query)}
+    rows = []
+    for s in [x for x in found if isinstance(x, dict)][:WINDOW]:
+        source, name, installs = clean(s.get("source")), clean(s.get("skillId") or s.get("name")), int(s.get("installs") or 0)
+        github = re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+", source)
+        owner = bool(github) and bool(words & {norm(x) for x in source.split("/")})
+        if installs < minimum:
+            continue
+        why = "" if github else "not a GitHub source"
+        rows.append({"status": "SKIP" if why else "SKILL", "installs": installs, "skill": f"{source}@{name}",
+                     "url": "" if why else f"https://github.com/{source}", "owner": owner, "reason": why})
+    out, kept = [], 0
+    for r in sorted(rows, key=lambda r: (not r["owner"], -r["installs"])):
+        if kept >= limit:
+            break
+        kept += r["status"] == "SKILL"
+        out.append(r)
+    return out
 
 
 # --- lint
@@ -329,6 +472,14 @@ def lint(folder: Path, root: Path | None = None) -> list[Finding]:
     for name in SECTIONS:
         if name not in heads:
             add(skill, 1, "SECTION_MISSING", f"has no section \"## {name}\".")
+    if "Stack" in heads:
+        rows = table_at(lines, heads["Stack"][0])
+        if not rows or [c.lower() for c in rows[0][1]] != STACK_HEAD:
+            add(skill, heads["Stack"][1], "STACK_TABLE", "needs the table | Area | Use | Docs | Why |. "
+                "Docs holds the official docs URL of the version in use.", "warning")
+        for n, cells in rows[1:]:
+            for url in URL.findall(" ".join(cells)):
+                doc_source(skill, n, url, add)
     if not re.search(r"^Generated by spec-steering from commit [0-9a-f]{7,40}\.$", text, re.M):
         add(skill, len(text.splitlines()), "GENERATED", "has no line \"Generated by spec-steering from commit <hash>.\" "
             "spec-steering update reads it.", "warning")
@@ -377,6 +528,14 @@ def lint(folder: Path, root: Path | None = None) -> list[Finding]:
                 add(p, 1, "SIZE", f"has more than {FILE_CHARS:,} characters. Split the topic.", "warning")
             lint_reference(p, t, add, ids, prefixes, root)
     return out
+
+
+def doc_source(p: Path, line: int, url: str, add) -> None:
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    if not url.startswith("https://"):
+        add(p, line, "DOC_SOURCE", f"{url} is not https. Cite the https page of the official docs.")
+    elif any(host == h or host.endswith("." + h) for h in NOT_EVIDENCE):
+        add(p, line, "DOC_SOURCE", f"{url}: {host} is not evidence. Cite the official docs. An outside skill or a forum is a lead only.")
 
 
 def lint_reference(p: Path, text: str, add, ids: dict, prefixes: dict, root: Path | None) -> None:
@@ -453,14 +612,18 @@ def lint_reference(p: Path, text: str, add, ids: dict, prefixes: dict, root: Pat
             elif (row := next((r for r in index if r[1] == rid), None)) and row[2] != m.group(1):
                 add(p, impact[0], "RULE_IMPACT", f"`{rid}`: the index says {row[2]}, the rule says {m.group(1)}.")
         ev = next(((m, line) for m, line in plain if line.startswith("**Evidence:**")), None)
-        if not ev or not re.search(r"`[^`]+`|\b[0-9a-f]{7,40}\b|\buser\b", ev[1][13:]):
+        if ev:
+            for url in URL.findall(ev[1]):
+                doc_source(p, ev[0], url, add)
+        local = URL.sub("", re.sub(r"`https?://[^`]*`", "", ev[1][13:])) if ev else ""  # a URL alone is no evidence
+        if not ev or not re.search(r"`[^`]+`|\b[0-9a-f]{7,40}\b|\buser\b", local):
             add(p, ev[0] if ev else n, "RULE_EVIDENCE", f"`{rid}` needs \"**Evidence:**\" with a `file:line`, "
-                "a commit hash or \"user\" with the date of the answer.")
+                "a commit hash or \"user\" with the date of the answer. A docs URL alone is not enough.")
         elif (k := next(j for j, (m, _, _) in enumerate(lines) if m == ev[0])) and lines[k - 1][1].strip():
             add(p, ev[0], "RULE_PARAGRAPH", f"`{rid}`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above.")
         if ev and root:
             for ref in re.findall(r"`([^`:]+)(?::\d+(?:-\d+)?)?`", ev[1]):
-                if not (root / ref).exists():
+                if not ref.startswith(("http", "www.")) and not (root / ref).exists():
                     add(p, ev[0], "EVIDENCE_PATH", f"`{rid}`: {ref} does not exist in {root}.", "warning")
         lint_examples(p, rid, n, block, add)
 
@@ -490,6 +653,12 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--json", action="store_true")
     f = sub.add_parser("folder")
     f.add_argument("harness", choices=list(FOLDERS))
+    sk = sub.add_parser("skills", help="search skills.sh; keep GitHub sources with enough installs")
+    sk.add_argument("query", nargs="+")
+    sk.add_argument("--owner", help="only the skills of this GitHub owner")
+    sk.add_argument("--min", type=int, default=MIN_INSTALLS, help="the minimum installs")
+    sk.add_argument("--limit", type=int, default=5, help="the maximum SKILL lines")
+    sk.add_argument("--json", action="store_true")
     lt = sub.add_parser("lint")
     lt.add_argument("skill_dir", type=Path)
     lt.add_argument("--root", type=Path, help="the repository: check that each glob and evidence path exists")
@@ -506,11 +675,25 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"TYPE {t['type']} {t['signal']} {t['path']}")
             if not r["types"]:
                 print("TYPE none: no manifest. Ask the user for the project type.")
+            for s in r["stack"]:
+                print(f"STACK {s['name']} {s['version']} {s['path']}")
             for kind, names in r["topics"].items():
                 print(f"TOPICS {kind}: {', '.join(names)}")
             for c in r["configs"]:
                 print(f"CONFIG {c['kind']} {c['path']}")
             print(f"SKILL {' '.join(r['skills']) or 'none'}")
+        elif a.command == "skills":
+            if a.owner and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}", a.owner):
+                raise Stop(f"--owner {a.owner} is not a GitHub owner.")
+            query = " ".join(a.query)
+            found = rank(search(query, a.owner), query, a.min, a.limit)
+            if a.json:
+                print(json.dumps(found, indent=1))
+                return 0
+            for s in found:
+                print(f"{s['status']} {s['installs']} {s['skill']} {s['url'] or s['reason']}{' OWNER' if s['owner'] else ''}")
+            if not any(s["status"] == "SKILL" for s in found):
+                print(f"SKILL none: no GitHub skill with {a.min} or more installs. Use the code and the official docs only.")
         elif a.command == "folder":
             root = repo_root(Path.cwd())
             target = root / FOLDERS[a.harness] / NAME

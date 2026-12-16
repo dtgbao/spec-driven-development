@@ -6,9 +6,11 @@ These evals run the plugin in real Claude Code sessions on two fixtures. A scrip
 
 | File | What it does |
 |---|---|
-| `evals.json` | The 8 evals: harnesses, fixture, stages, simulated-user script, stop rule and expectations. |
+| `evals.json` | The 10 evals: harnesses, fixture, stages, simulated-user script, stop rule and expectations. |
 | `fixtures/lending/` | The lending library app. `tests/test_spec.py` and `tests/test_steering.py` use it too. |
-| `fixtures/make_repo.py` | Makes a Git repository of the lending app. Its commit messages hold the reasons of the rules. |
+| `fixtures/fresh/` | A new bookings project: a README and two manifests with pinned versions. No code. |
+| `fixtures/shop/` | The shop-core app at the end of eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. |
+| `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` gets a history with the reasons of the rules. `fresh` gets one commit. `shop` gets no commit, as in the eval-6 run. |
 | `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. |
 | `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. |
 | `collect.py` | Copies one finished run from its work folder to its run folder. Writes `outputs/` and `timing.json`. |
@@ -26,7 +28,9 @@ These evals run the plugin in real Claude Code sessions on two fixtures. A scrip
 | 5 | shop-execute-serial | `spec-flow` execute, serial mode | Claude Code | from eval 3 | 1 |
 | 6 | shop-execute-single | `spec-flow` execute, single mode | Claude Code | from eval 3 | 1 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | 1 |
-| 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | from eval 6 | 1 |
+| 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | 1 |
+| 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | 2 |
+| 10 | shop-steering-sources | `spec-steering new` on shop-core: code rules checked on the docs | Claude Code | shop | 2 |
 
 ## Iterations
 
@@ -53,6 +57,19 @@ Notes on iteration-1:
 - Each `coding-standard/` folder is the skill that spec-steering wrote. `specs/loan-renewal/` keeps `review-1.md` and `review-2.md`. The run wrote them before they moved to `reviews/`.
 - Some hand-played turns are not in the script: a retry after a plugin fix, and a write to `.claude/skills/` that `-p` refused.
 
+`iteration-2`: evals 9 and 10, on 2026-12-16, with `run.py` and the simulated user. Both run stage 1 only, with the source-driven spec-steering. [iteration-2/benchmark.md](iteration-2/benchmark.md) has the grades: 12 of 13.
+
+| Eval | Result | Peak context | Cost (USD) |
+|---|---|---|---|
+| [9 fresh-steering-sources](iteration-2/eval-9-fresh-steering-sources/claude-code/run-1/outputs/transcript.md) | 51 rules, 48 cite a docs URL. Lint: 0 errors. No CANDIDATE question | 131,441 | 1.87 in 3 turns |
+| [10 shop-steering-sources](iteration-2/eval-10-shop-steering-sources/claude-code/run-1/outputs/transcript.md) | 11 references, 58 rules, 30 cite a docs URL. 4 CONFLICT questions. Lint: 0 errors | 175,656 | 1.86 in 9 turns |
+
+Notes on iteration-2:
+
+- Eval 9 said "I'll ask you one `CANDIDATE` question per topic", then wrote the candidates with no question. The script says "Approve each proposal", and the agent took that as approval in advance. SKILL.md does not stop this yet.
+- Eval 10 asked one CONFLICT question for each turn, as SKILL.md §3 says. Among them: a `db.query` call against the SQLAlchemy 2.0 docs, and a route that returns 500 where the design says 404.
+- The eval of `/spec-steering new` alone, with 16 seeded cases, is in `.claude/hillclimb/spec-steering-new/`.
+
 ## Run
 
 A real session costs credits. Select the evals with `--eval`, and run one only when the user asks.
@@ -73,6 +90,8 @@ python3 -B evals/benchmark.py evals/iteration-2
 - `--work` sets the folder of the repositories. The default is `<temp>/spec-evals/<iteration name>`. It must be outside this plugin, because Claude Code reads each `CLAUDE.md` above the working folder.
 - An eval with `"fixture": {"from": 3}` starts from a copy of the repository at the end of eval 3, in the same work folder. `run.py` runs eval 3 first if its repository is not there.
 - Evals 4, 5, 6 and 8 set `services`: the sandbox reaches the package registries, Docker and localhost. Docker must run.
+- Evals 9 and 10 set `web`: the sandbox reaches skills.sh, and the session can use WebFetch for the docs.
+- `fixtures/shop/` keeps `@PLUGIN@` in place of the plugin path of the old run. `make_repo.py` writes the path of this plugin back. Its `.specs/gitignore` becomes `.specs/.gitignore`, because that file would hide `.flow/` from the Git of this plugin.
 
 ## Stages and stop rules
 

@@ -7,8 +7,10 @@ Each stage starts a new session with its prompt. Each later turn sends the simul
 the reply asks nothing, or max_turns is reached. A stage can give setup commands, which run in the repository before its prompt.
 {head} in a prompt is the short id of HEAD.
 
-The fixture of an eval is "lending" (the fixture with its history), "empty" (git init only), or {"from": ID}: a copy of the
-repository at the end of eval ID in the same work folder. run.py runs eval ID first if its repository is not there.
+The fixture of an eval is "lending" (the fixture with its history), "fresh" (manifests only), "shop" (the shop-core app
+at the end of eval 6), "empty" (git init only), or {"from": ID}: a copy of the repository at the end of eval ID in the
+same work folder. run.py runs eval ID first if its repository is not there. fixtures/make_repo.py makes the first three.
+"web": true lets the sandbox reach skills.sh and allows WebFetch, for an eval of spec-steering.
 
 The repositories stay in the work folder (default: <temp>/spec-evals/<iteration name>). It must be outside this plugin,
 because Claude Code reads each CLAUDE.md above the working folder. Each run writes
@@ -89,7 +91,7 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
         shutil.rmtree(run_dir)
     run_dir.mkdir(parents=True)
     (iteration / name(ev) / "eval_metadata.json").write_text(json.dumps(ev, indent=1, ensure_ascii=False) + "\n")
-    kw = {"services": ev.get("services", False), "model": opts.model or ev.get("model"), "effort": opts.effort or ev.get("effort"),
+    kw = {"services": ev.get("services", False), "web": ev.get("web", False), "model": opts.model or ev.get("model"), "effort": opts.effort or ev.get("effort"),
           "allow": ev.get("allow", [])}
     ran, n = [], 0
     for stage in ev["stages"]:

@@ -1,0 +1,579 @@
+{
+  "schema": 1,
+  "name": "shop-core",
+  "workflow": "requirements-first",
+  "design_level": null,
+  "base_commit": null,
+  "test_commands": [],
+  "start_command": "docker compose up -d --wait db",
+  "baseline": {
+    "exit": null,
+    "runs": []
+  },
+  "phase": "execute",
+  "status": "awaiting_choice",
+  "lease": {
+    "run": "r7",
+    "expires": "2026-12-15T10:32:46Z"
+  },
+  "artifacts": {
+    "intent": {
+      "sha256": "cb6d4db1e738cf6b013decdfc9c2922e1284e937c6570de036b1010f1f3c8034",
+      "approved": {
+        "at": "2026-12-15T04:59:50Z",
+        "quote": "Yes, the intent is correct."
+      }
+    },
+    "requirements": {
+      "sha256": "1adb88d3076a25ad928576730926165dca0c629dfe9041bb4da8fd1d6985b69f",
+      "approved": {
+        "at": "2026-12-15T05:02:54Z",
+        "quote": "Yes, approved. No analyze. Continue."
+      },
+      "inputs": {
+        "intent": "cb6d4db1e738cf6b013decdfc9c2922e1284e937c6570de036b1010f1f3c8034"
+      }
+    },
+    "design": {
+      "sha256": "6bc6286f1fcaacf63795be1866350da22df69838f3eaf493522bb718ea48f7dd",
+      "approved": {
+        "at": "2026-12-15T05:12:11Z",
+        "quote": "Yes, the design is approved. Continue."
+      },
+      "inputs": {
+        "intent": "cb6d4db1e738cf6b013decdfc9c2922e1284e937c6570de036b1010f1f3c8034",
+        "requirements": "1adb88d3076a25ad928576730926165dca0c629dfe9041bb4da8fd1d6985b69f"
+      }
+    },
+    "tasks": {
+      "sha256": "cf1d06f95ceb9add8d0ea5da358b5e0e887e7ef7077d53b5d25629925fdbef96",
+      "approved": {
+        "at": "2026-12-15T09:54:54Z",
+        "quote": "I approve tasks.md. Use single mode."
+      },
+      "inputs": {
+        "intent": "cb6d4db1e738cf6b013decdfc9c2922e1284e937c6570de036b1010f1f3c8034",
+        "requirements": "1adb88d3076a25ad928576730926165dca0c629dfe9041bb4da8fd1d6985b69f",
+        "design": "6bc6286f1fcaacf63795be1866350da22df69838f3eaf493522bb718ea48f7dd"
+      }
+    }
+  },
+  "warnings": [],
+  "tasks": {
+    "1": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "setup",
+      "fingerprint": "65b0fd5f7a43e0305354ac1c74fc9d7b68ab74621957b6ee81420208cf70fa71",
+      "log": ".specs/shop-core/.flow/logs/task-1-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-1-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "2": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "setup",
+      "fingerprint": "eda6099bb52d6445774a4f45263c5fbf9bb48f7fe8828c034687437a2dc9d2f6",
+      "log": ".specs/shop-core/.flow/logs/task-2-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-2-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "3": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "setup",
+      "fingerprint": "eecde85570fb0fef4a0f1692cd10e35d55d3055bbf74375a2f2605816758b6e2",
+      "log": ".specs/shop-core/.flow/logs/task-3-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-3-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "4": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "1cc61e67523f388ec7cc35960a0a18e725e3f4c1a4e008da0a8a0291d5026755",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-4-red-1.log",
+        "tests": {
+          "backend/tests/conftest.py": "4a825e24b25bcf5c5068c6677839e6713bc4791ca4872f0c1c08ee315df46040",
+          "backend/tests/test_catalog.py": "b5aa8108b150f32ac897c688ea318d03c3870a32e8d1abd1a9cc92dbcb56a1fa"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-4-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-4-green-1.log"
+      },
+      "test_changed_after_red": true
+    },
+    "5": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "b1141fdbc04c122b40990feadc54da2432618cf136d147429fb4d4431d703724",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-5-red-1.log",
+        "tests": {
+          "backend/tests/test_product.py": "cdb1bad1c47d01bcdc3fa3a7a4f22e584208d9caa978a7853891d9d3dab99d08"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-5-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-5-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "6": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "565d3cc56f789b3d4c6fd42f7236cda4f088e6e481057af193843d18102c20ca",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-6-red-2.log",
+        "tests": {
+          "backend/tests/test_seed.py": "7a68cf95b0cc6f256d6e3729e6a9e4e178bc4a4a60c09abfec16d51748b5f605"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-6-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-6-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "7": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "145d3f6cdd7b1df2c127a26f6c5e079cfd2ef3ff72f2b1ecd09c3502b363bb86",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-7-red-1.log",
+        "tests": {
+          "backend/tests/test_session.py": "f8d40ee9fb66fde47ef3000b02b03c16003aa79df66b5c15905a92d228bf2cc2"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-7-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-7-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "8": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "2278809423646e060fbe95fe69819604c3da73664153c0c85bb413ee6d741531",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-8-red-1.log",
+        "tests": {
+          "backend/tests/test_cart_add.py": "a00ac9415f43e132e85f84548b96918e595d9db089b3fcc43d9f860e56f91829"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-8-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-8-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "9": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "54964053c618b34eaceb8262149e493ed4fb28e37d74b16794071ff3d0b84366",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-9-red-1.log",
+        "tests": {
+          "backend/tests/test_cart_quantity.py": "f6c7a4085fd26bfcbf46b594e7c73e959acfd4f526afe675edbd8eda9dc9bb33"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-9-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-9-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "10": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "06e07924642c49882ce604c6156b97d828f64683ba73cca7eee68711d0caa2d8",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-10-red-1.log",
+        "tests": {
+          "backend/tests/test_cart_remove.py": "f4ef39104ba97229f85f7c6b7fd6eaa29cca380e5b6378335f2e74aac5a662ea"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-10-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-10-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "11": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "71c1fb85c35c3f39478a19eb0f664c8285670b939868adb849d55ed3c13dd834",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-11-red-1.log",
+        "tests": {
+          "backend/tests/test_checkout.py": "cffb4ff259de1109b71f2768552fc54daf7e627226c90b7b687f54b92ceed560"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-11-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-11-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "12": {
+      "status": "done",
+      "attempts": 1,
+      "kind": "behavior",
+      "fingerprint": "2abf08d30530819203415b5eafbd1c78c8e03afc5483a215ad71f0906202a860",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-12-red-1.log",
+        "tests": {
+          "backend/tests/test_orders.py": "7923eb205725acf235dfbd4cdcc279d898a6e151f79d7433d23f55648c055db1"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-12-green-2.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-12-green-2.log"
+      },
+      "test_changed_after_red": false
+    },
+    "13": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "78978e23ec7851cb973d843011e918ab4f3b491d477f4f8b8ca75fb4eebf71a8",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-13-red-1.log",
+        "tests": {
+          "backend/tests/test_readme.py": "44a581ae754745f14099c6a18152d31b20d3234d35d92c95011a901dba15bbc3"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-13-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-13-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "14": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "b9f8ee01c46de11dc180b44060c666a36291bbb04ed1f1ccabab73cd17da3f87",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-14-red-1.log",
+        "tests": {
+          "frontend/tests/money.test.ts": "ec3aa48ae556f978c68d5fd06f29b42a913c34ae750c636a1fd05b0d75b5b4cf"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-14-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-14-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "15": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "8a417f41488b814c7bb8e2f50a8d91fb6cd260e6631476f70a3eaca1d0789dc0",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-15-red-1.log",
+        "tests": {
+          "frontend/tests/fixtures.ts": "f1875d9bf8e76c4b5ef6b7df559f444182cf869762039ba326a6bb1cb143946e",
+          "frontend/tests/cart.test.ts": "a958ab053b162b587e9a3e37552ea7e8956b447a2db6d5f8e99c6e7258365806"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-15-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-15-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "16": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "2adb0826f3496300fa48654e29d6284e773eb1c9aa2f55c49276042db52d5e34",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-16-red-1.log",
+        "tests": {
+          "frontend/tests/product-list.test.tsx": "28345d882de361d24a2810b4d735d2e0421b97d951af7471a9a84064c573c6d7"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-16-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-16-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "17": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "9a61522f12399d200f83281aebdfd1f21e932a7edbb392c1fa5a1b1d5aed76e3",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-17-red-1.log",
+        "tests": {
+          "frontend/tests/product-detail.test.tsx": "048320d5530128f693edcb8fdb105e6e87fb8b25733eb097b374b5b2aef647b7"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-17-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-17-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "18": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "3ade1faad454f07e60fbc11d5336ca0c88f37db3b67c0b60c4256b64e6df1bac",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-18-red-1.log",
+        "tests": {
+          "frontend/tests/add-to-cart-button.test.tsx": "76b92ff7607f0453d25b5a3157701b8a4695c70e5c737a8ebc6a0102ec4c8011"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-18-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-18-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "19": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "e3a5f57004067cf33405cadfeab25311125dbbad177eb14e22c1cf91055ca1e4",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-19-red-1.log",
+        "tests": {
+          "frontend/tests/cart-view.test.tsx": "277a992f85a5cfc80728b1fa124a646376256adaa014ae0d8080d5337106452c"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-19-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-19-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "20": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "f1c41b167165ad7fb56f91ac68d86046f8bb0b499f74512314b198714ecfbaeb",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-20-red-1.log",
+        "tests": {
+          "frontend/tests/address.test.ts": "fade5b4850479369f0aa374dc8f9039b41e296cca5da44bf892ba6100d47f5d7",
+          "frontend/tests/checkout-form.test.tsx": "798b394ced2f9ec72f039c28df057ea4ee035c5d447d22779ad09b38d07590b9"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-20-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-20-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "21": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "9f97aa1f44c1ad05ef7881106799dfe6e2222ae40237e319457ab92d63c09ba4",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-21-red-1.log",
+        "tests": {
+          "frontend/tests/order-confirmation.test.tsx": "ca71d9a20760c0c4d1399323b1b6680ba710a8ddbc3a223bea0abe3d6dd66291"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-21-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-21-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "22": {
+      "status": "done",
+      "attempts": 0,
+      "kind": "behavior",
+      "fingerprint": "0922b42c20465fd5e2542289b85a5426de79403fbe670e9c24307555cd554757",
+      "red": {
+        "exit": 1,
+        "log": ".specs/shop-core/.flow/logs/task-22-red-1.log",
+        "tests": {
+          "frontend/tests/order-list.test.tsx": "dd5c1016433660ee41c93664af69d37ff29e747488b32a64ddff39028371b18e"
+        }
+      },
+      "log": ".specs/shop-core/.flow/logs/task-22-green-1.log",
+      "green": {
+        "exit": 0,
+        "log": ".specs/shop-core/.flow/logs/task-22-green-1.log"
+      },
+      "test_changed_after_red": false
+    },
+    "23": {
+      "status": "pending",
+      "attempts": 0,
+      "kind": "e2e",
+      "fingerprint": "f18038593c775031fab450acd5cbf65023d3a935a69f5cdca00939042635a6cb"
+    },
+    "24": {
+      "status": "pending",
+      "attempts": 0,
+      "kind": "final",
+      "fingerprint": "1b6acb2d09e86313d00d5e005f1b51aa71ffddfd0b4557372a939f016c59a0fb"
+    }
+  },
+  "deviations": [],
+  "reviews": 0,
+  "runs": [
+    {
+      "id": "r1",
+      "phase": "intake",
+      "result": ".specs/shop-core/reports/r1.json"
+    },
+    {
+      "id": "r2",
+      "phase": "requirements",
+      "result": ".specs/shop-core/reports/r2.json"
+    },
+    {
+      "id": "r3",
+      "phase": "design",
+      "result": ".specs/shop-core/reports/r3.json"
+    },
+    {
+      "id": "r4",
+      "phase": "tasks",
+      "result": ".specs/shop-core/reports/r4.json"
+    },
+    {
+      "id": "r5",
+      "phase": "tasks",
+      "result": ".specs/shop-core/.flow/reports/r5.json"
+    },
+    {
+      "id": "r6",
+      "phase": "tasks",
+      "result": ".specs/shop-core/.flow/reports/r6.json"
+    },
+    {
+      "id": "r7",
+      "phase": "execute",
+      "result": ".specs/shop-core/.flow/reports/r7.json"
+    }
+  ],
+  "created": "2026-12-15T04:58:58Z",
+  "shown": {
+    "tasks": "cf1d06f95ceb9add8d0ea5da358b5e0e887e7ef7077d53b5d25629925fdbef96"
+  },
+  "optional": null,
+  "mode": "single",
+  "mode_choice": {
+    "quote": "Use single mode.",
+    "at": "2026-12-15T09:54:58Z"
+  },
+  "wave": {
+    "id": "0-7",
+    "tasks": [
+      "1",
+      "2",
+      "3",
+      "14",
+      "4",
+      "15",
+      "5",
+      "6",
+      "7",
+      "16",
+      "20",
+      "8",
+      "17",
+      "19",
+      "21",
+      "22",
+      "9",
+      "18",
+      "10",
+      "11",
+      "12",
+      "13"
+    ],
+    "chains": {
+      "1": [
+        "1",
+        "2",
+        "3",
+        "14",
+        "4",
+        "15",
+        "5",
+        "6",
+        "7",
+        "16",
+        "20",
+        "8",
+        "17",
+        "19",
+        "21",
+        "22",
+        "9",
+        "18",
+        "10",
+        "11",
+        "12",
+        "13"
+      ]
+    },
+    "checked": true
+  }
+}

@@ -13,10 +13,12 @@ The lending package holds the loan rules of one library branch. Staff tools call
 
 ## Stack
 
-| Area | Use | Why |
-|---|---|---|
-| Language | Python 3.11, standard library only | The branch servers have no package index |
-| Tests | `unittest` | No third-party package |
+| Area | Use | Docs | Why |
+|---|---|---|---|
+| Language | Python 3.11, standard library only | https://docs.python.org/3.11/library/ | The branch servers have no package index |
+| Tests | `unittest` | https://docs.python.org/3.11/library/unittest.html | No third-party package |
+
+For a framework API that no rule covers, read the Docs page of its version first. Name the URL in your report.
 
 ## Structure
 

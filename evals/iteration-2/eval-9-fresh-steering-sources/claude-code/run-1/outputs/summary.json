@@ -1,0 +1,44 @@
+{
+ "workflow": null,
+ "phase": null,
+ "status": null,
+ "full_suite": {
+  "exit": null,
+  "tail": []
+ },
+ "peak_context": 131441,
+ "sessions": 1,
+ "cost_usd": 1.87,
+ "turns": [
+  {
+   "turn": 1,
+   "context_start": 37612,
+   "context_peak": 44089,
+   "subagents": [],
+   "denied": 0,
+   "session": "e855ab9a-20b7-422b-9001-6b4acf761972"
+  },
+  {
+   "turn": 2,
+   "context_start": 44989,
+   "context_peak": 129656,
+   "subagents": [
+    "web-fetch",
+    "web-fetch",
+    "web-fetch",
+    "web-fetch",
+    "web-fetch"
+   ],
+   "denied": 0,
+   "session": "e855ab9a-20b7-422b-9001-6b4acf761972"
+  },
+  {
+   "turn": 3,
+   "context_start": 130875,
+   "context_peak": 131441,
+   "subagents": [],
+   "denied": 0,
+   "session": "e855ab9a-20b7-422b-9001-6b4acf761972"
+  }
+ ]
+}

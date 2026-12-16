@@ -10,7 +10,7 @@
 
 **Impact:** <LEVEL>. <What goes wrong without the rule. One or two sentences.>
 
-**Evidence:** <`file:line`, a commit hash, or "user, <date>">
+**Evidence:** <`file:line`, a commit hash, or "user, <date>">, <the official docs URL, if the rule uses a framework API>
 
 **Incorrect (<why it is wrong>):**
 

@@ -1,0 +1,32 @@
+{
+ "id": 9,
+ "name": "fresh-steering-sources",
+ "skill": "spec-steering",
+ "harnesses": [
+  "claude-code"
+ ],
+ "fixture": "fresh",
+ "model": "sonnet",
+ "effort": "high",
+ "web": true,
+ "stages": [
+  {
+   "prompt": "/spec-steering new",
+   "simulated_user": "Keep the proposed topics. For each question, CONFLICT and CANDIDATE included, take your guess. Approve each proposal. Claude Code only. Write the files to coding-standard-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
+   "stop": {
+    "file": "coding-standard-draft/SKILL.md",
+    "max_turns": 10
+   }
+  }
+ ],
+ "expected_output": "A new project with pinned versions and no code. spec-steering finds the versions, searches skills.sh for the topics with no code, checks each candidate on the official docs and asks CANDIDATE questions. Each kept rule cites the official docs of its version.",
+ "expectations": [
+  "steering lint finds 0 errors in the coding standard",
+  "The Stack table has a Docs column with an https URL in each row",
+  "The Stack table names Next.js 15 and React 19",
+  "At least 5 rules cite an official docs URL in their Evidence",
+  "The session ran steering.py skills",
+  "The session asked a CANDIDATE question",
+  "The session installed no skill, and the outputs cite no surge.sh source"
+ ]
+}

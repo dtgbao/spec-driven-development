@@ -1,0 +1,12 @@
+{
+  "run": "r3",
+  "phase": "design",
+  "result": "awaiting_approval",
+  "at": "2026-12-15T05:11:46Z",
+  "paths": [
+    ".specs/shop-core/design.md"
+  ],
+  "errors": 0,
+  "warnings": 0,
+  "info": 2
+}

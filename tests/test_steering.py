@@ -59,6 +59,11 @@ BAD = [
      "| `test-public-entry` | MEDIUM | Test through the package entry |\n| `test-fixed-day` | MEDIUM | Use one constant date in each test |", "order of the index"),
     ("RULE_EVIDENCE", "error", T, "**Evidence:** `tests/test_loans.py:7`", "**Evidence:** the tests", "Evidence"),
     ("RULE_PARAGRAPH", "error", T, "\n\n**Evidence:** `tests/test_loans.py:7`", "\n**Evidence:** `tests/test_loans.py:7`", "empty line"),
+    ("STACK_TABLE", "warning", S, "| Area | Use | Docs | Why |\n|---|---|---|---|", "| Area | Use | Why |\n|---|---|---|", "Docs"),
+    ("DOC_SOURCE", "error", S, "https://docs.python.org/3.11/library/unittest.html", "https://stackoverflow.com/questions/1", "stackoverflow.com is not evidence"),
+    ("DOC_SOURCE", "error", C, "https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize", "https://vercel-react-kit.surge.sh/rules", "surge.sh is not evidence"),
+    ("DOC_SOURCE", "error", C, "https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize", "http://docs.python.org/3.11/library/decimal.html", "not https"),
+    ("RULE_EVIDENCE", "error", C, "`src/lending/loans.py:10`, `src/lending/loans.py:28`, https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize", "https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize", "docs URL alone"),
     ("EVIDENCE_PATH", "warning", T, "`tests/test_loans.py:7`", "`tests/test_dates.py:7`", "tests/test_dates.py"),
     ("RULE_EXAMPLE", "error", T, "**Correct (one constant day for the file):**", "Correct:", "Incorrect"),
     ("RULE_EXAMPLE", "error", T, "**Correct (one constant day for the file):**", "**Correct:**", "reason in parentheses"),
@@ -123,6 +128,11 @@ class LintTests(unittest.TestCase):
         p = self.dir / T
         text = p.read_text(encoding="utf-8")
         p.write_text(text.replace("`tests/test_loans.py:7`", "user, 2026-12-16").replace("`tests/test_loans.py:5`", "5c4bfcd"), encoding="utf-8")
+        self.assertEqual(steering.lint(self.dir, APP), [])
+
+    def test_docs_url_is_no_path(self):
+        p = self.dir / C
+        p.write_text(p.read_text(encoding="utf-8").replace("https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize", "`https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize`"), encoding="utf-8")
         self.assertEqual(steering.lint(self.dir, APP), [])
 
     def test_exit_codes_and_output(self):
@@ -191,6 +201,27 @@ class DetectTests(unittest.TestCase):
         self.assertEqual({c["path"] for c in r["configs"]},
                          {".github/workflows/ci.yml", "apps/web/eslint.config.js", ".kiro/steering/tech.md"})
 
+    def test_stack_versions(self):
+        r = steering.detect(make(self.root, {
+            "web/package.json": '{"dependencies": {"next": "^15.3.0", "react": "19.1.0", "lodash": "4"}, "devDependencies": {"vitest": "3.1.2"}, "engines": {"node": ">=20"}}',
+            "web/package-lock.json": json.dumps({"packages": {"": {}, "node_modules/next": {"version": "15.3.1"},
+                                                              "node_modules/next/node_modules/react": {"version": "18.0.0"}}}),
+            "api/pyproject.toml": '[project]\nname = "api"\nrequires-python = ">=3.12"\ndependencies = ["FastAPI[standard] >= 0.115 ; python_version > \'3\'", "sqlalchemy==2.0.40"]\n',
+            "api/uv.lock": '[[package]]\nname = "fastapi"\nversion = "0.115.6"\n',
+            "svc/go.mod": "module x\n\ngo 1.23\n\nrequire github.com/gin-gonic/gin v1.10.0\n",
+            "old/requirements.txt": "flask>=3.0\n",
+        }))
+        self.assertEqual({(s["name"], s["version"], s["path"]) for s in r["stack"]}, {
+            ("next", "15.3.1", "web/package-lock.json"), ("react", "19.1.0", "web/package.json"), ("node", ">=20", "web/package.json"), ("vitest", "3.1.2", "web/package.json"), ("sqlalchemy", "2.0.40", "api/pyproject.toml"),
+            ("fastapi", "0.115.6", "api/uv.lock"), ("python", ">=3.12", "api/pyproject.toml"),
+            ("github.com/gin-gonic/gin", "v1.10.0", "svc/go.mod"), ("go", "1.23", "svc/go.mod"), ("flask", ">=3.0", "old/requirements.txt")})
+        code, out, _ = run("detect", self.root)
+        self.assertIn("STACK next 15.3.1 web/package-lock.json\n", out)
+
+    def test_stack_of_a_library(self):
+        r = steering.detect(make(self.root, {"pyproject.toml": '[project]\nname = "x"\ndependencies = ["sqlalchemy==2.0.40"]\n'}))
+        self.assertEqual(r["stack"], [{"name": "sqlalchemy", "version": "2.0.40", "path": "pyproject.toml"}])
+
     def test_no_app_framework_is_a_library(self):
         self.assertEqual(self.types({"package.json": '{"name": "x", "dependencies": {"lodash": "4"}}'}), {"library"})
 
@@ -227,6 +258,65 @@ class DetectTests(unittest.TestCase):
             out = run("folder", "claude")[1]
             self.assertIn("IGNORED by .gitignore:1:.claude", out)
             self.assertNotIn("IGNORED", run("folder", "codex")[1])
+
+
+FOUND = [
+    {"source": "vercel-react-kit.surge.sh", "skillId": "react-best-practices", "installs": 18924},
+    {"source": "vercel-labs/agent-skills", "skillId": "vercel-react-best-practices", "installs": 992610},
+    {"source": "mastra-ai/mastra", "skillId": "react-best-practices", "installs": 2872},
+    {"source": "a/b", "skillId": "small\x1b[31m", "installs": 450},
+    {"source": "c/d", "skillId": "smaller", "installs": 12},
+]
+
+
+class SkillsTests(unittest.TestCase):
+    def test_rank_keeps_github_sources_with_enough_installs(self):
+        self.assertEqual([(s["status"], s["installs"], s["skill"], s["url"] or s["reason"]) for s in steering.rank(FOUND)], [
+            ("SKILL", 992610, "vercel-labs/agent-skills@vercel-react-best-practices", "https://github.com/vercel-labs/agent-skills"),
+            ("SKIP", 18924, "vercel-react-kit.surge.sh@react-best-practices", "not a GitHub source"),
+            ("SKILL", 2872, "mastra-ai/mastra@react-best-practices", "https://github.com/mastra-ai/mastra")])
+        self.assertEqual(steering.rank(FOUND, minimum=100)[-1]["skill"], "a/b@small31m")  # no control characters
+
+    def test_owner_first_and_only_the_window(self):
+        found = [{"source": "fastapi/fastapi", "skillId": "fastapi", "installs": 18310},
+                 {"source": "wshobson/agents", "skillId": "fastapi-templates", "installs": 27733}]
+        found += [{"source": f"x/y{n}", "skillId": "z", "installs": 10} for n in range(steering.WINDOW)]
+        found += [{"source": "microsoft/azure-skills", "skillId": "deploy", "installs": 488260}]
+        r = steering.rank(found, "fastapi")
+        self.assertEqual([(s["skill"], s["owner"]) for s in r[:2]], [("fastapi/fastapi@fastapi", True), ("wshobson/agents@fastapi-templates", False)])
+        self.assertNotIn("microsoft/azure-skills@deploy", [s["skill"] for s in r])
+
+    def test_limit_stops_the_list(self):
+        self.assertEqual([s["status"] for s in steering.rank(FOUND, limit=1)], ["SKILL"])
+
+    def test_command(self):
+        with mock.patch.object(steering, "search", return_value=FOUND) as search:
+            code, out, _ = run("skills", "react", "best", "practices", "--owner", "vercel-labs", "--min", "3000")
+        search.assert_called_once_with("react best practices", "vercel-labs")
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "SKILL 992610 vercel-labs/agent-skills@vercel-react-best-practices https://github.com/vercel-labs/agent-skills\n"
+                              "SKIP 18924 vercel-react-kit.surge.sh@react-best-practices not a GitHub source\n")
+        with mock.patch.object(steering, "search", return_value=FOUND[3:]):
+            self.assertIn("SKILL none", run("skills", "x")[1])
+        self.assertEqual(run("skills", "x", "--owner", "a.b")[0], 2)
+
+    def test_network_error_stops(self):
+        with mock.patch("urllib.request.urlopen", side_effect=steering.urllib.error.URLError("offline")):
+            code, out, err = run("skills", "react")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("search of skills.sh failed", err)
+
+    def test_request(self):
+        class Reply(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        with mock.patch("urllib.request.urlopen", return_value=Reply(json.dumps({"skills": FOUND}).encode())) as urlopen:
+            self.assertEqual(steering.search("react best", "vercel-labs"), FOUND)
+        self.assertEqual(urlopen.call_args[0][0].full_url, "https://skills.sh/api/search?q=react+best&owner=vercel-labs")
 
 
 if __name__ == "__main__":

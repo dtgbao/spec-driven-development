@@ -11,7 +11,7 @@
     {
       "text": "steering lint finds 0 errors in the coding standard",
       "passed": false,
-      "evidence": "errors=58 warnings=1 references/api-standards.md:17 error RULE_PARAGRAPH `api-money-string`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above.; references/api-standards.md:38 error RULE_PARAGRAPH `api-missing-line-404`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above."
+      "evidence": "errors=58 warnings=2 references/api-standards.md:17 error RULE_PARAGRAPH `api-money-string`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above.; references/api-standards.md:38 error RULE_PARAGRAPH `api-missing-line-404`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above."
     },
     {
       "text": "spec_lint finds 0 errors in the spec",

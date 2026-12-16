@@ -38,8 +38,9 @@ claude plugin validate --strict .
 - `skills/spec-flow/templates/` are the source of truth for the spec format. `templates/rules.md` has the writing rules. `spec-author` reads them, and the main agent reads them in a quick spec (`phases/quick.md`).
 - `skills/spec-flow/phases/` hold the steps of the main agent for each phase. `SKILL.md` only routes.
 - The scripts are inside the skill folder, because each harness knows only the skill base folder.
+- `evals/fixtures/` has 3 fixtures for `make_repo.py`: `lending`, `fresh` and `shop` (the shop-core app at the end of eval 6).
 - `tests/specs/` and `examples/book-holds/` are good specs. They must lint with 0 errors and 0 warnings.
-- `skills/spec-steering/scripts/steering.py` finds the project types and lints a `coding-standard` skill. `topics.md` is its topic list. `tests/standards/coding-standard/` is the good example: it must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
+- `skills/spec-steering/scripts/steering.py` finds the project types and versions, searches skills.sh (`skills`), and lints a `coding-standard` skill. `topics.md` is its topic list. `sources.md` has the docs rules and the rules for outside skills. `tests/standards/coding-standard/` is the good example: it must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
 
 ## Change of the spec format
 

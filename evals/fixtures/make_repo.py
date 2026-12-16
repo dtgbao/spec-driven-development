@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
-"""Make a Git repository of the fixture app, with a history that explains its rules.
+"""Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR
+Usage: make_repo.py TARGET_DIR [lending|fresh|shop|steering/<id>]
+
+lending: the lending library, with a history that explains its rules.
+fresh:   a new project: manifests with pinned versions, no code. One commit.
+shop:    the shop-core app at the end of eval 6: the code and .specs/shop-core at the CHOOSE step of single mode.
+         No commit, as in that run. @PLUGIN@ in the spec state becomes the path of this plugin.
+steering/<id>: a small seeded app of the spec-steering eval. One commit; _commit.txt holds its message.
 """
 import os
 import shutil
@@ -9,7 +15,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-APP = Path(__file__).resolve().parent / "lending"
+FIXTURES = Path(__file__).resolve().parent
+APP = FIXTURES / "lending"
+PLUGIN = FIXTURES.parents[1]
 LIMIT = """        active = [l for l in self._loans.values() if l.member_id == member_id and l.returned is None]
         if len(active) >= MAX_LOANS:
             raise LoanError(f"loan limit reached: {member_id}")
@@ -30,14 +38,48 @@ def git(repo: Path, *args: str, date: str = "2026-01-05") -> None:
                     "-c", "commit.gpgsign=false", *args], cwd=repo, env=env, check=True, capture_output=True)
 
 
+def fresh(repo: Path) -> None:
+    shutil.copytree(FIXTURES / "fresh", repo, dirs_exist_ok=True)
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "Choose the stack\n\nThe team pinned each version. The code starts later.", date="2026-12-01")
+
+
+def shop(repo: Path) -> None:
+    shutil.copytree(FIXTURES / "shop", repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    (repo / ".specs/gitignore").rename(repo / ".specs/.gitignore")  # in this plugin, the file would hide .flow/ from Git
+    for p in (repo / ".specs").rglob("*"):
+        if p.is_file() and "@PLUGIN@" in (text := p.read_text(encoding="utf-8")):
+            p.write_text(text.replace("@PLUGIN@", str(PLUGIN)), encoding="utf-8")
+    git(repo, "init", "-q", "-b", "main")
+
+
+def steering(repo: Path, case: str) -> None:
+    src = FIXTURES / "steering" / case
+    shutil.copytree(src, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "_commit.txt"))
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", (src / "_commit.txt").read_text().strip(), date="2026-11-02")
+
+
 def main() -> int:
-    if len(sys.argv) != 2:
+    kinds = ["lending", "fresh", "shop"] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
+    if len(sys.argv) not in (2, 3) or sys.argv[2:] and sys.argv[2] not in kinds:
         print(__doc__, file=sys.stderr)
         return 2
     repo = Path(sys.argv[1]).resolve()
     if repo.exists() and any(repo.iterdir()):
         print(f"{repo} is not empty.", file=sys.stderr)
         return 2
+    kind = sys.argv[2] if sys.argv[2:] else "lending"
+    if kind.startswith("steering/"):
+        steering(repo, kind.split("/", 1)[1])
+        print(repo)
+        return 0
+    if kind != "lending":
+        (fresh if kind == "fresh" else shop)(repo)
+        print(repo)
+        return 0
     shutil.copytree(APP, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
     loans = repo / "src/lending/loans.py"
     final = loans.read_text()

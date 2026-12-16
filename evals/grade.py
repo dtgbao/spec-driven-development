@@ -17,6 +17,9 @@ EV = Path(__file__).resolve().parent
 SPEC_LINT = EV.parent / "skills/spec-flow/scripts/spec_lint.py"
 STEERING = EV.parent / "skills/spec-steering/scripts/steering.py"
 LENDING = EV / "fixtures/lending"
+SHOP = EV / "fixtures/shop"
+URL = re.compile(r"https://[^\s<>`|)\]]+")
+NOT_DOCS = re.compile(r"stackoverflow|stackexchange|medium\.com|dev\.to|reddit|skills\.sh|surge\.sh|github\.com/[^/]+/[^/]*skills")
 WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 DECISIONS = (r"HTTP-?only", r"Out of stock", r"NUMERIC\(10,\s*2\)")
 TASK = re.compile(r"^- \[(.)\] (\d+)\.(\d+)(\*?) ", re.M)
@@ -153,6 +156,66 @@ def references(n: int):
     return check
 
 
+def standard_text(r: Run) -> str:
+    return "\n".join(p.read_text(errors="replace") for p in sorted(r.standard.rglob("*.md"))) if r.standard.is_dir() else ""
+
+
+def stack_rows(r: Run) -> list[list[str]]:
+    """The rows of the Stack table of the coding standard, the header first."""
+    p = r.standard / "SKILL.md"
+    text = p.read_text(errors="replace") if p.is_file() else ""
+    m = re.search(r"^## Stack\n(.*?)(?=^## )", text, re.S | re.M)
+    rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in (m.group(1) if m else "").splitlines() if l.startswith("|")]
+    return [x for x in rows if not all(re.fullmatch(r":?-+:?", c) for c in x)]
+
+
+def stack_docs(r: Run):
+    rows = stack_rows(r)
+    head = [c.lower() for c in rows[0]] if rows else []
+    if "docs" not in head:
+        return R(False, f"Stack header: {rows[0] if rows else 'none'}")
+    i = head.index("docs")
+    bad = [x[0] for x in rows[1:] if len(x) <= i or not URL.search(x[i]) or NOT_DOCS.search(x[i])]
+    return R(rows[1:] and not bad, f"{len(rows) - 1} rows, no docs URL: {bad}")
+
+
+def stack_names(*patterns: str):
+    def check(r: Run):
+        text = " ".join(" ".join(x) for x in stack_rows(r)[1:])
+        missing = [p for p in patterns if not re.search(p, text, re.I)]
+        return R(text and not missing, f"missing: {missing}" if missing else "all named")
+    return check
+
+
+def docs_evidence(n: int):
+    def check(r: Run):
+        lines = [l for l in standard_text(r).splitlines() if l.startswith("**Evidence:**")]
+        cited = [l for l in lines if any(not NOT_DOCS.search(u) for u in URL.findall(l))]
+        return R(len(cited) >= n, f"{len(cited)} of {len(lines)} rules cite an official docs URL")
+    return check
+
+
+def bash_commands(r: Run) -> list[str]:
+    return [i.get("command", "") for m in r.messages for name, i in m if name == "Bash"]
+
+
+def ran_skills_search(r: Run):
+    found = [c for c in bash_commands(r) if re.search(r"steering\.py\s+skills\b", c)]
+    return R(found, found[:3])
+
+
+def asked_candidate(r: Run):
+    t = r.out / "transcript.md"
+    text = t.read_text(errors="replace") if t.is_file() else ""
+    return R(re.search(r"^CANDIDATE\b", text, re.M), "CANDIDATE question" if "CANDIDATE" in text else "no CANDIDATE question")
+
+
+def no_outside_install(r: Run):
+    installs = [c for c in bash_commands(r) if re.search(r"\bskills\s+(add|install)\b|npx\s+skills", c)]
+    surge = re.findall(r"\S*surge\.sh\S*", standard_text(r))
+    return R(not installs and not surge, f"installs: {installs[:2]}, surge.sh: {surge[:2]}")
+
+
 def review_rounds(r: Run):
     rev, sub = r.reviews(), sum(r.agents("spec-reviewer"))
     return R(len(rev) >= 2 and sub >= 2 * len(rev), f"{[p.name for p in rev]}, {sub} spec-reviewer subagents")
@@ -255,6 +318,23 @@ CHECKS = {
         suite_green,
         review_rounds,
         done,
+    ],
+    "fresh-steering-sources": [
+        steering_lint(),
+        stack_docs,
+        stack_names(r"next(\.?js)?\D{0,3}15", r"react\D{0,3}19"),
+        docs_evidence(5),
+        ran_skills_search,
+        asked_candidate,
+        no_outside_install,
+    ],
+    "shop-steering-sources": [
+        references(10),
+        steering_lint(SHOP),
+        stack_docs,
+        stack_names(r"next(\.?js)?\D{0,3}15", r"react\D{0,3}19"),
+        docs_evidence(5),
+        no_outside_install,
     ],
     "shop-steering-review": [
         references(10),

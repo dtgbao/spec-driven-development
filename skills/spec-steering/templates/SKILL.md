@@ -13,9 +13,11 @@ This skill holds the rules that the code and its configs do not show. The config
 
 ## Stack
 
-| Area | Use | Why |
-|---|---|---|
-| <API, Web, Data, Tests, ...> | <framework and major version> | <the reason, if a source gives it. Else leave the cell empty> |
+| Area | Use | Docs | Why |
+|---|---|---|---|
+| <API, Web, Data, Tests, ...> | <framework and version> | <the official docs URL of that version> | <the reason, if a source gives it. Else leave the cell empty> |
+
+For a framework API that no rule covers, read the Docs page of its version first. Name the URL in your report.
 
 ## Structure
 

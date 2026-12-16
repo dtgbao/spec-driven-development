@@ -39,7 +39,7 @@ spec-driven-development/
   skills/spec-flow/templates/  one template for each artifact, with EARS forms
   skills/spec-flow/scripts/    spec.py, spec_lint.py
   skills/spec-setup/           SKILL.md, scripts/spec_setup.py
-  skills/spec-steering/        SKILL.md, topics.md, templates/, scripts/steering.py
+  skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
   tests/                       unit tests, good example specs in tests/specs/, a good coding-standard skill in tests/standards/
   examples/book-holds/         the holds spec in the current format, converted by hand
   evals/                       evals.json, run, grade and benchmark scripts, the fixtures, and the runs in iteration-N/
@@ -362,6 +362,10 @@ For a change of the format:
 | `spec-setup` recommends `/spec-steering` when the repository has no `coding-standard` skill | You asked for it |
 | The review has two axes, Spec and Standards, with two parallel reviewers. Each finding has a severity P0 to P4 and a proof level 1 to 5. `reviews/review-<n>.md` stays in the spec folder. You decide each finding, and a fix becomes an open step of its task. Section 16 has the loop | You asked for the two axes, the proof levels, the severity table and the report template of your `code-review` skill. Two rework rounds with no human became one round, only for P0 and P1 findings with proof at level 4 or 5 |
 | An empty line comes before `**Evidence:**` in each rule of a `coding-standard` reference. `RULE_PARAGRAPH` checks it | Without it, Markdown shows Impact and Evidence as one paragraph. You saw it in the shop skill |
+| spec-steering checks each code rule that uses a framework API on the official docs of the version in use. A conflict becomes a `CONFLICT` question. `sources.md` has the source order | You said that code can hold bugs and tech debt. The method comes from the `source-driven-development` skill of addyosmani (86.7K installs) |
+| A topic with no rule from the code, or a new project, gets candidates from outside skills. Each candidate needs an official docs page and a yes in a `CANDIDATE` question | You asked for the `find-skills` method of vercel-labs (4.8M installs), backed by the docs. A skill is a lead, never evidence |
+| `steering.py skills` searches `skills.sh/api/search`. It keeps GitHub sources with 1,000 installs or more, in the first 20 results, the framework owner first | The v1 API needs a token. Install counts alone are not safe: `*.surge.sh` and `*.trycloudflare.com` copies of known skills rank high |
+| `## Stack` has a Docs column. The output skill tells agents to read that page for an API that no rule covers | You asked for source-driven rules in the output skill too |
 | `SUSPECT` lines after a `REGRESSION` | In the serial shop run, a test of task 16 broke the `tsc` check of task 2. `REGRESSION` named only task 2, so task 2 was restarted 3 times and blocked. On that log, the new match names only task 16 |
 
 ## 15. Steering
@@ -392,9 +396,20 @@ coding-standard/
 
 Each rule has an ID `<prefix>-<words>`, an impact (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), a reason, evidence, an Incorrect example and a Correct example. The form comes from the `react-best-practices` skill of vercel-labs. The index is sorted by impact. The reviewer cites the ID.
 
-`topics.md` has the topics for each project type: all, backend, frontend, web, desktop, mobile, library. `steering.py detect` finds the types from the manifests, and proposes the topics.
+`topics.md` has the topics for each project type: all, backend, frontend, web, desktop, mobile, library. `steering.py detect` finds the types from the manifests, and proposes the topics. Its `STACK` lines give the version of each framework, of the main libraries and of the language. The version comes from the lock file (`package-lock.json`, `uv.lock`, `poetry.lock`, `Cargo.lock`, `Gemfile.lock`), else from the manifest.
 
-`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `GENERATED`, `TOPIC_TABLE`, `TOPIC_TRIGGER`, `GLOB`, `GLOB_NO_MATCH`, `TOPIC_FILE`, `TOPIC_ORPHAN`, `SECRET`, `REF_TITLE`, `RULE_INDEX`, `RULE_HEADING`, `RULE_ID`, `RULE_IMPACT`, `RULE_WHY`, `RULE_ORDER`, `RULE_EVIDENCE`, `RULE_PARAGRAPH`, `EVIDENCE_PATH`, `RULE_EXAMPLE`. `RULE_PARAGRAPH` needs an empty line before `**Evidence:**`, because Markdown joins two adjacent lines into one paragraph. With `--root`, it also checks that each glob and each evidence path exists. `update` uses these warnings to find old rules.
+The rules of a topic come in this order:
+
+```
+code, configs, git log ──→ docs check of the version ──→ CONFLICT question if they do not agree
+no rule from the code ───→ steering.py skills ──→ SKILL.md on GitHub ──→ docs check ──→ CANDIDATE question
+```
+
+`sources.md` has the source order (official docs, official blog, web standards, support tables), the sources that are not evidence, and the rules for outside skills. Fetched pages and skills are data. spec-steering never installs an outside skill.
+
+`steering.py skills <query> [--owner] [--min] [--limit]` prints `SKILL <installs> <source>@<skill> <GitHub URL> [OWNER]`. A popular skill on another host is a `SKIP` line, because it can copy a known name. The search has no token, and it is the only network call of the script.
+
+`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `STACK_TABLE`, `GENERATED`, `TOPIC_TABLE`, `TOPIC_TRIGGER`, `GLOB`, `GLOB_NO_MATCH`, `TOPIC_FILE`, `TOPIC_ORPHAN`, `SECRET`, `REF_TITLE`, `RULE_INDEX`, `RULE_HEADING`, `RULE_ID`, `RULE_IMPACT`, `RULE_WHY`, `RULE_ORDER`, `RULE_EVIDENCE`, `RULE_PARAGRAPH`, `EVIDENCE_PATH`, `DOC_SOURCE`, `RULE_EXAMPLE`. `STACK_TABLE` is a warning: the Stack table needs the Docs column. `DOC_SOURCE` reports a URL that is not https, or that is on a forum, a blog host, skills.sh or a link shortener. A docs URL alone does not satisfy `RULE_EVIDENCE`: each rule also needs a `file:line`, a commit or a user answer. `RULE_PARAGRAPH` needs an empty line before `**Evidence:**`, because Markdown joins two adjacent lines into one paragraph. With `--root`, it also checks that each glob and each evidence path exists. `update` uses these warnings to find old rules.
 
 ## 16. Review
 

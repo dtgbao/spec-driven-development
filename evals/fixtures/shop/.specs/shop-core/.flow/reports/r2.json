@@ -1,0 +1,12 @@
+{
+  "run": "r2",
+  "phase": "requirements",
+  "result": "awaiting_approval",
+  "at": "2026-12-15T05:02:34Z",
+  "paths": [
+    ".specs/shop-core/requirements.md"
+  ],
+  "errors": 0,
+  "warnings": 0,
+  "info": 0
+}

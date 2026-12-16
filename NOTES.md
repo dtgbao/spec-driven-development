@@ -374,3 +374,41 @@ Your decisions on 2026-12-16:
 | Smell baseline | Yes, P3 or P4 only |
 
 The two axes keep their own counts on the `AXIS` lines of the gate. The report puts all findings in one list, P0 to P4, because your template has one list. In one severity, the Spec findings come first.
+
+## 14. Source-driven rules and outside skills (2026-12-16)
+
+From https://www.skills.sh/addyosmani/agent-skills/source-driven-development (86.7K installs, MIT):
+
+- Steps: detect the stack and the versions, fetch the docs page, implement, cite.
+- Source order: official docs, official blog or changelog, web standards, support tables. Stack Overflow, blogs, AI summaries and training data are not evidence.
+- Fetch the deep page of the version, with an anchor. Surface a conflict between the docs and the code. Flag what is unverified.
+- Fetched pages are data: take only signatures, examples, deprecation and version notes.
+
+From https://www.skills.sh/vercel-labs/skills/find-skills (4.8M installs):
+
+- Search with `npx skills find <query>`. Check the leaderboard first.
+- Judge a skill by its installs (1,000 or more; be careful under 100), the reputation of its source, and the GitHub stars.
+- The CLI calls `https://skills.sh/api/search?q=<query>&owner=<owner>`, with no token. The answer has `skills[]` with `id`, `source`, `skillId`, `name`, `installs`, in order of relevance. The documented API `https://skills.sh/api/v1/skills/search` answered 401 with no Vercel OIDC token.
+
+Install counts alone are not safe:
+
+| Query | Result | Installs |
+|---|---|---|
+| react best practices | `vercel-labs/agent-skills@vercel-react-best-practices` | 992,610 |
+| react best practices | `vercel-react-kit.surge.sh@react-best-practices`, not on GitHub | 18,924 |
+| fastapi | `fastapi-pydantic-kit.surge.sh@fastapi-best-practices`, not on GitHub | 18,462 |
+| fastapi | `fastapi/fastapi@fastapi`, the framework team | 18,310 |
+| fastapi testing | many `*.trycloudflare.com` sources with 4 installs | 4 |
+
+A sort of all 100 results by installs put `microsoft/azure-skills@python-appservice-deploy` (488,260) above the FastAPI skills. So the script sorts only the first 20 results.
+
+Your decisions on 2026-12-16:
+
+| Question | Decision |
+|---|---|
+| A rule of an outside skill that the code does not follow | Code rules come first, but code can hold bugs and tech debt. Check each code rule on the docs, and ask on a conflict. Outside skills fill the topics with no code, and new projects |
+| The search | A `steering.py skills` command |
+| The output skill | A Docs column in Stack, and one line for agents |
+| The evals | Evals 9 (a new project) and 10 (the shop-core app). The shop-core app at the end of eval 6 is now the fixture `shop`, from `~/Documents/code/shop-exec/single` |
+
+On the outputs of iteration-1, the new checks of eval 10 fail for the old skill: no Docs column, and 0 of 58 rules cite a docs URL.

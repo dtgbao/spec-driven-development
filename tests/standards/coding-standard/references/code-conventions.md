@@ -12,7 +12,7 @@ Names, money and dates in `src/lending/`.
 
 **Impact:** CRITICAL. A float adds a rounding error to each fee. The fee report then differs from the receipt.
 
-**Evidence:** `src/lending/loans.py:10`, `src/lending/loans.py:28`
+**Evidence:** `src/lending/loans.py:10`, `src/lending/loans.py:28`, https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize
 
 **Incorrect (a float, so 0.1 + 0.2 is not 0.3):**
 
