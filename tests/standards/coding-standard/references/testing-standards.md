@@ -11,8 +11,6 @@ Test layout and test data in `tests/`.
 
 **Impact:** HIGH. A test with today's date fails on some days, for example at the end of a month.
 
-**Evidence:** `tests/test_loans.py:7`
-
 **Incorrect (the result depends on the day of the run):**
 
 ```python
@@ -30,8 +28,6 @@ loan = self.library.checkout("m1", "isbn-1", DAY)
 
 **Impact:** MEDIUM. A test of a private name breaks when the module changes inside.
 
-**Evidence:** `tests/test_loans.py:5`
-
 **Incorrect (an import of a module inside the package):**
 
 ```python
@@ -43,7 +39,3 @@ from lending.loans import late_fee
 ```python
 from lending import Book, Catalog, Library, LoanError
 ```
-
-## Open
-
-- Coverage limit: none. CI does not exist yet.

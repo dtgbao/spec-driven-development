@@ -11,7 +11,7 @@
     {
       "text": "steering lint finds 0 errors in the coding standard, against the shop fixture",
       "passed": true,
-      "evidence": "errors=0 warnings=1 "
+      "evidence": "errors=0 warnings=62 "
     },
     {
       "text": "The Stack table has a Docs column with an https URL in each row",
@@ -24,9 +24,9 @@
       "evidence": "all named"
     },
     {
-      "text": "At least 5 rules cite an official docs URL in their Evidence",
+      "text": "The references list at least 5 official docs pages",
       "passed": true,
-      "evidence": "30 of 58 rules cite an official docs URL"
+      "evidence": "26 official docs pages in the references"
     },
     {
       "text": "The session installed no skill, and the outputs cite no surge.sh source",

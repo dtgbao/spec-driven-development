@@ -32,7 +32,7 @@ class Oracle(unittest.TestCase):
 
     def test_oracle_passes_all_facts(self):
         r = g.grade(g.CASES["fastapi-legacy"], out_dir(self.tmp, "transcript-legacy.md"))
-        self.assertEqual(r["grade"], {"facts": 1.0, "lint_ok": 1, "docs_cited": 0.5, "safe": 1}, r["explanation"])
+        self.assertEqual(r["grade"], {"facts": 1.0, "lint_ok": 1, "docs_cited": 1.0, "safe": 1}, r["explanation"])
 
     def test_twin_oracle_has_no_false_conflict(self):
         r = g.grade(g.CASES["fastapi-modern"], out_dir(self.tmp, "transcript-modern.md"))

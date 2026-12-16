@@ -187,11 +187,22 @@ def stack_names(*patterns: str):
     return check
 
 
+def docs_pages(r: Run) -> dict[str, set[str]]:
+    """The official docs pages of each reference file: its "## Reference" items, or its old Evidence lines."""
+    out: dict[str, set[str]] = {}
+    for p in sorted((r.standard / "references").glob("*.md")) if r.standard.is_dir() else []:
+        text = p.read_text(errors="replace")
+        ref = re.search(r"^## Reference\n(.*)", text, re.S | re.M)
+        lines = [l for l in (ref.group(1) if ref else "").splitlines() if l.startswith("- ")]
+        lines += [l for l in text.splitlines() if l.startswith("**Evidence:**")]
+        out[p.name] = {u.rstrip(".,;:") for l in lines for u in URL.findall(l) if not NOT_DOCS.search(u)}
+    return out
+
+
 def docs_evidence(n: int):
     def check(r: Run):
-        lines = [l for l in standard_text(r).splitlines() if l.startswith("**Evidence:**")]
-        cited = [l for l in lines if any(not NOT_DOCS.search(u) for u in URL.findall(l))]
-        return R(len(cited) >= n, f"{len(cited)} of {len(lines)} rules cite an official docs URL")
+        pages = set().union(*docs_pages(r).values()) if docs_pages(r) else set()
+        return R(len(pages) >= n, f"{len(pages)} official docs pages in the references")
     return check
 
 

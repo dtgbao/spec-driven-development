@@ -412,3 +412,7 @@ Your decisions on 2026-12-16:
 | The evals | Evals 9 (a new project) and 10 (the shop-core app). The shop-core app at the end of eval 6 is now the fixture `shop`, from `~/Documents/code/shop-exec/single` |
 
 On the outputs of iteration-1, the new checks of eval 10 fail for the old skill: no Docs column, and 0 of 58 rules cite a docs URL.
+
+On 2026-12-16 you read the `## Open` section of the eval-10 skill. You said that the section must not exist, and that spec-steering must ask these questions. Of its 7 items, one had an answer already (`Depends` with a default value). Four were bugs or debt (a 500 in place of a 404, no error handling, one query for each order, no end-to-end tests). One was a gap (no logging, lint or CI). Only one was an undecided decision (`useEffect` or a fetch library). A skill loads into each task, so stale bugs in it cost context and mislead the agent.
+
+On the same day you said that a rule needs no Evidence line. If a topic takes facts from websites, a `## Reference` section at the end of its file lists these websites. The graders changed with the format: `docs_cited` of the hill-climb eval is now the share of topic files that list an official docs page, and evals 9 and 10 count the official docs pages in the references. Both still read the old Evidence lines, so old outputs grade the same way.

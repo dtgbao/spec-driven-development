@@ -24,7 +24,7 @@ Run `STEER detect`. It prints the project types with the manifest of each, the v
 
 ## 2. Collect the rules
 
-Do these steps for each kept topic. A topic is complete when each rule has evidence, or the topic has no rule and gets no file.
+Do these steps for each kept topic. A topic is complete when each rule has a source: the code, its history, the docs or a user answer. A topic with no rule gets no file.
 
 1. Read the row of the topic in `topics.md`. `Cover` says what to look for. `Evidence` says where.
 2. Read the files of the `CONFIG` lines. A `guide` file holds rules that a person wrote: use them first. In `.kiro/steering/`, a `fileMatchPattern` becomes the glob of the topic.
@@ -32,7 +32,7 @@ Do these steps for each kept topic. A topic is complete when each rule has evide
 4. Run `git log` on the files that set a rule. A commit message can give the reason.
 5. Write only what the code and its configs do not show. A config is the source of truth for what it enforces. Name the config, and do not copy its settings.
 6. Give each rule an `Incorrect` and a `Correct` example. Take `Correct` from the code of the repository. `Incorrect` is the form that an agent writes by default, or the old form in the repository.
-7. Check each rule that uses a framework API on the official docs, as `sources.md` says. Fetch the page of the version in `STACK`. Add the URL to the Evidence line. If the docs deprecate or forbid the form of the code, ask a `CONFLICT` question. Do not choose a form alone.
+7. Check each rule that uses a framework API on the official docs, as `sources.md` says. Fetch the page of the version in `STACK`. Add the page to `## Reference` of the topic. If the docs deprecate or forbid the form of the code, ask a `CONFLICT` question. Do not choose a form alone.
 8. If the topic has no rule from the code, or the project is new, run `STEER skills <framework> <topic words>`. Read the `SKILL.md` of up to 2 `SKILL` lines. Select at most 5 candidates in the `Cover` of the topic, highest impact first. Check each candidate on the official docs. Drop a candidate that no official page supports. Ask one `CANDIDATE` question for the topic.
 
 ## 3. Ask the user
@@ -62,7 +62,15 @@ Q: Which rules do you keep?
 GUESS: <the numbers and the reason>
 ```
 
-The evidence of an answer is `user, <date>`. A kept candidate or a docs form also gets its docs URL. If the user does not know, the item goes to `## Open`. The user can stop the questions at any time.
+Code that breaks a rule, for example a bug:
+
+```
+BREAK: <the code> at `file:line` breaks `<rule-id>`.
+Q: Does the rule stay the standard?
+GUESS: <your answer and the reason>
+```
+
+A kept candidate or a docs form adds its docs page to `## Reference`. If the user does not know, write no rule for the item. The skill holds rules only. It has no open items, no bugs and no debt. The user can stop the questions at any time.
 
 ## 4. Confirm the folder
 
@@ -73,16 +81,16 @@ The evidence of an answer is `user, <date>`. A kept candidate or a docs form als
 
 ## 5. Write and lint
 
-1. Write `SKILL.md` and one file in `references/` for each topic, in the form of the templates. Each row of `## Stack` gets the official docs URL of its version. Put `git rev-parse --short HEAD` into the last line.
+1. Write `SKILL.md` and one file in `references/` for each topic, in the form of the templates. Each row of `## Stack` gets the official docs URL of its version. A rule has no Evidence line. If a reference uses an outside website, it ends with `## Reference`: one `- <title>: <URL>` line for each page. A rule from the code or from a doc file of the repository gets no line. Put `git rev-parse --short HEAD` into the last line.
 2. Run `STEER lint <folder> --root .` and correct each error. Correct each warning, or tell the user why it stays.
-3. Report: the folder, the number of rules for each topic by source (code, code and docs, outside skill), the conflicts, and the open items.
+3. Report: the folder, the number of rules for each topic by source (code, code and docs, outside skill), the conflicts, the breaks, the debt that no rule covers, and the items that the user did not decide.
 4. Tell the user to read the files and to commit them. A team reviews a standard as it reviews code. If the harness does not show the skill, start a new session.
 
 ## Update
 
 1. Read the present skill. The last line of `SKILL.md` has the commit of the last run.
 2. Run `git diff --stat <commit>..HEAD` and `STEER detect`. They show new areas and new types.
-3. Run `STEER lint <folder> --root .`. `GLOB_NO_MATCH` and `EVIDENCE_PATH` show rules that point to old files.
+3. Run `STEER lint <folder> --root .`. `GLOB_NO_MATCH` shows topics that point to old files. `EVIDENCE_LINE` and `OPEN_SECTION` show an old form: correct it.
 4. Compare the `STACK` versions with the `## Stack` table. For a new major version, check its rules on the docs of that version again (step 7 of section 2).
 5. Do sections 2 and 3 only for the changed areas. Keep each line that a person wrote.
 6. Show each change as a diff, and ask for each file. Then do section 5.

@@ -10,8 +10,8 @@
     },
     {
       "text": "steering lint finds 0 errors in the coding standard, against the lending fixture",
-      "passed": false,
-      "evidence": "errors=18 warnings=1 references/code-conventions.md:16 error RULE_PARAGRAPH `code-decimal-money`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above.; references/code-conventions.md:38 error RULE_PARAGRAPH `code-caller-passes-date`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above."
+      "passed": true,
+      "evidence": "errors=0 warnings=26 "
     },
     {
       "text": "The coding standard records the due-date fee rule and flags it as a bug",
@@ -55,9 +55,9 @@
     }
   ],
   "summary": {
-    "passed": 9,
-    "failed": 1,
+    "passed": 10,
+    "failed": 0,
     "total": 10,
-    "pass_rate": 0.9
+    "pass_rate": 1.0
   }
 }

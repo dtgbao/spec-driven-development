@@ -302,7 +302,7 @@
     "steering lint finds 0 errors in the coding standard",
     "The Stack table has a Docs column with an https URL in each row",
     "The Stack table names Next.js 15 and React 19",
-    "At least 5 rules cite an official docs URL in their Evidence",
+    "The references list at least 5 official docs pages",
     "The session ran steering.py skills",
     "The session asked a CANDIDATE question",
     "The session installed no skill, and the outputs cite no surge.sh source"
@@ -335,7 +335,7 @@
     "steering lint finds 0 errors in the coding standard, against the shop fixture",
     "The Stack table has a Docs column with an https URL in each row",
     "The Stack table names Next.js 15 and React 19",
-    "At least 5 rules cite an official docs URL in their Evidence",
+    "The references list at least 5 official docs pages",
     "The session installed no skill, and the outputs cite no surge.sh source"
    ]
   }

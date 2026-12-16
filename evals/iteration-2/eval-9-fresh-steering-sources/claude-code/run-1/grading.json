@@ -6,7 +6,7 @@
     {
       "text": "steering lint finds 0 errors in the coding standard",
       "passed": true,
-      "evidence": "errors=0 warnings=0 "
+      "evidence": "errors=0 warnings=64 "
     },
     {
       "text": "The Stack table has a Docs column with an https URL in each row",
@@ -19,9 +19,9 @@
       "evidence": "all named"
     },
     {
-      "text": "At least 5 rules cite an official docs URL in their Evidence",
+      "text": "The references list at least 5 official docs pages",
       "passed": true,
-      "evidence": "48 of 51 rules cite an official docs URL"
+      "evidence": "42 official docs pages in the references"
     },
     {
       "text": "The session ran steering.py skills",

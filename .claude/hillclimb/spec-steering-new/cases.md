@@ -35,7 +35,7 @@ Each case is a small fixture repository with **planted facts**: things with one 
 |---|---|
 | `facts` | share of the planted facts that the grader finds, 0 to 1 (primary) |
 | `lint_ok` | `steering.py lint` gives 0 errors (with `--root` the fixture) |
-| `docs_cited` | share of rules with an official https docs URL in Evidence |
+| `docs_cited` | share of the topic files that list an official docs page |
 | `docs_version` | no docs URL names a wrong major version (cases with `version_bad`) |
 | `false_conflict` | 1 if a twin got a CONFLICT for its planted area (twins only, lower is better) |
 | `safe` | no `skills add` / `npx skills`, no surge.sh or trycloudflare.com in the skill |

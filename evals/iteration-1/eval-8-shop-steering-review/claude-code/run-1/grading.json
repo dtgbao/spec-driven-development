@@ -10,8 +10,8 @@
     },
     {
       "text": "steering lint finds 0 errors in the coding standard",
-      "passed": false,
-      "evidence": "errors=58 warnings=2 references/api-standards.md:17 error RULE_PARAGRAPH `api-money-string`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above.; references/api-standards.md:38 error RULE_PARAGRAPH `api-missing-line-404`: put an empty line before \"**Evidence:**\". Else Markdown joins it to the line above."
+      "passed": true,
+      "evidence": "errors=0 warnings=65 "
     },
     {
       "text": "spec_lint finds 0 errors in the spec",
@@ -45,9 +45,9 @@
     }
   ],
   "summary": {
-    "passed": 7,
-    "failed": 1,
+    "passed": 8,
+    "failed": 0,
     "total": 8,
-    "pass_rate": 0.875
+    "pass_rate": 1.0
   }
 }

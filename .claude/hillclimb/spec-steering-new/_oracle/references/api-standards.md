@@ -11,8 +11,6 @@ Routes, startup and prices in `app/`.
 
 **Impact:** CRITICAL. A float price showed 19.990000001 on a receipt.
 
-**Evidence:** `app/store.py:9`, `app/schemas.py:6`
-
 **Incorrect (a float price):**
 
 ```python
@@ -28,8 +26,6 @@ price_cents = 1999
 ## `api-lifespan`: Load the data in a lifespan handler
 
 **Impact:** HIGH. FastAPI deprecates the startup event, and a lifespan handler disables it.
-
-**Evidence:** `app/main.py:10`, user, 2026-12-16, https://fastapi.tiangolo.com/advanced/lifespan/#use-a-lifespan-context-manager
 
 **Incorrect (a deprecated startup event):**
 
@@ -47,3 +43,7 @@ async def lifespan(app: FastAPI):
     PRICES.update(load_prices())
     yield
 ```
+
+## Reference
+
+- FastAPI, Lifespan Events: https://fastapi.tiangolo.com/advanced/lifespan/#use-a-lifespan-context-manager

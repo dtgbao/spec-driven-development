@@ -10,8 +10,6 @@
 
 **Impact:** <LEVEL>. <What goes wrong without the rule. One or two sentences.>
 
-**Evidence:** <`file:line`, a commit hash, or "user, <date>">, <the official docs URL, if the rule uses a framework API>
-
 **Incorrect (<why it is wrong>):**
 
 ```<language>
@@ -24,6 +22,8 @@
 <the form of this repository, taken from real code where possible>
 ```
 
-## Open
+## Reference
 
-- <decision>: <the options>. <What the code does today>.
+<Only if a rule uses an outside website. No files of the repository.>
+
+- <the title of the page>: <the official docs URL of the version in use>

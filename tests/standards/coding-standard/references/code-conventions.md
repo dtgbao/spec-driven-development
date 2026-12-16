@@ -12,8 +12,6 @@ Names, money and dates in `src/lending/`.
 
 **Impact:** CRITICAL. A float adds a rounding error to each fee. The fee report then differs from the receipt.
 
-**Evidence:** `src/lending/loans.py:10`, `src/lending/loans.py:28`, https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize
-
 **Incorrect (a float, so 0.1 + 0.2 is not 0.3):**
 
 ```python
@@ -32,8 +30,6 @@ fee = (DAILY_FEE * days_late).quantize(Decimal("0.01"))
 
 **Impact:** HIGH. A call to the clock makes a test depend on the day of the run.
 
-**Evidence:** `src/lending/loans.py:44`, `README.md:3`
-
 **Incorrect (the function reads the clock):**
 
 ```python
@@ -51,8 +47,6 @@ def checkout(self, member_id: str, isbn: str, today: date) -> Loan:
 
 **Impact:** MEDIUM. The staff tools catch only LoanError and show its message.
 
-**Evidence:** `src/lending/loans.py:13`, `src/lending/loans.py:51`
-
 **Incorrect (a general error, so the staff tool stops):**
 
 ```python
@@ -64,3 +58,7 @@ raise ValueError("too many loans")
 ```python
 raise LoanError(f"loan limit reached: {member_id}")
 ```
+
+## Reference
+
+- decimal, Decimal.quantize: https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize
