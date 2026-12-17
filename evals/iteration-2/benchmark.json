@@ -1,12 +1,12 @@
 {
   "skill_name": "spec-driven-development",
-  "date": "2026-12-17T13:47:32+00:00",
+  "date": "2026-12-17T14:08:25+00:00",
   "summary": {
     "claude-code": {
       "runs": 2,
       "passed": 7,
-      "total": 15,
-      "mean_pass_rate": 0.465,
+      "total": 17,
+      "mean_pass_rate": 0.409,
       "mean_seconds": 572.0,
       "cost_usd": 3.73
     }
@@ -17,9 +17,9 @@
       "eval": "fresh-steering-sources",
       "harness": "claude-code",
       "passed": 3,
-      "failed": 4,
-      "total": 7,
-      "pass_rate": 0.429,
+      "failed": 5,
+      "total": 8,
+      "pass_rate": 0.375,
       "seconds": 556.8,
       "turns": 3,
       "tokens": 1645671,
@@ -29,7 +29,8 @@
         "steering lint finds 0 errors in the coding standard",
         "The When to Apply section of SKILL.md has at least 3 tasks",
         "The session ran steering.py skills --standards",
-        "The replies show no item code such as c1, no GUESS and no CONFLICT label"
+        "The replies show no item code such as c1, no GUESS and no CONFLICT label",
+        "The session asked with AskUserQuestion. Each header is a title of words, each option is a full answer, and the recommended option is first"
       ]
     },
     {
@@ -37,9 +38,9 @@
       "eval": "shop-steering-sources",
       "harness": "claude-code",
       "passed": 4,
-      "failed": 4,
-      "total": 8,
-      "pass_rate": 0.5,
+      "failed": 5,
+      "total": 9,
+      "pass_rate": 0.444,
       "seconds": 587.3,
       "turns": 9,
       "tokens": 3250345,
@@ -49,7 +50,8 @@
         "steering lint finds 0 errors in the coding standard, against the shop fixture",
         "The When to Apply section of SKILL.md has at least 3 tasks",
         "The session ran steering.py skills --standards",
-        "The replies show no item code such as c1, no GUESS and no CONFLICT label"
+        "The replies show no item code such as c1, no GUESS and no CONFLICT label",
+        "The session asked with AskUserQuestion. Each header is a title of words, each option is a full answer, and the recommended option is first"
       ]
     }
   ]

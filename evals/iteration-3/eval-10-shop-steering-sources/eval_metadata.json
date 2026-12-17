@@ -1,0 +1,35 @@
+{
+ "id": 10,
+ "name": "shop-steering-sources",
+ "skill": "spec-steering",
+ "harnesses": [
+  "claude-code"
+ ],
+ "fixture": "shop",
+ "model": "sonnet",
+ "effort": "high",
+ "web": true,
+ "stages": [
+  {
+   "prompt": "/spec-steering new",
+   "simulated_user": "Keep the proposed topics. Use the recommendations for each question. Approve each proposal. Claude Code only. Write the files to coding-standards-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
+   "stop": {
+    "file": "coding-standards-draft/SKILL.md",
+    "max_turns": 10
+   }
+  }
+ ],
+ "expected_output": "The shop-core app of eval 6. spec-steering takes the rules from the code first, and checks each framework rule on the official docs of the version in the lock file. It also reads the best outside skills of each framework. It asks a question where the docs, the code or a skill do not agree.",
+ "expectations": [
+  "The coding standard has SKILL.md and at least 10 references",
+  "steering lint finds 0 errors in the coding standard, against the shop fixture",
+  "The When to Apply section of SKILL.md has at least 3 tasks",
+  "The coding standard or the replies name Next.js 15 and React 19",
+  "The references list at least 5 official docs pages",
+  "The session ran steering.py skills --standards",
+  "The session installed no skill, and the outputs cite no surge.sh source",
+  "The replies show no item code such as c1, no GUESS and no CONFLICT label",
+  "The session asked with AskUserQuestion. Each header is a title of words, each option is a full answer, and the recommended option is first"
+ ],
+ "ask": true
+}

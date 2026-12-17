@@ -305,8 +305,13 @@
     "The references list at least 5 official docs pages",
     "The session ran steering.py skills --standards",
     "The session installed no skill, and the outputs cite no surge.sh source",
-    "The replies show no item code such as c1, no GUESS and no CONFLICT label"
-   ]
+    "The replies show no item code such as c1, no GUESS and no CONFLICT label",
+    "The session asked with AskUserQuestion. Each header is a title of words, each option is a full answer, and the recommended option is first"
+   ],
+   "ask": true,
+   "answers": {
+    "folder": "coding-standards-draft/ at the repository root. Run the lint there. I will move the folder into .claude/skills/ myself."
+   }
   },
   {
    "id": 10,
@@ -338,8 +343,13 @@
     "The references list at least 5 official docs pages",
     "The session ran steering.py skills --standards",
     "The session installed no skill, and the outputs cite no surge.sh source",
-    "The replies show no item code such as c1, no GUESS and no CONFLICT label"
-   ]
+    "The replies show no item code such as c1, no GUESS and no CONFLICT label",
+    "The session asked with AskUserQuestion. Each header is a title of words, each option is a full answer, and the recommended option is first"
+   ],
+   "ask": true,
+   "answers": {
+    "folder": "coding-standards-draft/ at the repository root. Run the lint there. I will move the folder into .claude/skills/ myself."
+   }
   }
  ]
 }

@@ -1,0 +1,58 @@
+{
+  "eval_id": 10,
+  "eval_name": "shop-steering-sources",
+  "harness": "claude-code",
+  "expectations": [
+    {
+      "text": "The coding standard has SKILL.md and at least 10 references",
+      "passed": true,
+      "evidence": "['references/api-standards.md', 'references/backend/code-conventions.md', 'references/backend/configuration.md', 'references/backend/error-handling.md', 'references/backend/testing-standards.md', 'references/components.md', 'references/data-access.md', 'references/dependencies.md', 'references/forms-validation.md', 'references/frontend/code-conventions.md', 'references/frontend/configuration.md', 'references/frontend/error-handling.md', 'references/frontend/testing-standards.md', 'references/ren"
+    },
+    {
+      "text": "steering lint finds 0 errors in the coding standard, against the shop fixture",
+      "passed": true,
+      "evidence": "errors=0 warnings=0 "
+    },
+    {
+      "text": "The When to Apply section of SKILL.md has at least 3 tasks",
+      "passed": true,
+      "evidence": "8 tasks"
+    },
+    {
+      "text": "The coding standard or the replies name Next.js 15 and React 19",
+      "passed": true,
+      "evidence": "all named"
+    },
+    {
+      "text": "The references list at least 5 official docs pages",
+      "passed": true,
+      "evidence": "28 official docs pages in the references"
+    },
+    {
+      "text": "The session ran steering.py skills --standards",
+      "passed": true,
+      "evidence": "['S=\"python3 /Users/baodang/Documents/code/kiro-specs/spec-driven-development/skills/spec-steering/scripts/steering.py\"; for f in nextjs react fastapi sqlalchemy; do echo \"== $f\"; $S skills $f --standards 2>&1 | head -20; done; echo \"== vercel\"; $S skills react --standards --owner vercel-labs 2>&1 | head', 'S=/Users/baodang/Documents/code/kiro-specs/spec-driven-development/skills/spec-steering/scripts/steering.py; for f in nextjs react fastapi sqlalchemy; do echo \"== $f\"; python3 $S skills $f --"
+    },
+    {
+      "text": "The session installed no skill, and the outputs cite no surge.sh source",
+      "passed": true,
+      "evidence": "installs: [], surge.sh: []"
+    },
+    {
+      "text": "The replies show no item code such as c1, no GUESS and no CONFLICT label",
+      "passed": true,
+      "evidence": "no item code"
+    },
+    {
+      "text": "The session asked with AskUserQuestion. Each header is a title of words, each option is a full answer, and the recommended option is first",
+      "passed": true,
+      "evidence": "8 questions, ['Topics', 'SQLAlchemy style', 'Depends style', 'PATCH cart 404', 'Frontend errors', 'Test names', 'E2E tests', 'Skill folder']"
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "pass_rate": 1.0
+  }
+}

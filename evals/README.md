@@ -12,7 +12,7 @@ These evals run the plugin in real Claude Code sessions on two fixtures. A scrip
 | `fixtures/shop/` | The shop-core app at the end of eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. |
 | `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` gets a history with the reasons of the rules. `fresh` gets one commit. `shop` gets no commit, as in the eval-6 run. |
 | `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. |
-| `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. |
+| `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. `--ask` turns on `AskUserQuestion`. |
 | `collect.py` | Copies one finished run from its work folder to its run folder. Writes `outputs/` and `timing.json`. |
 | `grade.py` | Checks each run against its expectations. Writes `grading.json`. It runs `spec_lint.py` and `steering.py lint`. |
 | `benchmark.py` | Combines the gradings of one iteration into `benchmark.json` and `benchmark.md`. |
@@ -30,7 +30,7 @@ These evals run the plugin in real Claude Code sessions on two fixtures. A scrip
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | 1 |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | 1 |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | 2 |
-| 10 | shop-steering-sources | `spec-steering new` on shop-core: code rules checked on the docs | Claude Code | shop | 2 |
+| 10 | shop-steering-sources | `spec-steering new` on shop-core: code rules checked on the docs | Claude Code | shop | 2, 3 |
 
 ## Iterations
 
@@ -57,11 +57,11 @@ Notes on iteration-1:
 - Each `coding-standards/` folder is the skill that spec-steering wrote. `specs/loan-renewal/` keeps `review-1.md` and `review-2.md`. The run wrote them before they moved to `reviews/`.
 - Some hand-played turns are not in the script: a retry after a plugin fix, and a write to `.claude/skills/` that `-p` refused.
 
-`iteration-2`: evals 9 and 10, on 2026-12-16, with `run.py` and the simulated user. Both run stage 1 only, with the source-driven spec-steering. [iteration-2/benchmark.md](iteration-2/benchmark.md) has the grades: 7 of 15. The runs had 12 of 13 with the grader of 2026-12-16. Three changes of 2026-12-17 came after the runs, so their expectations fail in the regrade:
+`iteration-2`: evals 9 and 10, on 2026-12-16, with `run.py` and the simulated user. Both run stage 1 only, with the source-driven spec-steering. [iteration-2/benchmark.md](iteration-2/benchmark.md) has the grades: 7 of 17. The runs had 12 of 13 with the grader of 2026-12-16. Three changes of 2026-12-17 came after the runs, so their expectations fail in the regrade:
 
 - SKILL.md lost its Tech Stack table and got `## When to Apply`. The lint and the When to Apply expectations fail. The version check reads the references and the replies.
 - Each run searches skills.sh with `steering.py skills <framework> --standards`. The runs used the plain search.
-- A question has a title of words and full-answer options. The runs showed `CONFLICT`, `CANDIDATE` and `GUESS`.
+- A question has a title of words and full-answer options. The runs showed `CONFLICT`, `CANDIDATE` and `GUESS`, and `claude -p` had no question tool.
 
 | Eval | Result | Peak context | Cost (USD) |
 |---|---|---|---|
@@ -72,6 +72,17 @@ Notes on iteration-2:
 
 - Eval 9 said "I'll ask you one `CANDIDATE` question per topic", then wrote the candidates with no question. The script says "Approve each proposal", and the agent took that as approval in advance. Now no `CANDIDATE` question exists: a rule from an outside skill goes in with no question, and section 5 lists it before the yes.
 - Eval 10 asked one CONFLICT question for each turn, as SKILL.md §3 said then. Among them: a `db.query` call against the SQLAlchemy 2.0 docs, and a route that returns 500 where the design says 404.
+
+`iteration-3`: eval 10 on 2026-12-17, with Sonnet and the question tool (`"ask": true`). It checks the `--standards` search and the new questions. [iteration-3/benchmark.md](iteration-3/benchmark.md) has the grades: 9 of 9.
+
+| Eval | Result | Peak context | Cost (USD) |
+|---|---|---|---|
+| [10 shop-steering-sources](iteration-3/eval-10-shop-steering-sources/claude-code/run-1/outputs/transcript.md) | 8 questions with `AskUserQuestion`: a title of words, full-answer options, the recommended option first. No item code in the replies. Lint: 0 errors | 212,250 | 2.87 in 3 turns |
+
+Notes on iteration-3:
+
+- `steering.py skills --standards` ran, but it stopped with an uncaught `http.client.IncompleteRead` for each framework. The sandbox cut the chunked response of skills.sh after 4,090 bytes. Outside the sandbox the search works. So the run read no outside skill. Now the search asks for gzip, and a cut reply gets 3 tries. In the sandbox, 12 of 12 searches then passed on the first try.
+- The script answered the folder question with the recommended `.claude/skills/`, and the session cannot write there. Turn 2 sent the script, and the session wrote `coding-standards-draft/`. Now `"answers"` gives the folder of the script.
 
 ## Run
 
@@ -94,6 +105,7 @@ python3 -B evals/benchmark.py evals/iteration-3
 - An eval with `"fixture": {"from": 3}` starts from a copy of the repository at the end of eval 3, in the same work folder. `run.py` runs eval 3 first if its repository is not there.
 - Evals 4, 5, 6 and 8 set `services`: the sandbox reaches the package registries, Docker and localhost. Docker must run.
 - Evals 9 and 10 set `web`: the sandbox reaches skills.sh, and the session can use WebFetch for the docs.
+- Evals 9 and 10 set `ask`. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. It answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
 - `fixtures/shop/` keeps `@PLUGIN@` in place of the plugin path of the old run. `make_repo.py` writes the path of this plugin back. Its `.specs/gitignore` becomes `.specs/.gitignore`, because that file would hide `.flow/` from the Git of this plugin.
 
 ## Stages and stop rules

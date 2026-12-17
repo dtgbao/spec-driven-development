@@ -11,6 +11,8 @@ The fixture of an eval is "lending" (the fixture with its history), "fresh" (man
 at the end of eval 6), "empty" (git init only), or {"from": ID}: a copy of the repository at the end of eval ID in the
 same work folder. run.py runs eval ID first if its repository is not there. fixtures/make_repo.py makes the first three.
 "web": true lets the sandbox reach skills.sh and allows WebFetch, for an eval of spec-steering.
+"ask": true turns on AskUserQuestion. The script answers each question with its recommended option (run_turn.py --ask).
+"answers" maps a regex to a free-text answer, for a question whose header or text matches it, for example the folder.
 
 The repositories stay in the work folder (default: <temp>/spec-evals/<iteration name>). It must be outside this plugin,
 because Claude Code reads each CLAUDE.md above the working folder. Each run writes
@@ -92,7 +94,7 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
     run_dir.mkdir(parents=True)
     (iteration / name(ev) / "eval_metadata.json").write_text(json.dumps(ev, indent=1, ensure_ascii=False) + "\n")
     kw = {"services": ev.get("services", False), "web": ev.get("web", False), "model": opts.model or ev.get("model"), "effort": opts.effort or ev.get("effort"),
-          "allow": ev.get("allow", [])}
+          "allow": ev.get("allow", []), "ask": ev.get("ask", False), "answers": ev.get("answers")}
     ran, n = [], 0
     for stage in ev["stages"]:
         for cmd in stage.get("setup", []):

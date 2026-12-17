@@ -42,12 +42,17 @@
       "text": "The replies show no item code such as c1, no GUESS and no CONFLICT label",
       "passed": false,
       "evidence": "found: ['GUESS', 'CONFLICT', 'GUESS', 'CONFLICT', 'GUESS']"
+    },
+    {
+      "text": "The session asked with AskUserQuestion. Each header is a title of words, each option is a full answer, and the recommended option is first",
+      "passed": false,
+      "evidence": "0 questions, []"
     }
   ],
   "summary": {
     "passed": 4,
-    "failed": 4,
-    "total": 8,
-    "pass_rate": 0.5
+    "failed": 5,
+    "total": 9,
+    "pass_rate": 0.444
   }
 }

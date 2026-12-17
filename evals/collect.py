@@ -41,6 +41,18 @@ def timing(out: Path) -> dict:
             "sessions": len(sessions), "cost_usd": round(sum(cost.values()), 2)}
 
 
+def copy_stream(src: Path, dst: Path) -> None:
+    """Copy one stream with no control_response line: the reply to initialize holds the account email of the user."""
+    with open(src) as i, open(dst, "w") as o:
+        o.writelines(l for l in i if '"type":"control_response"' not in l.replace(" ", ""))
+
+
+def question(q: dict) -> str:
+    """One question of AskUserQuestion, for the transcript: the header, the question and the option labels."""
+    options = "; ".join(o.get("label", "") for o in q.get("options") or [])
+    return f"- **{q.get('header', '')}**: {q.get('question', '')} Options: {options}"
+
+
 def collect(work: Path, run: str, run_dir: Path, stages: list | None = None) -> dict:
     repo, target = work / run, run_dir / "outputs"
     shutil.rmtree(target, ignore_errors=True)
@@ -50,8 +62,8 @@ def collect(work: Path, run: str, run_dir: Path, stages: list | None = None) -> 
         [t["message"] for t in json.loads((work / f"{run}.json").read_text())["turns"]]
     text, rows, sessions = [f"# Transcript: {run}", ""], [], {}
     for n, (log, prompt) in enumerate(zip(logs, prompts), 1):
-        shutil.copy(log, target / "turns" / f"{n:02d}.jsonl")
-        first, peak, agents, reply, cost, denied, sid = 0, 0, [], "", 0, 0, None
+        copy_stream(log, target / "turns" / f"{n:02d}.jsonl")
+        first, peak, agents, reply, cost, denied, sid, asked = 0, 0, [], "", 0, 0, None, []
         for line in open(log):
             try:
                 d = json.loads(line)
@@ -63,12 +75,17 @@ def collect(work: Path, run: str, run_dir: Path, stages: list | None = None) -> 
                 peak = max(peak, context(d))
                 agents += [b["input"].get("subagent_type", "").split(":")[-1] for b in d["message"]["content"]
                            if b["type"] == "tool_use" and b["name"] in ("Agent", "Task")]
+                asked += [question(q) for b in d["message"]["content"] if b["type"] == "tool_use" and b["name"] == "AskUserQuestion"
+                          for q in b["input"].get("questions") or []]
+            if d.get("type") == "eval_answer":
+                asked += [f"  - Answer: {a}" for a in (d.get("answers") or {}).values()]
             if d.get("type") == "result":
                 reply, cost = d.get("result", ""), d.get("total_cost_usd", 0)
                 denied += len(d.get("permission_denials") or [])
         sessions[sid] = cost
         rows.append({"turn": n, "context_start": first, "context_peak": peak, "subagents": agents, "denied": denied, "session": sid})
-        text += [f"## Turn {n}", "", f"**User:** {prompt}", "", f"*Main agent context: {peak:,} tokens. Subagents: {', '.join(agents) or 'none'}.*", "", reply, ""]
+        text += [f"## Turn {n}", "", f"**User:** {prompt}", "", f"*Main agent context: {peak:,} tokens. Subagents: {', '.join(agents) or 'none'}.*", "",
+                 *([f"*Question tool:*", "", *asked, ""] if asked else []), reply, ""]
     (target / "transcript.md").write_text("\n".join(text))
     if (repo / ".specs").is_dir():
         shutil.copytree(repo / ".specs", target / "specs", ignore=shutil.ignore_patterns(".lock"))

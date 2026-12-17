@@ -204,7 +204,7 @@ def bash_commands(r: Run) -> list[str]:
 
 
 def ran_standards_search(r: Run):
-    found = [c for c in bash_commands(r) if re.search(r"steering\.py\s+skills\b.*--standards\b", c)]
+    found = [c for c in bash_commands(r) if "steering" in c and re.search(r"\bskills\b[^;|&\n]*--standards\b", c)]  # also "$S skills $f --standards"
     return R(found, found[:3])
 
 
@@ -222,6 +222,21 @@ def plain_questions(r: Run):
     text = replies(r)
     found = [m.group(0).strip() for m in ITEM_CODE.finditer(text)]
     return R(text and not found, f"found: {found[:5]}" if found else "no item code")
+
+
+def asked_with_tool(r: Run):
+    """The session used AskUserQuestion. A header has words, not a code such as C1. An option label is a full answer,
+    not a number or a letter. In a single-choice question, the first option ends with "(Recommended)"."""
+    qs = [q for m in r.messages for n, i in m if n == "AskUserQuestion" for q in i.get("questions") or []]
+    bad = []
+    for q in qs:
+        head, labels = q.get("header", ""), [o.get("label", "") for o in q.get("options") or []]
+        if not re.search(r"[A-Za-z]{3}", head) or ITEM_CODE.search(head):
+            bad.append(f"header {head!r}")
+        bad += [f"option {l!r}" for l in labels if not re.search(r"[A-Za-z]{2,}", l) or ITEM_CODE.search(l)]
+        if not q.get("multiSelect") and labels and "(Recommended)" not in labels[0]:
+            bad.append(f"first option of {head!r}: {labels[0]!r}")
+    return R(qs and not bad, f"{len(qs)} questions, {[q.get('header') for q in qs][:8]}" + (f", bad: {bad[:5]}" if bad else ""))
 
 
 def due_date_rule(r: Run):
@@ -344,21 +359,23 @@ CHECKS = {
     "fresh-steering-sources": [
         steering_lint(),
         when_to_apply(3),
-        names(r"next(\.?js)?\D{0,3}15", r"react\D{0,3}19"),
+        names(r"next(\.?js)?\D{0,3}15", r"react\D{0,4}19"),
         docs_evidence(5),
         ran_standards_search,
         no_outside_install,
         plain_questions,
+        asked_with_tool,
     ],
     "shop-steering-sources": [
         references(10),
         steering_lint(SHOP),
         when_to_apply(3),
-        names(r"next(\.?js)?\D{0,3}15", r"react\D{0,3}19"),
+        names(r"next(\.?js)?\D{0,3}15", r"react\D{0,4}19"),
         docs_evidence(5),
         ran_standards_search,
         no_outside_install,
         plain_questions,
+        asked_with_tool,
     ],
     "shop-steering-review": [
         references(10),
