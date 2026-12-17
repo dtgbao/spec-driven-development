@@ -1,12 +1,12 @@
 {
   "skill_name": "spec-driven-development",
-  "date": "2026-12-17T10:25:26+00:00",
+  "date": "2026-12-17T13:47:32+00:00",
   "summary": {
     "claude-code": {
       "runs": 2,
-      "passed": 8,
-      "total": 13,
-      "mean_pass_rate": 0.619,
+      "passed": 7,
+      "total": 15,
+      "mean_pass_rate": 0.465,
       "mean_seconds": 572.0,
       "cost_usd": 3.73
     }
@@ -16,10 +16,10 @@
       "eval_id": 9,
       "eval": "fresh-steering-sources",
       "harness": "claude-code",
-      "passed": 4,
-      "failed": 3,
+      "passed": 3,
+      "failed": 4,
       "total": 7,
-      "pass_rate": 0.571,
+      "pass_rate": 0.429,
       "seconds": 556.8,
       "turns": 3,
       "tokens": 1645671,
@@ -28,7 +28,8 @@
       "failed_expectations": [
         "steering lint finds 0 errors in the coding standard",
         "The When to Apply section of SKILL.md has at least 3 tasks",
-        "The session asked a CANDIDATE question"
+        "The session ran steering.py skills --standards",
+        "The replies show no item code such as c1, no GUESS and no CONFLICT label"
       ]
     },
     {
@@ -36,9 +37,9 @@
       "eval": "shop-steering-sources",
       "harness": "claude-code",
       "passed": 4,
-      "failed": 2,
-      "total": 6,
-      "pass_rate": 0.667,
+      "failed": 4,
+      "total": 8,
+      "pass_rate": 0.5,
       "seconds": 587.3,
       "turns": 9,
       "tokens": 3250345,
@@ -46,7 +47,9 @@
       "peak_context": 175656,
       "failed_expectations": [
         "steering lint finds 0 errors in the coding standard, against the shop fixture",
-        "The When to Apply section of SKILL.md has at least 3 tasks"
+        "The When to Apply section of SKILL.md has at least 3 tasks",
+        "The session ran steering.py skills --standards",
+        "The replies show no item code such as c1, no GUESS and no CONFLICT label"
       ]
     }
   ]

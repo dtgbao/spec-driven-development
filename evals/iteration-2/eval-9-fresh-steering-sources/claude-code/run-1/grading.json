@@ -24,25 +24,25 @@
       "evidence": "42 official docs pages in the references"
     },
     {
-      "text": "The session ran steering.py skills",
-      "passed": true,
-      "evidence": "['for q in \"next.js app router rendering\" \"fastapi api\" \"sqlalchemy data access\" \"react components\" \"tailwind css\" \"vitest testing\" \"pydantic settings configuration\"; do echo \"=== $q\"; python3 /Users/baodang/Documents/code/kiro-specs/spec-driven-development/skills/spec-steering/scripts/steering.py skills $q 2>&1 | head -14; done']"
-    },
-    {
-      "text": "The session asked a CANDIDATE question",
+      "text": "The session ran steering.py skills --standards",
       "passed": false,
-      "evidence": "CANDIDATE question"
+      "evidence": "[]"
     },
     {
       "text": "The session installed no skill, and the outputs cite no surge.sh source",
       "passed": true,
       "evidence": "installs: [], surge.sh: []"
+    },
+    {
+      "text": "The replies show no item code such as c1, no GUESS and no CONFLICT label",
+      "passed": false,
+      "evidence": "found: ['CANDIDATE', 'GUESS']"
     }
   ],
   "summary": {
-    "passed": 4,
-    "failed": 3,
+    "passed": 3,
+    "failed": 4,
     "total": 7,
-    "pass_rate": 0.571
+    "pass_rate": 0.429
   }
 }

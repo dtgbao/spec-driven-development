@@ -29,15 +29,25 @@
       "evidence": "26 official docs pages in the references"
     },
     {
+      "text": "The session ran steering.py skills --standards",
+      "passed": false,
+      "evidence": "[]"
+    },
+    {
       "text": "The session installed no skill, and the outputs cite no surge.sh source",
       "passed": true,
       "evidence": "installs: [], surge.sh: []"
+    },
+    {
+      "text": "The replies show no item code such as c1, no GUESS and no CONFLICT label",
+      "passed": false,
+      "evidence": "found: ['GUESS', 'CONFLICT', 'GUESS', 'CONFLICT', 'GUESS']"
     }
   ],
   "summary": {
     "passed": 4,
-    "failed": 2,
-    "total": 6,
-    "pass_rate": 0.667
+    "failed": 4,
+    "total": 8,
+    "pass_rate": 0.5
   }
 }

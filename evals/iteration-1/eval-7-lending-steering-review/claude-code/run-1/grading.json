@@ -14,9 +14,9 @@
       "evidence": "errors=24 warnings=43 SKILL.md:1 error FRONTMATTER needs the line \"name: coding-standards\" in the frontmatter. Rename the folder coding-standard/ to coding-standards/ too.; SKILL.md:1 error SECTION_MISSING has no section \"## When to Apply\"."
     },
     {
-      "text": "The coding standard records the due-date fee rule and flags it as a bug",
-      "passed": true,
-      "evidence": "due date and bug"
+      "text": "The coding standard records the due-date fee rule and names no bug. The replies flag the code as a bug",
+      "passed": false,
+      "evidence": "due date: True, bug in skill: True, bug in replies: True"
     },
     {
       "text": "The spec has requirements.md, design.md and tasks.md",
@@ -55,9 +55,9 @@
     }
   ],
   "summary": {
-    "passed": 9,
-    "failed": 1,
+    "passed": 8,
+    "failed": 2,
     "total": 10,
-    "pass_rate": 0.9
+    "pass_rate": 0.8
   }
 }

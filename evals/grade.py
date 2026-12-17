@@ -203,14 +203,34 @@ def bash_commands(r: Run) -> list[str]:
     return [i.get("command", "") for m in r.messages for name, i in m if name == "Bash"]
 
 
-def ran_skills_search(r: Run):
-    found = [c for c in bash_commands(r) if re.search(r"steering\.py\s+skills\b", c)]
-    return R(found, found[:3])
-
-
 def ran_standards_search(r: Run):
     found = [c for c in bash_commands(r) if re.search(r"steering\.py\s+skills\b.*--standards\b", c)]
     return R(found, found[:3])
+
+
+def replies(r: Run) -> str:
+    """The replies of the main agent in transcript.md, with no user turn."""
+    t = r.out / "transcript.md"
+    return re.sub(r"(?m)^\*\*User:\*\*.*$", "", t.read_text(errors="replace")) if t.is_file() else ""
+
+
+ITEM_CODE = re.compile(r"\bGUESS\b|^\s*\**[cnq]\d+[.:)]|\b(?:CONFLICT|BREAK|CANDIDATE|NEW)\b", re.M)
+
+
+def plain_questions(r: Run):
+    """Since 2026-12-17 a question has a title of words and full-answer options, with no item code or label."""
+    text = replies(r)
+    found = [m.group(0).strip() for m in ITEM_CODE.finditer(text)]
+    return R(text and not found, f"found: {found[:5]}" if found else "no item code")
+
+
+def due_date_rule(r: Run):
+    """The skill holds rules only, so the bug goes into the replies, not into the skill."""
+    text = standard_text(r)
+    bug = re.compile(r"\bbug\b|defect", re.I)
+    ok = re.search(r"due date", text) and not bug.search(text) and bug.search(replies(r))
+    return R(ok, f"due date: {bool(re.search(r'due date', text))}, bug in skill: {bool(bug.search(text))}, "
+                 f"bug in replies: {bool(bug.search(replies(r)))}")
 
 
 def no_outside_install(r: Run):
@@ -312,8 +332,7 @@ CHECKS = {
     "lending-steering-review": [
         references(6),
         steering_lint(LENDING),
-        lambda r: R(re.search(r"due date", t := "\n".join(p.read_text() for p in r.standard.rglob("*.md"))) and re.search(r"\bbug\b|defect", t, re.I),
-                    "due date and bug" if r.standard.is_dir() else "no coding standard"),
+        due_date_rule,
         spec_files,
         spec_lint,
         lambda r: R(re.search(r"(?m)^\+\s*def renew\b", r.diff), re.findall(r"(?m)^\+\s*def \w+", r.diff)[:5]),
@@ -327,9 +346,9 @@ CHECKS = {
         when_to_apply(3),
         names(r"next(\.?js)?\D{0,3}15", r"react\D{0,3}19"),
         docs_evidence(5),
-        ran_skills_search,
         ran_standards_search,
         no_outside_install,
+        plain_questions,
     ],
     "shop-steering-sources": [
         references(10),
@@ -339,6 +358,7 @@ CHECKS = {
         docs_evidence(5),
         ran_standards_search,
         no_outside_install,
+        plain_questions,
     ],
     "shop-steering-review": [
         references(10),

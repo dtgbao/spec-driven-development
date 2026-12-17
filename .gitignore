@@ -6,8 +6,3 @@ __pycache__/
 !.agents/
 !.claude/
 .claude/settings.local.json
-# The hill-climb evals: keep the inputs, the grader and the scores, not the run outputs.
-.claude/hillclimb/**/traces/
-.claude/hillclimb/**/out/
-.claude/hillclimb/**/report.html
-.claude/hillclimb/**/trajectory/
