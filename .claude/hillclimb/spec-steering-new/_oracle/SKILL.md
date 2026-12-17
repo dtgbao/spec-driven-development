@@ -5,34 +5,32 @@ description: Coding standards of this repository, with the reason for each rule.
 
 # Coding standard
 
-## Product
+## When to Apply
 
-The price service of the shop desk.
-Staff look up the price of an item by its code.
+Use these rules when you:
+- Add or change a route in `app/main.py`
+- Change how the service loads or stores a price
+- Review or plan a change of the price service
 
-## Tech Stack
+## How to Use
 
-| Area | Use | Docs |
-|---|---|---|
-| API | FastAPI 0.115 | https://fastapi.tiangolo.com/advanced/lifespan/ |
-| Models | Pydantic 2.11 | https://pydantic.dev/docs/validation/2.11/get-started/migration/ |
-
-## Structure
+Read the reference of each topic that your task touches:
 
 ```
-price-service/
-├── app/     main.py has the routes, store.py loads the prices
-└── tests/   one test file for the routes
+references/api-standards.md
 ```
+
+Each reference contains:
+- An `Applies to` line with the files and the tasks of the topic
+- An index table with the ID, the impact and the text of each rule
+- One section for each rule: what goes wrong, an incorrect example and a correct example
+- A `## Reference` list of the official docs pages, if a rule uses one
 
 ## Topics
 
 | Priority | Topic | Impact | Prefix | Reference |
 |---|---|---|---|---|
 | 1 | API standards | CRITICAL | `api-` | [api-standards](references/api-standards.md) |
-
-Read the reference before you write code.
-Cite the rule ID when you apply a rule or find a break.
 
 ## Quick Reference
 

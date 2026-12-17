@@ -24,16 +24,18 @@ S, C, T = "SKILL.md", "references/code-conventions.md", "references/testing-stan
 BAD = [
     ("FRONTMATTER", "error", S, "name: coding-standard", "name: standards", "name: coding-standard"),
     ("FRONTMATTER", "error", S, "description: Coding standards of this repository, with the reason for each rule. Use before you write, change, review or plan code here.", "description:", "description"),
-    ("SIZE", "error", S, "## Structure", "-\n" * 500 + "## Structure", "500 lines"),
+    ("SIZE", "error", S, "## When to Apply", "-\n" * 500 + "## When to Apply", "500 lines"),
     ("SIZE", "warning", T, "## `test-public-entry`", "x" * 40_000 + "\n\n## `test-public-entry`", "40,000"),
-    ("OPEN_SECTION", "warning", S, "## Structure", "## Open\n\n- Time zone: local or UTC.\n\n## Structure", "rules only"),
+    ("OPEN_SECTION", "warning", S, "## When to Apply", "## Open\n\n- Time zone: local or UTC.\n\n## When to Apply", "rules only"),
     ("OPEN_SECTION", "warning", T, "## `test-public-entry`", "## Open\n\n- Coverage limit: none.\n\n## `test-public-entry`", "rules only"),
-    ("SECTION_MISSING", "error", S, "## Structure", "## Folders", "Structure"),
-    ("SECTION_MISSING", "error", S, "## Tech Stack", "## Stack", "Rename"),
-    ("STACK_TABLE", "error", S, "| Area | Use | Docs |\n|---|---|---|", "| Area | Use | Docs | Why |\n|---|---|---|---|", "no Why column"),
-    ("STRUCTURE_TREE", "error", S, "lending/\n├── src/\n│   └── lending/   catalog.py", "src/lending/   catalog.py", "as a tree"),
-    ("STRUCTURE_TREE", "error", S, "└── tests/ ", "tests/ ", "as a tree"),
-    ("STACK_VERSION", "error", S, "Python 3.11, standard library only", "Python 3.11.9, standard library only", "3.11.9"),
+    ("SECTION_MISSING", "error", S, "## When to Apply", "## When to Use", "When to Apply"),
+    ("SECTION_MISSING", "error", S, "## How to Use", "## Use", "How to Use"),
+    ("OLD_SECTION", "error", S, "## When to Apply", "## Tech Stack\n\n| Area | Use | Docs |\n|---|---|---|\n\n## When to Apply", "Tech Stack"),
+    ("OLD_SECTION", "error", S, "## When to Apply", "## Product\n\nThe loan rules of one branch.\n\n## When to Apply", "Product"),
+    ("OLD_SECTION", "error", S, "## When to Apply", "## Structure\n\n```\nlending/\n```\n\n## When to Apply", "Structure"),
+    ("WHEN_LIST", "error", S, "Use these rules when you:\n- Add or change a module in `src/lending/`\n- Change a loan rule, an amount of money or a date\n"
+     "- Add or change a test\n- Review or plan a change of the lending package", "Use these rules for each change.", "one bullet"),
+    ("INDEX_STALE", "error", S, "references/testing-standards.md\n```", "```", "index <folder> --write"),
     ("INDEX_STALE", "error", S, "- `test-fixed-day` - Use one constant date in each test", "- `test-fixed-day` - Use one date", "index <folder> --write"),
     ("INDEX_STALE", "error", S, "| 2 | Testing standards | HIGH | `test-` | [testing-standards](references/testing-standards.md) |\n", "", "index <folder> --write"),
     ("APPLIES_TO", "error", T, "Applies to: `tests/**/*.py`, or when you add or change a test\n\n", "", "between the title and the index table"),
@@ -43,7 +45,7 @@ BAD = [
     ("GLOB_NO_MATCH", "warning", T, "`tests/**/*.py`", "`spec/**/*.rb`", "spec/**/*.rb"),
     ("LONG_SENTENCE", "error", T, "- A test of a private name breaks when the module changes inside.",
      "- A test of a private name breaks when the module changes inside, and the team then has to change each test of the module again.", "25 words"),
-    ("LONG_SENTENCE", "error", S, "Staff tools call it.", "Staff tools at the front desk, in the back office and in the mobile van of the branch call it each day of the week.", "25 words"),
+    ("LONG_SENTENCE", "error", S, "- Add or change a test\n", "- Add or change a test at the front desk, in the back office or in the mobile van of the branch on any day of the week\n", "27 words"),
     ("RULE_BULLET", "error", T, "- A test of a private name breaks", "A test of a private name breaks", "bullet"),
     ("SECRET", "error", C, "## `code-decimal-money`", 'api_key = "Zk29dk3jfK2LmA"\n\n## `code-decimal-money`', "secret"),
     ("REF_TITLE", "error", T, "# Testing standards", "Testing standards", "title"),
@@ -66,7 +68,6 @@ BAD = [
     ("RULE_ORDER", "error", T, "| `test-fixed-day` | HIGH |", "| `test-fixed-day` | LOW |", "CRITICAL to LOW"),
     ("RULE_ORDER", "error", T, "| `test-fixed-day` | HIGH | Use one constant date in each test |\n| `test-public-entry` | MEDIUM | Test through the package entry |",
      "| `test-public-entry` | MEDIUM | Test through the package entry |\n| `test-fixed-day` | MEDIUM | Use one constant date in each test |", "order of the index"),
-    ("DOC_SOURCE", "error", S, "https://docs.python.org/3.11/library/unittest.html", "https://stackoverflow.com/questions/1", "stackoverflow.com is not evidence"),
     ("DOC_SOURCE", "error", C, "https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize", "https://vercel-react-kit.surge.sh/rules", "surge.sh is not evidence"),
     ("DOC_SOURCE", "error", C, "https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize", "http://docs.python.org/3.11/library/decimal.html", "not https"),
     ("RULE_PARAGRAPH", "error", T, "\n\n**Incorrect (the result depends on the day of the run):**", "\n**Incorrect (the result depends on the day of the run):**", "empty line"),
@@ -223,7 +224,7 @@ class LintTests(unittest.TestCase):
         code, _, err = run("index", self.dir, "--write")
         self.assertEqual(code, 2)
         self.assertIn("has no \"Applies to:\" line", err)
-        self.assertEqual(run("index", GOOD)[1], "## Topics" + (GOOD / S).read_text(encoding="utf-8").split("## Topics", 1)[1])
+        self.assertEqual(run("index", GOOD)[1], "## How to Use" + (GOOD / S).read_text(encoding="utf-8").split("## How to Use", 1)[1])
 
     def test_exit_codes_and_output(self):
         self.assertEqual(run("lint", GOOD)[0], 0)

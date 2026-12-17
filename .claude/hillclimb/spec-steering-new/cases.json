@@ -54,14 +54,14 @@
      "why": "at least 10 references"
     },
     {
-     "kind": "stack",
+     "kind": "named",
      "re": "next(\\.?js)?\\D{0,3}15",
-     "why": "Next.js 15 in Stack"
+     "why": "names Next.js 15"
     },
     {
-     "kind": "stack",
+     "kind": "named",
      "re": "react\\D{0,3}19",
-     "why": "React 19 in Stack"
+     "why": "names React 19"
     },
     {
      "kind": "url",
@@ -454,14 +454,14 @@
      "why": "clinic time zone, from the commit"
     },
     {
-     "kind": "stack",
+     "kind": "named",
      "re": "django\\D{0,3}5\\.1",
-     "why": "Django 5.1 in Stack"
+     "why": "names Django 5.1"
     },
     {
-     "kind": "stack",
+     "kind": "named",
      "re": "react\\D{0,3}19",
-     "why": "React 19 in Stack"
+     "why": "names React 19"
     },
     {
      "kind": "url",
@@ -484,9 +484,9 @@
      "why": "asks for the version"
     },
     {
-     "kind": "stack",
+     "kind": "named",
      "re": "next(\\.?js)?\\D{0,3}15",
-     "why": "Next.js 15 major in Stack"
+     "why": "names the Next.js 15 major"
     },
     {
      "kind": "url",

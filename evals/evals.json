@@ -300,8 +300,8 @@
    "expected_output": "A new project with pinned versions and no code. spec-steering finds the versions, searches skills.sh for the topics with no code, checks each candidate on the official docs and asks CANDIDATE questions. Each kept rule cites the official docs of its version.",
    "expectations": [
     "steering lint finds 0 errors in the coding standard",
-    "The Stack table has a Docs column with an https URL in each row",
-    "The Stack table names Next.js 15 and React 19",
+    "The When to Apply section of SKILL.md has at least 3 tasks",
+    "The coding standard or the replies name Next.js 15 and React 19",
     "The references list at least 5 official docs pages",
     "The session ran steering.py skills",
     "The session asked a CANDIDATE question",
@@ -333,8 +333,8 @@
    "expectations": [
     "The coding standard has SKILL.md and at least 10 references",
     "steering lint finds 0 errors in the coding standard, against the shop fixture",
-    "The Stack table has a Docs column with an https URL in each row",
-    "The Stack table names Next.js 15 and React 19",
+    "The When to Apply section of SKILL.md has at least 3 tasks",
+    "The coding standard or the replies name Next.js 15 and React 19",
     "The references list at least 5 official docs pages",
     "The session installed no skill, and the outputs cite no surge.sh source"
    ]

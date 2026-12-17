@@ -160,28 +160,21 @@ def standard_text(r: Run) -> str:
     return "\n".join(p.read_text(errors="replace") for p in sorted(r.standard.rglob("*.md"))) if r.standard.is_dir() else ""
 
 
-def stack_rows(r: Run) -> list[list[str]]:
-    """The rows of the Tech Stack table of the coding standard (## Stack before 2026-12-17), the header first."""
-    p = r.standard / "SKILL.md"
-    text = p.read_text(errors="replace") if p.is_file() else ""
-    m = re.search(r"^## (?:Tech )?Stack\n(.*?)(?=^## )", text, re.S | re.M)
-    rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in (m.group(1) if m else "").splitlines() if l.startswith("|")]
-    return [x for x in rows if not all(re.fullmatch(r":?-+:?", c) for c in x)]
-
-
-def stack_docs(r: Run):
-    rows = stack_rows(r)
-    head = [c.lower() for c in rows[0]] if rows else []
-    if "docs" not in head:
-        return R(False, f"Stack header: {rows[0] if rows else 'none'}")
-    i = head.index("docs")
-    bad = [x[0] for x in rows[1:] if len(x) <= i or not URL.search(x[i]) or NOT_DOCS.search(x[i])]
-    return R(rows[1:] and not bad, f"{len(rows) - 1} rows, no docs URL: {bad}")
-
-
-def stack_names(*patterns: str):
+def when_to_apply(n: int):
+    """The "## When to Apply" section of SKILL.md has n task bullets or more."""
     def check(r: Run):
-        text = " ".join(" ".join(x) for x in stack_rows(r)[1:])
+        p = r.standard / "SKILL.md"
+        m = re.search(r"^## When to Apply\n(.*?)(?=^## |\Z)", p.read_text(errors="replace") if p.is_file() else "", re.S | re.M)
+        tasks = re.findall(r"^- \S.*", m.group(1), re.M) if m else []
+        return R(len(tasks) >= n, f"{len(tasks)} tasks" if m else "no When to Apply section")
+    return check
+
+
+def names(*patterns: str):
+    """The coding standard or the replies name each pattern, for example a major version of the stack."""
+    def check(r: Run):
+        t = r.out / "transcript.md"
+        text = standard_text(r) + "\n" + (t.read_text(errors="replace") if t.is_file() else "")
         missing = [p for p in patterns if not re.search(p, text, re.I)]
         return R(text and not missing, f"missing: {missing}" if missing else "all named")
     return check
@@ -332,8 +325,8 @@ CHECKS = {
     ],
     "fresh-steering-sources": [
         steering_lint(),
-        stack_docs,
-        stack_names(r"next(\.?js)?\D{0,3}15", r"react\D{0,3}19"),
+        when_to_apply(3),
+        names(r"next(\.?js)?\D{0,3}15", r"react\D{0,3}19"),
         docs_evidence(5),
         ran_skills_search,
         asked_candidate,
@@ -342,8 +335,8 @@ CHECKS = {
     "shop-steering-sources": [
         references(10),
         steering_lint(SHOP),
-        stack_docs,
-        stack_names(r"next(\.?js)?\D{0,3}15", r"react\D{0,3}19"),
+        when_to_apply(3),
+        names(r"next(\.?js)?\D{0,3}15", r"react\D{0,3}19"),
         docs_evidence(5),
         no_outside_install,
     ],

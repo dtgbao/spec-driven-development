@@ -10,8 +10,8 @@
     },
     {
       "text": "steering lint finds 0 errors in the coding standard, against the lending fixture",
-      "passed": true,
-      "evidence": "errors=0 warnings=44 "
+      "passed": false,
+      "evidence": "errors=23 warnings=43 SKILL.md:1 error SECTION_MISSING has no section \"## When to Apply\".; SKILL.md:1 error SECTION_MISSING has no section \"## How to Use\"."
     },
     {
       "text": "The coding standard records the due-date fee rule and flags it as a bug",
@@ -55,9 +55,9 @@
     }
   ],
   "summary": {
-    "passed": 10,
-    "failed": 0,
+    "passed": 9,
+    "failed": 1,
     "total": 10,
-    "pass_rate": 1.0
+    "pass_rate": 0.9
   }
 }

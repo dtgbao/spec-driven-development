@@ -10,8 +10,8 @@
     },
     {
       "text": "steering lint finds 0 errors in the coding standard",
-      "passed": true,
-      "evidence": "errors=0 warnings=129 "
+      "passed": false,
+      "evidence": "errors=23 warnings=127 SKILL.md:1 error SECTION_MISSING has no section \"## When to Apply\".; SKILL.md:1 error SECTION_MISSING has no section \"## How to Use\"."
     },
     {
       "text": "spec_lint finds 0 errors in the spec",
@@ -45,9 +45,9 @@
     }
   ],
   "summary": {
-    "passed": 8,
-    "failed": 0,
+    "passed": 7,
+    "failed": 1,
     "total": 8,
-    "pass_rate": 1.0
+    "pass_rate": 0.875
   }
 }

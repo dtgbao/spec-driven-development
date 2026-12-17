@@ -5,27 +5,28 @@ description: Coding standards of this repository, with the reason for each rule.
 
 # Coding standard
 
-## Product
+## When to Apply
 
-The lending package holds the loan rules of one library branch. Staff tools call it.
-A member can have 3 loans at a time.
-The branch servers have no package index, so the code uses the standard library only.
+Use these rules when you:
+- Add or change a module in `src/lending/`
+- Change a loan rule, an amount of money or a date
+- Add or change a test
+- Review or plan a change of the lending package
 
-## Tech Stack
+## How to Use
 
-| Area | Use | Docs |
-|---|---|---|
-| Language | Python 3.11, standard library only | https://docs.python.org/3.11/library/ |
-| Tests | `unittest` | https://docs.python.org/3.11/library/unittest.html |
-
-## Structure
+Read the reference of each topic that your task touches:
 
 ```
-lending/
-├── src/
-│   └── lending/   catalog.py has the books, loans.py has the rules, report.py reads the loans
-└── tests/         one test file for each module
+references/code-conventions.md
+references/testing-standards.md
 ```
+
+Each reference contains:
+- An `Applies to` line with the files and the tasks of the topic
+- An index table with the ID, the impact and the text of each rule
+- One section for each rule: what goes wrong, an incorrect example and a correct example
+- A `## Reference` list of the official docs pages, if a rule uses one
 
 ## Topics
 
@@ -33,9 +34,6 @@ lending/
 |---|---|---|---|---|
 | 1 | Code conventions | CRITICAL | `code-` | [code-conventions](references/code-conventions.md) |
 | 2 | Testing standards | HIGH | `test-` | [testing-standards](references/testing-standards.md) |
-
-Read the reference before you write code.
-Cite the rule ID when you apply a rule or find a break.
 
 ## Quick Reference
 

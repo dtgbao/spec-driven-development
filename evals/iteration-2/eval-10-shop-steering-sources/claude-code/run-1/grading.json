@@ -10,16 +10,16 @@
     },
     {
       "text": "steering lint finds 0 errors in the coding standard, against the shop fixture",
-      "passed": true,
-      "evidence": "errors=0 warnings=126 "
+      "passed": false,
+      "evidence": "errors=36 warnings=125 SKILL.md:1 error SECTION_MISSING has no section \"## When to Apply\".; SKILL.md:1 error SECTION_MISSING has no section \"## How to Use\"."
     },
     {
-      "text": "The Stack table has a Docs column with an https URL in each row",
-      "passed": true,
-      "evidence": "8 rows, no docs URL: []"
+      "text": "The When to Apply section of SKILL.md has at least 3 tasks",
+      "passed": false,
+      "evidence": "no When to Apply section"
     },
     {
-      "text": "The Stack table names Next.js 15 and React 19",
+      "text": "The coding standard or the replies name Next.js 15 and React 19",
       "passed": true,
       "evidence": "all named"
     },
@@ -35,9 +35,9 @@
     }
   ],
   "summary": {
-    "passed": 6,
-    "failed": 0,
+    "passed": 4,
+    "failed": 2,
     "total": 6,
-    "pass_rate": 1.0
+    "pass_rate": 0.667
   }
 }

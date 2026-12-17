@@ -47,7 +47,7 @@ These evals run the plugin in real Claude Code sessions on two fixtures. A scrip
 | [7 lending-steering-review](iteration-1/eval-7-lending-steering-review/claude-code/run-1/outputs/transcript.md) | done. Review 1 had 2 P4 findings: 1 won't fix, 1 fix. Review 2 had no finding | 103,178 | 14 tests pass | 3.28 (spec-steering 0.86 in 8 turns, spec-flow 2.42 in 10 turns) |
 | [8 shop-steering-review](iteration-1/eval-8-shop-steering-review/claude-code/run-1/outputs/transcript.md) | done. Review 1: a proven P1, fixed by the automatic rework. Review 2: 9 findings, 3 fixed, 2 later, 4 won't fix | 137,055 | pytest and vitest pass | 4.35 (spec-steering 0.97 in 4 turns, spec-flow 3.38 in 4 turns) |
 
-[iteration-1/benchmark.md](iteration-1/benchmark.md) has the grades. Evals 7 and 8 fail one expectation each: their coding standards break the `RULE_PARAGRAPH` rule of `steering.py lint`. The rule came after the runs.
+[iteration-1/benchmark.md](iteration-1/benchmark.md) has the grades. Evals 7 and 8 fail one expectation each: their coding standards fail `steering.py lint`. The lint rules came after the runs, for example `RULE_PARAGRAPH` and the SKILL.md sections of 2026-12-17.
 
 Notes on iteration-1:
 
@@ -57,7 +57,7 @@ Notes on iteration-1:
 - Each `coding-standard/` folder is the skill that spec-steering wrote. `specs/loan-renewal/` keeps `review-1.md` and `review-2.md`. The run wrote them before they moved to `reviews/`.
 - Some hand-played turns are not in the script: a retry after a plugin fix, and a write to `.claude/skills/` that `-p` refused.
 
-`iteration-2`: evals 9 and 10, on 2026-12-16, with `run.py` and the simulated user. Both run stage 1 only, with the source-driven spec-steering. [iteration-2/benchmark.md](iteration-2/benchmark.md) has the grades: 12 of 13.
+`iteration-2`: evals 9 and 10, on 2026-12-16, with `run.py` and the simulated user. Both run stage 1 only, with the source-driven spec-steering. [iteration-2/benchmark.md](iteration-2/benchmark.md) has the grades: 8 of 13. The runs had 12 of 13 with the grader of 2026-12-16. On 2026-12-17, SKILL.md lost its Tech Stack table and got `## When to Apply`. So the lint and the When to Apply expectations of the regrade fail, and the version check reads the references and the replies.
 
 | Eval | Result | Peak context | Cost (USD) |
 |---|---|---|---|

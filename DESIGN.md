@@ -385,24 +385,24 @@ The skill asks for a yes before it writes in a folder. `steering.py folder` prin
 
 ```
 coding-standard/
-  SKILL.md                       Product, Tech Stack, Structure, then Topics and Quick Reference
+  SKILL.md                       When to Apply, then How to Use, Topics and Quick Reference
   references/<topic>.md          an Applies to line, an index table, then one section for each rule
   references/<area>/<topic>.md   the same, for a topic with rules for more than one area
 ```
 
 | Kiro | `coding-standard` |
 |---|---|
-| `inclusion: always`: product, tech, structure | The body of SKILL.md |
+| `inclusion: always`: product, tech, structure | None. An agent reads them from the code and the manifests |
 | `inclusion: fileMatch` | The globs of the `Applies to` line |
 | `inclusion: auto` | The kind of task on the `Applies to` line |
 | The size warning of 40,000 characters | `SIZE` warning for a reference. SKILL.md has 500 lines maximum |
 
-- `## Tech Stack` has the columns Area, Use and Docs, with major versions only. An agent reads the Docs page for an API that no rule covers.
-- `## Structure` is a folder tree with `├──`, `│` and `└──`. A hierarchy reads better than a flat list.
-- SKILL.md has no intro line and no text after the Tech Stack table.
+- SKILL.md has no Product, Tech Stack or Structure section. They repeat the code and the manifests, and they go stale. `OLD_SECTION` reports them.
+- `## When to Apply` has one bullet for each task of the repository that the rules cover. A person writes it. `WHEN_LIST` reports a section with no bullet.
+- `## How to Use` lists the reference files and the parts of a reference. SKILL.md has no intro line.
 - `## Topics` has the columns Priority, Topic, Impact, Prefix and Reference. Topics go from the highest impact to the lowest.
 - `## Quick Reference` has one `###` for each topic and one `####` for each area. Each has an `Applies to` line and one bullet for each rule. A 4-column table wrapped in narrow views.
-- `steering.py index --write` makes Topics and Quick Reference from the references. `INDEX_STALE` reports a difference.
+- `steering.py index --write` makes How to Use, Topics and Quick Reference from the references. `INDEX_STALE` reports a difference.
 - A topic with rules for more than one area splits into one file for each area. A rule for all areas stays in `references/<topic>.md`. An agent reads a whole file, so a backend change must not load frontend rules.
 - The IDs of an area file are `<area>-<prefix>-<words>`, for example `be-err-missing-row`.
 
@@ -462,9 +462,9 @@ no rule from the code ───→ steering.py skills ──→ SKILL.md on GitH
 
 `steering.py skills <query> [--owner] [--min] [--limit]` searches `skills.sh/api/search` with no token. It keeps GitHub sources with 1,000 installs or more in the first 20 results, the framework owner first. It prints `SKILL <installs> <source>@<skill> <GitHub URL> [OWNER]`. A popular skill on another host is a `SKIP` line, because it can copy a known name. This is the only network call of the script.
 
-`steering.py index <folder> [--write]` makes `## Topics` and `## Quick Reference`. A reference with no `Applies to` line gets the line from an old Topics table or from the Quick Reference.
+`steering.py index <folder> [--write]` makes `## How to Use`, `## Topics` and `## Quick Reference`. A reference with no `Applies to` line gets the line from an old Topics table or from the Quick Reference.
 
-`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `STACK_TABLE`, `STACK_VERSION`, `STRUCTURE_TREE`, `INDEX_STALE`, `APPLIES_TO`, `GLOB`, `GLOB_NO_MATCH`, `SECRET`, `REF_TITLE`, `RULE_INDEX`, `RULE_HEADING`, `RULE_ID`, `RULE_IMPACT`, `RULE_WHY`, `RULE_BULLET`, `LONG_SENTENCE`, `RULE_ORDER`, `RULE_PARAGRAPH`, `RULE_EXAMPLE`, `DOC_SOURCE`, `REFERENCE_LIST`, `REFERENCE_MISSING`, `EVIDENCE_LINE`, `OPEN_SECTION`, `IMPACT_LINE`, `TOPIC_MIXED`.
+`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `OLD_SECTION`, `WHEN_LIST`, `INDEX_STALE`, `APPLIES_TO`, `GLOB`, `GLOB_NO_MATCH`, `SECRET`, `REF_TITLE`, `RULE_INDEX`, `RULE_HEADING`, `RULE_ID`, `RULE_IMPACT`, `RULE_WHY`, `RULE_BULLET`, `LONG_SENTENCE`, `RULE_ORDER`, `RULE_PARAGRAPH`, `RULE_EXAMPLE`, `DOC_SOURCE`, `REFERENCE_LIST`, `REFERENCE_MISSING`, `EVIDENCE_LINE`, `OPEN_SECTION`, `IMPACT_LINE`, `TOPIC_MIXED`.
 
 - `EVIDENCE_LINE`, `OPEN_SECTION`, `IMPACT_LINE` and `TOPIC_MIXED` are warnings, so that old skills still pass. `update` uses them to find the old form.
 - `DOC_SOURCE` reports a URL that is not https. It also reports a forum, a blog host, skills.sh or a link shortener.

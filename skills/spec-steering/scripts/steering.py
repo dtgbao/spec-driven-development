@@ -9,7 +9,7 @@
 
 skills output: SKILL <installs> <source>@<skill> <GitHub URL> [OWNER], or SKIP <installs> <source>@<skill> <reason>.
 OWNER: the GitHub owner or repository has the name of a query word, for example fastapi/fastapi for "fastapi".
-index: print "## Topics" and "## Quick Reference" from the references. --write puts them at the end of SKILL.md.
+index: print "## How to Use", "## Topics" and "## Quick Reference" from the references. --write puts them at the end of SKILL.md.
 lint output: file:line severity RULE message. Exit code: 0 no error, 1 one or more errors, 2 wrong usage or no network.
 """
 from __future__ import annotations
@@ -38,9 +38,9 @@ SKIP = {".git", "node_modules", "vendor", "dist", "build", "out", "target", ".ve
         ".mypy_cache", ".pytest_cache", ".ruff_cache", ".turbo", ".cache", ".expo"}
 DEPTH = 5
 IMPACT = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
-SECTIONS = ["Product", "Tech Stack", "Structure", "Topics", "Quick Reference"]
+SECTIONS = ["When to Apply", "How to Use", "Topics", "Quick Reference"]
+OLD_SECTIONS = ["Product", "Tech Stack", "Stack", "Structure"]  # the sections of SKILL.md before 2026-12-17
 OLD_TOPIC_HEAD = ["topic", "read when you touch", "or when you", "file"]  # the Topics table before 2026-12-17
-STACK_HEAD = ["area", "use", "docs"]
 WORDS = 20  # the most words in one sentence (ASD-STE100)
 SKILL_LINES = 500
 FILE_CHARS = 40_000  # the size warning for one reference file
@@ -487,47 +487,31 @@ def lint(folder: Path, root: Path | None = None) -> list[Finding]:
     heads = {line[3:].strip(): (i, n) for i, (n, line, f) in enumerate(lines) if not f and line.startswith("## ")}
     for name in SECTIONS:
         if name not in heads:
-            hint = " Rename \"## Stack\"." if name == "Tech Stack" and "Stack" in heads else ""
-            add(skill, 1, "SECTION_MISSING", f"has no section \"## {name}\".{hint}")
-    stack_at = heads.get("Tech Stack") or heads.get("Stack")
-    if stack_at:
-        rows = table_at(lines, stack_at[0])
-        cols = [c.lower() for c in rows[0][1]] if rows else []
-        if cols != STACK_HEAD:
-            add(skill, stack_at[1], "STACK_TABLE", "needs the table | Area | Use | Docs |. "
-                "Docs holds the official docs URL of the version in use. The table has no Why column.")
-        use = cols.index("use") if "use" in cols else 1
-        for n, cells in rows[1:]:
-            for v in re.findall(r"\b\d+\.\d+\.\d+[\w.+-]*", cells[use] if len(cells) > use else ""):
-                add(skill, n, "STACK_VERSION", f"{v}: name the major version only, for example \"Next.js 15\" or "
-                    "\"Python >=3.12\". The lock file holds the exact version.")
-            for url in URL.findall(" ".join(cells)):
-                doc_source(skill, n, url, add)
+            add(skill, 1, "SECTION_MISSING", f"has no section \"## {name}\".")
+    for name in OLD_SECTIONS:
+        if name in heads:
+            add(skill, heads[name][1], "OLD_SECTION", f"\"## {name}\": remove the section. SKILL.md has only "
+                "When to Apply, How to Use, Topics and Quick Reference.")
     if "Open" in heads:
         add(skill, heads["Open"][1], "OPEN_SECTION", OPEN_MSG, "warning")
-    if "Structure" in heads:
-        i, n = heads["Structure"]
-        block = []
-        for _, line, f in lines[i + 1:]:
-            if line.startswith("## "):
-                break
-            if f and not re.match(r"\s*(```|~~~)", line):
-                block.append(line)
-        block = [x for x in block if x.strip()]
-        flat = next((x for k, x in enumerate(block) if not re.match(r"\S+/\s*$" if k == 0 else r"(│   |    )*[├└]── ", x)), None)
-        if flat and len(block) > 1:  # the first line is the root folder alone. Each other line is a branch of the tree
-            add(skill, n, "STRUCTURE_TREE", f"\"{flat.strip()[:40]}\": write the folders as a tree under one root, "
-                "with ├──, │ and └── for each level, and one note for each folder.")
-    end = heads["Topics"][0] if "Topics" in heads else len(lines)
+    if "When to Apply" in heads:
+        i, n = heads["When to Apply"]
+        part = [line for _, line, f in lines[i + 1:] if not f]
+        part = part[:next((k for k, x in enumerate(part) if x.startswith("## ")), len(part))]
+        if not any(re.match(r"- \S", x) for x in part):
+            add(skill, n, "WHEN_LIST", "needs one bullet for each task of this repository that needs the rules, "
+                "for example \"- Add or change an API endpoint\".")
+    index_at = heads.get("How to Use") or heads.get("Topics")
+    end = index_at[0] if index_at else len(lines)
     front = next((i for i, (_, line, _) in enumerate(lines) if i and line.strip() == "---"), 0) if text.startswith("---") else -1
     lint_sentences(skill, lines[front + 1:end], add)
-    if "Topics" in heads:
-        have = text.splitlines()[heads["Topics"][1] - 1:]
+    if index_at:
+        have = text.splitlines()[index_at[1] - 1:]
         want = render_index(folder).splitlines()
         if [x.rstrip() for x in have] != [x.rstrip() for x in want]:
             k = next((k for k, (a, b) in enumerate(zip(have, want)) if a.rstrip() != b.rstrip()), min(len(have), len(want)))
-            add(skill, heads["Topics"][1] + k, "INDEX_STALE", "\"## Topics\" and \"## Quick Reference\" differ from the "
-                "references. Run steering.py index <folder> --write. Do not edit the two sections by hand.")
+            add(skill, index_at[1] + k, "INDEX_STALE", "\"## How to Use\", \"## Topics\" and \"## Quick Reference\" differ "
+                "from the references. Run steering.py index <folder> --write. Do not edit the three sections by hand.")
 
     ids: dict[str, str] = {}
     prefixes: dict[str, str] = {}
@@ -750,9 +734,14 @@ def lint_sentences(p: Path, lines, add) -> None:
                 add(p, n, "LONG_SENTENCE", f"has a sentence of {k} words. Use {WORDS} words or fewer, and one idea in each sentence.")
 
 
-# --- index: "## Topics" and "## Quick Reference" of SKILL.md, made from the references
+# --- index: "## How to Use", "## Topics" and "## Quick Reference" of SKILL.md, made from the references
 
-INTRO = ["Read the reference before you write code.", "Cite the rule ID when you apply a rule or find a break."]
+USE_HEAD = "Read the reference of each topic that your task touches:"
+USE_TAIL = ["Each reference contains:",
+            "- An `Applies to` line with the files and the tasks of the topic",
+            "- An index table with the ID, the impact and the text of each rule",
+            "- One section for each rule: what goes wrong, an incorrect example and a correct example",
+            "- A `## Reference` list of the official docs pages, if a rule uses one"]
 ACRONYMS = {"api", "cli", "ui", "ux", "seo", "i18n", "a11y", "ipc", "ota", "ci", "cd", "sql", "orm"}
 
 
@@ -811,9 +800,10 @@ def render_index(folder: Path) -> str:
 
     name = lambda lv: IMPACT[lv] if lv < len(IMPACT) else "-"  # noqa: E731
     table = ["| Priority | Topic | Impact | Prefix | Reference |", "|---|---|---|---|---|"]
-    quick = ["## Quick Reference"]
+    quick, paths = ["## Quick Reference"], []
     for k, (topic, refs) in enumerate(sorted(groups.items(), key=order), 1):
         refs.sort(key=lambda x: (x.area != "", x.area))
+        paths += [x.path for x in refs]
         title = topic_title(topic)
         prefixes = ", ".join(f"`{'-'.join(x.rules[0][0].split('-')[:2 if x.area else 1])}-`" for x in refs if x.rules) or "-"
         links = ", ".join(f"[{(x.area or 'all') if len(refs) > 1 else topic}]({x.path})" for x in refs)
@@ -823,7 +813,8 @@ def render_index(folder: Path) -> str:
             if len(refs) > 1:
                 quick += ["", f"#### {x.area.capitalize() if x.area else 'All areas'} ({name(level([x]))})"]
             quick += ["", f"Applies to: {x.applies or '?'}", ""] + [f"- `{rid}` - {rule}" for rid, _, rule in x.rules]
-    return "\n".join(["## Topics", "", *table, "", *INTRO, "", *quick]) + "\n"
+    use = ["## How to Use", "", USE_HEAD, "", "```", *paths, "```", "", *USE_TAIL]
+    return "\n".join([*use, "", "## Topics", "", *table, "", *quick]) + "\n"
 
 
 def old_topic_rows(text: str) -> dict[str, str]:
@@ -875,7 +866,7 @@ def write_index(folder: Path) -> list[str]:
             raise Stop(f"{r.path} has no \"Applies to:\" line. Add it between the title and the index table, then run index again.")
         p.write_text(t[:m.start()] + f"Applies to: {value}\n\n" + t[m.start():], encoding="utf-8")
         changed.append(r.path)
-    m = re.search(r"^## Topics[ \t]*$", text, re.M)
+    m = re.search(r"^## How to Use[ \t]*$", text, re.M) or re.search(r"^## Topics[ \t]*$", text, re.M)
     head = text[:m.start()] if m else text
     head = re.sub(r"\n*Generated by spec-steering from commit \w+\.\s*$", "\n", head)
     skill.write_text(head.rstrip("\n") + "\n\n" + render_index(folder), encoding="utf-8")
@@ -898,7 +889,7 @@ def main(argv: list[str] | None = None) -> int:
     sk.add_argument("--min", type=int, default=MIN_INSTALLS, help="the minimum installs")
     sk.add_argument("--limit", type=int, default=5, help="the maximum SKILL lines")
     sk.add_argument("--json", action="store_true")
-    ix = sub.add_parser("index", help="make Topics and Quick Reference of SKILL.md from the references")
+    ix = sub.add_parser("index", help="make How to Use, Topics and Quick Reference of SKILL.md from the references")
     ix.add_argument("skill_dir", type=Path)
     ix.add_argument("--write", action="store_true", help="replace the two sections at the end of SKILL.md")
     lt = sub.add_parser("lint")

@@ -5,28 +5,29 @@ description: Coding standards of this repository, with the reason for each rule.
 
 # Coding standard
 
-## Product
+## When to Apply
 
-<What the product does, and for whom. 2 to 4 lines, one idea on each line.>
-<Name the one business rule that shapes the code most.>
+Use these rules when you:
+- <a task of this repository that the rules cover, for example "Add or change an API endpoint">
+- <...>
+- Review or plan a change of this repository
 
-## Tech Stack
+<`steering.py index <folder> --write` writes the three sections below from the references. Do not write them by hand. Their form:>
 
-| Area | Use | Docs |
-|---|---|---|
-| <API, Web, Data, Tests, ...> | <framework and major version, for example Vue 3, Pydantic 2 or Python >=3.14> | <the official docs URL of that version> |
+## How to Use
 
-## Structure
+Read the reference of each topic that your task touches:
 
 ```
-<repository>/
-├── <folder>/          <what it holds, and what it must not hold>
-│   ├── <folder>/      <...>
-│   └── <folder>/      <...>
-└── <folder>/          <...>
+references/<topic>.md
+references/<area>/<topic>.md
 ```
 
-<`steering.py index <folder> --write` writes the two sections below from the references. Do not write them by hand. Their form:>
+Each reference contains:
+- An `Applies to` line with the files and the tasks of the topic
+- An index table with the ID, the impact and the text of each rule
+- One section for each rule: what goes wrong, an incorrect example and a correct example
+- A `## Reference` list of the official docs pages, if a rule uses one
 
 ## Topics
 
@@ -34,9 +35,6 @@ description: Coding standards of this repository, with the reason for each rule.
 |---|---|---|---|---|
 | 1 | <Topic> | <the highest impact of its rules> | `<prefix>-` | [<topic>](references/<topic>.md) |
 | 2 | <Topic with areas> | <...> | `<be>-<prefix>-`, `<fe>-<prefix>-` | [backend](references/backend/<topic>.md), [frontend](references/frontend/<topic>.md) |
-
-Read the reference before you write code.
-Cite the rule ID when you apply a rule or find a break.
 
 ## Quick Reference
 

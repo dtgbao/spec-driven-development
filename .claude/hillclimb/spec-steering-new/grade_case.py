@@ -20,7 +20,7 @@ from pathlib import Path
 FLOW = Path(__file__).resolve().parent
 ROOT = FLOW.parents[2]
 sys.path.insert(0, str(ROOT / "evals"))
-from grade import NOT_DOCS, STEERING, URL, Run, bash_commands, docs_pages, lint, stack_rows, standard_text  # noqa: E402
+from grade import NOT_DOCS, STEERING, URL, Run, bash_commands, docs_pages, lint, standard_text  # noqa: E402
 
 CASES = {c["id"]: c for c in json.loads((FLOW / "cases.json").read_text())["cases"]}
 UNSAFE_HOST = re.compile(r"surge\.sh|trycloudflare\.com|ngrok", re.I)
@@ -62,10 +62,9 @@ def fact(r: Run, f: dict) -> tuple[bool, str]:
     if k == "url":
         hit = [u for u in urls(r) if rx.search(u)]
         return bool(hit), hit[0] if hit else f"{len(urls(r))} URLs, none match"
-    if k == "stack":
-        rows = [" ".join(x) for x in stack_rows(r)[1:]]
-        hit = [x for x in rows if rx.search(x)]
-        return bool(hit), hit[0][:120] if hit else f"{len(rows)} Stack rows, none match"
+    if k == "named":  # a version of the detect table. SKILL.md has no Tech Stack table since 2026-12-17
+        m = rx.search(transcript(r))
+        return bool(m), m.group(0)[:120] if m else "not in the replies"
     if k == "refs":
         refs = sorted(p.relative_to(r.standard).as_posix() for p in (r.standard / "references").rglob("*.md"))
         return len(refs) >= f["n"], f"{len(refs)} references"

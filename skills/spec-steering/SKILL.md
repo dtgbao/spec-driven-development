@@ -123,17 +123,16 @@ A kept candidate or a docs form adds its docs page to `## Reference`. If the use
 
 ## 6. Write and lint
 
-1. Write `SKILL.md` up to `## Structure`, then the reference of the first topic. Use the form of the templates. Run `STEER index <folder> --write`, then `STEER lint <folder> --root .`. Correct each error before you write the next reference.
+1. Write `SKILL.md` up to `## When to Apply`, then the reference of the first topic. Use the form of the templates. Run `STEER index <folder> --write`, then `STEER lint <folder> --root .`. Correct each error before you write the next reference.
 2. Write the other references in the same form:
    - Under each rule heading, write bullets: what goes wrong without the rule, then the reason. One idea on each line. A sentence has 20 words or fewer.
    - Under the title of each reference, write `Applies to:` with the globs or a kind of task. An example task is "a commit or a pull request".
-   - `## Structure` is a tree, with `├──`, `│` and `└──` for each level. Each folder gets one short note.
-   - `## Tech Stack` names major versions only, for example Vue 3, Pydantic 2 or Python >=3.14. A framework before version 1 gets no version. Each row gets the official docs URL of its version.
+   - `## When to Apply` has one bullet for each task of this repository that the rules cover. An example task is "Add or change an API endpoint".
    - A rule has no Evidence line. If a reference uses an outside website, it ends with `## Reference`: one `- <title>: <URL>` line for each page. A rule from the code or from a doc file of the repository gets no line.
 3. An agent reads a whole file. So a topic file holds the rules of one area only.
    - A topic can have rules for more than one area, for example `backend/` and `frontend/`. Then write one file for each area: `references/<area>/<topic>.md`. The area name is a project type of `STEER detect`. A rule that holds for each area stays in `references/<topic>.md`.
    - Each ID of an area file starts with a short name of the area, then the prefix of the topic. Examples: `be-err-missing-row`, `fe-err-catch-api-error`. All the files of one area use the same short name.
-4. Run `STEER index <folder> --write`. It writes `## Topics` and `## Quick Reference` at the end of `SKILL.md`, from the references. Do not edit the two sections by hand.
+4. Run `STEER index <folder> --write`. It writes `## How to Use`, `## Topics` and `## Quick Reference` at the end of `SKILL.md`, from the references. Do not edit the three sections by hand.
 5. Run `STEER lint <folder> --root .` and correct each error. Correct each warning, or tell the user why it stays.
 6. Delete each `MERGE` skill that the user approved. Give each `KEEP` skill that repeats a rule a pointer to `coding-standard`.
 7. Report these items:
@@ -152,8 +151,9 @@ A kept candidate or a docs form adds its docs page to `## Reference`. If the use
 2. Run `git diff --stat <commit>..HEAD` and `STEER detect`. They show new areas, new types and new skills.
 3. Run `STEER lint <folder> --root .`. These findings show an old form:
    - `INDEX_STALE` and `APPLIES_TO`: run `STEER index <folder> --write`. It moves each glob of an old Topics table or Quick Reference into the `Applies to` line of its reference.
-   - `SECTION_MISSING` for `Tech Stack`, and `STACK_TABLE`: rename `## Stack`, and remove the Why column.
+   - `OLD_SECTION`: remove `## Product`, `## Tech Stack` and `## Structure`.
+   - `SECTION_MISSING` for `When to Apply`: write the section, as step 2 of section 6 says.
    - `RULE_BULLET`, `LONG_SENTENCE`, `EVIDENCE_LINE`, `OPEN_SECTION` and `IMPACT_LINE`: correct the rule.
-4. Compare the `STACK` versions with the `## Tech Stack` table. For a new major version, check its rules on the docs of that version again (step 8 of section 3).
+4. Compare the `STACK` versions with the versions in the docs URLs of the references. For a new major version, check its rules on the docs of that version again (step 8 of section 3).
 5. Do sections 2 to 4 only for the changed areas. Keep each rule that a person wrote.
 6. Show each change as a diff, and ask for each file. Then do section 6.

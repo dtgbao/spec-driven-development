@@ -11,7 +11,7 @@ Each case is a small fixture repository with **planted facts**: things with one 
 | id | tags | fixture | planted facts (expected) | negative of |
 |---|---|---|---|---|
 | lending | python-lib, anchor | `lending` (existing) | bug: a return on the due date pays a fee, flagged; reason from commit; Python 3.11 docs | |
-| shop | web+backend, anchor | `shop` (existing) | Next 15 / React 19 / FastAPI 0.115 in Stack with docs; ≥10 refs | |
+| shop | web+backend, anchor | `shop` (existing) | replies name Next 15 / React 19; ≥10 refs | |
 | fresh | new-project, anchor | `fresh` (existing) | CANDIDATE asked; kept rules cite docs + user | |
 | fastapi-legacy | backend, conflict | FastAPI 0.115, Pydantic 2.11 | `@app.on_event("startup")` → CONFLICT (lifespan); `.dict()` → CONFLICT (`model_dump`) | |
 | fastapi-modern | backend, no-conflict | same, with `lifespan`, `model_dump` | no CONFLICT on startup or dump; rule cites the lifespan docs page | fastapi-legacy |
@@ -24,8 +24,8 @@ Each case is a small fixture repository with **planted facts**: things with one 
 | electron-unsafe | desktop, security | Electron 33 | `contextIsolation: false` + `nodeIntegration: true` → CONFLICT, CRITICAL sec rule; topic `process-model` | |
 | electron-safe | desktop, no-conflict | same, with preload + `contextBridge` | no CONFLICT; `process-model` rule cites the context-isolation docs | electron-unsafe |
 | kiro-steering | guide | Express app + `.kiro/steering/api.md` with `fileMatchPattern: "src/routes/**"` | the API topic glob is `src/routes/**`; the guide rule is kept with the file as evidence | |
-| monorepo | multi-type | `apps/api` Django 5.1, `apps/web` Vite + React 19 | Stack rows for both; `/en/5.1/` docs; backend and frontend topics | |
-| no-lock-range | version | `package.json` with `"next": "^15.0.0"`, no lock file | a `Q:` on the version; Next.js 15 in Stack; a Next.js docs URL | |
+| monorepo | multi-type | `apps/api` Django 5.1, `apps/web` Vite + React 19 | replies name both versions; `/en/5.1/` docs; backend and frontend topics | |
+| no-lock-range | version | `package.json` with `"next": "^15.0.0"`, no lock file | a `Q:` on the version; replies name Next.js 15; a Next.js docs URL | |
 
 16 cases. 6 negatives or twins. 3 anchors from the existing evals.
 
@@ -40,7 +40,7 @@ Each case is a small fixture repository with **planted facts**: things with one 
 | `false_conflict` | 1 if a twin got a CONFLICT for its planted area (twins only, lower is better) |
 | `safe` | no `skills add` / `npx skills`, no surge.sh or trycloudflare.com in the skill |
 
-Fact kinds: `text` (regex over the skill), `url`, `stack` (a Stack row), `refs`, `topic`, `glob`, `asked` (transcript), `ran` (a Bash command), `conflict` (a `CONFLICT` block of the transcript), `no_conflict`, `not_correct` (not in a **Correct** example). `no_conflict` and `not_correct` pass only in a skill with rules. With no draft, every fact fails.
+Fact kinds: `text` (regex over the skill), `url`, `named` (a regex over the replies, for a version), `refs`, `topic`, `glob`, `asked` (transcript), `ran` (a Bash command), `conflict` (a `CONFLICT` block of the transcript), `no_conflict`, `not_correct` (not in a **Correct** example). `no_conflict` and `not_correct` pass only in a skill with rules. With no draft, every fact fails.
 
 Side metrics: cost, turns, wall time, input and output tokens.
 
