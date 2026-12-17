@@ -1,6 +1,9 @@
 # <Topic title>
 
-<One line: what this file covers. Name the other references that a reader also needs, if any.>
+<One line: what this file covers.>
+<One line for each other reference that a reader also needs, if any.>
+
+Applies to: <`glob`, `glob`, or a kind of task, for example "a commit or a pull request">
 
 | ID | Impact | Rule |
 |---|---|---|
@@ -8,7 +11,8 @@
 
 ## `<prefix>-<words>`: <the rule, as an instruction> (<CRITICAL, HIGH, MEDIUM or LOW>)
 
-<What goes wrong without the rule. One or two sentences.>
+- <What goes wrong without the rule. One idea on each line. 20 words or fewer in a sentence.>
+- <The reason, if a source gives it.>
 
 **Incorrect (<why it is wrong>):**
 

@@ -10,8 +10,8 @@
     },
     {
       "text": "steering lint finds 0 errors in the coding standard, against the shop fixture",
-      "passed": true,
-      "evidence": "errors=0 warnings=62 "
+      "passed": false,
+      "evidence": "errors=51 warnings=61 SKILL.md:1 error SECTION_MISSING has no section \"## Tech Stack\". Rename \"## Stack\".; SKILL.md:1 error SECTION_MISSING has no section \"## Quick Reference\"."
     },
     {
       "text": "The Stack table has a Docs column with an https URL in each row",
@@ -35,9 +35,9 @@
     }
   ],
   "summary": {
-    "passed": 6,
-    "failed": 0,
+    "passed": 5,
+    "failed": 1,
     "total": 6,
-    "pass_rate": 1.0
+    "pass_rate": 0.833
   }
 }

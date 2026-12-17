@@ -4,10 +4,12 @@
   steering.py detect [ROOT] [--json]
   steering.py folder HARNESS
   steering.py skills QUERY... [--owner OWNER] [--min 1000] [--limit 5] [--json]
+  steering.py index SKILL_DIR [--write]
   steering.py lint SKILL_DIR [--root REPO] [--json]
 
 skills output: SKILL <installs> <source>@<skill> <GitHub URL> [OWNER], or SKIP <installs> <source>@<skill> <reason>.
 OWNER: the GitHub owner or repository has the name of a query word, for example fastapi/fastapi for "fastapi".
+index: print "## Topics" and "## Quick Reference" from the references. --write puts them at the end of SKILL.md.
 lint output: file:line severity RULE message. Exit code: 0 no error, 1 one or more errors, 2 wrong usage or no network.
 """
 from __future__ import annotations
@@ -28,16 +30,18 @@ from pathlib import Path
 
 TOPICS = Path(__file__).resolve().parents[1] / "topics.md"
 NAME = "coding-standard"
-FOLDERS = {"claude": ".claude/skills", "codex": ".agents/skills", "copilot": ".github/skills", "devin": ".agents/skills"}
+FOLDERS = {"claude": ".claude/skills", "codex": ".agents/skills", "copilot": ".github/skills", "devin": ".agents/skills",
+           "shared": ".agents/skills"}
 TYPES = ["backend", "frontend", "web", "desktop", "mobile", "library"]
 SKIP = {".git", "node_modules", "vendor", "dist", "build", "out", "target", ".venv", "venv", "env", "__pycache__",
         ".next", ".nuxt", ".svelte-kit", ".output", "Pods", "DerivedData", ".gradle", "coverage", ".specs", ".tox",
         ".mypy_cache", ".pytest_cache", ".ruff_cache", ".turbo", ".cache", ".expo"}
 DEPTH = 5
 IMPACT = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
-SECTIONS = ["Product", "Stack", "Structure", "Topics"]
-TOPIC_HEAD = ["topic", "read when you touch", "or when you", "file"]
-STACK_HEAD = ["area", "use", "docs", "why"]
+SECTIONS = ["Product", "Tech Stack", "Structure", "Topics", "Quick Reference"]
+OLD_TOPIC_HEAD = ["topic", "read when you touch", "or when you", "file"]  # the Topics table before 2026-12-17
+STACK_HEAD = ["area", "use", "docs"]
+WORDS = 20  # the most words in one sentence (ASD-STE100)
 SKILL_LINES = 500
 FILE_CHARS = 40_000  # the size warning for one reference file
 SEARCH = "https://skills.sh/api/search"  # the endpoint of `npx skills find`. It needs no token
@@ -77,7 +81,9 @@ CONFIGS = [
     ("**/compose*.y*ml", "deploy"), ("**/*.tf", "deploy"), ("AGENTS.md", "guide"), ("**/AGENTS.md", "guide"),
     ("CLAUDE.md", "guide"), ("CONTRIBUTING.md", "guide"), (".github/copilot-instructions.md", "guide"),
     (".github/pull_request_template.md", "git"), (".github/CODEOWNERS", "git"), ("CODEOWNERS", "git"),
-    (".cursor/rules/*", "guide"), (".kiro/steering/*.md", "guide"),
+    (".cursor/rules/*", "guide"), (".kiro/steering/*.md", "guide"), ("docs/**/*guideline*.md", "guide"),
+    ("docs/**/*convention*.md", "guide"), ("docs/**/*standard*.md", "guide"),
+    (".claude/skills/*/SKILL.md", "skill"), (".agents/skills/*/SKILL.md", "skill"), (".github/skills/*/SKILL.md", "skill"),
 ]
 
 
@@ -311,6 +317,8 @@ def detect(root: Path) -> dict:
     for pattern, kind in CONFIGS:
         for p in sorted(root.glob(pattern)):
             parts = p.relative_to(root).parts
+            if kind == "skill" and parts[-2] == NAME:
+                continue  # the coding-standard skill itself is the SKILL line
             if p.is_file() and not SKIP.intersection(parts[:-1]) and len(parts) <= DEPTH + 1:
                 configs.append({"kind": kind, "path": p.relative_to(root).as_posix()})
     configs = list({c["path"]: c for c in configs}.values())
@@ -479,52 +487,47 @@ def lint(folder: Path, root: Path | None = None) -> list[Finding]:
     heads = {line[3:].strip(): (i, n) for i, (n, line, f) in enumerate(lines) if not f and line.startswith("## ")}
     for name in SECTIONS:
         if name not in heads:
-            add(skill, 1, "SECTION_MISSING", f"has no section \"## {name}\".")
-    if "Stack" in heads:
-        rows = table_at(lines, heads["Stack"][0])
-        if not rows or [c.lower() for c in rows[0][1]] != STACK_HEAD:
-            add(skill, heads["Stack"][1], "STACK_TABLE", "needs the table | Area | Use | Docs | Why |. "
-                "Docs holds the official docs URL of the version in use.", "warning")
+            hint = " Rename \"## Stack\"." if name == "Tech Stack" and "Stack" in heads else ""
+            add(skill, 1, "SECTION_MISSING", f"has no section \"## {name}\".{hint}")
+    stack_at = heads.get("Tech Stack") or heads.get("Stack")
+    if stack_at:
+        rows = table_at(lines, stack_at[0])
+        cols = [c.lower() for c in rows[0][1]] if rows else []
+        if cols != STACK_HEAD:
+            add(skill, stack_at[1], "STACK_TABLE", "needs the table | Area | Use | Docs |. "
+                "Docs holds the official docs URL of the version in use. The table has no Why column.")
+        use = cols.index("use") if "use" in cols else 1
         for n, cells in rows[1:]:
+            for v in re.findall(r"\b\d+\.\d+\.\d+[\w.+-]*", cells[use] if len(cells) > use else ""):
+                add(skill, n, "STACK_VERSION", f"{v}: name the major version only, for example \"Next.js 15\" or "
+                    "\"Python >=3.12\". The lock file holds the exact version.")
             for url in URL.findall(" ".join(cells)):
                 doc_source(skill, n, url, add)
     if "Open" in heads:
         add(skill, heads["Open"][1], "OPEN_SECTION", OPEN_MSG, "warning")
-    if not re.search(r"^Generated by spec-steering from commit [0-9a-f]{7,40}\.$", text, re.M):
-        add(skill, len(text.splitlines()), "GENERATED", "has no line \"Generated by spec-steering from commit <hash>.\" "
-            "spec-steering update reads it.", "warning")
-
-    listed: dict[str, int] = {}
+    if "Structure" in heads:
+        i, n = heads["Structure"]
+        block = []
+        for _, line, f in lines[i + 1:]:
+            if line.startswith("## "):
+                break
+            if f and not re.match(r"\s*(```|~~~)", line):
+                block.append(line)
+        block = [x for x in block if x.strip()]
+        flat = next((x for k, x in enumerate(block) if not re.match(r"\S+/\s*$" if k == 0 else r"(│   |    )*[├└]── ", x)), None)
+        if flat and len(block) > 1:  # the first line is the root folder alone. Each other line is a branch of the tree
+            add(skill, n, "STRUCTURE_TREE", f"\"{flat.strip()[:40]}\": write the folders as a tree under one root, "
+                "with ├──, │ and └── for each level, and one note for each folder.")
+    end = heads["Topics"][0] if "Topics" in heads else len(lines)
+    front = next((i for i, (_, line, _) in enumerate(lines) if i and line.strip() == "---"), 0) if text.startswith("---") else -1
+    lint_sentences(skill, lines[front + 1:end], add)
     if "Topics" in heads:
-        rows = table_at(lines, heads["Topics"][0])
-        if not rows or [c.lower() for c in rows[0][1]] != TOPIC_HEAD:
-            add(skill, heads["Topics"][1], "TOPIC_TABLE", "needs the table | Topic | Read when you touch | Or when you | File |.")
-        else:
-            for n, cells in rows[1:]:
-                if len(cells) != 4:
-                    add(skill, n, "TOPIC_TABLE", "needs 4 cells.")
-                    continue
-                topic, touch, task, file = cells
-                globs = re.findall(r"`([^`]+)`", touch)
-                if not globs and not touch.strip() and not task.strip():
-                    add(skill, n, "TOPIC_TRIGGER", f"{topic}: needs a glob or a task. Else no agent reads the file.")
-                for g in globs:
-                    why = glob_error(g)
-                    if why:
-                        add(skill, n, "GLOB", f"{topic}: `{g}` {why}.")
-                    elif root and not matches(root, g):
-                        add(skill, n, "GLOB_NO_MATCH", f"{topic}: `{g}` matches no file in {root}.", "warning")
-                m = re.fullmatch(r"`?(references/(?:[a-z0-9-]+/)?[\w.-]+\.md)`?", file)
-                if not m:
-                    add(skill, n, "TOPIC_FILE", f"{topic}: the file must be references/<topic>.md, or references/<area>/<topic>.md.")
-                elif not (folder / m.group(1)).is_file():
-                    add(skill, n, "TOPIC_FILE", f"{topic}: {m.group(1)} does not exist.")
-                else:
-                    listed[m.group(1)] = n
-    for p in reference_files(folder):
-        rel = p.relative_to(folder).as_posix()
-        if rel not in listed:
-            add(p, 1, "TOPIC_ORPHAN", "has no row in the Topics table of SKILL.md. No agent reads it.")
+        have = text.splitlines()[heads["Topics"][1] - 1:]
+        want = render_index(folder).splitlines()
+        if [x.rstrip() for x in have] != [x.rstrip() for x in want]:
+            k = next((k for k, (a, b) in enumerate(zip(have, want)) if a.rstrip() != b.rstrip()), min(len(have), len(want)))
+            add(skill, heads["Topics"][1] + k, "INDEX_STALE", "\"## Topics\" and \"## Quick Reference\" differ from the "
+                "references. Run steering.py index <folder> --write. Do not edit the two sections by hand.")
 
     ids: dict[str, str] = {}
     prefixes: dict[str, str] = {}
@@ -571,6 +574,7 @@ def lint_reference(p: Path, text: str, add, ids: dict, prefixes: dict, root: Pat
                 add(p, n, "RULE_INDEX", "needs 3 cells.")
                 continue
             index.append((n, cells[0].strip("`"), cells[1], cells[2]))
+    lint_applies(p, lines, title, rows, add, root)
     heads, head_level = [], {}
     for i, (n, line, f) in enumerate(lines):
         if not f and (m := re.match(r"## `([^`]+)`:\s*(.*?)(?:\s*\(([A-Za-z]+)\))?\s*$", line)):
@@ -585,6 +589,7 @@ def lint_reference(p: Path, text: str, add, ids: dict, prefixes: dict, root: Pat
             add(p, n, "RULE_HEADING", "a rule heading must be \"## `<id>`: <rule>\". The only other section is \"## Reference\".")
     ref_at = next((i for i, n, name in sections if name == "Reference"), None)
     listed = lint_reference_list(p, lines, ref_at, add)
+    lint_sentences(p, lines[:ref_at], add)
     old_form = any(not f and line.startswith("**Evidence:**") for _, line, f in lines)  # warnings only, as EVIDENCE_LINE
 
     area = p.parent.name if p.parent.name != "references" else None
@@ -670,9 +675,12 @@ def lint_level(p: Path, rid: str, n: int, level: str | None, plain, block, index
     elif row and row[2] != level:
         add(p, n, "RULE_IMPACT", f"`{rid}`: the index says {row[2]}, the heading says {level}.")
     label = next((k for k, (_, line, f) in enumerate(block) if not f and line.startswith("**Incorrect")), len(block))
-    text = [line for _, line, f in block[:label] if not f and line.strip() and not line.startswith(("**Impact:**", "**Evidence:**"))]
+    text = [(m, line) for m, line, f in block[:label] if not f and line.strip() and not line.startswith(("**Impact:**", "**Evidence:**"))]
     if not text and not reason:
-        add(p, n, "RULE_WHY", f"`{rid}` needs one or two sentences under the heading: what goes wrong without the rule.")
+        add(p, n, "RULE_WHY", f"`{rid}` needs bullets under the heading: what goes wrong without the rule, and the reason.")
+    para = next((m for m, line in text if not re.match(r"- \S", line) and not line.startswith("  ")), None)
+    if para:
+        add(p, para, "RULE_BULLET", f"`{rid}`: write each idea as a \"- \" bullet, one idea on each line.")
 
 
 def lint_reference_list(p: Path, lines, ref_at, add) -> set[str]:
@@ -711,6 +719,169 @@ def lint_examples(p: Path, rid: str, n: int, block, add) -> None:
             add(p, block[i][0], "RULE_EXAMPLE", f"`{rid}`: a code block must follow the {kind} label.")
 
 
+def lint_applies(p: Path, lines, title, rows, add, root: Path | None) -> None:
+    """The line "Applies to: <globs, or a kind of task>" between the title and the index table."""
+    at = next(((n, line) for n, line, f in lines if not f and line.startswith("Applies to:")), None)
+    if not at or (rows and at[0] > rows[0][0]):
+        add(p, lines[title[0]][0] if title else 1, "APPLIES_TO", "needs the line \"Applies to: <globs, or a kind of task>\" "
+            "between the title and the index table. steering.py index copies it into SKILL.md.")
+        return
+    value = at[1].split(":", 1)[1].strip()
+    if not value:
+        add(p, at[0], "APPLIES_TO", "the \"Applies to:\" line is empty. Name the globs, or a kind of task. Else no agent reads the file.")
+    for g in re.findall(r"`([^`]+)`", value):
+        why = glob_error(g)
+        if why:
+            add(p, at[0], "GLOB", f"`{g}` {why}.")
+        elif root and not matches(root, g):
+            add(p, at[0], "GLOB_NO_MATCH", f"`{g}` matches no file in {root}.", "warning")
+
+
+def lint_sentences(p: Path, lines, add) -> None:
+    """ASD-STE100: WORDS words or fewer in each sentence of the prose. Code, tables and globs do not count."""
+    for n, line, fenced in lines:
+        t = line.strip()
+        if fenced or not t or t.startswith(("|", "<!--", "Applies to:")):
+            continue
+        t = re.sub(r"^#+\s*(`[^`]+`:\s*)?|\s*\([A-Z]+\)$|^[-*]\s+|\*\*", "", t)
+        for sentence in re.split(r"(?<=[.!?])\s+", t):
+            k = len(re.findall(r"`[^`]*`|\S+", sentence))
+            if k > WORDS:
+                add(p, n, "LONG_SENTENCE", f"has a sentence of {k} words. Use {WORDS} words or fewer, and one idea in each sentence.")
+
+
+# --- index: "## Topics" and "## Quick Reference" of SKILL.md, made from the references
+
+INTRO = ["Read the reference before you write code.", "Cite the rule ID when you apply a rule or find a break."]
+ACRONYMS = {"api", "cli", "ui", "ux", "seo", "i18n", "a11y", "ipc", "ota", "ci", "cd", "sql", "orm"}
+
+
+def topic_title(stem: str) -> str:
+    """The name of a topic from its file name: api-standards -> API standards."""
+    words = [w.upper() if w in ACRONYMS else w for w in stem.split("-")]
+    return " ".join(words)[:1].upper() + " ".join(words)[1:]
+
+
+def table_order(text: str) -> dict[str, int]:
+    """topic -> its row in the present Topics table. A person can change the order of topics with the same impact."""
+    m = re.search(r"^## Topics[ \t]*$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    out: dict[str, int] = {}
+    for k, line in enumerate(x for x in (m.group(1) if m else "").splitlines() if x.startswith("|")):
+        for path in re.findall(r"references/(?:[\w-]+/)?([\w.-]+)\.md", line):
+            out.setdefault(path, k)
+    return out
+
+
+@dataclass
+class Ref:
+    path: str  # references/<topic>.md or references/<area>/<topic>.md
+    topic: str
+    area: str  # "" for each area
+    title: str
+    applies: str | None
+    rules: list  # (id, impact, rule) from the index table
+
+
+def parse_ref(folder: Path, p: Path) -> Ref:
+    lines = body_lines(read(p))
+    at = next((i for i, (_, line, f) in enumerate(lines) if not f and line.startswith("# ")), None)
+    applies = next((line.split(":", 1)[1].strip() for _, line, f in lines if not f and line.startswith("Applies to:")), None)
+    rows = table_at(lines, at or 0)
+    rules = [(c[0].strip("`"), c[1], c[2]) for _, c in rows[1:] if len(c) == 3] \
+        if rows and [c.lower() for c in rows[0][1]] == ["id", "impact", "rule"] else []
+    return Ref(p.relative_to(folder).as_posix(), p.stem, p.parent.name if p.parent.name != "references" else "",
+               lines[at][1][2:].strip() if at is not None else p.stem, applies, rules)
+
+
+def level(refs: list[Ref]) -> int:
+    """The highest impact of the rules, as an index of IMPACT. len(IMPACT) if no rule has a valid impact."""
+    return min((IMPACT.index(r[1]) for x in refs for r in x.rules if r[1] in IMPACT), default=len(IMPACT))
+
+
+def render_index(folder: Path) -> str:
+    """The topics from the highest impact to the lowest. A topic with area files gets one "####" part for each area."""
+    groups: dict[str, list[Ref]] = {}
+    seen = table_order(read(folder / "SKILL.md"))
+    for p in reference_files(folder):
+        r = parse_ref(folder, p)
+        groups.setdefault(r.topic, []).append(r)
+
+    def order(item):  # the impact, then the present row, then the name. A new topic comes after the topics of its impact
+        return level(item[1]), seen.get(item[0], len(seen) + 1), item[0]
+
+    name = lambda lv: IMPACT[lv] if lv < len(IMPACT) else "-"  # noqa: E731
+    table = ["| Priority | Topic | Impact | Prefix | Reference |", "|---|---|---|---|---|"]
+    quick = ["## Quick Reference"]
+    for k, (topic, refs) in enumerate(sorted(groups.items(), key=order), 1):
+        refs.sort(key=lambda x: (x.area != "", x.area))
+        title = topic_title(topic)
+        prefixes = ", ".join(f"`{'-'.join(x.rules[0][0].split('-')[:2 if x.area else 1])}-`" for x in refs if x.rules) or "-"
+        links = ", ".join(f"[{(x.area or 'all') if len(refs) > 1 else topic}]({x.path})" for x in refs)
+        table.append(f"| {k} | {title} | {name(level(refs))} | {prefixes} | {links} |")
+        quick += ["", f"### {title} ({name(level(refs))})"]
+        for x in refs:
+            if len(refs) > 1:
+                quick += ["", f"#### {x.area.capitalize() if x.area else 'All areas'} ({name(level([x]))})"]
+            quick += ["", f"Applies to: {x.applies or '?'}", ""] + [f"- `{rid}` - {rule}" for rid, _, rule in x.rules]
+    return "\n".join(["## Topics", "", *table, "", *INTRO, "", *quick]) + "\n"
+
+
+def old_topic_rows(text: str) -> dict[str, str]:
+    """reference path -> "Applies to" text, from a Topics table of the form before 2026-12-17."""
+    lines = body_lines(text)
+    at = next((i for i, (_, line, f) in enumerate(lines) if not f and line.strip() == "## Topics"), None)
+    rows = table_at(lines, at) if at is not None else []
+    if not rows or [c.lower() for c in rows[0][1]] != OLD_TOPIC_HEAD:
+        return {}
+    out = {}
+    for _, cells in rows[1:]:
+        if len(cells) == 4:
+            touch, task = cells[1], cells[2]
+            out[cells[3].strip("`")] = ", or when you ".join(x for x in (touch, task) if x) if touch else (f"when you {task}" if task else "")
+    return out
+
+
+def quick_applies(text: str) -> dict[str, str]:
+    """rule ID -> "Applies to" text, from a Quick Reference that a person wrote."""
+    out, current, inside = {}, None, False
+    for _, line, f in body_lines(text):
+        if f:
+            continue
+        if line.startswith("#"):  # each heading starts a new part, with its own line
+            inside, current = inside if line.startswith("###") else line.strip() == "## Quick Reference", None
+        elif inside and line.startswith("Applies to:"):
+            current = line.split(":", 1)[1].strip()
+        elif inside and current and (m := re.match(r"- `([^`]+)`", line)):
+            out[m.group(1)] = current
+    return out
+
+
+def write_index(folder: Path) -> list[str]:
+    """Write the index at the end of SKILL.md. A reference with no "Applies to" line gets the line from an old Topics
+    table. Returns the references that changed."""
+    skill = folder / "SKILL.md"
+    if not skill.is_file():
+        raise Stop(f"{folder} has no SKILL.md.")
+    text, changed = read(skill), []
+    old, quick = old_topic_rows(text), quick_applies(text)
+    for p in reference_files(folder):
+        r = parse_ref(folder, p)
+        if r.applies is not None:
+            continue
+        t = read(p)
+        m = re.search(r"^\|\s*ID\s*\|", t, re.M)
+        value = old.get(r.path) or next((quick[rid] for rid, _, _ in r.rules if rid in quick), None)
+        if not value or not m:
+            raise Stop(f"{r.path} has no \"Applies to:\" line. Add it between the title and the index table, then run index again.")
+        p.write_text(t[:m.start()] + f"Applies to: {value}\n\n" + t[m.start():], encoding="utf-8")
+        changed.append(r.path)
+    m = re.search(r"^## Topics[ \t]*$", text, re.M)
+    head = text[:m.start()] if m else text
+    head = re.sub(r"\n*Generated by spec-steering from commit \w+\.\s*$", "\n", head)
+    skill.write_text(head.rstrip("\n") + "\n\n" + render_index(folder), encoding="utf-8")
+    return changed
+
+
 # --- commands
 
 def main(argv: list[str] | None = None) -> int:
@@ -727,6 +898,9 @@ def main(argv: list[str] | None = None) -> int:
     sk.add_argument("--min", type=int, default=MIN_INSTALLS, help="the minimum installs")
     sk.add_argument("--limit", type=int, default=5, help="the maximum SKILL lines")
     sk.add_argument("--json", action="store_true")
+    ix = sub.add_parser("index", help="make Topics and Quick Reference of SKILL.md from the references")
+    ix.add_argument("skill_dir", type=Path)
+    ix.add_argument("--write", action="store_true", help="replace the two sections at the end of SKILL.md")
     lt = sub.add_parser("lint")
     lt.add_argument("skill_dir", type=Path)
     lt.add_argument("--root", type=Path, help="the repository: check that each glob matches a file")
@@ -762,6 +936,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{s['status']} {s['installs']} {s['skill']} {s['url'] or s['reason']}{' OWNER' if s['owner'] else ''}")
             if not any(s["status"] == "SKILL" for s in found):
                 print(f"SKILL none: no GitHub skill with {a.min} or more installs. Use the code and the official docs only.")
+        elif a.command == "index":
+            if not (a.skill_dir / "SKILL.md").is_file():
+                raise Stop(f"{a.skill_dir} has no SKILL.md.")
+            if a.write:
+                for x in write_index(a.skill_dir):
+                    print(f"APPLIES {x}: the line comes from the old SKILL.md")
+                print(f"WROTE {a.skill_dir / 'SKILL.md'}")
+            else:
+                print(render_index(a.skill_dir), end="")
         elif a.command == "folder":
             root = repo_root(Path.cwd())
             target = root / FOLDERS[a.harness] / NAME

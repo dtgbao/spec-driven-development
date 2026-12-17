@@ -2,6 +2,8 @@
 
 Names, money and dates in `src/lending/`.
 
+Applies to: `src/**/*.py`, or when you add a module or a function
+
 | ID | Impact | Rule |
 |---|---|---|
 | `code-decimal-money` | CRITICAL | Keep each amount of money in a Decimal |
@@ -10,7 +12,8 @@ Names, money and dates in `src/lending/`.
 
 ## `code-decimal-money`: Keep each amount of money in a Decimal (CRITICAL)
 
-A float adds a rounding error to each fee. The fee report then differs from the receipt.
+- A float adds a rounding error to each fee.
+- The fee report then differs from the receipt.
 
 **Incorrect (a float, so 0.1 + 0.2 is not 0.3):**
 
@@ -28,7 +31,7 @@ fee = (DAILY_FEE * days_late).quantize(Decimal("0.01"))
 
 ## `code-date-argument`: Get the date from the caller (HIGH)
 
-A call to the clock makes a test depend on the day of the run.
+- A call to the clock makes a test depend on the day of the run.
 
 **Incorrect (the function reads the clock):**
 
@@ -45,7 +48,8 @@ def checkout(self, member_id: str, isbn: str, today: date) -> Loan:
 
 ## `code-loan-error`: Raise LoanError for each broken loan rule (MEDIUM)
 
-The staff tools catch only LoanError and show its message.
+- The staff tools catch only LoanError and show its message.
+- Another error stops the staff tool.
 
 **Incorrect (a general error, so the staff tool stops):**
 

@@ -161,10 +161,10 @@ def standard_text(r: Run) -> str:
 
 
 def stack_rows(r: Run) -> list[list[str]]:
-    """The rows of the Stack table of the coding standard, the header first."""
+    """The rows of the Tech Stack table of the coding standard (## Stack before 2026-12-17), the header first."""
     p = r.standard / "SKILL.md"
     text = p.read_text(errors="replace") if p.is_file() else ""
-    m = re.search(r"^## Stack\n(.*?)(?=^## )", text, re.S | re.M)
+    m = re.search(r"^## (?:Tech )?Stack\n(.*?)(?=^## )", text, re.S | re.M)
     rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in (m.group(1) if m else "").splitlines() if l.startswith("|")]
     return [x for x in rows if not all(re.fullmatch(r":?-+:?", c) for c in x)]
 

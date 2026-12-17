@@ -2,6 +2,8 @@
 
 Test layout and test data in `tests/`.
 
+Applies to: `tests/**/*.py`, or when you add or change a test
+
 | ID | Impact | Rule |
 |---|---|---|
 | `test-fixed-day` | HIGH | Use one constant date in each test |
@@ -9,7 +11,7 @@ Test layout and test data in `tests/`.
 
 ## `test-fixed-day`: Use one constant date in each test (HIGH)
 
-A test with today's date fails on some days, for example at the end of a month.
+- A test with today's date fails on some days, for example at the end of a month.
 
 **Incorrect (the result depends on the day of the run):**
 
@@ -26,7 +28,7 @@ loan = self.library.checkout("m1", "isbn-1", DAY)
 
 ## `test-public-entry`: Test through the package entry (MEDIUM)
 
-A test of a private name breaks when the module changes inside.
+- A test of a private name breaks when the module changes inside.
 
 **Incorrect (an import of a module inside the package):**
 

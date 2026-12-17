@@ -45,7 +45,7 @@ def subject(block: str) -> str:
 
 def correct_code(r: Run) -> str:
     refs = r.standard / "references"
-    return "\n".join(m.group(1) for p in sorted(refs.glob("*.md")) for m in CORRECT.finditer(p.read_text(errors="replace"))) if refs.is_dir() else ""
+    return "\n".join(m.group(1) for p in sorted(refs.rglob("*.md")) for m in CORRECT.finditer(p.read_text(errors="replace"))) if refs.is_dir() else ""
 
 
 def urls(r: Run) -> list[str]:

@@ -2,7 +2,11 @@
 
 `steering.py detect` reads this file. Each `##` heading is a project type, and each row is one topic. The first column is the file name in `references/`, or in `references/<area>/` when the topic splits by area. The prefix starts each rule ID in that file.
 
-Cover a topic only if the code, its history or the user gives a rule. A topic with no rule gets no file.
+Cover a topic only if a guide, a skill, the code, its history or the user gives a rule. A topic with no rule gets no file.
+
+A rule that a linter, a type checker or a formatter can check is mechanical. It is a lint proposal for the report, not a rule. Examples: Ruff `G004` for log calls, `vue/component-api-style`, commitlint for commit messages, pinact for pinned actions.
+
+The `Evidence` column names the sources. The globs of the topic go into the `Applies to` line of its reference.
 
 ## all
 

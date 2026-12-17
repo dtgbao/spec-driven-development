@@ -420,3 +420,25 @@ On the same day you said that a rule needs no Evidence line. If a topic takes fa
 Then you asked for the impact level at the end of the rule heading, for example `` `sec-session-scope`: Scope every cart and order query to guest_session, and never take the owner from the request (CRITICAL) ``. The `**Impact:**` line is gone. Its reason stays as a plain paragraph under the heading. Old skills get an `IMPACT_LINE` warning only, so no grade of iterations 1 to 3 or of the hill-climb baseline changed.
 
 Then you said that a feature that touches only the backend or only the frontend still reads every rule of a topic. In the shop skill of iteration-3, 5 of 13 topic files have examples in Python and in TypeScript, for example `error-handling.md` with 2 Python and 6 TypeScript blocks. You chose one file for each area: `references/<area>/<topic>.md`. A rule glob with a filter script was the other option, but a harness that loads the skill does not run a script.
+
+## 15. Retro of a real steering session (2026-12-17)
+
+You ran `/spec-steering` on a FastAPI and Vue 3 work repository. The session wrote 16 references with about 76 rules, in `.agents/skills/coding-standard/`. It merged 4 older skills and one guideline skill. A retro of the session found these gaps:
+
+| Gap | What happened | Change |
+|---|---|---|
+| Vague questions | "Do you have extra rules for code-conventions, error-handling and git-workflow?" got "yes" three times and no rule | Audit first. Each question names a finding, with options and a `GUESS` |
+| No merge step | `detect` printed only the present `coding-standard` skill. Two docs had wrong class and field names | `CONFIG skill` lines, a claim check, `MERGE` or `KEEP` |
+| Mechanical rules | 8 rules were lint rules, for example Ruff `G004`, `BLE001`, `T201`, `vue/component-api-style`, commitlint | No rule. A lint proposal in the report |
+| Format only in chat | 226 lint errors, then two rewrites of all files for STE | Bullets and 20 words in the template. `RULE_BULLET`, `LONG_SENTENCE`, `STACK_VERSION`. Lint the first file before the rest |
+| Topics table | The 4-column table wrapped in narrow views. The lint reported `TOPIC_TABLE`, `TOPIC_ORPHAN` and `SECTION_MISSING` on the form you chose | `index --write` and the Quick Reference form |
+| Folder | `folder copilot` printed `.github/skills/`. A global ignore rule hid `.agents/` | `folder shared`. The `IGNORED` line was already there |
+| Count before configs | A grep for the Vue block order was wrong. The ESLint config already enforced `block-order` | Read the configs before a count |
+| Cut pages | The fetch tool cut the Vue style guide and the Pinia page at 1.5 to 4.5 thousand characters | Fetch the raw GitHub file, or a larger length |
+| Text for agents | A Pydantic page asked for agent query parameters. The FastAPI page said to run `uvx library-skills` | Two examples in `sources.md` |
+| Late start | The kickoff message started the session without the skill text | "If you read this file after you started, go back to the first section that you did not do" |
+
+On a copy of the output skill, `index --write` gives the same `SKILL.md` byte for byte. It took the `Applies to` line of each reference from its Quick Reference. After that, the lint finds 6 `LONG_SENTENCE` errors: sentences of 21 to 23 words.
+
+Old outputs now fail the lint, because of the new sections and the bullets. Eval 10 of iteration-3 is 5 of 6 now. The hill-climb oracle moved to the new form with `index --write`.
+
