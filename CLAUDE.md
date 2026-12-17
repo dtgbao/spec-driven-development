@@ -40,7 +40,7 @@ claude plugin validate --strict .
 - The scripts are inside the skill folder, because each harness knows only the skill base folder.
 - `evals/fixtures/` has 3 fixtures for `make_repo.py`: `lending`, `fresh` and `shop` (the shop-core app at the end of eval 6).
 - `tests/specs/` and `examples/book-holds/` are good specs. They must lint with 0 errors and 0 warnings.
-- `skills/spec-steering/scripts/steering.py` finds the project types and versions, searches skills.sh (`skills`), writes the Topics and Quick Reference of a `coding-standard` skill (`index`), and lints the skill. `topics.md` is its topic list. `sources.md` has the docs rules and the rules for outside skills. `tests/standards/coding-standard/` is the good example: it must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
+- `skills/spec-steering/scripts/steering.py` finds the project types and versions, searches skills.sh (`skills`), writes the Topics and Quick Reference of a `coding-standards` skill (`index`), and lints the skill. `topics.md` is its topic list. `sources.md` has the docs rules and the rules for outside skills. `tests/standards/coding-standards/` is the good example: it must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
 
 ## Change of the spec format
 

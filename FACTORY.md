@@ -46,7 +46,7 @@ flowchart LR
 
 Give the runs the identity of a GitHub App. Events from the default `GITHUB_TOKEN` start no new workflow, so the chain would stop with no message. Check this rule and the price of each product again before the build.
 
-The `coding-standard` skill must be in the repository. A runner reads only Git, so a skill in a user folder does not reach it. `/spec-steering` stays a human task, because it asks questions in rounds.
+The `coding-standards` skill must be in the repository. A runner reads only Git, so a skill in a user folder does not reach it. `/spec-steering` stays a human task, because it asks questions in rounds.
 
 ## Tasks
 

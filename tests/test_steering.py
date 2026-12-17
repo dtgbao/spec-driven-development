@@ -14,7 +14,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "skills/spec-steering/scripts/steering.py"
-GOOD = ROOT / "tests/standards/coding-standard"
+GOOD = ROOT / "tests/standards/coding-standards"
 APP = ROOT / "evals/fixtures/lending"
 sys.path.insert(0, str(SCRIPT.parent))
 import steering  # noqa: E402
@@ -22,7 +22,8 @@ import steering  # noqa: E402
 S, C, T = "SKILL.md", "references/code-conventions.md", "references/testing-standards.md"
 # rule, severity, file, text to replace, new text, subject text in the message
 BAD = [
-    ("FRONTMATTER", "error", S, "name: coding-standard", "name: standards", "name: coding-standard"),
+    ("FRONTMATTER", "error", S, "name: coding-standards", "name: standards", "name: coding-standards"),
+    ("FRONTMATTER", "error", S, "name: coding-standards", "name: coding-standard", "Rename the folder coding-standard/"),
     ("FRONTMATTER", "error", S, "description: Coding standards of this repository, with the reason for each rule. Use before you write, change, review or plan code here.", "description:", "description"),
     ("SIZE", "error", S, "## When to Apply", "-\n" * 500 + "## When to Apply", "500 lines"),
     ("SIZE", "warning", T, "## `test-public-entry`", "x" * 40_000 + "\n\n## `test-public-entry`", "40,000"),
@@ -102,7 +103,7 @@ class LintTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.dir = Path(tmp.name) / "coding-standard"
+        self.dir = Path(tmp.name) / "coding-standards"
         shutil.copytree(GOOD, self.dir)
 
     def test_good_example_has_no_error_and_no_warning(self):
@@ -217,6 +218,16 @@ class LintTests(unittest.TestCase):
         steering.write_index(self.dir)
         self.assertIn("| 1 | Testing standards | CRITICAL |", s.read_text(encoding="utf-8"))
 
+    def test_how_to_use_names_3_references_only(self):
+        for name in ("dates", "errors"):
+            t = (self.dir / T).read_text(encoding="utf-8").replace("test-", f"{name}-").replace("# Testing standards", f"# {name.capitalize()}")
+            (self.dir / f"references/{name}.md").write_text(t, encoding="utf-8")
+        steering.write_index(self.dir)
+        text = (self.dir / S).read_text(encoding="utf-8")
+        block = text.split("## How to Use", 1)[1].split("```")[1].split()
+        self.assertEqual(block, ["references/code-conventions.md", "references/dates.md", "references/errors.md"])
+        self.assertEqual(text.count("](references/"), 4)
+
     def test_index_needs_an_applies_line(self):
         for name in (T, S):
             p = self.dir / name
@@ -323,17 +334,23 @@ class DetectTests(unittest.TestCase):
     def test_other_skills_and_guides(self):
         r = steering.detect(make(self.root, {
             "package.json": '{"dependencies": {"vue": "3"}}',
-            ".claude/skills/review/SKILL.md": "---\n", ".agents/skills/coding-standard/SKILL.md": "---\n",
+            ".claude/skills/review/SKILL.md": "---\n", ".agents/skills/coding-standards/SKILL.md": "---\n",
             ".github/skills/api-rules/SKILL.md": "---\n", "docs/coding-guidelines.md": "# Guide\n",
         }))
         self.assertEqual({(c["kind"], c["path"]) for c in r["configs"]}, {
             ("skill", ".claude/skills/review/SKILL.md"), ("skill", ".github/skills/api-rules/SKILL.md"),
             ("guide", "docs/coding-guidelines.md")})
-        self.assertEqual(r["skills"], [".agents/skills/coding-standard"])
+        self.assertEqual(r["skills"], [".agents/skills/coding-standards"])
 
     def test_present_skill_in_any_folder(self):
-        make(self.root, {".agents/skills/coding-standard/SKILL.md": "---\n"})
-        self.assertEqual(steering.detect(self.root)["skills"], [".agents/skills/coding-standard"])
+        make(self.root, {".agents/skills/coding-standards/SKILL.md": "---\n"})
+        self.assertEqual(steering.detect(self.root)["skills"], [".agents/skills/coding-standards"])
+
+    def test_present_skill_with_the_old_name(self):
+        make(self.root, {".claude/skills/coding-standard/SKILL.md": "---\n"})
+        r = steering.detect(self.root)
+        self.assertEqual(r["skills"], [".claude/skills/coding-standard"])
+        self.assertEqual(r["configs"], [])
 
     def test_each_topic_row_has_a_prefix(self):
         rows = [r for kind in steering.topics().values() for r in kind]
@@ -348,7 +365,7 @@ class DetectTests(unittest.TestCase):
                                             "copilot": ".github/skills", "devin": ".agents/skills", "shared": ".agents/skills"})
         code, out, _ = run("folder", "claude")
         self.assertEqual(code, 0)
-        self.assertRegex(out, r"^(ABSENT|PRESENT) .+/\.claude/skills/coding-standard\n")
+        self.assertRegex(out, r"^(ABSENT|PRESENT) .+/\.claude/skills/coding-standards\n")
 
     def test_folder_that_git_ignores(self):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)

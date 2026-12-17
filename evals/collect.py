@@ -3,7 +3,7 @@
 
 Usage: collect.py WORK_DIR RUN RUN_DIR
 RUN_DIR is <iteration>/eval-<id>-<name>/claude-code/run-<n>. collect.py writes RUN_DIR/timing.json and RUN_DIR/outputs/:
-transcript.md (the conversation), summary.json, specs/ (the artifacts), coding-standard/ (if spec-steering wrote one),
+transcript.md (the conversation), summary.json, specs/ (the artifacts), coding-standards/ (if spec-steering wrote one),
 change.diff (the code) and turns/ (the full streams).
 """
 import json
@@ -72,14 +72,14 @@ def collect(work: Path, run: str, run_dir: Path, stages: list | None = None) -> 
     (target / "transcript.md").write_text("\n".join(text))
     if (repo / ".specs").is_dir():
         shutil.copytree(repo / ".specs", target / "specs", ignore=shutil.ignore_patterns(".lock"))
-    drafts = [repo / "coding-standard-draft"] + [repo / d / "coding-standard" for d in (".claude/skills", ".agents/skills", ".github/skills")]
+    drafts = [repo / "coding-standards-draft"] + [repo / d / "coding-standards" for d in (".claude/skills", ".agents/skills", ".github/skills")]
     for skill in drafts:
         if (skill / "SKILL.md").is_file():  # the result of spec-steering
-            shutil.copytree(skill, target / "coding-standard")
+            shutil.copytree(skill, target / "coding-standards")
             break
     has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=repo, capture_output=True).returncode == 0
     if has_head:  # an empty repository has no code to compare. .gitignore keeps out the dependencies
-        paths = ["--", ".", ":(exclude).specs", ":(exclude)coding-standard-draft"]
+        paths = ["--", ".", ":(exclude).specs", ":(exclude)coding-standards-draft"]
         subprocess.run(["git", "add", "-N", *paths], cwd=repo, check=True)
         (target / "change.diff").write_text(subprocess.run(["git", "diff", "HEAD", *paths], cwd=repo, capture_output=True, text=True).stdout)
     found = list((repo / ".specs").glob("*/.flow/state.json")) + list((repo / ".specs").glob("*/state.json"))

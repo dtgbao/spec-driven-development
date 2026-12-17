@@ -135,7 +135,7 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 |---|---|
 | `**Test command:**` | One command for each suite, or `none` for a repository with no suite yet |
 | `**Start:**` | A command that starts a service, for example a database in Docker |
-| `**Standards:**` | The `coding-standard` references that the change touches. `spec.py` puts them on a `STANDARDS` line of each brief and in each extract |
+| `**Standards:**` | The `coding-standards` references that the change touches. `spec.py` puts them on a `STANDARDS` line of each brief and in each extract |
 
 ### Analyze Requirements
 
@@ -204,7 +204,7 @@ flowchart TD
 | Axis | Reads | Looks for |
 |---|---|---|
 | Spec | intent, answers, requirements or bugfix, design, tasks | Missed or partial criteria, wrong behavior for an input that no test has, tests that prove nothing, broken readers in Blast Radius, scope creep |
-| Standards | `coding-standard` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, other docs, `templates/smells.md` | Breaks of a documented rule. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
+| Standards | `coding-standards` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, other docs, `templates/smells.md` | Breaks of a documented rule. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
 
 - `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point and writes the briefs again.
 - Each finding has a severity P0 to P4 and a proof level 1 to 5.
@@ -367,7 +367,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 
 ## 10. Steering
 
-`/spec-steering` writes the project skill `coding-standard`. Kiro steering files reach only Kiro. Each harness reads skills, so the standards reach each agent: the author, the implementer and the reviewer.
+`/spec-steering` writes the project skill `coding-standards`. Kiro steering files reach only Kiro. Each harness reads skills, so the standards reach each agent: the author, the implementer and the reviewer.
 
 | Harness | Folder | Note |
 |---|---|---|
@@ -379,18 +379,18 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 
 The skill asks for a yes before it writes in a folder. `steering.py folder` prints `IGNORED` when a Git ignore rule hides the folder.
 
-`spec-setup` recommends `/spec-steering` when the repository has no `coding-standard` skill.
+`spec-setup` recommends `/spec-steering` when the repository has no `coding-standards` skill.
 
 ### Output skill
 
 ```
-coding-standard/
+coding-standards/
   SKILL.md                       When to Apply, then How to Use, Topics and Quick Reference
   references/<topic>.md          an Applies to line, an index table, then one section for each rule
   references/<area>/<topic>.md   the same, for a topic with rules for more than one area
 ```
 
-| Kiro | `coding-standard` |
+| Kiro | `coding-standards` |
 |---|---|
 | `inclusion: always`: product, tech, structure | None. An agent reads them from the code and the manifests |
 | `inclusion: fileMatch` | The globs of the `Applies to` line |
@@ -399,7 +399,7 @@ coding-standard/
 
 - SKILL.md has no Product, Tech Stack or Structure section. They repeat the code and the manifests, and they go stale. `OLD_SECTION` reports them.
 - `## When to Apply` has one bullet for each task of the repository that the rules cover. A person writes it. `WHEN_LIST` reports a section with no bullet.
-- `## How to Use` lists the reference files and the parts of a reference. SKILL.md has no intro line.
+- `## How to Use` names the first 3 references as examples, then the parts of a reference. The Topics table links each reference. SKILL.md has no intro line.
 - `## Topics` has the columns Priority, Topic, Impact, Prefix and Reference. Topics go from the highest impact to the lowest.
 - `## Quick Reference` has one `###` for each topic and one `####` for each area. Each has an `Applies to` line and one bullet for each rule. A 4-column table wrapped in narrow views.
 - `steering.py index --write` makes How to Use, Topics and Quick Reference from the references. `INDEX_STALE` reports a difference.
@@ -513,7 +513,7 @@ Start a new session after each gate. The files hold all that the next session ne
 
 1. Unit tests: one good and one bad case for each lint rule, plus tests for `spec.py`, `spec_setup.py` and `steering.py`.
 2. `tests/specs/` and `examples/book-holds/` must lint with 0 errors and 0 warnings.
-3. `tests/standards/coding-standard/` must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
+3. `tests/standards/coding-standards/` must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
 4. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
 5. Codex, Devin and Copilot: install, setup, one subagent run, then removal of all added files.
 

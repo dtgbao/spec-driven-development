@@ -126,10 +126,10 @@ Start a new session after setup. `spec_setup.py models <harness>` lists the mode
 
 ## Coding standards
 
-`/spec-steering` reads your code, its configs and its history. It asks you only what the code does not show. Then it writes the skill `coding-standard`:
+`/spec-steering` reads your code, its configs and its history. It asks you only what the code does not show. Then it writes the skill `coding-standards`:
 
 ```
-.claude/skills/coding-standard/      .agents/skills/ for Codex and Devin, .github/skills/ for Copilot
+.claude/skills/coding-standards/      .agents/skills/ for Codex and Devin, .github/skills/ for Copilot
   SKILL.md                           product, stack, structure, and a table of topics
   references/<topic>.md              rules with an impact, a reason, evidence, and an Incorrect and a Correct example
 ```

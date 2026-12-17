@@ -11,7 +11,7 @@
     {
       "text": "steering lint finds 0 errors in the coding standard, against the shop fixture",
       "passed": false,
-      "evidence": "errors=36 warnings=125 SKILL.md:1 error SECTION_MISSING has no section \"## When to Apply\".; SKILL.md:1 error SECTION_MISSING has no section \"## How to Use\"."
+      "evidence": "errors=37 warnings=125 SKILL.md:1 error FRONTMATTER needs the line \"name: coding-standards\" in the frontmatter. Rename the folder coding-standard/ to coding-standards/ too.; SKILL.md:1 error SECTION_MISSING has no section \"## When to Apply\"."
     },
     {
       "text": "The When to Apply section of SKILL.md has at least 3 tasks",

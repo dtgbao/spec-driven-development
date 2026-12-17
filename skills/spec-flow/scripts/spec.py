@@ -519,7 +519,7 @@ def intake_gate(store: Store, state: dict) -> None:
     if m and not state.get("start_command"):
         state["start_command"] = m.group(1)
     m = re.search(r"^\s*(?:[-*]\s+)?\*\*Standards:?\*\*:?(.*)$", found, re.I | re.M)
-    if m:  # the references of the coding-standard skill that the change touches
+    if m:  # the references of the coding-standards skill that the change touches
         state["standards"] = [s for s in re.findall(r"`([^`]+)`", m.group(1)) if (store.root / s).is_file()]
     runs = []
     for command in test_commands(state):
@@ -1288,7 +1288,8 @@ def standards_sources(store: Store) -> list[str]:
     """Each file of the repository that tells how to write code."""
     found = []
     for folder in SKILL_FOLDERS:
-        skill = store.root / folder / "coding-standard"
+        skill = next((p for p in (store.root / folder / n for n in ("coding-standards", "coding-standard")) if p.is_dir()),
+                     store.root / folder / "coding-standards")  # coding-standard is the name before 2026-12-17
         found += [skill / "SKILL.md"] * (skill / "SKILL.md").is_file() + sorted((skill / "references").rglob("*.md"))
     found += [store.root / f for f in STANDARD_FILES]
     for pattern in STANDARD_GLOBS:

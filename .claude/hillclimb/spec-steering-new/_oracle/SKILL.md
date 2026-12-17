@@ -1,9 +1,9 @@
 ---
-name: coding-standard
+name: coding-standards
 description: Coding standards of this repository, with the reason for each rule. Use before you write, change, review or plan code here.
 ---
 
-# Coding standard
+# Coding standards
 
 ## When to Apply
 
@@ -14,7 +14,7 @@ Use these rules when you:
 
 ## How to Use
 
-Read the reference of each topic that your task touches:
+Read the reference of each topic that your task touches, for example:
 
 ```
 references/api-standards.md

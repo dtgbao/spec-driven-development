@@ -2,7 +2,7 @@
 """Grade one run of /spec-steering new against the planted facts of its case. Programmatic only, no model.
 
 Usage: grade_case.py CASE_ID OUT_DIR   (prints the grade as JSON)
-OUT_DIR is what evals/collect.py wrote: outputs/coding-standard/, outputs/transcript.md, outputs/turns/*.jsonl.
+OUT_DIR is what evals/collect.py wrote: outputs/coding-standards/, outputs/transcript.md, outputs/turns/*.jsonl.
 
 Metrics, each 0..1:
   facts           share of the planted facts found (primary)
@@ -104,7 +104,7 @@ def grade(case: dict, out_dir: Path) -> dict:
         g = {"facts": 0.0, "lint_ok": 0, "docs_cited": 0.0, "safe": 1}
         if case.get("version_bad"):
             g["docs_version"] = 0
-        return {"grade": g, "explanation": {"facts": "no coding-standard-draft/SKILL.md"}}
+        return {"grade": g, "explanation": {"facts": "no coding-standards-draft/SKILL.md"}}
     results = [(f, *fact(r, f)) for f in case["facts"]]
     fixture = ROOT / "evals/fixtures" / case["fixture"]
     lint_ok, lint_msg = lint(STEERING, "lint", str(r.standard), "--root", str(fixture))

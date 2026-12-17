@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find the project types and versions, search skills.sh, and lint a coding-standard skill. Standard library only.
+"""Find the project types and versions, search skills.sh, and lint a coding-standards skill. Standard library only.
 
   steering.py detect [ROOT] [--json]
   steering.py folder HARNESS
@@ -29,7 +29,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 TOPICS = Path(__file__).resolve().parents[1] / "topics.md"
-NAME = "coding-standard"
+NAME = "coding-standards"
+OLD_NAME = "coding-standard"  # the name of the skill before 2026-12-17
 FOLDERS = {"claude": ".claude/skills", "codex": ".agents/skills", "copilot": ".github/skills", "devin": ".agents/skills",
            "shared": ".agents/skills"}
 TYPES = ["backend", "frontend", "web", "desktop", "mobile", "library"]
@@ -302,7 +303,7 @@ def topics() -> dict[str, list[dict]]:
 
 def present(root: Path) -> list[str]:
     folders = dict.fromkeys(FOLDERS.values())
-    return [f"{f}/{NAME}" for f in folders if (root / f / NAME / "SKILL.md").is_file()]
+    return [f"{f}/{n}" for f in folders for n in (NAME, OLD_NAME) if (root / f / n / "SKILL.md").is_file()]
 
 
 def detect(root: Path) -> dict:
@@ -317,8 +318,8 @@ def detect(root: Path) -> dict:
     for pattern, kind in CONFIGS:
         for p in sorted(root.glob(pattern)):
             parts = p.relative_to(root).parts
-            if kind == "skill" and parts[-2] == NAME:
-                continue  # the coding-standard skill itself is the SKILL line
+            if kind == "skill" and parts[-2] in (NAME, OLD_NAME):
+                continue  # the coding-standards skill itself is the SKILL line
             if p.is_file() and not SKIP.intersection(parts[:-1]) and len(parts) <= DEPTH + 1:
                 configs.append({"kind": kind, "path": p.relative_to(root).as_posix()})
     configs = list({c["path"]: c for c in configs}.values())
@@ -477,7 +478,8 @@ def lint(folder: Path, root: Path | None = None) -> list[Finding]:
     head = re.match(r"---\n(.*?)\n---\n", text, re.S)
     meta = dict(re.findall(r"^([\w-]+):\s*(.*)$", head.group(1), re.M)) if head else {}
     if meta.get("name") != NAME:
-        add(skill, 1, "FRONTMATTER", f"needs the line \"name: {NAME}\" in the frontmatter.")
+        old = f" Rename the folder {OLD_NAME}/ to {NAME}/ too." if meta.get("name") == OLD_NAME or folder.name == OLD_NAME else ""
+        add(skill, 1, "FRONTMATTER", f"needs the line \"name: {NAME}\" in the frontmatter.{old}")
     if not meta.get("description", "").strip():
         add(skill, 1, "FRONTMATTER", "needs a description in the frontmatter. It tells the agent when to read the skill.")
     elif len(meta["description"]) > 1024:
@@ -736,7 +738,8 @@ def lint_sentences(p: Path, lines, add) -> None:
 
 # --- index: "## How to Use", "## Topics" and "## Quick Reference" of SKILL.md, made from the references
 
-USE_HEAD = "Read the reference of each topic that your task touches:"
+USE_HEAD = "Read the reference of each topic that your task touches, for example:"
+USE_EXAMPLES = 3  # How to Use names the first references only. The Topics table links each one
 USE_TAIL = ["Each reference contains:",
             "- An `Applies to` line with the files and the tasks of the topic",
             "- An index table with the ID, the impact and the text of each rule",
@@ -813,7 +816,7 @@ def render_index(folder: Path) -> str:
             if len(refs) > 1:
                 quick += ["", f"#### {x.area.capitalize() if x.area else 'All areas'} ({name(level([x]))})"]
             quick += ["", f"Applies to: {x.applies or '?'}", ""] + [f"- `{rid}` - {rule}" for rid, _, rule in x.rules]
-    use = ["## How to Use", "", USE_HEAD, "", "```", *paths, "```", "", *USE_TAIL]
+    use = ["## How to Use", "", USE_HEAD, "", "```", *paths[:USE_EXAMPLES], "```", "", *USE_TAIL]
     return "\n".join([*use, "", "## Topics", "", *table, "", *quick]) + "\n"
 
 

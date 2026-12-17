@@ -1,13 +1,13 @@
 ---
 name: spec-steering
-description: Write or update a coding-standard skill for this repository, from its code, its docs, its other skills, the official docs of its versions and your answers.
+description: Write or update a coding-standards skill for this repository, from its code, its docs, its other skills, the official docs of its versions and your answers.
 argument-hint: "[new|update] [claude|codex|copilot|devin|shared]"
 disable-model-invocation: true
 ---
 
 # spec-steering
 
-You write the project skill `coding-standard`. Each harness reads skills, so the standards reach each agent.
+You write the project skill `coding-standards`. Each harness reads skills, so the standards reach each agent.
 
 `STEER` is `python3 <folder of this file>/scripts/steering.py`. Run it from the repository of the user. Write each command in full.
 
@@ -31,7 +31,7 @@ Read all the sources before the first question about a rule. Each question must 
 1. The `guide` lines of `CONFIG`: `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` and docs such as `docs/coding-guidelines.md`. A person wrote these rules. Use them first.
 2. The `skill` lines of `CONFIG`: the other skills of the project. Check each claim against the code: each path, symbol, command and flag. A false claim is a `CONFLICT`. Mark each skill:
    - `MERGE`: it holds coding rules. Its true rules go into the topics. Section 5 deletes it after a yes.
-   - `KEEP`: it holds a workflow, for example a review or a release. If it repeats a rule, it gets a pointer to `coding-standard`.
+   - `KEEP`: it holds a workflow, for example a review or a release. If it repeats a rule, it gets a pointer to `coding-standards`.
 3. The lint, format and type configs. Find what each one enforces. Do this before you count a pattern in the code, because a config can already enforce the pattern.
 4. The code, and `git log` of the files that set a rule.
 5. The official docs of each `STACK` version, as `sources.md` says.
@@ -134,7 +134,7 @@ A kept candidate or a docs form adds its docs page to `## Reference`. If the use
    - Each ID of an area file starts with a short name of the area, then the prefix of the topic. Examples: `be-err-missing-row`, `fe-err-catch-api-error`. All the files of one area use the same short name.
 4. Run `STEER index <folder> --write`. It writes `## How to Use`, `## Topics` and `## Quick Reference` at the end of `SKILL.md`, from the references. Do not edit the three sections by hand.
 5. Run `STEER lint <folder> --root .` and correct each error. Correct each warning, or tell the user why it stays.
-6. Delete each `MERGE` skill that the user approved. Give each `KEEP` skill that repeats a rule a pointer to `coding-standard`.
+6. Delete each `MERGE` skill that the user approved. Give each `KEEP` skill that repeats a rule a pointer to `coding-standards`.
 7. Report these items:
    - The folder.
    - The number of rules for each topic, by source: guide or skill, code, code and docs, outside skill.
@@ -151,6 +151,7 @@ A kept candidate or a docs form adds its docs page to `## Reference`. If the use
 2. Run `git diff --stat <commit>..HEAD` and `STEER detect`. They show new areas, new types and new skills.
 3. Run `STEER lint <folder> --root .`. These findings show an old form:
    - `INDEX_STALE` and `APPLIES_TO`: run `STEER index <folder> --write`. It moves each glob of an old Topics table or Quick Reference into the `Applies to` line of its reference.
+   - `FRONTMATTER` with `name: coding-standard`: rename the folder and the name to `coding-standards`. Use `git mv`.
    - `OLD_SECTION`: remove `## Product`, `## Tech Stack` and `## Structure`.
    - `SECTION_MISSING` for `When to Apply`: write the section, as step 2 of section 6 says.
    - `RULE_BULLET`, `LONG_SENTENCE`, `EVIDENCE_LINE`, `OPEN_SECTION` and `IMPACT_LINE`: correct the rule.

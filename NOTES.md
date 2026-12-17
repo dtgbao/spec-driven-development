@@ -205,7 +205,7 @@ Project skill folders, from the docs of each harness:
 | Copilot | `.github/skills/`, `.claude/skills/`, `.agents/skills/` | https://docs.github.com/en/copilot/concepts/agents/about-agent-skills |
 | Devin CLI | `.agents/skills/`, `.devin/skills/`, `.windsurf/skills/`, `.kiro/skills/`. It also reads `.claude/skills/` and `.github/skills/` | https://docs.devin.ai/cli/extensibility/skills/overview |
 
-Rule format: the `react-best-practices` skill of vercel-labs/agent-skills has one file for each rule, with `title`, `impact` and `tags`. The Incorrect example comes before the Correct example. `coding-standard` keeps one file for each topic, so that a repository has a small number of files. The Quick Reference form, with globs on an `Applies to` line, comes from `vercel-react-best-practices`.
+Rule format: the `react-best-practices` skill of vercel-labs/agent-skills has one file for each rule, with `title`, `impact` and `tags`. The Incorrect example comes before the Correct example. `coding-standards` keeps one file for each topic, so that a repository has a small number of files. The Quick Reference form, with globs on an `Applies to` line, comes from `vercel-react-best-practices`.
 
 Source order, from source-driven-development: official docs, official blog or changelog, web standards, support tables. Stack Overflow, blogs, AI summaries and training data are not evidence.
 
@@ -363,7 +363,7 @@ A real session on a FastAPI and Vue 3 work repository wrote 16 references with a
 | Defect | Guard |
 |---|---|
 | "Do you have extra rules for these topics?" got "yes" three times and no rule | Audit first. Numbered items with options and a `GUESS`. One batch of 9 conflicts and 7 new rules got an answer for each item |
-| `detect` printed only the present `coding-standard` skill. Two docs had wrong class and field names | `CONFIG skill` lines, a claim check, `MERGE` or `KEEP` |
+| `detect` printed only the present `coding-standards` skill. Two docs had wrong class and field names | `CONFIG skill` lines, a claim check, `MERGE` or `KEEP` |
 | 8 rules were lint rules, for example Ruff `G004`, `BLE001`, `T201`, `vue/component-api-style`, commitlint | No rule. A lint proposal in the report |
 | 226 lint errors, then two rewrites of all files for STE | Bullets and 20 words in the template. `RULE_BULLET`, `LONG_SENTENCE`, `STACK_VERSION`. Lint the first file before the rest |
 | The 4-column Topics table wrapped in narrow views | `index --write` and the Quick Reference form |

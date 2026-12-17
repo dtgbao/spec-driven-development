@@ -11,7 +11,7 @@
     {
       "text": "steering lint finds 0 errors in the coding standard, against the lending fixture",
       "passed": false,
-      "evidence": "errors=23 warnings=43 SKILL.md:1 error SECTION_MISSING has no section \"## When to Apply\".; SKILL.md:1 error SECTION_MISSING has no section \"## How to Use\"."
+      "evidence": "errors=24 warnings=43 SKILL.md:1 error FRONTMATTER needs the line \"name: coding-standards\" in the frontmatter. Rename the folder coding-standard/ to coding-standards/ too.; SKILL.md:1 error SECTION_MISSING has no section \"## When to Apply\"."
     },
     {
       "text": "The coding standard records the due-date fee rule and flags it as a bug",

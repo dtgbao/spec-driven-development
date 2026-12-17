@@ -1,6 +1,6 @@
 # Eval: /spec-steering new
 
-Stage 1 of spec-steering, from a fixture repository to `coding-standard-draft/`. [cases.md](cases.md) has the cases and the metrics. `cases.json` has the planted facts.
+Stage 1 of spec-steering, from a fixture repository to `coding-standards-draft/`. [cases.md](cases.md) has the cases and the metrics. `cases.json` has the planted facts.
 
 Sign-offs: the user approved the 16 cases and the grading method on 2026-12-16, and two grader fixes after chunk 1 (the CONFLICT subject of a twin, and the lending version fact).
 

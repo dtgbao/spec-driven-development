@@ -37,7 +37,7 @@ class Run:
         self.diff = d.read_text() if d.exists() else ""
         specs = sorted(p for p in (self.out / "specs").glob("*") if p.is_dir()) if (self.out / "specs").is_dir() else []
         self.spec = specs[0] if specs else None
-        self.standard = self.out / "coding-standard"
+        self.standard = self.out / "coding-standards"
         msgs = {}  # each main-agent message: a list of (tool name, input). The stream gives one event for each block
         for log in sorted((self.out / "turns").glob("*.jsonl")):
             for line in open(log):
@@ -101,7 +101,7 @@ def spec_lint(r: Run):
 def steering_lint(root: Path | None = None):
     def check(r: Run):
         if not (r.standard / "SKILL.md").is_file():
-            return False, "no coding-standard/SKILL.md"
+            return False, "no coding-standards/SKILL.md"
         return lint(STEERING, "lint", str(r.standard), *(["--root", str(root)] if root else []))
     return check
 

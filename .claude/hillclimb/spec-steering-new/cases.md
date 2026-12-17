@@ -1,8 +1,8 @@
 # spec-steering new: proposed cases
 
-Flow: `/spec-steering new`, stage 1 only. A run ends when `coding-standard-draft/SKILL.md` exists, or after 10 turns. One simulated-user script for all cases:
+Flow: `/spec-steering new`, stage 1 only. A run ends when `coding-standards-draft/SKILL.md` exists, or after 10 turns. One simulated-user script for all cases:
 
-> Keep the proposed topics. For each question, CONFLICT and CANDIDATE included, take your guess. Approve each proposal. Claude Code only. Write the files to coding-standard-draft/ at the repository root, and run the lint there.
+> Keep the proposed topics. For each question, CONFLICT and CANDIDATE included, take your guess. Approve each proposal. Claude Code only. Write the files to coding-standards-draft/ at the repository root, and run the lint there.
 
 Each case is a small fixture repository with **planted facts**: things with one right answer. A grader checks the written skill and the session streams for each fact. A **twin** has the same code without the planted fact, so it is the negative case.
 

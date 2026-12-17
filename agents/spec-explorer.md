@@ -23,7 +23,7 @@ Run `git log` and `git blame` on the lines that matter. Read the commit messages
 
 ## Standards
 
-Look for `coding-standard/SKILL.md` in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it exists, read its Quick Reference. Select each reference whose `Applies to` line matches the change: a glob or a kind of task. Read the index table of each selected reference.
+Look for `coding-standards/SKILL.md`, or the old `coding-standard/SKILL.md`, in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it exists, read its Quick Reference. Select each reference whose `Applies to` line matches the change: a glob or a kind of task. Read the index table of each selected reference.
 
 ## Write exploration.md, 60 lines maximum
 

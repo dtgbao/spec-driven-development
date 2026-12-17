@@ -5,7 +5,7 @@ Usage: run_eval.py --variant baseline|v<N> [--model sonnet] [--effort high] [--r
                    [--concurrency 4] [--timeout-s 1800] [--regrade] [--approve-harness]
 
 Each (case, rep) builds its fixture repository in a temporary folder, runs `claude -p` with this plugin
-(evals/run_turn.play), answers with the simulated user until coding-standard-draft/SKILL.md exists or
+(evals/run_turn.play), answers with the simulated user until coding-standards-draft/SKILL.md exists or
 max_turns, then copies the outputs (evals/collect.py) and grades them (grade_case.py).
 
 Writes, under <variant>/: results.jsonl (one row for each scored attempt), errors.jsonl (failed attempts,
@@ -117,10 +117,10 @@ def trace(out: Path, prompts: list[str]) -> list[dict]:
                     c = b.get("content")
                     text = c if isinstance(c, str) else "\n".join(x.get("text", "") for x in c or [] if isinstance(x, dict))
                     turns.append({"role": "tool_result", "content": text[:4000]})
-    skill = out / "outputs/coding-standard"
+    skill = out / "outputs/coding-standards"
     files = [skill / "SKILL.md", *sorted((skill / "references").glob("*.md"))] if (skill / "SKILL.md").is_file() else []
     if files:
-        turns.append({"role": "assistant", "content": "Files of coding-standard-draft/:",
+        turns.append({"role": "assistant", "content": "Files of coding-standards-draft/:",
                       "attachments": [{"kind": "text", "ref": f.relative_to(FLOW).as_posix(), "alt": f.name} for f in files]})
     return turns
 

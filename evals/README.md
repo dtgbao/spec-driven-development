@@ -54,7 +54,7 @@ Notes on iteration-1:
 - The spec run is from before the working files moved to `.flow/`. The three execute runs start at the same tasks gate, with the `tasks.md` of the spec run.
 - `subagents.txt` in each execute folder has the tokens of each implementer, from the saved transcripts. The stream of `claude -p` has only part of the subagent usage.
 - Eval 8 starts from a copy of the single-mode run at `CHOOSE`. That run had no commit, so the first commit holds only the new skill, and it is `BASE`.
-- Each `coding-standard/` folder is the skill that spec-steering wrote. `specs/loan-renewal/` keeps `review-1.md` and `review-2.md`. The run wrote them before they moved to `reviews/`.
+- Each `coding-standards/` folder is the skill that spec-steering wrote. `specs/loan-renewal/` keeps `review-1.md` and `review-2.md`. The run wrote them before they moved to `reviews/`.
 - Some hand-played turns are not in the script: a retry after a plugin fix, and a write to `.claude/skills/` that `-p` refused.
 
 `iteration-2`: evals 9 and 10, on 2026-12-16, with `run.py` and the simulated user. Both run stage 1 only, with the source-driven spec-steering. [iteration-2/benchmark.md](iteration-2/benchmark.md) has the grades: 8 of 13. The runs had 12 of 13 with the grader of 2026-12-16. On 2026-12-17, SKILL.md lost its Tech Stack table and got `## When to Apply`. So the lint and the When to Apply expectations of the regrade fail, and the version check reads the references and the replies.
@@ -102,7 +102,7 @@ Each stage starts a new session with its prompt. Each later turn sends the simul
 - `file`: the file exists and the reply asks nothing.
 - The reply asks nothing, or the stage has used `max_turns`.
 
-`setup` commands run in the repository before the prompt of a stage. Evals 7 and 8 move `coding-standard-draft/` into `.claude/skills/` and commit it, because `-p` refuses a write to `.claude/`. `{head}` in a prompt is the short id of `HEAD`.
+`setup` commands run in the repository before the prompt of a stage. Evals 7 and 8 move `coding-standards-draft/` into `.claude/skills/` and commit it, because `-p` refuses a write to `.claude/`. `{head}` in a prompt is the short id of `HEAD`.
 
 ## Layout
 
@@ -110,7 +110,7 @@ Each run writes `<iteration>/eval-<id>-<name>/claude-code/run-1/`:
 
 - `outputs/transcript.md`: the user turns and the replies.
 - `outputs/summary.json`: the state, the full suite, the peak context and the cost.
-- `outputs/specs/`: the `.specs/` folder. `outputs/coding-standard/`: the skill that spec-steering wrote.
+- `outputs/specs/`: the `.specs/` folder. `outputs/coding-standards/`: the skill that spec-steering wrote.
 - `outputs/change.diff`: the code change against `HEAD`. An empty repository has none.
 - `outputs/turns/`: the full streams. They have local paths and tool lists.
 - `timing.json`: the time, tokens, turns, sessions, cost and stages. `grading.json`: the result of `grade.py`.

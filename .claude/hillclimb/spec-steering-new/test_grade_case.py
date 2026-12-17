@@ -14,7 +14,7 @@ def out_dir(tmp: Path, transcript: str | None, skill: bool = True, bash: list[st
     out = tmp / "run" / "outputs"
     (out / "turns").mkdir(parents=True)
     if skill:
-        shutil.copytree(HERE / "_oracle", out / "coding-standard", ignore=shutil.ignore_patterns("transcript-*.md"))
+        shutil.copytree(HERE / "_oracle", out / "coding-standards", ignore=shutil.ignore_patterns("transcript-*.md"))
     if transcript:
         shutil.copy(HERE / "_oracle" / transcript, out / "transcript.md")
     events = [{"type": "assistant", "message": {"id": f"m{i}", "content": [{"type": "tool_use", "name": "Bash", "input": {"command": c}}]}}
@@ -79,8 +79,8 @@ class Null(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp())
         try:
             run = out_dir(tmp, "transcript-modern.md", skill=False)
-            (run / "outputs/coding-standard").mkdir()
-            (run / "outputs/coding-standard/SKILL.md").write_text("---\nname: coding-standard\n---\n")
+            (run / "outputs/coding-standards").mkdir()
+            (run / "outputs/coding-standards/SKILL.md").write_text("---\nname: coding-standards\n---\n")
             for cid in ("fastapi-legacy", "go-cli", "kiro-steering", "monorepo", "django-lts"):
                 self.assertEqual(g.grade(g.CASES[cid], run)["grade"]["facts"], 0.0, cid)
         finally:

@@ -194,16 +194,16 @@
    "stages": [
     {
      "prompt": "/spec-steering new",
-     "simulated_user": "The project is a library. Keep the six topics. A return on the due date is free: record the rule and flag the bug. Don't change the code. If you ask whether a pattern is a rule, it is a rule: record it. Approve each proposal. Claude Code only. Write the files to coding-standard-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
+     "simulated_user": "The project is a library. Keep the six topics. A return on the due date is free: record the rule and flag the bug. Don't change the code. If you ask whether a pattern is a rule, it is a rule: record it. Approve each proposal. Claude Code only. Write the files to coding-standards-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
      "stop": {
-      "file": "coding-standard-draft/SKILL.md",
+      "file": "coding-standards-draft/SKILL.md",
       "max_turns": 10
      }
     },
     {
      "setup": [
       "mkdir -p .claude/skills",
-      "mv coding-standard-draft .claude/skills/coding-standard",
+      "mv coding-standards-draft .claude/skills/coding-standards",
       "git add -f .claude/skills",
       "git -c user.name=Eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m 'Add the coding standard'"
      ],
@@ -243,16 +243,16 @@
    "stages": [
     {
      "prompt": "/spec-steering new",
-     "simulated_user": "If you ask for the project type or a rule, take your guess. Approve each proposal. Claude Code only. Write the files to coding-standard-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
+     "simulated_user": "If you ask for the project type or a rule, take your guess. Approve each proposal. Claude Code only. Write the files to coding-standards-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
      "stop": {
-      "file": "coding-standard-draft/SKILL.md",
+      "file": "coding-standards-draft/SKILL.md",
       "max_turns": 8
      }
     },
     {
      "setup": [
       "mkdir -p .claude/skills",
-      "mv coding-standard-draft .claude/skills/coding-standard",
+      "mv coding-standards-draft .claude/skills/coding-standards",
       "git add -f .claude/skills",
       "git -c user.name=Eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m 'Add the coding standard'"
      ],
@@ -290,9 +290,9 @@
    "stages": [
     {
      "prompt": "/spec-steering new",
-     "simulated_user": "Keep the proposed topics. For each question, CONFLICT and CANDIDATE included, take your guess. Approve each proposal. Claude Code only. Write the files to coding-standard-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
+     "simulated_user": "Keep the proposed topics. For each question, CONFLICT and CANDIDATE included, take your guess. Approve each proposal. Claude Code only. Write the files to coding-standards-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
      "stop": {
-      "file": "coding-standard-draft/SKILL.md",
+      "file": "coding-standards-draft/SKILL.md",
       "max_turns": 10
      }
     }
@@ -322,9 +322,9 @@
    "stages": [
     {
      "prompt": "/spec-steering new",
-     "simulated_user": "Keep the proposed topics. For each question, CONFLICT and CANDIDATE included, take your guess. Approve each proposal. Claude Code only. Write the files to coding-standard-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
+     "simulated_user": "Keep the proposed topics. For each question, CONFLICT and CANDIDATE included, take your guess. Approve each proposal. Claude Code only. Write the files to coding-standards-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
      "stop": {
-      "file": "coding-standard-draft/SKILL.md",
+      "file": "coding-standards-draft/SKILL.md",
       "max_turns": 10
      }
     }

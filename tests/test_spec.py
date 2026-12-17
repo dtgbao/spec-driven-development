@@ -293,9 +293,9 @@ class SuiteTests(Flow):
 
 
     def test_standards_reach_the_brief_and_the_extract(self):
-        ref = ".claude/skills/coding-standard/references/testing-standards.md"
+        ref = ".claude/skills/coding-standards/references/testing-standards.md"
         self.put(ref, "# Testing standards\n")
-        self.explore(f"**Test command:** `{SUITE}` (exit 0)\n**Standards:** `{ref}`, `.claude/skills/coding-standard/references/gone.md`\n")
+        self.explore(f"**Test command:** `{SUITE}` (exit 0)\n**Standards:** `{ref}`, `.claude/skills/coding-standards/references/gone.md`\n")
         self.ok("gate")
         self.assertEqual(self.state["standards"], [ref])
         self.plan()
@@ -819,17 +819,22 @@ class ReviewTests(Flow):
 
     def test_two_briefs_with_their_sources(self):
         self.put("CLAUDE.md", "# Rules\n")
-        self.put(".claude/skills/coding-standard/SKILL.md", "---\n")
-        self.put(".claude/skills/coding-standard/references/api-standards.md", "# API\n")
+        self.put(".claude/skills/coding-standards/SKILL.md", "---\n")
+        self.put(".claude/skills/coding-standards/references/api-standards.md", "# API\n")
         self.done()
         spec, standards = ((self.work / f"brief-review-{a}.md").read_text() for a in ("spec", "standards"))
         self.assertIn("AXIS spec ROUND 1", spec)
         self.assertRegex(spec, r"IN \S*intent.md \S*requirements.md \S*design.md \S*tasks.md")
         self.assertIn(f"DIFF git diff --merge-base {self.state['base_commit']}", spec)
         self.assertNotIn("SOURCES", spec)
-        self.assertIn("SOURCES .claude/skills/coding-standard/SKILL.md .claude/skills/coding-standard/references/api-standards.md CLAUDE.md", standards)
+        self.assertIn("SOURCES .claude/skills/coding-standards/SKILL.md .claude/skills/coding-standards/references/api-standards.md CLAUDE.md", standards)
         self.assertIn("templates/smells.md", standards)
         self.assertNotIn("PREVIOUS", standards)
+
+    def test_sources_take_the_old_skill_name(self):
+        self.put(".claude/skills/coding-standard/SKILL.md", "---\n")
+        self.done()
+        self.assertIn("SOURCES .claude/skills/coding-standard/SKILL.md", (self.work / "brief-review-standards.md").read_text())
 
     def test_gate_needs_both_axes_in_the_right_form(self):
         self.done()
