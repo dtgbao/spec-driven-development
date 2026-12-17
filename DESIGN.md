@@ -439,14 +439,15 @@ The form comes from the `react-best-practices` skill of vercel-labs.
 3. It checks each claim of another skill on the code, then marks it `MERGE` or `KEEP`. A merged skill gets `DELETE` in the file list.
 4. It checks each code rule that uses a framework API on the official docs of the version in use. Code can hold bugs and tech debt.
 5. Each run reads outside skills, also for a project with many rules in the code. `steering.py skills <framework> --standards` gives the 3 best skills of each framework. A candidate needs an official docs page, else it is dropped. A candidate that agrees with the docs, the code and the guides goes in with no question. A candidate with another form is a `CONFLICT`. The file list of the yes names each rule from an outside skill.
-6. It asks in rounds of numbered items. Each item names a finding, has 2 or 3 options and a `GUESS`. Vague questions such as "Do you have extra rules?" got "yes" and no rule.
-7. It writes the first reference and lints it before the rest.
+6. It asks in rounds. Each question names a finding, has 2 or 3 options and a recommended option. Vague questions such as "Do you have extra rules?" got "yes" and no rule.
+7. Each question stands alone: a title of words, the finding and options that are full answers. A question tool shows only these parts. It uses the question tool of the harness, if there is one. Else it writes numbered questions with lettered options. The user never sees item codes or the internal kinds.
+8. It writes the first reference and lints it before the rest.
 
-| Item | Asks about |
+| Internal kind | Asks about |
 |---|---|
-| `c1` `CONFLICT` | The code, the docs, a guide or an outside skill do not agree |
-| `n1` `NEW` | A rule that no guide, skill or config states |
-| `BREAK` | Code that breaks a rule |
+| Conflict | The code, the docs, a guide or an outside skill do not agree |
+| New rule | A rule that no guide, skill or config states |
+| Break | Code that breaks a rule |
 
 An item with no answer gets no rule. Bugs and debt go into the report.
 

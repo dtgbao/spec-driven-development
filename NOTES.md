@@ -371,6 +371,7 @@ A real session on a FastAPI and Vue 3 work repository wrote 16 references with a
 | A grep for the Vue block order was wrong. The ESLint config already enforced `block-order` | Read the configs before a count |
 | The kickoff message started the session without the skill text | "Go back to the first section that you did not do" |
 | Markdown joined two label lines into one paragraph | An empty line before `**Incorrect`, `RULE_PARAGRAPH` |
+| In GitHub Copilot, the chat showed `c1. CONFLICT:` and `GUESS: 1`. The question tool showed only the header `C1` and the options `1`, `2` and `3` | No codes or internal kinds for the user. A title of words, a question that stands alone, options that are full answers, a recommended option first |
 | The `## Open` section of a shop skill had 7 items: 1 decided, 4 bugs or debt, 1 gap, 1 real decision | No Open section. `BREAK` questions. Bugs go into the report |
 | In the shop skill, 5 of 13 topic files mixed Python and TypeScript examples | Area files, `TOPIC_MIXED` |
 | 0 of 58 rules of the first shop skill cited a docs URL | Docs check, Docs column, `## Reference` |

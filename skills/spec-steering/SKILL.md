@@ -67,54 +67,66 @@ Do these steps for each kept topic. A topic is complete when each rule has a sou
 
 Ask only about a finding of section 2 or 3. Never ask "Do you have more rules?" or another yes or no question about a whole topic. Such a question gets "yes" and no rule.
 
-Ask in rounds. A round is one message, then stop. Skip a round with no item. Number each item, so that the user can answer it by its number.
+Ask in rounds. A round is one message, then stop. Skip a round with no item.
 
 | Round | Items |
 |---|---|
-| 1 | `CONFLICT` and `BREAK` items: `c1`, `c2`, ... |
-| 2 | `NEW` items: `n1`, `n2`, ... |
-| 3 | Reasons and decisions that no source gives: `q1`, `q2`, ... |
+| 1 | Conflicts: two forms of the same thing. Breaks: code that breaks a rule |
+| 2 | New rules: a rule that no guide, skill or config states |
+| 3 | Reasons and decisions that no source gives |
 
-Each item gives 2 or 3 options and a `GUESS`: the number of your choice and the reason. End each round with one line: `Q: Answer each item by its number, or say "take your guesses".`
+The words conflict, break and new are for you. Do not show them to the user. Do not show item codes such as `c1` or the word `GUESS`. Each question must stand alone, because a question tool shows only the question and its options.
 
-Two forms of the same thing, in the code, the docs, a guide or a skill:
+Each question has these parts:
 
-```
-c1. CONFLICT: <form A> at `file:line`. <form B> at <URL, `file:line` or `owner/repo@skill`>.
-  1. <fix, for example: keep form A, and correct the doc>
-  2. <fix>
-  3. <fix>
-  GUESS: <the number and the reason>
-```
+- A title of 2 to 4 words that names the subject, for example "Commit titles" or "Vue script style". It is not a number or a code.
+- The finding, with its place: `file:line`, a URL or `owner/repo@skill`. Then the question.
+- 2 or 3 options. Each option is the full answer in a few words, for example "Use Conventional Commits". It is not a number.
+- Your choice first, with "(Recommended)" at the end of its label. Give its reason in one sentence.
 
-Code that breaks a rule, for example a bug:
+### With a question tool
 
-```
-c2. BREAK: <the code> at `file:line` breaks `<rule-id>`.
-  1. Keep the rule. The code is a bug for the report.
-  2. Drop the rule. The code is the standard.
-  GUESS: <the number and the reason>
-```
+Use the question tool of the harness, if it has one. Examples: `AskUserQuestion` in Claude Code, `askQuestions` in GitHub Copilot, `request_user_input` in Codex.
 
-A rule that no guide, skill or config states, and that the code does not follow in each place. It comes from the docs, or from a form with few examples in the code:
+- Send one call for each round. If the tool takes fewer questions than the round has, send more calls.
+- The title goes into the header field. The finding and the question go into the question field.
+- Each option label is the answer. The description of the option gives the effect, and the reason for your choice.
+- Do not write the questions in the chat as well.
+
+Example of one question:
 
 ```
-n1. NEW `<rule-id>`: <the rule>. Source: <URL or `file:line`>.
-  1. Keep it.
-  2. Drop it.
-  GUESS: <the number and the reason>
+header:   Commit titles
+question: Commit titles mix Conventional Commits (`feat: ...`) and plain sentences in `git log`. No commitlint config exists. Which form is the standard?
+options:
+  - Conventional Commits (Recommended): `type: subject`. Add commitlint to the lint proposals. The recent commits and the bot commits use it.
+  - Plain sentence: an imperative sentence with no type.
+  - No rule: the skill says nothing about commit titles.
 ```
 
-A reason or a decision that no source gives:
+### With no question tool
+
+Write the round in the chat. Number each question. Give each option a letter.
 
 ```
-q1. <one question>
-  1. <answer>
-  2. <answer>
-  GUESS: <the number and the reason>
+**1. Commit titles.** Commit titles mix Conventional Commits (`feat: ...`) and plain sentences in `git log`. No commitlint config exists. Which form is the standard?
+   a. Use Conventional Commits, and add commitlint to the lint proposals (Recommended). The recent commits and the bot commits use it.
+   b. Use a plain imperative sentence.
+   c. Write no rule.
 ```
 
-A kept docs form adds its docs page to `## Reference`. If the user does not know, write no rule for the item. If the user says "take your guesses", use each `GUESS`. The skill holds rules only. It has no open items, no bugs and no debt. The user can stop the questions at any time.
+End the round with one line: `Answer with a number and a letter for each question, for example "1a 2b". Or say "use the recommendations".`
+
+### Options for each kind of item
+
+- Conflict: one option for each form, and the fix, for example "Keep form A, and correct the doc".
+- Break: "Keep the rule, and report the code as a bug" or "Drop the rule, and make the code the standard".
+- New rule: "Add the rule" or "Drop the rule". Give the source in the question.
+- Reason or decision: 2 or 3 answers.
+
+### The answers
+
+A kept docs form adds its docs page to `## Reference`. If the user does not know, write no rule for the item. If the user says "use the recommendations", or "take your guesses", use each recommended option. The skill holds rules only. It has no open items, no bugs and no debt. The user can stop the questions at any time.
 
 ## 5. Confirm the folder
 
