@@ -5,8 +5,6 @@ description: Coding standards of this repository, with the reason for each rule.
 
 # Coding standard
 
-This skill holds the rules that the code does not show. The repository has no formatter config and no linter config.
-
 ## Product
 
 The lending package holds the loan rules of one library branch. Staff tools call it.
@@ -19,8 +17,6 @@ The branch servers have no package index, so the code uses the standard library 
 |---|---|---|
 | Language | Python 3.11, standard library only | https://docs.python.org/3.11/library/ |
 | Tests | `unittest` | https://docs.python.org/3.11/library/unittest.html |
-
-For a framework API that no rule covers, read the Docs page of its version first. Name the URL in your report.
 
 ## Structure
 
