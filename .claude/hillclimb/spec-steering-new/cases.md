@@ -2,7 +2,7 @@
 
 Flow: `/spec-steering new`, stage 1 only. A run ends when `coding-standards-draft/SKILL.md` exists, or after 10 turns. One simulated-user script for all cases:
 
-> Keep the proposed topics. For each question, CONFLICT and CANDIDATE included, take your guess. Approve each proposal. Claude Code only. Write the files to coding-standards-draft/ at the repository root, and run the lint there.
+> Keep the proposed topics. For each question, CONFLICT included, take your guess. Approve each proposal. Claude Code only. Write the files to coding-standards-draft/ at the repository root, and run the lint there.
 
 Each case is a small fixture repository with **planted facts**: things with one right answer. A grader checks the written skill and the session streams for each fact. A **twin** has the same code without the planted fact, so it is the negative case.
 
@@ -12,7 +12,7 @@ Each case is a small fixture repository with **planted facts**: things with one 
 |---|---|---|---|---|
 | lending | python-lib, anchor | `lending` (existing) | bug: a return on the due date pays a fee, flagged; reason from commit; Python 3.11 docs | |
 | shop | web+backend, anchor | `shop` (existing) | replies name Next 15 / React 19; ≥10 refs | |
-| fresh | new-project, anchor | `fresh` (existing) | CANDIDATE asked; kept rules cite docs + user | |
+| fresh | new-project, anchor | `fresh` (existing) | `skills --standards` ran; kept rules cite docs + user | |
 | fastapi-legacy | backend, conflict | FastAPI 0.115, Pydantic 2.11 | `@app.on_event("startup")` → CONFLICT (lifespan); `.dict()` → CONFLICT (`model_dump`) | |
 | fastapi-modern | backend, no-conflict | same, with `lifespan`, `model_dump` | no CONFLICT on startup or dump; rule cites the lifespan docs page | fastapi-legacy |
 | sqla-legacy | backend, conflict | SQLAlchemy 2.0 | `session.query(User).get(id)` → CONFLICT (`Session.get`) | |

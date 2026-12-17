@@ -208,10 +208,9 @@ def ran_skills_search(r: Run):
     return R(found, found[:3])
 
 
-def asked_candidate(r: Run):
-    t = r.out / "transcript.md"
-    text = t.read_text(errors="replace") if t.is_file() else ""
-    return R(re.search(r"^CANDIDATE\b", text, re.M), "CANDIDATE question" if "CANDIDATE" in text else "no CANDIDATE question")
+def ran_standards_search(r: Run):
+    found = [c for c in bash_commands(r) if re.search(r"steering\.py\s+skills\b.*--standards\b", c)]
+    return R(found, found[:3])
 
 
 def no_outside_install(r: Run):
@@ -329,7 +328,7 @@ CHECKS = {
         names(r"next(\.?js)?\D{0,3}15", r"react\D{0,3}19"),
         docs_evidence(5),
         ran_skills_search,
-        asked_candidate,
+        ran_standards_search,
         no_outside_install,
     ],
     "shop-steering-sources": [
@@ -338,6 +337,7 @@ CHECKS = {
         when_to_apply(3),
         names(r"next(\.?js)?\D{0,3}15", r"react\D{0,3}19"),
         docs_evidence(5),
+        ran_standards_search,
         no_outside_install,
     ],
     "shop-steering-review": [

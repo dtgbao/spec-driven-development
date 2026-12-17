@@ -419,6 +419,25 @@ class SkillsTests(unittest.TestCase):
             self.assertIn("SKILL none", run("skills", "x")[1])
         self.assertEqual(run("skills", "x", "--owner", "a.b")[0], 2)
 
+    def test_standards_searches_3_queries_and_keeps_3(self):
+        coding = [{"source": "x/y", "skillId": "fastapi-z", "installs": 4000},
+                  {"source": "a/b", "skillId": "fastapi-style", "installs": 7000}]
+        practices = [{"source": "wshobson/agents", "skillId": "fastapi-templates", "installs": 9000},
+                     {"source": "x/y", "skillId": "fastapi-z", "installs": 4000},
+                     {"source": "mattpocock/skills", "skillId": "code-review", "installs": 1019900}]
+        bare = [{"source": "fastapi/fastapi", "skillId": "fastapi", "installs": 1500}]
+        with mock.patch.object(steering, "search", side_effect=[coding, practices, bare]) as search:
+            code, out, _ = run("skills", "fastapi", "--standards")
+        self.assertEqual([c.args for c in search.call_args_list],
+                         [("fastapi coding standards", None), ("fastapi best practices", None), ("fastapi", None)])
+        self.assertEqual((code, out), (0, "SKILL 1500 fastapi/fastapi@fastapi https://github.com/fastapi/fastapi OWNER\n"
+                                           "SKILL 9000 wshobson/agents@fastapi-templates https://github.com/wshobson/agents\n"
+                                           "SKILL 7000 a/b@fastapi-style https://github.com/a/b\n"))
+        with mock.patch.object(steering, "search", side_effect=[coding, practices, bare]):
+            r = steering.standards("fastapi", limit=9)
+        self.assertEqual([s["skill"] for s in r], ["fastapi/fastapi@fastapi", "wshobson/agents@fastapi-templates",
+                                                   "a/b@fastapi-style", "x/y@fastapi-z"])  # once each, no code-review
+
     def test_network_error_stops(self):
         with mock.patch("urllib.request.urlopen", side_effect=steering.urllib.error.URLError("offline")):
             code, out, err = run("skills", "react")

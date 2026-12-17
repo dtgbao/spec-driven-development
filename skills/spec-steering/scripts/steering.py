@@ -3,12 +3,14 @@
 
   steering.py detect [ROOT] [--json]
   steering.py folder HARNESS
-  steering.py skills QUERY... [--owner OWNER] [--min 1000] [--limit 5] [--json]
+  steering.py skills QUERY... [--standards] [--owner OWNER] [--min 1000] [--limit 5] [--json]
   steering.py index SKILL_DIR [--write]
   steering.py lint SKILL_DIR [--root REPO] [--json]
 
 skills output: SKILL <installs> <source>@<skill> <GitHub URL> [OWNER], or SKIP <installs> <source>@<skill> <reason>.
 OWNER: the GitHub owner or repository has the name of a query word, for example fastapi/fastapi for "fastapi".
+--standards: QUERY is a framework. Search "<framework> coding standards", "<framework> best practices" and "<framework>".
+  Keep the skills with the framework in their name or owner, and print the best 3.
 index: print "## How to Use", "## Topics" and "## Quick Reference" from the references. --write puts them at the end of SKILL.md.
 lint output: file:line severity RULE message. Exit code: 0 no error, 1 one or more errors, 2 wrong usage or no network.
 """
@@ -47,6 +49,7 @@ SKILL_LINES = 500
 FILE_CHARS = 40_000  # the size warning for one reference file
 SEARCH = "https://skills.sh/api/search"  # the endpoint of `npx skills find`. It needs no token
 MIN_INSTALLS = 1000  # the limit of the find-skills skill
+STANDARDS = ("coding standards", "best practices", "")  # the searches of --standards: "<framework> <words>"
 WINDOW = 20  # the first results of the index. Further down, a popular skill of another subject can rank first
 # hosts that are not evidence: forums, blogs, skill indexes, link shorteners. A subdomain matches too
 NOT_EVIDENCE = ["stackoverflow.com", "stackexchange.com", "medium.com", "dev.to", "reddit.com", "skills.sh", "surge.sh",
@@ -350,18 +353,22 @@ def search(query: str, owner: str | None = None) -> list[dict]:
     return (data.get("skills") or []) if isinstance(data, dict) else []
 
 
+def alnum(text) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(text or "").lower())
+
+
 def clean(text) -> str:
     return re.sub(r"[^\w./@:-]", "", str(text or ""))[:120]  # a name from the index is data: no control characters
 
 
-def rank(found: list[dict], query: str = "", minimum: int = MIN_INSTALLS, limit: int = 5) -> list[dict]:
+def rank(found: list[dict], query: str = "", minimum: int = MIN_INSTALLS, limit: int = 5, window: int = WINDOW) -> list[dict]:
     """The best skills of the index. The index sorts by relevance: take its first WINDOW results, then sort them.
     A skill of the framework's own GitHub owner comes first, then the most installs. A skill is kept if its source
     is a GitHub repository and it has enough installs. A popular skill from another host is a SKIP row, because it
     can copy a known name. A skill with too few installs is not in the list. The list stops after `limit` kept skills."""
     words = {norm(w) for w in re.findall(r"[\w.-]+", query)}
     rows = []
-    for s in [x for x in found if isinstance(x, dict)][:WINDOW]:
+    for s in [x for x in found if isinstance(x, dict)][:window]:
         source, name, installs = clean(s.get("source")), clean(s.get("skillId") or s.get("name")), int(s.get("installs") or 0)
         github = re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+", source)
         owner = bool(github) and bool(words & {norm(x) for x in source.split("/")})
@@ -377,6 +384,23 @@ def rank(found: list[dict], query: str = "", minimum: int = MIN_INSTALLS, limit:
         kept += r["status"] == "SKILL"
         out.append(r)
     return out
+
+
+def standards(framework: str, owner: str | None = None, minimum: int = MIN_INSTALLS, limit: int = 3) -> list[dict]:
+    """The skills for the coding standards of one framework. Each search of STANDARDS gives its first WINDOW results.
+    A popular skill of another subject, for example a code review skill, is not in the list: the name of the skill or
+    a part of its source must contain the framework. A skill of more than one search counts once. Then rank() sorts
+    them, with the framework as the owner word."""
+    word = alnum(framework)
+    seen, found = set(), []
+    for words in STANDARDS:
+        for s in [x for x in search(f"{framework} {words}".strip(), owner) if isinstance(x, dict)][:WINDOW]:
+            key = (s.get("source"), s.get("skillId") or s.get("name"))
+            parts = [alnum(x) for x in str(s.get("source") or "").split("/")]
+            if word and key not in seen and (word in alnum(key[1]) or word in parts):
+                seen.add(key)
+                found.append(s)
+    return rank(found, framework, minimum, limit, window=len(found))
 
 
 # --- lint
@@ -888,9 +912,10 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("harness", choices=list(FOLDERS))
     sk = sub.add_parser("skills", help="search skills.sh; keep GitHub sources with enough installs")
     sk.add_argument("query", nargs="+")
+    sk.add_argument("--standards", action="store_true", help="QUERY is a framework: search its coding standards and best practices")
     sk.add_argument("--owner", help="only the skills of this GitHub owner")
     sk.add_argument("--min", type=int, default=MIN_INSTALLS, help="the minimum installs")
-    sk.add_argument("--limit", type=int, default=5, help="the maximum SKILL lines")
+    sk.add_argument("--limit", type=int, help="the maximum SKILL lines: 5, or 3 with --standards")
     sk.add_argument("--json", action="store_true")
     ix = sub.add_parser("index", help="make How to Use, Topics and Quick Reference of SKILL.md from the references")
     ix.add_argument("skill_dir", type=Path)
@@ -922,7 +947,9 @@ def main(argv: list[str] | None = None) -> int:
             if a.owner and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}", a.owner):
                 raise Stop(f"--owner {a.owner} is not a GitHub owner.")
             query = " ".join(a.query)
-            found = rank(search(query, a.owner), query, a.min, a.limit)
+            limit = a.limit or (3 if a.standards else 5)
+            found = (standards(query, a.owner, a.min, limit) if a.standards
+                     else rank(search(query, a.owner), query, a.min, limit))
             if a.json:
                 print(json.dumps(found, indent=1))
                 return 0

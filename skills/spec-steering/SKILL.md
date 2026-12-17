@@ -35,6 +35,11 @@ Read all the sources before the first question about a rule. Each question must 
 3. The lint, format and type configs. Find what each one enforces. Do this before you count a pattern in the code, because a config can already enforce the pattern.
 4. The code, and `git log` of the files that set a rule.
 5. The official docs of each `STACK` version, as `sources.md` says.
+6. The outside skills. Do this for each framework of `STACK`, also when the code has many rules:
+   1. Run `STEER skills <framework> --standards`. It searches "coding standards", "best practices" and the framework name. It prints the 3 best `SKILL` lines: the skill of the framework team first, then the most installs.
+   2. Read the `SKILL.md` and the rule files of each `SKILL` line on GitHub, as `sources.md` says.
+   3. Each rule in the `Cover` of a kept topic, and valid for the `STACK` version, is a candidate. Section 3 checks it.
+   4. If the script prints `SKILL none` or stops, continue. The report names the framework.
 
 Keep a list of the findings: conflicts, breaks, false claims, and rules that no source states.
 
@@ -50,7 +55,13 @@ Do these steps for each kept topic. A topic is complete when each rule has a sou
 6. A config is the source of truth for what it enforces. Name the config, and do not copy its settings.
 7. Give each rule an `Incorrect` and a `Correct` example. Take `Correct` from the code of the repository. `Incorrect` is the form that an agent writes by default, or the old form in the repository.
 8. Check each rule that uses a framework API on the official docs, as `sources.md` says. Fetch the page of the version in `STACK`. Add the page to `## Reference` of the topic. If the docs deprecate or forbid the form of the code, the two forms are a `CONFLICT`. Do not choose a form alone.
-9. If the topic has no rule from the code, or the project is new, run `STEER skills <framework> <topic words>`. Read the `SKILL.md` of up to 2 `SKILL` lines. Select at most 5 candidates in the `Cover` of the topic, highest impact first. Check each candidate on the official docs. Drop a candidate that no official page supports.
+9. Check each candidate of the topic, highest impact first. Add at most 5 candidates to a topic.
+   - Find the official docs page of the candidate, as `sources.md` says. If no page supports it, drop it.
+   - If the docs, the code, a guide or a skill of the project gives another form, the candidate is a `CONFLICT`. Ask it in round 1.
+   - If a rule of the topic already says it, add only the docs page to `## Reference`.
+   - If a linter can check it, it is a lint proposal (step 5).
+   - Else add the rule to the topic. Do not ask about it. If the code has no `Correct` example, take it from the docs page.
+10. If the topic still has no rule, run `STEER skills <framework> <topic words>`. Check its candidates in the same way.
 
 ## 4. Ask the user
 
@@ -61,7 +72,7 @@ Ask in rounds. A round is one message, then stop. Skip a round with no item. Num
 | Round | Items |
 |---|---|
 | 1 | `CONFLICT` and `BREAK` items: `c1`, `c2`, ... |
-| 2 | `NEW` and `CANDIDATE` items: `n1`, `n2`, ... |
+| 2 | `NEW` items: `n1`, `n2`, ... |
 | 3 | Reasons and decisions that no source gives: `q1`, `q2`, ... |
 
 Each item gives 2 or 3 options and a `GUESS`: the number of your choice and the reason. End each round with one line: `Q: Answer each item by its number, or say "take your guesses".`
@@ -69,7 +80,7 @@ Each item gives 2 or 3 options and a `GUESS`: the number of your choice and the 
 Two forms of the same thing, in the code, the docs, a guide or a skill:
 
 ```
-c1. CONFLICT: <form A> at `file:line`. <form B> at <URL or `file:line`>.
+c1. CONFLICT: <form A> at `file:line`. <form B> at <URL, `file:line` or `owner/repo@skill`>.
   1. <fix, for example: keep form A, and correct the doc>
   2. <fix>
   3. <fix>
@@ -94,15 +105,6 @@ n1. NEW `<rule-id>`: <the rule>. Source: <URL or `file:line`>.
   GUESS: <the number and the reason>
 ```
 
-The candidates of an outside skill:
-
-```
-n2. CANDIDATE (<owner/repo@skill>, <installs> installs): <the rule>. Docs: <URL>.
-  1. Keep it.
-  2. Drop it.
-  GUESS: <the number and the reason>
-```
-
 A reason or a decision that no source gives:
 
 ```
@@ -112,14 +114,16 @@ q1. <one question>
   GUESS: <the number and the reason>
 ```
 
-A kept candidate or a docs form adds its docs page to `## Reference`. If the user does not know, write no rule for the item. If the user says "take your guesses", use each `GUESS`. The skill holds rules only. It has no open items, no bugs and no debt. The user can stop the questions at any time.
+A kept docs form adds its docs page to `## Reference`. If the user does not know, write no rule for the item. If the user says "take your guesses", use each `GUESS`. The skill holds rules only. It has no open items, no bugs and no debt. The user can stop the questions at any time.
 
 ## 5. Confirm the folder
 
 1. Find the harness. It is the one that runs you, unless the user named another.
 2. Run `STEER folder <harness>`. It prints the folder of the skill. If the team uses more than one harness, ask about `shared`: `.agents/skills/`. Codex, Copilot and Devin read it. Claude Code reads only `.claude/skills/`.
 3. If it prints `IGNORED`, tell the user. They can commit with `git add -f`, or change the ignore rule.
-4. Show each file that you will write, with `CREATE`, `CHANGE` or `DELETE`. `DELETE` is for each `MERGE` skill of section 2. Write nothing before an explicit yes.
+4. Show each file that you will write, with `CREATE`, `CHANGE` or `DELETE`. `DELETE` is for each `MERGE` skill of section 2.
+5. List each rule from an outside skill: its ID, its skill and its docs page. The user can drop a rule before the yes.
+6. Write nothing before an explicit yes.
 
 ## 6. Write and lint
 
@@ -138,6 +142,7 @@ A kept candidate or a docs form adds its docs page to `## Reference`. If the use
 7. Report these items:
    - The folder.
    - The number of rules for each topic, by source: guide or skill, code, code and docs, outside skill.
+   - The outside skills that you read, and each framework with no skill.
    - The conflicts and their answers, and the breaks.
    - The lint proposals.
    - The debt that no rule covers, and the items that the user did not decide.

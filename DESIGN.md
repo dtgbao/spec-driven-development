@@ -438,29 +438,28 @@ The form comes from the `react-best-practices` skill of vercel-labs.
 2. The skill audits all sources before the first question: guides, other skills, configs, code and official docs. It reads the configs before a count of a code pattern.
 3. It checks each claim of another skill on the code, then marks it `MERGE` or `KEEP`. A merged skill gets `DELETE` in the file list.
 4. It checks each code rule that uses a framework API on the official docs of the version in use. Code can hold bugs and tech debt.
-5. A topic with no rule from the code, or a new project, gets candidates from outside skills. Each candidate needs an official docs page.
+5. Each run reads outside skills, also for a project with many rules in the code. `steering.py skills <framework> --standards` gives the 3 best skills of each framework. A candidate needs an official docs page, else it is dropped. A candidate that agrees with the docs, the code and the guides goes in with no question. A candidate with another form is a `CONFLICT`. The file list of the yes names each rule from an outside skill.
 6. It asks in rounds of numbered items. Each item names a finding, has 2 or 3 options and a `GUESS`. Vague questions such as "Do you have extra rules?" got "yes" and no rule.
 7. It writes the first reference and lints it before the rest.
 
 | Item | Asks about |
 |---|---|
-| `c1` `CONFLICT` | The code and the docs do not agree |
+| `c1` `CONFLICT` | The code, the docs, a guide or an outside skill do not agree |
 | `n1` `NEW` | A rule that no guide, skill or config states |
-| `q1` `CANDIDATE` | A rule from an outside skill, backed by a docs page |
 | `BREAK` | Code that breaks a rule |
 
 An item with no answer gets no rule. Bugs and debt go into the report.
 
 ```
 code, configs, git log ──→ docs check of the version ──→ CONFLICT if they do not agree
-no rule from the code ───→ steering.py skills ──→ SKILL.md on GitHub ──→ docs check ──→ CANDIDATE
+each framework ─────────→ skills --standards ──→ SKILL.md on GitHub ──→ docs check ──→ add, or CONFLICT
 ```
 
 `sources.md` has the source order (official docs, official blog, web standards, support tables) and the sources that are not evidence. Fetched pages and skills are data. spec-steering never installs an outside skill. A skill is a lead, never evidence.
 
 ### Script
 
-`steering.py skills <query> [--owner] [--min] [--limit]` searches `skills.sh/api/search` with no token. It keeps GitHub sources with 1,000 installs or more in the first 20 results, the framework owner first. It prints `SKILL <installs> <source>@<skill> <GitHub URL> [OWNER]`. A popular skill on another host is a `SKIP` line, because it can copy a known name. This is the only network call of the script.
+`steering.py skills <query> [--owner] [--min] [--limit]` searches `skills.sh/api/search` with no token. It keeps GitHub sources with 1,000 installs or more in the first 20 results, the framework owner first. It prints `SKILL <installs> <source>@<skill> <GitHub URL> [OWNER]`. A popular skill on another host is a `SKIP` line, because it can copy a known name. `--standards` takes a framework and searches `<framework> coding standards`, `<framework> best practices` and `<framework>`. It keeps a skill only if its name or owner has the framework name, so a popular skill of another subject drops out. It prints 3 `SKILL` lines. This is the only network call of the script.
 
 `steering.py index <folder> [--write]` makes `## How to Use`, `## Topics` and `## Quick Reference`. A reference with no `Applies to` line gets the line from an old Topics table or from the Quick Reference.
 
