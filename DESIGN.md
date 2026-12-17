@@ -460,7 +460,7 @@ each framework ─────────→ skills --standards ──→ SKILL
 
 ### Script
 
-`steering.py skills <query> [--owner] [--min] [--limit]` searches `skills.sh/api/search` with no token. It keeps GitHub sources with 1,000 installs or more in the first 20 results, the framework owner first. It prints `SKILL <installs> <source>@<skill> <GitHub URL> [OWNER]`. A popular skill on another host is a `SKIP` line, because it can copy a known name. `--standards` takes a framework and searches `<framework> coding standards`, `<framework> best practices` and `<framework>`. It keeps a skill only if its name or owner has the framework name, so a popular skill of another subject drops out. It prints 3 `SKILL` lines. This is the only network call of the script.
+`steering.py skills <query> [--owner] [--min] [--limit]` searches `skills.sh/api/search` with no token. It keeps GitHub sources with 1,000 installs or more in the first 20 results, the framework owner first. It prints `SKILL <installs> <source>@<skill> <GitHub URL> [OWNER]`. A popular skill on another host is a `SKIP` line, because it can copy a known name. `--standards` takes a framework and searches `<framework> coding standards`, `<framework> best practices` and `<framework>`. It keeps a skill only if its name or owner has the framework name, so a popular skill of another subject drops out. It prints 3 `SKILL` lines. This is the only network call of the script. It asks for gzip, because a sandbox proxy can cut a long reply. A cut reply gets 3 tries, then a `Stop` message.
 
 `steering.py index <folder> [--write]` makes `## How to Use`, `## Topics` and `## Quick Reference`. A reference with no `Applies to` line gets the line from an old Topics table or from the Quick Reference.
 

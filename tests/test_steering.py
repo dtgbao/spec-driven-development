@@ -1,5 +1,7 @@
 """Tests for steering.py: detect on small repositories, and one bad case for each lint rule."""
 import contextlib
+import gzip
+import http.client
 import io
 import json
 import os
@@ -98,6 +100,19 @@ def make(root: Path, files: dict[str, str]) -> Path:
         p.write_text(text, encoding="utf-8")
     return root
 
+
+class Reply(io.BytesIO):
+    """A fake reply of urlopen."""
+
+    def __init__(self, body: bytes, headers: dict | None = None):
+        super().__init__(body)
+        self.headers = headers or {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
 
 class LintTests(unittest.TestCase):
     def setUp(self):
@@ -445,16 +460,35 @@ class SkillsTests(unittest.TestCase):
         self.assertIn("search of skills.sh failed", err)
 
     def test_request(self):
-        class Reply(io.BytesIO):
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *a):
-                return False
-
         with mock.patch("urllib.request.urlopen", return_value=Reply(json.dumps({"skills": FOUND}).encode())) as urlopen:
             self.assertEqual(steering.search("react best", "vercel-labs"), FOUND)
-        self.assertEqual(urlopen.call_args[0][0].full_url, "https://skills.sh/api/search?q=react+best&owner=vercel-labs")
+        req = urlopen.call_args[0][0]
+        self.assertEqual(req.full_url, "https://skills.sh/api/search?q=react+best&owner=vercel-labs")
+        self.assertEqual(req.get_header("Accept-encoding"), "gzip")  # a small body: the sandbox proxy cuts long streams
+
+    def test_gzip_reply(self):
+        body = gzip.compress(json.dumps({"skills": FOUND}).encode())
+        with mock.patch("urllib.request.urlopen", return_value=Reply(body, {"Content-Encoding": "gzip"})):
+            self.assertEqual(steering.search("react"), FOUND)
+
+    def test_cut_reply_retries(self):
+        cut = http.client.IncompleteRead(b"{", 900)
+        for error in (cut, http.client.RemoteDisconnected("closed"), ConnectionResetError(54, "reset")):
+            good = Reply(json.dumps({"skills": FOUND}).encode())
+            with self.subTest(error=type(error).__name__), mock.patch("time.sleep"), \
+                    mock.patch("urllib.request.urlopen", side_effect=[error, good]) as urlopen:
+                self.assertEqual(steering.search("react"), FOUND)
+                self.assertEqual(urlopen.call_count, 2)
+
+    def test_cut_reply_stops_after_3_tries(self):
+        bad = [Reply(gzip.compress(b'{"skills": []}')[:9], {"Content-Encoding": "gzip"}),  # a cut gzip body
+               Reply(b'{"skills": [{"so'),  # a cut plain body
+               http.client.IncompleteRead(b"", 900)]
+        with mock.patch("time.sleep"), mock.patch("urllib.request.urlopen", side_effect=bad) as urlopen:
+            code, out, err = run("skills", "react")
+        self.assertEqual((code, out, urlopen.call_count), (2, "", 3))
+        self.assertIn("search of skills.sh failed after 3 tries", err)
+        self.assertNotIn("Traceback", err)
 
 
 if __name__ == "__main__":

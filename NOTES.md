@@ -375,6 +375,7 @@ A real session on a FastAPI and Vue 3 work repository wrote 16 references with a
 | The `## Open` section of a shop skill had 7 items: 1 decided, 4 bugs or debt, 1 gap, 1 real decision | No Open section. `BREAK` questions. Bugs go into the report |
 | In the shop skill, 5 of 13 topic files mixed Python and TypeScript examples | Area files, `TOPIC_MIXED` |
 | 0 of 58 rules of the first shop skill cited a docs URL | Docs check, Docs column, `## Reference` |
+| In the eval sandbox, `skills --standards` stopped with a traceback for each framework. The sandbox proxy cut the 16 KB reply of skills.sh (`IncompleteRead`) | gzip: a 3 KB reply. 3 tries for a cut reply. A `Stop` message, not a traceback. No `limit`, because it changes the order of the index |
 
 On a copy of the output skill of that session, `index --write` gives the same `SKILL.md` byte for byte.
 

@@ -18,11 +18,14 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import gzip
+import http.client
 import json
 import re
 import signal
 import subprocess
 import sys
+import time
 import tomllib
 import urllib.error
 import urllib.parse
@@ -50,6 +53,7 @@ FILE_CHARS = 40_000  # the size warning for one reference file
 SEARCH = "https://skills.sh/api/search"  # the endpoint of `npx skills find`. It needs no token
 MIN_INSTALLS = 1000  # the limit of the find-skills skill
 STANDARDS = ("coding standards", "best practices", "")  # the searches of --standards: "<framework> <words>"
+TRIES = 3  # the tries of one search, for a reply that a proxy cuts
 WINDOW = 20  # the first results of the index. Further down, a popular skill of another subject can rank first
 # hosts that are not evidence: forums, blogs, skill indexes, link shorteners. A subdomain matches too
 NOT_EVIDENCE = ["stackoverflow.com", "stackexchange.com", "medium.com", "dev.to", "reddit.com", "skills.sh", "surge.sh",
@@ -342,15 +346,30 @@ def detect(root: Path) -> dict:
 # --- skills.sh
 
 def search(query: str, owner: str | None = None) -> list[dict]:
-    """The skills of skills.sh that match the query. The only network call of this script."""
+    """The skills of skills.sh that match the query. The only network call of this script.
+    The request asks for gzip: about 3 KB, not 16 KB, because a sandbox proxy can cut a long stream. It sends no
+    "limit": a limit changes the order of the index.
+    A cut or closed reply gets 2 more tries. An offline network or a bad status stops at once."""
     params = {"q": query, **({"owner": owner} if owner else {})}
-    req = urllib.request.Request(f"{SEARCH}?{urllib.parse.urlencode(params)}", headers={"User-Agent": "spec-steering"})
-    try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            data = json.loads(r.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as e:
-        raise Stop(f"the search of skills.sh failed: {e}. Continue with the code and the official docs only.")
-    return (data.get("skills") or []) if isinstance(data, dict) else []
+    req = urllib.request.Request(f"{SEARCH}?{urllib.parse.urlencode(params)}",
+                                 headers={"User-Agent": "spec-steering", "Accept-Encoding": "gzip"})
+    error: Exception | None = None
+    for attempt in range(TRIES):
+        if attempt:
+            time.sleep(attempt)
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                body = r.read()
+                if (r.headers.get("Content-Encoding") or "").lower() == "gzip":
+                    body = gzip.decompress(body)
+            data = json.loads(body.decode("utf-8"))
+            return (data.get("skills") or []) if isinstance(data, dict) else []
+        except urllib.error.URLError as e:  # offline, a blocked host or an HTTP error: a retry does not help
+            raise Stop(f"the search of skills.sh failed: {e}. Continue with the code and the official docs only.")
+        except (http.client.HTTPException, ConnectionError, TimeoutError, EOFError, OSError, ValueError) as e:
+            error = e  # a cut reply: IncompleteRead, RemoteDisconnected, a reset, a cut gzip or JSON body
+    raise Stop(f"the search of skills.sh failed after {TRIES} tries: {type(error).__name__}: {error}. "
+               "Continue with the code and the official docs only.")
 
 
 def alnum(text) -> str:
