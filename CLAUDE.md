@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A plugin for spec-driven development: requirements, design, tasks, then tested code. [DESIGN.md](DESIGN.md) has the decisions. [NOTES.md](NOTES.md) has the evidence and the user's feedback. [FACTORY.md](FACTORY.md) has the plan after version 1. [evals/README.md](evals/README.md) has the real sessions.
+A plugin for spec-driven development: requirements, design, tasks, then tested code. [DESIGN.md](DESIGN.md) has the decisions. [NOTES.md](NOTES.md) has the evidence and the defects of the real sessions. [FACTORY.md](FACTORY.md) has the plan after version 1. [evals/README.md](evals/README.md) has the real sessions.
 
 ## Commands
 
@@ -51,7 +51,7 @@ A format change is not complete until the lint checks it. For each change of a t
 3. If a parser changes, check what `spec.py` reads from it: the extract, the gate summary and the fingerprint.
 4. Update `tests/specs/` and `examples/book-holds/` to the new format.
 5. Break the example in each way that the new rule forbids. Each break must give its finding.
-6. Update DESIGN.md §7, §8 and §14 in the same edit.
+6. Update DESIGN.md §8 and §9 in the same edit.
 
 A rule that needs judgment goes into `agents/spec-author.md` and `agents/spec-reviewer.md`, not into the lint.
 
@@ -72,7 +72,7 @@ Each push to `main` needs a new version. The version is in `.claude-plugin/plugi
 
 - The scripts use only the Python standard library.
 - Write all plugin prose in ASD-STE100. EARS keywords, code and quoted headings of the reference specs are exempt.
-- Copy the layout and style of the reference specs (NOTES.md §11). Their example sections are not mandatory sections.
+- Copy the layout and style of the reference specs (NOTES.md §7). Their example sections are not mandatory sections.
 - Do not read the older `sdd` plugin. Do not run the reference CLI of NOTES.md §4: its 3 uses are spent.
 - A real session costs credits. Run one only when the user asks, and ask where it stops. A format check stops at the gate of `tasks.md`.
 - `evals/run.py` runs the evals of `evals/evals.json`. `evals/grade.py` and `evals/benchmark.py` grade an iteration. A change of an eval script needs no real session: grade `evals/iteration-1` again.

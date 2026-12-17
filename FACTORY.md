@@ -9,7 +9,7 @@ Version 1 of the plugin runs on one computer, and a person starts each phase. Th
 | A run never waits for a human | A gate ends the run. It writes the result and frees the lease |
 | A runner keeps nothing | Each phase starts with `spec.py next`, which reads only files |
 | The orchestrator starts the next run | `state.json` gives the phase and the status. `reports/rN.json` gives the result of each run |
-| Loops have a limit | 3 attempts for one task, 1 automatic rework round for proven P0 and P1 findings, then a human |
+| Loops have a limit | 3 attempts for one task. 1 automatic rework round, only for P0 and P1 findings with proof at level 4 or 5. Then a human |
 
 ## Flow
 
@@ -22,11 +22,14 @@ flowchart LR
   H1 -->|label intent-ok| W[write artifact]
   W -->|spec PR| H2((human))
   H2 -->|approve, next artifact| W
-  H2 -->|plan approved| I[implement wave]
+  H2 -->|plan and mode approved| I[implement wave]
   I -->|next wave| I
+  I -->|CHOOSE| H4((human))
+  H4 -->|optional steps| I
   I -->|all tasks done| R[review]
-  R -->|must findings, 2 rounds| I
-  R -->|code PR| H3((human))
+  R -->|proven P0 or P1, 1 round| I
+  R -->|code PR and review report| H3((human))
+  H3 -->|decide fixes| I
   H3 -->|merge| D[done]
 ```
 
@@ -41,7 +44,9 @@ flowchart LR
 | Runner | GitHub Actions hosted runner | A fresh machine for each run | E2B or Daytona, for parallel implementers |
 | Observability platform | None at first | The Actions run page and `reports/` are sufficient for few runs | Langfuse, through the OpenTelemetry export of the harness |
 
-Give the runs the identity of a GitHub App. Events from the default `GITHUB_TOKEN` start no new workflow, so the chain would stop with no message. Check this rule and the price of each product again before you build.
+Give the runs the identity of a GitHub App. Events from the default `GITHUB_TOKEN` start no new workflow, so the chain would stop with no message. Check this rule and the price of each product again before the build.
+
+The `coding-standard` skill must be in the repository. A runner reads only Git, so a skill in a user folder does not reach it. `/spec-steering` stays a human task, because it asks questions in rounds.
 
 ## Tasks
 
@@ -57,30 +62,30 @@ An interview with one question in each run is slow. Post up to three independent
 
 ### 2. Write an artifact (phases `requirements`, `bugfix`, `design`, `tasks`, `quick`)
 
-1. **Trigger:** the label `intent-ok`, or an approved review on the spec PR, or a review that requests changes.
-2. **Work:** `spec-author` writes one artifact, and `spec_lint` must pass, also its layout rules. Reads and writes the git host: one commit on the spec PR. The gate output becomes a PR comment.
+1. **Trigger:** the label `intent-ok`, an approved review on the spec PR, or a review that requests changes.
+2. **Work:** `spec-author` writes one artifact, and `spec_lint` must pass, also its layout rules. In `quick`, the run writes the three artifacts. Reads and writes the git host: one commit on the spec PR. The gate output becomes a PR comment.
 3. **Next:** nothing. The review of the human triggers the next run.
-4. **Human:** reads the text of the artifact. The `details` JSON of `tasks.md` is for the scripts. The human approves the PR review, which runs `spec.py approve` with the review text as the quote. Or requests changes, which runs `spec.py reject`. At the tasks gate, the review text selects the optional property steps. Then the run adds `--optional`.
+4. **Human:** reads the text of the artifact. The `details` JSON of `tasks.md` is for the scripts. An approved PR review runs `spec.py approve` with the review text as the quote. A request for changes runs `spec.py reject`. At the tasks gate, the review text also names the mode: `single`, `serial` or `parallel`. Then the run calls `spec.py mode`.
 5. **No double work:** one concurrency group for each spec. `spec.py next` gives an open gate, not a second version of the artifact.
 
 `analyze` is an option of this task. Its trigger is the PR comment `/analyze`.
 
 ### 3. Implement one wave (phase `execute`)
 
-1. **Trigger:** approval of `tasks.md`, or the end of the wave before it, or a review run that found defects.
-2. **Work:** one `spec-implementer` for each task of the wave. The runner needs each service of the start command, for example Docker for a database. `spec.py red`, `green` and `wave-check` are the automated checks. Reads the spec branch, and pushes code to it.
+1. **Trigger:** approval of `tasks.md`, or the end of the wave before it. Also a review with proven findings, or a `decide` comment.
+2. **Work:** the implementers of the recorded mode. The runner needs each service of the start command, for example Docker for a database. `spec.py red`, `green` and `wave-check` are the automated checks. Reads the spec branch, and pushes code to it.
 3. **Next:** the orchestrator starts this task for the next wave. After the last wave, it starts `review`.
-4. **Human:** at `CHOOSE`, the choice of the optional steps, as a ticket comment. Also if a task is `blocked` after 3 attempts. The run writes the failure lines in the ticket and ends.
+4. **Human:** at `CHOOSE`, the choice of the optional steps, as a ticket comment. The run then calls `spec.py optional`. Also if a task is `blocked` after 3 attempts: the run writes the failure lines in the ticket and ends.
 5. **No double work:** one concurrency group for each spec. The wave and the status of each task are in `state.json`.
 
-With one runner for each task, a wave can run on many machines. Two tasks of one wave have no file in common, so their branches merge with no conflict. `state.json` is the exception. The orchestrator must then write it, not the runners.
+In parallel mode, a wave can run on many machines, one runner for each task. Two tasks of one wave have no file in common, so their branches merge with no conflict. `state.json` is the exception. The orchestrator must then write it, not the runners.
 
 ### 4. Review (phase `review`)
 
 1. **Trigger:** the last wave ended.
-2. **Work:** two `spec-reviewer` runs, one for each axis, read the diff with no memory of the implementation. Each writes `reports/review-N-<axis>.json`. `spec.py gate` writes `reviews/review-N.md`, which becomes the PR review.
-3. **Next:** `implement` once for proven P0 and P1 findings. Else the human decides each finding, and `spec.py decide` opens the tasks.
-4. **Human:** reviews the code PR and merges it. What the human finds becomes a new lint rule or a new check of the reviewer.
+2. **Work:** two jobs, one for each axis. Each `spec-reviewer` reads the diff with no memory of the implementation, and writes `reports/review-N-<axis>.json`. `spec.py gate` merges them into `reviews/review-N.md`, which becomes the PR review.
+3. **Next:** `implement` once for proven P0 and P1 findings. Else the human decides each finding, and `spec.py decide` opens the tasks of the fixes.
+4. **Human:** decides each finding in a PR comment: fix, won't fix or later. After the fixes, the human asks for another review or merges the PR. What the human finds becomes a new lint rule or a new check of the reviewer.
 5. **No double work:** the number of the review is in the state. A review of the same commit does not start again.
 
 ### 5. Sync
@@ -93,35 +98,35 @@ With one runner for each task, a wave can run on many machines. Two tasks of one
 
 ### Ticket source: issue form
 
-It files no ticket twice, because a person submits it one time. If an error tracker files tickets later, use the fingerprint of the error as the key. Search for it before the ticket is made.
+The form files no ticket twice, because a person submits it one time. If an error tracker files tickets later, use the fingerprint of the error as the key. Search for it before the ticket is made.
 
 ## Brakes
 
 | Brake | In the plugin now | In the factory |
 |---|---|---|
 | Automated checks | `spec_lint` (content and layout), red and green, wave check, full suite | The same commands as required checks |
-| Automated review | `spec-reviewer` in a fresh context | The same, in its own run |
-| Human review | Each gate | PR review for the spec and for the code |
+| Automated review | Two `spec-reviewer` axes, each in a fresh context | The same, as two jobs |
+| Human review | Each gate, and a decision for each finding | PR review for the spec and for the code |
 
 ## What must change first
 
 1. **Commits.** Version 1 makes none. A runner keeps nothing, so each run must push `.specs/` and the code.
 2. **Approval.** `spec.py approve --quote` trusts its caller. The factory must take the approval from the review event and record the person.
 3. **The lease.** It is a file on one computer. The concurrency group of the orchestrator must replace it.
-4. **The working files.** `.specs/<name>/.flow/` holds the state, the intent, the answers and the reports. Git ignores it, and version 1 deletes it at the end of the run. A runner keeps nothing, so the factory must keep `.flow/` on a work branch or in run storage until the user approves the review.
+4. **The working files.** `.specs/<name>/.flow/` holds the state, the intent, the answers and the reports. Git ignores it, and version 1 deletes it at the end of the run. The factory must keep `.flow/` on a work branch or in run storage until the human approves the review.
 5. **Logs.** `logs/` and `extracts/` are not in Git. The run makes the extracts again. Keep the logs as run artifacts.
 
 ## Checks for a change of the plugin
 
-The plugin folder has no Git history and no CI now. Before the factory:
+The plugin is in Git. Each push to `main` gets one version bump, as [CLAUDE.md](CLAUDE.md) says. It has no CI yet. Before the factory:
 
-1. Put the plugin in Git. Add one required check: the unit tests and `claude plugin validate --strict .`. A change of a template then fails the check if the lint and the good specs did not change with it. [CLAUDE.md](CLAUDE.md) lists those steps.
+1. Add one required check: the unit tests, `claude plugin validate --strict .`, and the same version in both plugin manifests. A template change then fails the check if the lint and the good specs stay the same.
 2. A real session costs credits. Start it by hand only. Give it a stop point and a cost limit.
 3. Keep each eval run in `evals/`, with its cost and the gate where it stopped.
 
 ## Order of work
 
-Start with one trigger and open the next one only when the brakes are reliable:
+Start with one trigger. Open the next one only when the brakes are reliable.
 
 1. `write an artifact`, started by hand for one ticket each day.
 2. `review` on each code PR, also for PRs that people write.
