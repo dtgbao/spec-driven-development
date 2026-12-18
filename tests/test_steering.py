@@ -403,6 +403,102 @@ FOUND = [
 ]
 
 
+
+README = ROOT / "tests/readme"  # README.md only. The test writes AGENTS.md
+R, A = "README.md", "AGENTS.md"
+# rule, file, text to replace, new text (None deletes the file), subject text in the message, more files
+README_BAD = [
+    ("README_SECTION", R, "# lending\n\n", "", "title", {}),
+    ("README_SECTION", R, "Lending rules for one library branch. The branch desk uses it to lend books, take them back and count the fees.\n\n", "", "one paragraph", {}),
+    ("README_SECTION", R, "## Commands", "## Run", "\"## Commands\"", {}),
+    ("README_SECTION", R, "## Project structure", "## Configuration\n\n- None.\n\n## Project structure", "\"## Configuration\" comes before \"## Commands\"", {}),
+    ("TREE_PATH", R, "├── catalog.py", "├── books.py", "src/lending/books.py", {}),
+    ("TREE_PATH", R, "└── tests/ ", "└── test/ ", "`test`", {}),
+    ("COMMAND_PATH", R, "tests/test_loans.py #", "tests/test_fees.py #", "tests/test_fees.py", {}),
+    ("COMMAND_PATH", R, "PYTHONPATH=src python3 -m unittest discover", "./run.sh && python3 -m unittest discover", "./run.sh", {}),
+    ("STACK_VERSION", R, "- **Testing**: unittest", "- **ORM**: SQLAlchemy 1.4", "SQLAlchemy 1.4, but pyproject.toml has 2.0.40",
+     {"pyproject.toml": '[project]\nname = "lending"\ndependencies = ["sqlalchemy==2.0.40"]\n'}),
+    ("POINTER", A, "Project overview: README.md", "Read the code.", "no link", {}),
+    ("POINTER", A, "Project overview: README.md", None, "does not exist", {}),
+]
+
+
+class ReadmeTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve() / "lending"
+        shutil.copytree(APP, self.root)
+        shutil.copy(README / R, self.root / R)
+        make(self.root, {A: "# AGENTS.md\n\nProject overview: README.md\n"})  # a global Git ignore rule can hide a file AGENTS.md
+
+    def lint(self):
+        return [str(f) for f in steering.readme_lint(self.root / R, self.root)]
+
+    def test_good_example_has_no_error_and_no_warning(self):
+        self.assertEqual(self.lint(), [])
+
+    def test_each_rule_reports_its_bad_case(self):
+        for n, (rule, file, old, new, subject, more) in enumerate(README_BAD):
+            with self.subTest(n=n, rule=rule):
+                self.setUp()
+                p = self.root / file
+                text = p.read_text(encoding="utf-8")
+                self.assertEqual(text.count(old), 1, f"the old text must occur once in {file}")
+                if new is None:
+                    p.unlink()
+                else:
+                    p.write_text(text.replace(old, new), encoding="utf-8")
+                make(self.root, more)
+                found = [f for f in steering.readme_lint(self.root / R, self.root) if f.rule == rule]
+                self.assertTrue(any(subject in f.message for f in found), [str(f) for f in found] or f"no {rule}")
+
+    def test_table_has_each_rule_of_the_script(self):
+        rules = set(re.findall(r'put\(.*?"([A-Z][A-Z_]{2,})"', SCRIPT.read_text(encoding="utf-8")))
+        self.assertEqual(rules, {b[0] for b in README_BAD})
+
+    def test_optional_sections_can_be_absent(self):
+        p = self.root / R
+        text = p.read_text(encoding="utf-8")
+        p.write_text(re.sub(r"## Core concepts\n.*?(?=## Project structure)", "", text, flags=re.S), encoding="utf-8")
+        self.assertEqual(self.lint(), [])
+
+    def test_other_sections_of_a_person_stay(self):
+        p = self.root / R
+        p.write_text(p.read_text(encoding="utf-8") + "\n## License\n\nMIT\n", encoding="utf-8")
+        self.assertEqual(self.lint(), [])
+
+    def test_claude_md_that_imports_agents_md(self):
+        make(self.root, {"CLAUDE.md": "@AGENTS.md\n"})
+        self.assertEqual(self.lint(), [])
+        make(self.root, {"CLAUDE.md": "# CLAUDE.md\n\nThe evals are in evals/README.md.\n"})
+        self.assertEqual([f.split()[0] for f in self.lint()], ["CLAUDE.md:1"])
+
+    def test_version_comes_directly_after_the_name(self):
+        make(self.root, {"package.json": '{"dependencies": {"vue": "3.5.13", "vue-router": "4.5.0"}}'})
+        p = self.root / R
+        p.write_text(p.read_text(encoding="utf-8").replace("- **Testing**: unittest", "- **Framework**: Vue 3 with Vue Router 4\n- **Build**: vue@3.5"), encoding="utf-8")
+        self.assertEqual(self.lint(), [])
+
+    def test_tree_paths(self):
+        block = list(enumerate(["app/", "├── a.py   # x", "├── src/", "│   ├── <name>.py", "│   └── b/", "│       └── c.ts", "└── d/"], 1))
+        self.assertEqual(steering.tree_paths(block), [(2, "a.py"), (3, "src"), (5, "src/b"), (6, "src/b/c.ts"), (7, "d")])
+
+    def test_command_paths(self):
+        self.assertEqual(steering.command_paths("./asic.sh --test  # all tests"), ["./asic.sh"])
+        self.assertEqual(steering.command_paths("A=1 python3 -B scripts/x.py tests/specs && npm run lint"), ["scripts/x.py"])
+        self.assertEqual(steering.command_paths("# a comment"), [])
+        self.assertEqual(steering.command_paths("python3 <plugin>/x.py"), [])
+
+    def test_exit_codes_and_output(self):
+        self.assertEqual(run("readme", self.root / R, "--root", self.root)[0], 0)
+        (self.root / A).unlink()
+        code, out, err = run("readme", self.root / R, "--root", self.root)
+        self.assertEqual((code, out.split()[:3]), (1, ["AGENTS.md:1", "error", "POINTER"]))
+        self.assertIn("errors=1 warnings=0", err)
+        self.assertEqual(json.loads(run("readme", self.root / R, "--root", self.root, "--json")[1])[0]["rule"], "POINTER")
+        self.assertEqual(run("readme", self.root / "NONE.md", "--root", self.root)[0], 2)
+
 class SkillsTests(unittest.TestCase):
     def test_rank_keeps_github_sources_with_enough_installs(self):
         self.assertEqual([(s["status"], s["installs"], s["skill"], s["url"] or s["reason"]) for s in steering.rank(FOUND)], [

@@ -71,7 +71,7 @@ The approval of the review gate deletes `.flow/`. Then only the artifacts and th
 |---|---|---|
 | `spec-flow` | `new <name>`, `continue <name>`, `analyze <name>`, `sync <name>`, `run <name>`, `status` | Model and user |
 | `spec-setup` | `<harness>` | User only |
-| `spec-steering` | `new`, `update` | User only |
+| `spec-steering` | `new`, `update`, `readme` | User only |
 
 The name `spec-flow` does not conflict with skills named `spec-driven-development` or with `/spec` commands.
 
@@ -392,7 +392,7 @@ coding-standards/
 
 | Kiro | `coding-standards` |
 |---|---|
-| `inclusion: always`: product, tech, structure | None. An agent reads them from the code and the manifests |
+| `inclusion: always`: product, tech, structure | None. `readme` writes them into `README.md` (§10, Project overview) |
 | `inclusion: fileMatch` | The globs of the `Applies to` line |
 | `inclusion: auto` | The kind of task on the `Applies to` line |
 | The size warning of 40,000 characters | `SIZE` warning for a reference. SKILL.md has 500 lines maximum |
@@ -470,6 +470,36 @@ each framework ─────────→ skills --standards ──→ SKILL
 - `DOC_SOURCE` reports a URL that is not https. It also reports a forum, a blog host, skills.sh or a link shortener.
 - `REFERENCE_MISSING` reports a URL in a rule that `## Reference` does not list.
 - With `--root`, the lint checks that each glob of an `Applies to` line matches a file.
+
+### Project overview
+
+`/spec-steering readme` writes `README.md` from `templates/README.md`. It joins the three Kiro files `product.md`, `structure.md` and `tech.md`. A person reads the README first. An agent finds it through the line `Project overview: README.md` in `AGENTS.md`.
+
+| Order | Section | Kiro source | Necessary |
+|---|---|---|---|
+| 1 | Title and one paragraph | product.md | Yes |
+| 2 | Core concepts, Environments, Users and roles | product.md | No |
+| 3 | Project structure, Key conventions | structure.md | Yes, Key conventions no |
+| 4 | Tech stack | tech.md | Yes |
+| 5 | Commands | tech.md | Yes |
+| 6 | Configuration | tech.md | No |
+
+- The order goes from the purpose to the code, then to the operation. Project structure comes before Tech stack, so that the tree gives the area names first.
+- Key conventions hold rules about folders and layers. A rule about a library goes into `coding-standards`.
+- The skill keeps each section that a person wrote. A section that is not in the template stays in its place.
+- The overview goes stale when the code changes. The lint finds the stale parts.
+
+`steering.py readme <README> [--root]` checks:
+
+| Finding | Check |
+|---|---|
+| `README_SECTION` | The title, the paragraph and the necessary sections exist. The known sections are in the order of the template |
+| `TREE_PATH` | Each path of the tree in Project structure exists. A path with `<`, `*` or `...` is a placeholder |
+| `COMMAND_PATH` | Each `./` command and each script argument in Commands exists |
+| `STACK_VERSION` | A version directly after a `STACK` name agrees with the exact version of `detect`. A range is no version |
+| `POINTER` | `AGENTS.md` and `CLAUDE.md` link `README.md`. A `CLAUDE.md` that imports `@AGENTS.md` passes. With neither file, the finding names `AGENTS.md` |
+
+`tests/readme/README.md` is the good example. The test copies it over `evals/fixtures/lending` and writes `AGENTS.md`. Then it lints with 0 findings.
 
 ## 11. Setup
 

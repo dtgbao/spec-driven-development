@@ -1,7 +1,7 @@
 ---
 name: spec-steering
-description: Write or update a coding-standards skill for this repository, from its code, its docs, its other skills, the official docs of its versions and your answers.
-argument-hint: "[new|update] [claude|codex|copilot|devin|shared]"
+description: Write or update a coding-standards skill for this repository, from its code, its docs, its other skills, the official docs of its versions and your answers. With readme, write the project overview in README.md.
+argument-hint: "[new|update|readme] [claude|codex|copilot|devin|shared]"
 disable-model-invocation: true
 ---
 
@@ -12,6 +12,8 @@ You write the project skill `coding-standards`. Each harness reads skills, so th
 `STEER` is `python3 <folder of this file>/scripts/steering.py`. Run it from the repository of the user. Write each command in full.
 
 The format is in `templates/SKILL.md` and `templates/reference.md`. The topics are in `topics.md`. The rules for the docs and for outside skills are in `sources.md`. Read the four files before you write.
+
+For `readme`, do only the section `Readme` at the end of this file.
 
 Do the sections in order. Write no file before the yes of section 5. If you read this file after you started, go back to the first section that you did not do.
 
@@ -175,3 +177,33 @@ A kept docs form adds its docs page to `## Reference`. If the user does not know
 4. Compare the `STACK` versions with the versions in the docs URLs of the references. For a new major version, check its rules on the docs of that version again (step 8 of section 3).
 5. Do sections 2 to 4 only for the changed areas. Keep each rule that a person wrote.
 6. Show each change as a diff, and ask for each file. Then do section 6.
+
+## Readme
+
+You write the project overview in `README.md`. A person reads it first. An agent finds it through one line in `AGENTS.md`: `Project overview: README.md`. The overview is not part of the `coding-standards` skill.
+
+The format is in `templates/README.md`. Read it before you write. Keep its section order. The sections Project structure, Tech stack and Commands are necessary. Write an optional section only if a source gives its content.
+
+1. Run `STEER detect`. Each `STACK` line gives a version for Tech stack. Each project type gives an area heading.
+2. Read the sources:
+   - The present `README.md`, the `guide` lines of `CONFIG`, `.kiro/steering/product.md`, `tech.md`, `structure.md` and `docs/`.
+   - The manifests and the lock files.
+   - The task files: `Taskfile.yml`, `Makefile`, `justfile`, the `scripts` of `package.json` and the root scripts.
+   - The folders to depth 3. Read `git log` of a folder if its purpose is not clear.
+3. Ask only about facts that the code does not give. Examples are the purpose, the users, the domain terms and the URLs. Use the rounds and the question form of section 4. If the user does not know, leave the section out.
+4. Write the sections:
+   - Project structure: the root files and folders that a new developer needs. Give each line a short comment. Use the area names of Tech stack.
+   - Key conventions: rules about folders and layers only. A rule about a library goes into the `coding-standards` skill.
+   - Tech stack: one `###` for each area of the tree, in the order of the request path. Take each version from a `STACK` line.
+   - Commands: one command on each line, with a comment. Use the task runner of the repository, if it has one.
+   - Configuration: the place of the configuration and the variables that change the behavior. Never write the value of a secret.
+5. If `README.md` exists, keep each section and each paragraph that a person wrote. Change only the sections of the template. Put a section that is not in the template after the section that comes before it now.
+6. Show the change as a diff. Also show the line for `AGENTS.md`, and for `CLAUDE.md` if it does not contain `@AGENTS.md`. If `AGENTS.md` does not exist, show it as `CREATE`. Write nothing before an explicit yes.
+7. Write the files. Run `STEER readme README.md` and correct each finding:
+   - `README_SECTION`: add the section, or move it to its place in the order.
+   - `TREE_PATH` and `COMMAND_PATH`: correct the path from the repository. Do not create a file to match the README.
+   - `STACK_VERSION`: take the version from the lock file.
+   - `POINTER`: add the line `Project overview: README.md`.
+8. Report the sources of each section. Also report the open questions and the sections that you left out. Tell the user to read the README and to commit it.
+
+To update the overview, run `STEER readme README.md` first. Its findings show the stale parts. Then do steps 2 to 8 for those parts only.

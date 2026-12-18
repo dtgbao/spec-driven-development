@@ -42,6 +42,7 @@ Each gate ends the run. You answer in the same session, or later in a new one wi
 | `/spec-flow status` | Lists the specs |
 | `/spec-setup [harness]` | Sets the model and the effort of each subagent |
 | `/spec-steering [new\|update]` | Writes the coding standards of your repository as a skill |
+| `/spec-steering readme` | Writes the project overview in `README.md`, with a pointer in `AGENTS.md` |
 
 You can also write a normal request, for example "write a spec for holds on loaned books". If another plugin has a skill with the same name, use `/spec-driven-development:spec-flow`.
 
@@ -130,13 +131,15 @@ Start a new session after setup. `spec_setup.py models <harness>` lists the mode
 
 ```
 .claude/skills/coding-standards/      .agents/skills/ for Codex and Devin, .github/skills/ for Copilot
-  SKILL.md                           product, stack, structure, and a table of topics
-  references/<topic>.md              rules with an impact, a reason, evidence, and an Incorrect and a Correct example
+  SKILL.md                           When to Apply, a table of topics and a quick reference
+  references/<topic>.md              rules with an impact, a reason, and an Incorrect and a Correct example
 ```
 
 It proposes topics for each project type: backend, frontend, web, desktop, mobile and library. It shows each path and writes only after your yes. Commit the folder and review it as code. `/spec-steering update` refreshes it after the code changes.
 
 `spec-explorer` selects the topics that a change touches. The author, the implementer and the reviewer then obey those rules.
+
+`/spec-steering readme` writes the product, the structure, the stack and the commands into `README.md`. These are the three Kiro files `product.md`, `structure.md` and `tech.md` in one file. It keeps the sections that a person wrote. Then it adds the line `Project overview: README.md` to `AGENTS.md`. `steering.py readme` checks the sections, the tree paths, the command paths, the versions and the pointer.
 
 ## Subagents
 

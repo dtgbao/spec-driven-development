@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Find the project types and versions, search skills.sh, and lint a coding-standards skill. Standard library only.
+"""Find the project types and versions, search skills.sh, and lint a coding-standards skill and a README. Standard library only.
 
   steering.py detect [ROOT] [--json]
   steering.py folder HARNESS
   steering.py skills QUERY... [--standards] [--owner OWNER] [--min 1000] [--limit 5] [--json]
   steering.py index SKILL_DIR [--write]
   steering.py lint SKILL_DIR [--root REPO] [--json]
+  steering.py readme README [--root REPO] [--json]
 
 skills output: SKILL <installs> <source>@<skill> <GitHub URL> [OWNER], or SKIP <installs> <source>@<skill> <reason>.
 OWNER: the GitHub owner or repository has the name of a query word, for example fastapi/fastapi for "fastapi".
 --standards: QUERY is a framework. Search "<framework> coding standards", "<framework> best practices" and "<framework>".
   Keep the skills with the framework in their name or owner, and print the best 3.
 index: print "## How to Use", "## Topics" and "## Quick Reference" from the references. --write puts them at the end of SKILL.md.
+readme: lint a project overview of templates/README.md. REPO is the Git root of README by default.
 lint output: file:line severity RULE message. Exit code: 0 no error, 1 one or more errors, 2 wrong usage or no network.
 """
 from __future__ import annotations
@@ -919,6 +921,129 @@ def write_index(folder: Path) -> list[str]:
     return changed
 
 
+# --- readme: the project overview of templates/README.md
+
+README_ORDER = ["Core concepts", "Environments", "Users and roles", "Project structure", "Tech stack", "Commands", "Configuration"]
+README_NEEDED = ["Project structure", "Tech stack", "Commands"]
+POINTER = "Project overview: README.md"
+TREE = re.compile(r"^((?:[│|] {3}| {4})*)[├└]── (.+)$")
+SCRIPT_ARG = re.compile(r"[\w./-]+\.(?:py|sh|js|mjs|cjs|ts|rb|pl)")
+PLACEHOLDER = re.compile(r"[<>*?{}$]|\.\.\.|…")
+
+
+def readme_sections(lines) -> dict[str, tuple[int, int, int]]:
+    """'## ' heading -> (index of the heading, line number, index of the end of the section)."""
+    heads = [(i, n, line[3:].strip()) for i, (n, line, f) in enumerate(lines) if not f and line.startswith("## ")]
+    return {name.lower(): (i, n, heads[k + 1][0] if k + 1 < len(heads) else len(lines)) for k, (i, n, name) in enumerate(heads)}
+
+
+def fences(lines, start: int, end: int) -> list[list[tuple[int, str]]]:
+    """The code blocks between two indexes: [(line number, text)] without the fence lines."""
+    out, block = [], None
+    for n, line, fenced in lines[start:end]:
+        if fenced and re.match(r"\s*(```|~~~)", line):
+            if block is None:
+                block = []
+            else:
+                out.append(block)
+                block = None
+        elif block is not None:
+            block.append((n, line))
+    return out
+
+
+def tree_paths(block: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """(line, path from the repository root) for each entry of a tree. The first line without a branch is the root."""
+    out, stack = [], []
+    for n, line in block:
+        m = TREE.match(line.rstrip())
+        if not m:
+            continue
+        depth = len(m.group(1)) // 4
+        name = m.group(2).split("#")[0].strip().split()[0] if m.group(2).split("#")[0].strip() else ""
+        stack = stack[:depth] + [name.rstrip("/")]
+        if name and not PLACEHOLDER.search("/".join(stack)):
+            out.append((n, "/".join(stack)))
+    return out
+
+
+def command_paths(line: str) -> list[str]:
+    """The relative files that a command line calls: ./run.sh, python3 scripts/x.py."""
+    line = line.split(" #")[0].strip().removeprefix("$ ")
+    if not line or line.startswith("#"):
+        return []
+    out = []
+    for part in re.split(r"&&|\|\||;|\|", line):
+        words = [w for w in part.split() if not re.fullmatch(r"\w+=\S*", w)]
+        if words and words[0].startswith(("./", "../")):
+            out.append(words[0])
+        out += [w for w in words[1:] if SCRIPT_ARG.fullmatch(w) and not w.startswith(("/", "-", "~"))]
+    return [w for w in out if not PLACEHOLDER.search(w)]
+
+
+def readme_lint(readme: Path, root: Path) -> list[Finding]:
+    out: list[Finding] = []
+    if not readme.is_file():
+        raise Stop(f"{readme} is not a file.")
+
+    def put(path: Path, line: int, rule: str, message: str, severity: str = "error"):
+        rel = path.resolve().relative_to(root.resolve()).as_posix() if path.resolve().is_relative_to(root.resolve()) else str(path)
+        out.append(Finding(rel, line, severity, rule, message))
+
+    lines = body_lines(read(readme))
+    title = next((k for k, (_, line, f) in enumerate(lines) if not f and line.startswith("# ")), None)
+    secs = readme_sections(lines)
+    first = min((s[0] for s in secs.values()), default=len(lines))
+    if title is None or title > first:
+        put(readme, 1, "README_SECTION", "needs a title \"# <Product name>\" before the first section.")
+    elif not any(line.strip() and not line.startswith(("#", "<!--")) for _, line, f in lines[title + 1:first] if not f):
+        put(readme, lines[title][0], "README_SECTION", "needs one paragraph under the title: what the product does, and for whom.")
+    for name in README_NEEDED:
+        if name.lower() not in secs:
+            put(readme, 1, "README_SECTION", f"has no section \"## {name}\".")
+    known = [(secs[s.lower()][0], secs[s.lower()][1], s) for s in README_ORDER if s.lower() in secs]
+    for (a, _, x), (b, n, y) in zip(known, known[1:]):
+        if b < a:
+            put(readme, n, "README_SECTION", f"\"## {y}\" comes before \"## {x}\". The order is: {', '.join(README_ORDER)}.")
+
+    if "project structure" in secs:
+        i, _, end = secs["project structure"]
+        for n, path in tree_paths(next(iter(fences(lines, i, end)), [])):
+            if not (root / path).exists():
+                put(readme, n, "TREE_PATH", f"`{path}` does not exist in {root}. Correct the tree, or remove the line.")
+    if "commands" in secs:
+        i, _, end = secs["commands"]
+        for block in fences(lines, i, end):
+            for n, line in block:
+                for path in command_paths(line):
+                    if not (root / path).is_file():
+                        put(readme, n, "COMMAND_PATH", f"`{path}` does not exist in {root}. Correct the command.")
+    if "tech stack" in secs:
+        i, _, end = secs["tech stack"]
+        part = [(n, line) for n, line, f in lines[i + 1:end] if not f]
+        for s in detect(root)["stack"]:
+            if not re.fullmatch(r"v?\d+(\.\d+)*", s["version"]):
+                continue  # a range is no version
+            name = s["name"].split("/")[-1]
+            want = s["version"].lstrip("v")
+            # the version directly after the name: "Vue 3", "vue@3.5", "Python (3.14)". "Vue Router 5" is no Vue version
+            pattern = re.compile(rf"(?<![\w@/-]){re.escape(name)}\**\s*(?:@|\()?\s*v?(\d+(?:\.\d+)*)\b", re.I)
+            for n, line in part:
+                m = pattern.search(line)
+                if m and not (want == m.group(1) or want.startswith(m.group(1) + ".")):
+                    said = line[m.start():m.start() + len(name)]
+                    put(readme, n, "STACK_VERSION", f"says {said} {m.group(1)}, but {s['path']} has {s['version']}.")
+
+    guides = [root / g for g in ("AGENTS.md", "CLAUDE.md") if (root / g).is_file()]
+    if not guides:
+        put(root / "AGENTS.md", 1, "POINTER", f"does not exist. Create it with the line \"{POINTER}\".")
+    for g in guides:
+        text = read(g)
+        if not re.search(r"(?<![\w/.-])README\.md", text) and not (g.name == "CLAUDE.md" and "@AGENTS.md" in text):
+            put(g, 1, "POINTER", f"has no link to README.md. Add the line \"{POINTER}\".")
+    return out
+
+
 # --- commands
 
 def main(argv: list[str] | None = None) -> int:
@@ -943,6 +1068,10 @@ def main(argv: list[str] | None = None) -> int:
     lt.add_argument("skill_dir", type=Path)
     lt.add_argument("--root", type=Path, help="the repository: check that each glob matches a file")
     lt.add_argument("--json", action="store_true")
+    rd = sub.add_parser("readme", help="lint a project overview: sections, tree paths, command paths, versions, pointer")
+    rd.add_argument("readme", type=Path)
+    rd.add_argument("--root", type=Path, help="the repository. Default: the Git root of README")
+    rd.add_argument("--json", action="store_true")
     a = p.parse_args(argv)
     try:
         if a.command == "detect":
@@ -993,7 +1122,10 @@ def main(argv: list[str] | None = None) -> int:
             if r.returncode == 0:  # a global rule can ignore .claude/, and then the team never gets the skill
                 print(f"IGNORED by {r.stdout.split(chr(9))[0]}. Tell the user: commit with git add -f, or change the rule.")
         else:
-            found = lint(a.skill_dir, a.root.resolve() if a.root else None)
+            if a.command == "readme":
+                found = readme_lint(a.readme, (a.root or repo_root(a.readme.resolve().parent)).resolve())
+            else:
+                found = lint(a.skill_dir, a.root.resolve() if a.root else None)
             if a.json:
                 print(json.dumps([asdict(x) for x in found], indent=1, ensure_ascii=False))
             else:
