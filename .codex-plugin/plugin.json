@@ -1,6 +1,6 @@
 {
   "name": "spec-driven-development",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Spec workflows with a human gate after each artifact, a lint for each artifact, and tasks that prove their own work.",
   "author": {"name": "baodang"},
   "license": "MIT",
