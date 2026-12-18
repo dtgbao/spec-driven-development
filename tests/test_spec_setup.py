@@ -11,7 +11,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/spec-setup/scripts"))
-import spec_setup  # noqa: E402
+import spec_setup
 
 LISTS = {
     "claude": {"opus": ["low", "high"], "sonnet": ["medium"]},

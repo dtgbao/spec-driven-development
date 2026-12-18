@@ -21,7 +21,9 @@ import re
 import subprocess
 import sys
 import threading
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 PLUGIN = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -65,7 +67,7 @@ def answer(questions: list, script: dict | None = None) -> dict:
     for q in questions:
         labels = [o.get("label", "") for o in q.get("options") or []]
         text = f"{q.get('header', '')}\n{q.get('question', '')}"
-        out[q.get("question", "")] = next((a for k, a in (script or {}).items() if re.search(k, text, re.I)),
+        out[q.get("question", "")] = next((a for k, a in (script or {}).items() if re.search(k, text, re.IGNORECASE)),
                                           next((l for l in labels if "(Recommended)" in l), labels[0] if labels else ""))
     return out
 
@@ -73,11 +75,13 @@ def answer(questions: list, script: dict | None = None) -> dict:
 def converse(command: list[str], message: str, repo: Path, f, timeout: float | None, script: dict | None = None) -> int:
     """One turn over the control protocol. Return the number of denied tool requests."""
     p = subprocess.Popen(command, cwd=repo, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    assert p.stdin and p.stdout  # both are PIPE
     timer = threading.Timer(timeout, p.kill) if timeout else None
     if timer:
         timer.start()
 
     def send(o: dict) -> None:
+        assert p.stdin
         p.stdin.write(json.dumps(o) + "\n")
         p.stdin.flush()
 
@@ -118,7 +122,7 @@ def converse(command: list[str], message: str, repo: Path, f, timeout: float | N
 
 
 def play(work: Path, run: str, message: str, *, new_session: bool = False, services: bool = False, web: bool = False,
-         model: str | None = None, effort: str | None = None, allow: list[str] = (), fixture: str = "lending",
+         model: str | None = None, effort: str | None = None, allow: Sequence[str] = (), fixture: str = "lending",
          timeout: float | None = None, ask: bool = False, answers: dict | None = None) -> dict:
     """Send one user message. Return the turn record that RUN.json keeps. After TIMEOUT seconds, raise subprocess.TimeoutExpired."""
     work.mkdir(parents=True, exist_ok=True)
@@ -141,10 +145,10 @@ def play(work: Path, run: str, message: str, *, new_session: bool = False, servi
         if ask:
             denied = converse(command, message, repo, f, timeout, answers)
         else:
-            subprocess.run(command + ["--", message], cwd=repo, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, timeout=timeout)
-    turn = {"message": message, "session": session, "peak_context": 0, "subagents": [], "cost_usd_session": 0, "denied": 0, "reply": "",
+            subprocess.run(command + ["--", message], cwd=repo, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, timeout=timeout, check=False)
+    turn: dict[str, Any] = {"message": message, "session": session, "peak_context": 0, "subagents": [], "cost_usd_session": 0, "denied": 0, "reply": "",
             "error": None, "model": None, "models": {}, "questions": 0}
-    for line in open(log):
+    for line in log.read_text().splitlines():
         try:
             d = json.loads(line)
         except ValueError:
@@ -154,7 +158,7 @@ def play(work: Path, run: str, message: str, *, new_session: bool = False, servi
             turn["peak_context"] = max(turn["peak_context"], context(d))
             if d["message"].get("model"):
                 turn["models"][d["message"]["model"]] = turn["models"].get(d["message"]["model"], 0) + 1
-                turn["model"] = max(turn["models"], key=turn["models"].get)  # the main model; the harness also calls a small one
+                turn["model"] = max(turn["models"], key=lambda k: turn["models"][k])  # the main model; the harness also calls a small one
             turn["subagents"] += [b["input"].get("subagent_type") for b in d["message"]["content"]
                                   if b["type"] == "tool_use" and b["name"] in ("Agent", "Task")]
         if d.get("type") == "eval_answer":
@@ -164,7 +168,7 @@ def play(work: Path, run: str, message: str, *, new_session: bool = False, servi
             turn["denied"] += len(d.get("permission_denials") or []) or denied
             if d.get("is_error"):
                 turn["error"] = (d.get("subtype") or "error") + ": " + str(d.get("result", ""))[:200]
-    if not any('"type":"result"' in l or '"type": "result"' in l for l in open(log)):
+    if not any('"type":"result"' in l or '"type": "result"' in l for l in log.read_text().splitlines()):
         turn["error"] = "no result event: " + log.read_text(errors="replace")[-200:]
     m["turns"].append(turn)
     meta.write_text(json.dumps(m, indent=1, ensure_ascii=False) + "\n")

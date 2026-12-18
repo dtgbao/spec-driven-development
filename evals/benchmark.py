@@ -8,13 +8,14 @@ If <iteration-dir>/notes.md exists, benchmark.md ends with its text.
 import json
 import statistics
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 
 def main(iteration: str) -> int:
     it = Path(iteration)
-    rows = []
+    rows: list[dict[str, Any]] = []
     for g in it.glob("eval-*/*/run-*/grading.json"):
         d = json.loads(g.read_text())
         t = g.parent / "timing.json"
@@ -35,7 +36,7 @@ def main(iteration: str) -> int:
                       "mean_pass_rate": round(statistics.mean(r["pass_rate"] for r in hr), 3),
                       "mean_seconds": round(statistics.mean(secs), 1) if secs else None,
                       "cost_usd": round(sum(costs), 2) if costs else None}
-    out = {"skill_name": "spec-driven-development", "date": datetime.now(timezone.utc).isoformat(timespec="seconds"), "summary": summary, "runs": rows}
+    out = {"skill_name": "spec-driven-development", "date": datetime.now(UTC).isoformat(timespec="seconds"), "summary": summary, "runs": rows}
     (it / "benchmark.json").write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
     dash = lambda v, f="{}": "—" if v is None else f.format(v)
     md = [f"# Benchmark: {it.name}", "", f"Date: {out['date']}", "", "## Summary", "",

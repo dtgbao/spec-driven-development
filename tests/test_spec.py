@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import ClassVar
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "skills/spec-flow/scripts/spec.py"
@@ -71,7 +72,7 @@ class Flow(unittest.TestCase):
         self.work = self.dir / ".flow"
 
     def run_cmd(self, *args):
-        r = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True, check=False)
         self.assertEqual(r.stderr, "")
         return r.returncode, r.stdout
 
@@ -229,7 +230,7 @@ class GateTests(Flow):
         self.ok("reject", "--note", "Add a limit of 2.")
         out = self.ok("next")
         self.assertIn("PHASE requirements", out)
-        path = re.search(r"FEEDBACK (\S+)", self.brief).group(1)
+        path = re.findall(r"FEEDBACK (\S+)", self.brief)[0]
         self.assertEqual((self.repo / path).read_text(), "Add a limit of 2.\n")
 
     def test_log_keeps_the_answers(self):
@@ -325,8 +326,8 @@ class StartTests(Flow):
         text = text.replace("- [ ] 4.1 Run all tests\n- [ ] 4.2 Check", "- [ ] 5.1 Run all tests\n- [ ] 5.2 Check")
         text = text.replace('{ "id": 2, "tasks": ["4"] }', '{ "id": 2, "tasks": ["4"] },\n    { "id": 3, "tasks": ["5"] }')
         text = text.replace('"4": {\n      "kind": "final",',
-                            f'"4": {{\n      "kind": "setup",\n      "files": ["service.py"],\n      "verify": "python3 service.py",\n'
-                            f'      "start": "python3 service.py --start"\n    }},\n    "5": {{\n      "kind": "final",')
+                            '"4": {\n      "kind": "setup",\n      "files": ["service.py"],\n      "verify": "python3 service.py",\n'
+                            '      "start": "python3 service.py --start"\n    },\n    "5": {\n      "kind": "final",')
         p.write_text(text)
 
     def test_the_start_command_runs_after_the_setup_task(self):
@@ -450,12 +451,12 @@ class ResumeTests(Flow):
         self.assertIn("phases/artifact.md", out)
         self.assertIn("templates/rules.md", self.brief)
         self.assertLess(len(out), 500)
-        self.assertTrue(Path(re.search(r"READ (\S+)", out).group(1)).is_file())
+        self.assertTrue(Path(re.findall(r"READ (\S+)", out)[0]).is_file())
 
     def test_lease_stops_a_second_run(self):
         self.intake()
         out = self.ok("next")
-        run = re.search(r"RUN (r\d+)", out).group(1)
+        run = re.findall(r"RUN (r\d+)", out)[0]
         self.assertIn("holds this spec", self.stops(3, "next"))
         self.ok("next", "--run", run)
         self.assertNotIn(f"RUN {run} ", self.ok("next", "--take"))
@@ -649,7 +650,7 @@ class ChainTests(Flow):
         super().artifact(kind)
         if kind == "tasks" and self.waves:
             p = self.dir / "tasks.md"
-            text = re.sub(r'\{ "id": 0.*?"tasks": \["4"\] \}', self.waves, p.read_text(), flags=re.S)
+            text = re.sub(r'\{ "id": 0.*?"tasks": \["4"\] \}', self.waves, p.read_text(), flags=re.DOTALL)
             if self.extra_file:
                 text = text.replace('"design": ["Error Handling"],\n      "files": ["src/lending/loans.py"',
                                     f'"design": ["Error Handling"],\n      "files": ["{self.extra_file}", "src/lending/loans.py"')
@@ -806,12 +807,12 @@ class BatchTests(unittest.TestCase):
 
 
 class ReviewTests(Flow):
-    P1 = {"severity": "P1", "title": "Second renewal keeps the old due date", "task": "3", "where": "src/lending/loans.py:80",
+    P1: ClassVar[dict] = {"severity": "P1", "title": "Second renewal keeps the old due date", "task": "3", "where": "src/lending/loans.py:80",
           "description": "A second renewal raises no error.", "impact": "A member keeps a book for ever.", "level": 2,
           "proof": "loans.py:80 has no check", "fix": "--- a/src/lending/loans.py\n+++ b/src/lending/loans.py\n+    check()"}
-    P3 = dict(P1, severity="P3", title="Possible Mysterious Name", task="1", where="src/lending/catalog.py:5",
+    P3: ClassVar[dict] = dict(P1, severity="P3", title="Possible Mysterious Name", task="1", where="src/lending/catalog.py:5",
               description="The name `x` tells nothing.", impact="Slower reading.")
-    P4 = dict(P1, severity="P4", title="Typo in a comment", task="1", where="src/lending/report.py:2", description="`renwal` in a comment.", impact="None.")
+    P4: ClassVar[dict] = dict(P1, severity="P4", title="Typo in a comment", task="1", where="src/lending/report.py:2", description="`renwal` in a comment.", impact="None.")
 
     def done(self):
         self.to_execute()
@@ -1013,7 +1014,7 @@ class DesignFirst(Flow):
         self.artifact("design")
         p = self.dir / "design.md"
         final = p.read_text()
-        p.write_text(re.sub(r"\(\d+\.\d+(?:, \d+\.\d+)*\)$", "(pending)", final, flags=re.M))
+        p.write_text(re.sub(r"\(\d+\.\d+(?:, \d+\.\d+)*\)$", "(pending)", final, flags=re.MULTILINE))
         self.ok("gate")
         self.ok("approve", "--quote", "yes")
         self.ok("next")

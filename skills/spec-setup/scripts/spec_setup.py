@@ -33,7 +33,7 @@ class Stop(Exception):
 
 def run(*command: str) -> str:
     try:
-        r = subprocess.run(command, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        r = subprocess.run(command, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL, check=False)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Stop(f"cannot read the models: {' '.join(command)}: {e}")
     if r.returncode:
@@ -44,7 +44,7 @@ def run(*command: str) -> str:
 # --- models: name -> efforts. An empty list means that the model has no effort setting.
 
 def claude_models() -> dict[str, list[str]]:
-    m = re.search(r"--effort <level>.*?\(([^)]*)\)", run("claude", "--help"), re.S)
+    m = re.search(r"--effort <level>.*?\(([^)]*)\)", run("claude", "--help"), re.DOTALL)
     efforts = re.findall(r"[a-z]+", m.group(1)) if m else CLAUDE_EFFORTS
     return {name: efforts for name in ("fable", "opus", "sonnet", "haiku", "inherit")}
 
@@ -57,14 +57,14 @@ def codex_models() -> dict[str, list[str]]:
 
 def copilot_models() -> dict[str, list[str]]:
     part = re.search(r"`model`:.*?\n((?:\s+- \"[^\"]+\"\n)+)", run("copilot", "help", "config"))
-    m = re.search(r"--reasoning-effort <level>.*?possible values: ([^\]]*)\]", run("copilot", "--help"), re.S)
+    m = re.search(r"--reasoning-effort <level>.*?possible values: ([^\]]*)\]", run("copilot", "--help"), re.DOTALL)
     efforts = re.findall(r"[a-z]+", m.group(1)) if m else []
     return {name: efforts for name in re.findall(r'"([^"]+)"', part.group(1) if part else "")}
 
 
 def devin_models() -> dict[str, list[str]]:
     """The effort is a suffix of the model ID, so group the IDs that differ only in the suffix."""
-    ids = re.findall(r"^  ([a-z0-9][a-z0-9.-]*)  ", run("devin", "models", "list"), re.M)
+    ids = re.findall(r"^  ([a-z0-9][a-z0-9.-]*)  ", run("devin", "models", "list"), re.MULTILINE)
     out: dict[str, list[str]] = {}
     for i in ids:
         m = re.fullmatch(r"(.+)-(none|minimal|low|medium|high|xhigh|max)", i)
@@ -93,7 +93,7 @@ def folder(harness: str, scope: str) -> Path:
     }
     if scope == "user":
         return user[harness]
-    r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
     return (Path(r.stdout.strip()) if r.returncode == 0 else Path.cwd()) / project[harness]
 
 
@@ -101,7 +101,7 @@ def agents() -> dict[str, dict]:
     out = {}
     for p in sorted(SOURCE.glob("spec-*.md")):
         _, head, body = p.read_text(encoding="utf-8").split("---\n", 2)
-        meta = dict(re.findall(r"^([\w-]+):\s*(.*)$", head, re.M))
+        meta = dict(re.findall(r"^([\w-]+):\s*(.*)$", head, re.MULTILINE))
         out[meta["name"]] = {**meta, "body": body.strip() + "\n"}
     return out
 
@@ -112,7 +112,7 @@ def sign(text: str) -> str:
 
 
 def is_ours(text: str) -> bool:
-    m = re.search(rf"^# {MARKER}([0-9a-f]{{64}})\n", text, re.M)
+    m = re.search(rf"^# {MARKER}([0-9a-f]{{64}})\n", text, re.MULTILINE)
     return bool(m) and hashlib.sha256(text.replace(m.group(0), "#@\n", 1).encode()).hexdigest() == m.group(1)
 
 
@@ -212,7 +212,7 @@ def cmd_show(a) -> None:
             print(f"{name}: absent")
             continue
         text = path.read_text(encoding="utf-8")
-        values = re.findall(r"^(?:model|effort|reasoning-effort|model_reasoning_effort)\s*[:=]\s*(.+)$", text, re.M)
+        values = re.findall(r"^(?:model|effort|reasoning-effort|model_reasoning_effort)\s*[:=]\s*(.+)$", text, re.MULTILINE)
         print(f"{name}: {' '.join(v.strip(chr(34)) for v in values)}{'' if is_ours(text) else ' (not from setup, or changed)'}")
 
 

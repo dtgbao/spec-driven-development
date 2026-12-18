@@ -35,6 +35,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 TOPICS = Path(__file__).resolve().parents[1] / "topics.md"
 NAME = "coding-standards"
@@ -103,7 +104,7 @@ class Stop(Exception):
 
 
 def repo_root(start: Path) -> Path:
-    r = subprocess.run(["git", "-C", str(start), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", str(start), "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
     return Path(r.stdout.strip()) if r.returncode == 0 else start.resolve()
 
 
@@ -176,9 +177,9 @@ def signals(p: Path) -> list[tuple[str, str]]:
     elif re.fullmatch(r"requirements.*\.txt", name):
         deps(py_name(line) for line in text.splitlines() if line.strip() and not line.lstrip().startswith(("#", "-")))
     elif name == "go.mod":
-        deps(m.group(1) for m in re.finditer(r"^\s*(?:require\s+)?([\w./-]+)\s+v\d", text, re.M))
-        deps(re.sub(r"/v\d+$", "", d) for d in re.findall(r"^\s*(?:require\s+)?([\w./-]+/v\d+)\s+v\d", text, re.M))
-    elif name == "pubspec.yaml" and re.search(r"^\s+sdk:\s*flutter\b", text, re.M):
+        deps(m.group(1) for m in re.finditer(r"^\s*(?:require\s+)?([\w./-]+)\s+v\d", text, re.MULTILINE))
+        deps(re.sub(r"/v\d+$", "", d) for d in re.findall(r"^\s*(?:require\s+)?([\w./-]+/v\d+)\s+v\d", text, re.MULTILINE))
+    elif name == "pubspec.yaml" and re.search(r"^\s+sdk:\s*flutter\b", text, re.MULTILINE):
         out.append(("mobile", "flutter"))
         if any((p.parent / d).is_dir() for d in ("macos", "windows", "linux")):
             out.append(("desktop", "flutter desktop"))
@@ -194,7 +195,7 @@ def signals(p: Path) -> list[tuple[str, str]]:
             if re.search(pattern, text):
                 out.append((kind, re.sub(r"[\\<>\"]|true", "", pattern)))
     elif name == "Gemfile":
-        deps(re.findall(r"""^\s*gem\s+["']([\w-]+)["']""", text, re.M))
+        deps(re.findall(r"""^\s*gem\s+["']([\w-]+)["']""", text, re.MULTILINE))
     elif name == "composer.json":
         with contextlib.suppress(ValueError):
             deps(json.loads(text).get("require") or {})
@@ -245,10 +246,10 @@ def specs(p: Path) -> dict[str, str]:
         elif name == "Cargo.toml":
             put(tomllib.loads(text).get("dependencies", {}).items())
         elif name == "go.mod":
-            put((re.sub(r"/v\d+$", "", m.group(1)), m.group(2)) for m in re.finditer(r"^\s*(?:require\s+)?([\w./-]+)\s+(v[\w.+-]+)", text, re.M))
-            put((m.group(1), m.group(2)) for m in re.finditer(r"^(go)\s+([\d.]+)\s*$", text, re.M))
+            put((re.sub(r"/v\d+$", "", m.group(1)), m.group(2)) for m in re.finditer(r"^\s*(?:require\s+)?([\w./-]+)\s+(v[\w.+-]+)", text, re.MULTILINE))
+            put((m.group(1), m.group(2)) for m in re.finditer(r"^(go)\s+([\d.]+)\s*$", text, re.MULTILINE))
         elif name == "Gemfile":
-            put(re.findall(r"""^\s*gem\s+["']([\w-]+)["'](?:\s*,\s*["']([^"']+)["'])?""", text, re.M))
+            put(re.findall(r"""^\s*gem\s+["']([\w-]+)["'](?:\s*,\s*["']([^"']+)["'])?""", text, re.MULTILINE))
         elif name == "composer.json":
             put((json.loads(text).get("require") or {}).items())
     return out
@@ -269,7 +270,7 @@ def locked(folder: Path) -> tuple[dict[str, str], str]:
                 return {norm(x.get("name", "")): x.get("version", "") for x in tomllib.loads(read(lock)).get("package", [])}, name
     lock = folder / "Gemfile.lock"
     if lock.is_file():
-        return {norm(m.group(1)): m.group(2) for m in re.finditer(r"^    ([\w-]+) \(([^)]+)\)", read(lock), re.M)}, lock.name
+        return {norm(m.group(1)): m.group(2) for m in re.finditer(r"^    ([\w-]+) \(([^)]+)\)", read(lock), re.MULTILINE)}, lock.name
     return {}, ""
 
 
@@ -389,7 +390,7 @@ def rank(found: list[dict], query: str = "", minimum: int = MIN_INSTALLS, limit:
     is a GitHub repository and it has enough installs. A popular skill from another host is a SKIP row, because it
     can copy a known name. A skill with too few installs is not in the list. The list stops after `limit` kept skills."""
     words = {norm(w) for w in re.findall(r"[\w.-]+", query)}
-    rows = []
+    rows: list[dict[str, Any]] = []
     for s in [x for x in found if isinstance(x, dict)][:window]:
         source, name, installs = clean(s.get("source")), clean(s.get("skillId") or s.get("name")), int(s.get("installs") or 0)
         github = re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+", source)
@@ -521,8 +522,8 @@ def lint(folder: Path, root: Path | None = None) -> list[Finding]:
 
     text = read(skill)
     lines = body_lines(text)
-    head = re.match(r"---\n(.*?)\n---\n", text, re.S)
-    meta = dict(re.findall(r"^([\w-]+):\s*(.*)$", head.group(1), re.M)) if head else {}
+    head = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)
+    meta = dict(re.findall(r"^([\w-]+):\s*(.*)$", head.group(1), re.MULTILINE)) if head else {}
     if meta.get("name") != NAME:
         old = f" Rename the folder {OLD_NAME}/ to {NAME}/ too." if meta.get("name") == OLD_NAME or folder.name == OLD_NAME else ""
         add(skill, 1, "FRONTMATTER", f"needs the line \"name: {NAME}\" in the frontmatter.{old}")
@@ -628,7 +629,7 @@ def lint_reference(p: Path, text: str, add, ids: dict, prefixes: dict, root: Pat
     name = f"{area}/{p.name}" if area else p.name
     for _, n, rid, _ in heads:
         words = 3 if area else 2  # an area file: <area>-<prefix>-<words>, for example be-err-missing-row
-        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+){%d,}" % (words - 1), rid):
+        if not re.fullmatch(rf"[a-z0-9]+(-[a-z0-9]+){{{words - 1},}}", rid):
             add(p, n, "RULE_ID", f"`{rid}` must be " + ("<area>-<prefix>-<words>" if area else "<prefix>-<words>")
                 + ", in lowercase with hyphens.")
             continue
@@ -646,7 +647,7 @@ def lint_reference(p: Path, text: str, add, ids: dict, prefixes: dict, root: Pat
         owner = next((f for f, x in prefixes.items() if x == prefix and f != name and not f.startswith("area:")), None)
         if owner and own == prefix:
             add(p, n, "RULE_ID", f"the prefix \"{prefix}\" is also the prefix of {owner}.")
-    langs = sorted({LANGS[x] for x in re.findall(r"^```(\w+)", text, re.M) if x.lower() in LANGS})
+    langs = sorted({LANGS[x] for x in re.findall(r"^```(\w+)", text, re.MULTILINE) if x.lower() in LANGS})
     if not area and len(langs) > 1:
         add(p, 1, "TOPIC_MIXED", f"has examples in {' and '.join(langs)}. If the rules belong to different areas, "
             "split the topic into references/<area>/<topic>.md, one file for each area.", "warning")
@@ -802,7 +803,7 @@ def topic_title(stem: str) -> str:
 
 def table_order(text: str) -> dict[str, int]:
     """topic -> its row in the present Topics table. A person can change the order of topics with the same impact."""
-    m = re.search(r"^## Topics[ \t]*$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    m = re.search(r"^## Topics[ \t]*$(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
     out: dict[str, int] = {}
     for k, line in enumerate(x for x in (m.group(1) if m else "").splitlines() if x.startswith("|")):
         for path in re.findall(r"references/(?:[\w-]+/)?([\w.-]+)\.md", line):
@@ -847,7 +848,7 @@ def render_index(folder: Path) -> str:
     def order(item):  # the impact, then the present row, then the name. A new topic comes after the topics of its impact
         return level(item[1]), seen.get(item[0], len(seen) + 1), item[0]
 
-    name = lambda lv: IMPACT[lv] if lv < len(IMPACT) else "-"  # noqa: E731
+    name = lambda lv: IMPACT[lv] if lv < len(IMPACT) else "-"
     table = ["| Priority | Topic | Impact | Prefix | Reference |", "|---|---|---|---|---|"]
     quick, paths = ["## Quick Reference"], []
     for k, (topic, refs) in enumerate(sorted(groups.items(), key=order), 1):
@@ -909,13 +910,13 @@ def write_index(folder: Path) -> list[str]:
         if r.applies is not None:
             continue
         t = read(p)
-        m = re.search(r"^\|\s*ID\s*\|", t, re.M)
+        m = re.search(r"^\|\s*ID\s*\|", t, re.MULTILINE)
         value = old.get(r.path) or next((quick[rid] for rid, _, _ in r.rules if rid in quick), None)
         if not value or not m:
             raise Stop(f"{r.path} has no \"Applies to:\" line. Add it between the title and the index table, then run index again.")
         p.write_text(t[:m.start()] + f"Applies to: {value}\n\n" + t[m.start():], encoding="utf-8")
         changed.append(r.path)
-    m = re.search(r"^## How to Use[ \t]*$", text, re.M) or re.search(r"^## Topics[ \t]*$", text, re.M)
+    m = re.search(r"^## How to Use[ \t]*$", text, re.MULTILINE) or re.search(r"^## Topics[ \t]*$", text, re.MULTILINE)
     head = text[:m.start()] if m else text
     head = re.sub(r"\n*Generated by spec-steering from commit \w+\.\s*$", "\n", head)
     skill.write_text(head.rstrip("\n") + "\n\n" + render_index(folder), encoding="utf-8")
@@ -1119,7 +1120,7 @@ def main(argv: list[str] | None = None) -> int:
             root = repo_root(Path.cwd())
             target = root / FOLDERS[a.harness] / NAME
             print(f"{'PRESENT' if (target / 'SKILL.md').is_file() else 'ABSENT'} {target}")
-            r = subprocess.run(["git", "-C", str(root), "check-ignore", "-v", "--no-index", str(target / "SKILL.md")], capture_output=True, text=True)
+            r = subprocess.run(["git", "-C", str(root), "check-ignore", "-v", "--no-index", str(target / "SKILL.md")], capture_output=True, text=True, check=False)
             if r.returncode == 0:  # a global rule can ignore .claude/, and then the team never gets the skill
                 print(f"IGNORED by {r.stdout.split(chr(9))[0]}. Tell the user: commit with git add -f, or change the rule.")
         else:

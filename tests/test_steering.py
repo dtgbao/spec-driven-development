@@ -19,7 +19,7 @@ SCRIPT = ROOT / "skills/spec-steering/scripts/steering.py"
 GOOD = ROOT / "tests/standards/coding-standards"
 APP = ROOT / "evals/fixtures/lending"
 sys.path.insert(0, str(SCRIPT.parent))
-import steering  # noqa: E402
+import steering
 
 S, C, T = "SKILL.md", "references/code-conventions.md", "references/testing-standards.md"
 # rule, severity, file, text to replace, new text, subject text in the message
@@ -36,8 +36,8 @@ BAD = [
     ("OLD_SECTION", "error", S, "## When to Apply", "## Tech Stack\n\n| Area | Use | Docs |\n|---|---|---|\n\n## When to Apply", "Tech Stack"),
     ("OLD_SECTION", "error", S, "## When to Apply", "## Product\n\nThe loan rules of one branch.\n\n## When to Apply", "Product"),
     ("OLD_SECTION", "error", S, "## When to Apply", "## Structure\n\n```\nlending/\n```\n\n## When to Apply", "Structure"),
-    ("WHEN_LIST", "error", S, "Use these rules when you:\n- Add or change a module in `src/lending/`\n- Change a loan rule, an amount of money or a date\n"
-     "- Add or change a test\n- Review or plan a change of the lending package", "Use these rules for each change.", "one bullet"),
+    ("WHEN_LIST", "error", S, ("Use these rules when you:\n- Add or change a module in `src/lending/`\n- Change a loan rule, an amount of money or a date\n"
+     "- Add or change a test\n- Review or plan a change of the lending package"), "Use these rules for each change.", "one bullet"),
     ("INDEX_STALE", "error", S, "references/testing-standards.md\n```", "```", "index <folder> --write"),
     ("INDEX_STALE", "error", S, "- `test-fixed-day` - Use one constant date in each test", "- `test-fixed-day` - Use one date", "index <folder> --write"),
     ("INDEX_STALE", "error", S, "| 2 | Testing standards | HIGH | `test-` | [testing-standards](references/testing-standards.md) |\n", "", "index <folder> --write"),
@@ -108,11 +108,6 @@ class Reply(io.BytesIO):
         super().__init__(body)
         self.headers = headers or {}
 
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        return False
 
 class LintTests(unittest.TestCase):
     def setUp(self):
@@ -332,7 +327,7 @@ class DetectTests(unittest.TestCase):
             ("next", "15.3.1", "web/package-lock.json"), ("react", "19.1.0", "web/package.json"), ("node", ">=20", "web/package.json"), ("vitest", "3.1.2", "web/package.json"), ("sqlalchemy", "2.0.40", "api/pyproject.toml"),
             ("fastapi", "0.115.6", "api/uv.lock"), ("python", ">=3.12", "api/pyproject.toml"),
             ("github.com/gin-gonic/gin", "v1.10.0", "svc/go.mod"), ("go", "1.23", "svc/go.mod"), ("flask", ">=3.0", "old/requirements.txt")})
-        code, out, _ = run("detect", self.root)
+        _, out, _ = run("detect", self.root)
         self.assertIn("STACK next 15.3.1 web/package-lock.json\n", out)
 
     def test_stack_of_a_library(self):
@@ -542,9 +537,9 @@ class SkillsTests(unittest.TestCase):
             code, out, _ = run("skills", "fastapi", "--standards")
         self.assertEqual([c.args for c in search.call_args_list],
                          [("fastapi coding standards", None), ("fastapi best practices", None), ("fastapi", None)])
-        self.assertEqual((code, out), (0, "SKILL 1500 fastapi/fastapi@fastapi https://github.com/fastapi/fastapi OWNER\n"
-                                           "SKILL 9000 wshobson/agents@fastapi-templates https://github.com/wshobson/agents\n"
-                                           "SKILL 7000 a/b@fastapi-style https://github.com/a/b\n"))
+        self.assertEqual((code, out), (0, ("SKILL 1500 fastapi/fastapi@fastapi https://github.com/fastapi/fastapi OWNER\n"
+                                            "SKILL 9000 wshobson/agents@fastapi-templates https://github.com/wshobson/agents\n"
+                                            "SKILL 7000 a/b@fastapi-style https://github.com/a/b\n")))
         with mock.patch.object(steering, "search", side_effect=[coding, practices, bare]):
             r = steering.standards("fastapi", limit=9)
         self.assertEqual([s["skill"] for s in r], ["fastapi/fastapi@fastapi", "wshobson/agents@fastapi-templates",

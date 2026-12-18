@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "skills/spec-flow/scripts/spec_lint.py"
 SPECS = ROOT / "tests/specs"
 sys.path.insert(0, str(SCRIPT.parent))
-import spec_lint  # noqa: E402
+import spec_lint
 
 F, B, D = "good-feature", "good-bugfix", "good-design-first"
 DUP = "2. IF the loan has one renewal"
@@ -194,7 +194,7 @@ class FormatTests(LintCase):
         folder = self.copy(F)
         p = folder / "requirements.md"
         first, second = p.read_text().split("\n---\n")
-        p.write_text("\n---\n".join(re.sub(r"^(\d)\. ", rf"{n}.\1 ", t, flags=re.M) for n, t in ((1, first), (2, second))))
+        p.write_text("\n---\n".join(re.sub(r"^(\d)\. ", rf"{n}.\1 ", t, flags=re.MULTILINE) for n, t in ((1, first), (2, second))))
         self.assertEqual([c.id for c in spec_lint.Spec(folder).criteria], ["1.1", "1.2", "2.1"])
         self.assertFalse([f for f in spec_lint.lint(folder) if f.severity == "error"])
 
@@ -237,8 +237,8 @@ class FormatTests(LintCase):
         """The checkbox layout: a checkbox for each task, and a criteria line below each step."""
         folder = self.copy(F)
         p = folder / "tasks.md"
-        text = re.sub(r"^### (\d+)\. ", r"- [ ] \1. ", p.read_text(), flags=re.M)
-        text = re.sub(r"^(- \[ \] \d+\.\d+)", r"  \1", text, flags=re.M).replace("_Requirements: 1.1_\n\n", "")
+        text = re.sub(r"^### (\d+)\. ", r"- [ ] \1. ", p.read_text(), flags=re.MULTILINE)
+        text = re.sub(r"^(- \[ \] \d+\.\d+)", r"  \1", text, flags=re.MULTILINE).replace("_Requirements: 1.1_\n\n", "")
         text = text.replace("  - [ ] 1.1 Write failing tests (TC-1)\n", "  - [ ] 1.1 Write failing tests (TC-1)\n    - _Requirements: 1.1_\n")
         p.write_text(text)
         self.assertEqual([f.rule for f in spec_lint.lint(folder) if f.severity != "info"], [])
@@ -304,7 +304,7 @@ class FormatTests(LintCase):
 
 class CommandTests(LintCase):
     def run_script(self, *args):
-        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, check=False)
 
     def test_exit_codes(self):
         self.assertEqual(self.run_script(SPECS / F).returncode, 0)

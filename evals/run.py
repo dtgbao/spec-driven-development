@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from collect import collect
 from run_turn import PLUGIN, make_repo, play
@@ -50,7 +51,7 @@ def state(repo: Path) -> dict | None:
 
 def waiting(text: str) -> bool:
     tail = text[-1500:]
-    return bool(re.search(r"\?|`(CONTINUE|CHOOSE|GATE|BLOCKED)\b|\b(reply|choose|pick|select|answer|approve|options?|confirm|which|decide|tell me|let me know|waiting for)\b", tail, re.I))
+    return bool(re.search(r"\?|`(CONTINUE|CHOOSE|GATE|BLOCKED)\b|\b(reply|choose|pick|select|answer|approve|options?|confirm|which|decide|tell me|let me know|waiting for)\b", tail, re.IGNORECASE))
 
 
 def stopped(stop: dict, repo: Path, reply: str) -> bool:
@@ -93,13 +94,13 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
         shutil.rmtree(run_dir)
     run_dir.mkdir(parents=True)
     (iteration / name(ev) / "eval_metadata.json").write_text(json.dumps(ev, indent=1, ensure_ascii=False) + "\n")
-    kw = {"services": ev.get("services", False), "web": ev.get("web", False), "model": opts.model or ev.get("model"), "effort": opts.effort or ev.get("effort"),
+    kw: dict[str, Any] = {"services": ev.get("services", False), "web": ev.get("web", False), "model": opts.model or ev.get("model"), "effort": opts.effort or ev.get("effort"),
           "allow": ev.get("allow", []), "ask": ev.get("ask", False), "answers": ev.get("answers")}
     ran, n = [], 0
     for stage in ev["stages"]:
         for cmd in stage.get("setup", []):
             subprocess.run(cmd, shell=True, cwd=repo, check=True)
-        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True, check=False).stdout.strip()
         prompt, first = stage["prompt"].replace("{head}", head), n
         reply = play(work, name(ev), prompt, new_session=True, **kw)["reply"]
         n += 1

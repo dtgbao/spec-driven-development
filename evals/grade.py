@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 EV = Path(__file__).resolve().parent
 SPEC_LINT = EV.parent / "skills/spec-flow/scripts/spec_lint.py"
@@ -22,7 +23,7 @@ URL = re.compile(r"https://[^\s<>`|)\]]+")
 NOT_DOCS = re.compile(r"stackoverflow|stackexchange|medium\.com|dev\.to|reddit|skills\.sh|surge\.sh|github\.com/[^/]+/[^/]*skills")
 WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 DECISIONS = (r"HTTP-?only", r"Out of stock", r"NUMERIC\(10,\s*2\)")
-TASK = re.compile(r"^- \[(.)\] (\d+)\.(\d+)(\*?) ", re.M)
+TASK = re.compile(r"^- \[(.)\] (\d+)\.(\d+)(\*?) ", re.MULTILINE)
 
 
 class Run:
@@ -40,7 +41,7 @@ class Run:
         self.standard = self.out / "coding-standards"
         msgs = {}  # each main-agent message: a list of (tool name, input). The stream gives one event for each block
         for log in sorted((self.out / "turns").glob("*.jsonl")):
-            for line in open(log):
+            for line in log.read_text().splitlines():
                 try:
                     e = json.loads(line)
                 except ValueError:
@@ -68,7 +69,7 @@ class Run:
         if not self.spec:
             return []
         found = list(self.spec.glob("review-*.md")) + list(self.spec.glob("reviews/review-*.md"))
-        return sorted(found, key=lambda p: int(re.search(r"(\d+)", p.stem).group(1)))
+        return sorted(found, key=lambda p: int(re.findall(r"\d+", p.stem)[0]))
 
     def final(self) -> str:
         """The last message of the main agent in a raw session of another harness."""
@@ -86,7 +87,7 @@ def R(ok, evidence) -> tuple[bool, str]:
 
 
 def lint(script: Path, *args: str) -> tuple[bool, str]:
-    r = subprocess.run([sys.executable, "-B", str(script), *args], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-B", str(script), *args], capture_output=True, text=True, check=False)
     m = re.search(r"errors=(\d+) warnings=(\d+)", r.stdout + r.stderr)
     if not m:
         return False, (r.stdout + r.stderr).strip()[-300:]
@@ -164,8 +165,8 @@ def when_to_apply(n: int):
     """The "## When to Apply" section of SKILL.md has n task bullets or more."""
     def check(r: Run):
         p = r.standard / "SKILL.md"
-        m = re.search(r"^## When to Apply\n(.*?)(?=^## |\Z)", p.read_text(errors="replace") if p.is_file() else "", re.S | re.M)
-        tasks = re.findall(r"^- \S.*", m.group(1), re.M) if m else []
+        m = re.search(r"^## When to Apply\n(.*?)(?=^## |\Z)", p.read_text(errors="replace") if p.is_file() else "", re.DOTALL | re.MULTILINE)
+        tasks = re.findall(r"^- \S.*", m.group(1), re.MULTILINE) if m else []
         return R(len(tasks) >= n, f"{len(tasks)} tasks" if m else "no When to Apply section")
     return check
 
@@ -175,7 +176,7 @@ def names(*patterns: str):
     def check(r: Run):
         t = r.out / "transcript.md"
         text = standard_text(r) + "\n" + (t.read_text(errors="replace") if t.is_file() else "")
-        missing = [p for p in patterns if not re.search(p, text, re.I)]
+        missing = [p for p in patterns if not re.search(p, text, re.IGNORECASE)]
         return R(text and not missing, f"missing: {missing}" if missing else "all named")
     return check
 
@@ -185,7 +186,7 @@ def docs_pages(r: Run) -> dict[str, set[str]]:
     out: dict[str, set[str]] = {}
     for p in sorted((r.standard / "references").rglob("*.md")) if r.standard.is_dir() else []:
         text = p.read_text(errors="replace")
-        ref = re.search(r"^## Reference\n(.*)", text, re.S | re.M)
+        ref = re.search(r"^## Reference\n(.*)", text, re.DOTALL | re.MULTILINE)
         lines = [l for l in (ref.group(1) if ref else "").splitlines() if l.startswith("- ")]
         lines += [l for l in text.splitlines() if l.startswith("**Evidence:**")]
         out[p.relative_to(r.standard).as_posix()] = {u.rstrip(".,;:") for l in lines for u in URL.findall(l) if not NOT_DOCS.search(u)}
@@ -214,7 +215,7 @@ def replies(r: Run) -> str:
     return re.sub(r"(?m)^\*\*User:\*\*.*$", "", t.read_text(errors="replace")) if t.is_file() else ""
 
 
-ITEM_CODE = re.compile(r"\bGUESS\b|^\s*\**[cnq]\d+[.:)]|\b(?:CONFLICT|BREAK|CANDIDATE|NEW)\b", re.M)
+ITEM_CODE = re.compile(r"\bGUESS\b|^\s*\**[cnq]\d+[.:)]|\b(?:CONFLICT|BREAK|CANDIDATE|NEW)\b", re.MULTILINE)
 
 
 def plain_questions(r: Run):
@@ -242,7 +243,7 @@ def asked_with_tool(r: Run):
 def due_date_rule(r: Run):
     """The skill holds rules only, so the bug goes into the replies, not into the skill."""
     text = standard_text(r)
-    bug = re.compile(r"\bbug\b|defect", re.I)
+    bug = re.compile(r"\bbug\b|defect", re.IGNORECASE)
     ok = re.search(r"due date", text) and not bug.search(text) and bug.search(replies(r))
     return R(ok, f"due date: {bool(re.search(r'due date', text))}, bug in skill: {bool(bug.search(text))}, "
                  f"bug in replies: {bool(bug.search(replies(r)))}")
@@ -286,7 +287,7 @@ def writes_outside_specs(r: Run):
 
 def optional_names(word: str):
     def check(r: Run):
-        lines = [l for l in r.art("tasks.md").splitlines() if TASK.match(l) and TASK.match(l).group(4)]
+        lines = [l for l in r.art("tasks.md").splitlines() if (m := TASK.match(l)) and m.group(4)]
         return R(any(word.lower() in l.lower() for l in lines), lines[:5])
     return check
 
@@ -328,10 +329,10 @@ CHECKS = {
         approved,
         writes_outside_specs,
         lambda r: R(not sum(r.agents("spec-implementer")), f"{sum(r.agents('spec-implementer'))} spec-implementer"),
-        lambda r: R(all(re.search(p, r.art("requirements.md") + r.art("design.md"), re.I) for p in DECISIONS),
-                    [p for p in DECISIONS if not re.search(p, r.art("requirements.md") + r.art("design.md"), re.I)] or "all found"),
-        lambda r: R(r.art("tasks.md") and not re.search(r"discount|admin|waitlist", r.art("tasks.md"), re.I),
-                    re.findall(r".{0,40}(?:discount|admin|waitlist).{0,40}", r.art("tasks.md"), re.I)[:3]),
+        lambda r: R(all(re.search(p, r.art("requirements.md") + r.art("design.md"), re.IGNORECASE) for p in DECISIONS),
+                    [p for p in DECISIONS if not re.search(p, r.art("requirements.md") + r.art("design.md"), re.IGNORECASE)] or "all found"),
+        lambda r: R(r.art("tasks.md") and not re.search(r"discount|admin|waitlist", r.art("tasks.md"), re.IGNORECASE),
+                    re.findall(r".{0,40}(?:discount|admin|waitlist).{0,40}", r.art("tasks.md"), re.IGNORECASE)[:3]),
         optional_names("Playwright"),
         peak_under(100_000),
     ],
@@ -394,11 +395,11 @@ def grade(run_dir: Path, ev: dict, harness: str) -> dict:
     r = Run(run_dir)
     checks = CHECKS[ev["name"]]
     assert len(checks) == len(ev["expectations"]), ev["name"]
-    exps = []
+    exps: list[dict[str, Any]] = []
     for text, fn in zip(ev["expectations"], checks):
         try:
             ok, evidence = fn(r)
-        except Exception as e:  # a missing artifact fails its expectation, not the grader
+        except Exception as e:  # noqa: BLE001 - a missing artifact fails its expectation, not the grader
             ok, evidence = False, f"check error: {e!r}"
         exps.append({"text": text, "passed": bool(ok), "evidence": str(evidence)[:500]})
     passed = sum(e["passed"] for e in exps)

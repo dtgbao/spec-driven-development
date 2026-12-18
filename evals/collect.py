@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-
+from typing import Any
 
 
 def context(event: dict) -> int:
@@ -26,7 +26,7 @@ def timing(out: Path) -> dict:
     ms, tokens, cost, sessions = 0, 0, {}, set()
     turns = sorted((out / "turns").glob("*.jsonl"))
     for log in turns:
-        for line in open(log):
+        for line in log.read_text().splitlines():
             try:
                 d = json.loads(line)
             except ValueError:
@@ -64,7 +64,7 @@ def collect(work: Path, run: str, run_dir: Path, stages: list | None = None) -> 
     for n, (log, prompt) in enumerate(zip(logs, prompts), 1):
         copy_stream(log, target / "turns" / f"{n:02d}.jsonl")
         first, peak, agents, reply, cost, denied, sid, asked = 0, 0, [], "", 0, 0, None, []
-        for line in open(log):
+        for line in log.read_text().splitlines():
             try:
                 d = json.loads(line)
             except ValueError:
@@ -85,7 +85,7 @@ def collect(work: Path, run: str, run_dir: Path, stages: list | None = None) -> 
         sessions[sid] = cost
         rows.append({"turn": n, "context_start": first, "context_peak": peak, "subagents": agents, "denied": denied, "session": sid})
         text += [f"## Turn {n}", "", f"**User:** {prompt}", "", f"*Main agent context: {peak:,} tokens. Subagents: {', '.join(agents) or 'none'}.*", "",
-                 *([f"*Question tool:*", "", *asked, ""] if asked else []), reply, ""]
+                 *(["*Question tool:*", "", *asked, ""] if asked else []), reply, ""]
     (target / "transcript.md").write_text("\n".join(text))
     if (repo / ".specs").is_dir():
         shutil.copytree(repo / ".specs", target / "specs", ignore=shutil.ignore_patterns(".lock"))
@@ -94,13 +94,14 @@ def collect(work: Path, run: str, run_dir: Path, stages: list | None = None) -> 
         if (skill / "SKILL.md").is_file():  # the result of spec-steering
             shutil.copytree(skill, target / "coding-standards")
             break
-    has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=repo, capture_output=True).returncode == 0
+    has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=repo, capture_output=True, check=False).returncode == 0
     if has_head:  # an empty repository has no code to compare. .gitignore keeps out the dependencies
         paths = ["--", ".", ":(exclude).specs", ":(exclude)coding-standards-draft"]
         subprocess.run(["git", "add", "-N", *paths], cwd=repo, check=True)
-        (target / "change.diff").write_text(subprocess.run(["git", "diff", "HEAD", *paths], cwd=repo, capture_output=True, text=True).stdout)
+        (target / "change.diff").write_text(subprocess.run(["git", "diff", "HEAD", *paths], cwd=repo, capture_output=True, text=True, check=False).stdout)
     found = list((repo / ".specs").glob("*/.flow/state.json")) + list((repo / ".specs").glob("*/state.json"))
     tasks = list((repo / ".specs").glob("*/tasks.md"))
+    state: dict[str, Any]
     if found:
         state = json.loads(found[0].read_text())
     elif tasks:  # a done run deletes .flow/. The final task has the full suite
@@ -108,7 +109,7 @@ def collect(work: Path, run: str, run_dir: Path, stages: list | None = None) -> 
     else:  # no spec, for example a spec-steering session only
         state = {"workflow": None, "phase": None, "status": None}
     commands = state.get("test_commands") or ([state["test_command"]] if state.get("test_command") else [])
-    runs = [subprocess.run(c, shell=True, cwd=repo, capture_output=True, text=True) for c in commands]
+    runs = [subprocess.run(c, shell=True, cwd=repo, capture_output=True, text=True, check=False) for c in commands]
     suite = {"exit": max((r.returncode for r in runs), default=None),  # None: no suite yet
              "tail": [l for r in runs for l in r.stderr.strip().splitlines()[-3:]]}
     body = {"workflow": state["workflow"], "phase": state["phase"], "status": state["status"],

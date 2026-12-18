@@ -98,15 +98,15 @@ OPTIONAL = {
 
 VAGUE = re.compile(
     r"\b(fast|quick(ly)?|slow|easy|easily|simple|simply|user[- ]friendly|intuitive|appropriate(ly)?|proper(ly)?|"
-    r"reasonabl[ey]|robust|seamless(ly)?|efficient(ly)?|gracefully|as needed|if necessary|etc\.?|and so on)\b", re.I)
-VAGUE_RESULT = re.compile(r"^(it |the )?(result )?(is |are )?(works?|correct(ly)?|right|ok|okay|success(ful)?|pass(es)?|as expected|valid|proper)( (correctly|result|output|value|as expected|fine))?\.?$", re.I)
-PLACEHOLDER = re.compile(r"\b(TBD|TODO|FIXME|XXX)\b|\?\?\?|<(describe|name|fill|your|insert)[^>]*>", re.I)
+    r"reasonabl[ey]|robust|seamless(ly)?|efficient(ly)?|gracefully|as needed|if necessary|etc\.?|and so on)\b", re.IGNORECASE)
+VAGUE_RESULT = re.compile(r"^(it |the )?(result )?(is |are )?(works?|correct(ly)?|right|ok|okay|success(ful)?|pass(es)?|as expected|valid|proper)( (correctly|result|output|value|as expected|fine))?\.?$", re.IGNORECASE)
+PLACEHOLDER = re.compile(r"\b(TBD|TODO|FIXME|XXX)\b|\?\?\?|<(describe|name|fill|your|insert)[^>]*>", re.IGNORECASE)
 CITE = re.compile(r"[\w./-]+\.\w+:\d+")
-TEST_WORD = re.compile(r"\btests?\b", re.I)
-TEST_FILE = re.compile(r"(^|/)(tests?|__tests__|spec|specs)/|(^|/)test_[^/]*$|[._-](test|spec)\.[^/]+$", re.I)
+TEST_WORD = re.compile(r"\btests?\b", re.IGNORECASE)
+TEST_FILE = re.compile(r"(^|/)(tests?|__tests__|spec|specs)/|(^|/)test_[^/]*$|[._-](test|spec)\.[^/]+$", re.IGNORECASE)
 COMPOSE = re.compile(r"(^|/)(docker-)?compose\.ya?ml$")
-STEP_TITLE = re.compile(r"^(implement|create|add|write|set ?up|define|extend|update|refactor|build|modify)\b", re.I)
-FULL_RUN_TITLE = re.compile(r"\b(run|verify|prove)\b.*\b(all|full|tests?|suite|implementation)\b", re.I)
+STEP_TITLE = re.compile(r"^(implement|create|add|write|set ?up|define|extend|update|refactor|build|modify)\b", re.IGNORECASE)
+FULL_RUN_TITLE = re.compile(r"\b(run|verify|prove)\b.*\b(all|full|tests?|suite|implementation)\b", re.IGNORECASE)
 ID = r"\d+\.\d+"
 TASK_ID = re.compile(r"^\d+(\.\d+)?$")
 
@@ -221,7 +221,7 @@ class Doc:
 
     def find(self, pattern: str, levels=(2, 3)) -> Section | None:
         for s in self.sections:
-            if s.level in levels and re.fullmatch(pattern + r"(\s*\(.*\))?", s.title.strip(), re.I):
+            if s.level in levels and re.fullmatch(pattern + r"(\s*\(.*\))?", s.title.strip(), re.IGNORECASE):
                 return s
         return None
 
@@ -241,13 +241,13 @@ def parse_criteria(doc: Doc, bugfix: bool) -> list[Criterion]:
         if head:
             current = None
             title = head.group(2)
-            m = re.match(r"Requirement\s+(\d+)", title, re.I)
+            m = re.match(r"Requirement\s+(\d+)", title, re.IGNORECASE)
             if m:
                 req, in_criteria = m.group(1), False
-            elif re.match(r"Acceptance Criteria", title, re.I):
+            elif re.match(r"Acceptance Criteria", title, re.IGNORECASE):
                 in_criteria = True
             elif bugfix:
-                m = re.match(r"(Current|Expected|Unchanged) Behavior", title, re.I)
+                m = re.match(r"(Current|Expected|Unchanged) Behavior", title, re.IGNORECASE)
                 group = m.group(1).lower() if m else ""
                 req = {"current": "1", "expected": "2", "unchanged": "3"}.get(group)
                 in_criteria = bool(m)
@@ -296,7 +296,7 @@ def parse_tasks(doc: Doc) -> list[Task]:
             continue
         if not line.strip():
             continue
-        if not sub and not cur.heading and not line.startswith((" ", "\t", "_")) and not re.match(r"\**Acceptance", line, re.I):
+        if not sub and not cur.heading and not line.startswith((" ", "\t", "_")) and not re.match(r"\**Acceptance", line, re.IGNORECASE):
             continue  # a checkpoint line between two tasks
         if line.strip() == "---":
             continue
@@ -318,7 +318,7 @@ def parse_tasks(doc: Doc) -> list[Task]:
             cur.fields[key] = f"{old}, {f.group(2)}" if old else f.group(2).strip()
             in_accept = False
             continue
-        a = re.match(r"\s*(?:- )?\**Acceptance( criteria)?:\**:?\s*(.*)", line, re.I)
+        a = re.match(r"\s*(?:- )?\**Acceptance( criteria)?:\**:?\s*(.*)", line, re.IGNORECASE)
         if a:
             in_accept = True
             if a.group(2).strip():
@@ -392,7 +392,7 @@ def seam_sizes(doc: Doc) -> dict[str, str]:
     """S1 -> small, medium or large: the resources that its tests use. Empty if the line names no size."""
     out = {}
     for sid, n in parse_seams(doc).items():
-        m = re.search(r"\((small|medium|large)\)", doc.lines[n - 1], re.I)
+        m = re.search(r"\((small|medium|large)\)", doc.lines[n - 1], re.IGNORECASE)
         out[sid] = m.group(1).lower() if m else ""
     return out
 
@@ -400,7 +400,7 @@ def seam_sizes(doc: Doc) -> dict[str, str]:
 def parse_properties(doc: Doc) -> dict[str, tuple[Section, list[str]]]:
     out = {}
     for s in doc.sections:
-        m = re.match(r"Property\s+(\d+)\s*[:.—-]", s.title, re.I)
+        m = re.match(r"Property\s+(\d+)\s*[:.—-]", s.title, re.IGNORECASE)
         if m:
             v = re.search(r"\*\*Validates:?\**:?\s*(.*)", doc.body(s))
             out[f"P{m.group(1)}"] = (s, re.findall(ID, v.group(1)) if v else [])
@@ -541,7 +541,7 @@ class Linter:
             parts = [s for s in doc.children(area) if s.level == 3] if area else []
         else:
             parts = [s for s in doc.sections if s.level == 2] if kind == "design" else []
-        open_ends = [s.line for s in parts[:-1] if not [l for l in doc.lines[s.line:s.end] if l.strip()][-1:] == ["---"]]
+        open_ends = [s.line for s in parts[:-1] if [l for l in doc.lines[s.line:s.end] if l.strip()][-1:] != ["---"]]
         first("parts", open_ends, f'put "---" between two {"requirements" if kind == "requirements" else "## parts"}.')
 
     def length(self, kind: str, doc: Doc) -> None:
@@ -608,18 +608,16 @@ class Linter:
         heads = [s for s in doc.children(area) if s.level == 3] if area else []
         if area and not heads:
             self.add(doc, area.line, "error", "REQ_HEADING", 'no "### Requirement N: Title" heading.', "requirements")
-        number = 0
-        for s in heads:
-            number += 1
+        for number, s in enumerate(heads, 1):
             m = re.fullmatch(r"Requirement (\d+): \S.*", s.title)
             if not m or int(m.group(1)) != number:
                 self.add(doc, s.line, "error", "REQ_HEADING", f'"{s.title}" is not correct. Use "### Requirement {number}: Title".', str(number))
             num = m.group(1) if m else str(number)
             body = doc.body(s)
             story = re.search(r"\*\*User Story:?\*\*:?\s*(.*)", body)
-            if not story or not re.search(r"\bas\b.*\bI (want|need)\b.*\bso that\b|\b(when|if)\b.*\bI (want|expect|need)\b", story.group(1), re.I):
+            if not story or not re.search(r"\bas\b.*\bI (want|need)\b.*\bso that\b|\b(when|if)\b.*\bI (want|expect|need)\b", story.group(1), re.IGNORECASE):
                 self.add(doc, s.line, "error", "REQ_STORY", f'requirement {num} has no complete user story. Use "**User Story:** As a …, I want …, so that …".', num)
-            elif re.match(r"as (a |an |the )?system\b", story.group(1), re.I):
+            elif re.match(r"as (a |an |the )?system\b", story.group(1), re.IGNORECASE):
                 self.add(doc, s.line, "warning", "STORY_ACTOR", f"requirement {num}: the system is not a user. Name the person who gets the benefit.", num)
             own = [c for c in self.spec.criteria if s.line < c.line <= s.end]
             if not own:
@@ -631,7 +629,7 @@ class Linter:
             if not re.match(r"(WHEN|WHILE|IF|WHERE|THE)\b", c.text) or not re.search(r"\bSHALL\b", c.text):
                 self.add(doc, c.line, "error", "CRIT_EARS", f"criterion {c.id} is not in EARS form. Start with WHEN, WHILE, IF, WHERE or THE, and use SHALL.", c.id)
         if self.spec.criteria and not any(
-                re.match(r"IF\b", c.text) or re.search(r"\b(reject|error|fail|raise|refuse|invalid|empty|unknown|not exist)", c.text, re.I)
+                re.match(r"IF\b", c.text) or re.search(r"\b(reject|error|fail|raise|refuse|invalid|empty|unknown|not exist)", c.text, re.IGNORECASE)
                 for c in self.spec.criteria):
             self.add(doc, area.line if area else 1, "warning", "CRIT_NO_FAILURE", "no criterion states what occurs when an input is wrong or an operation fails.", "failure")
 
@@ -640,7 +638,7 @@ class Linter:
         self.wording(doc)
         intro = doc.find(r"introduction")
         if intro:
-            m = re.search(r"(\*\*|### )Reproduction( Steps)?:?(\*\*)?:?.*\n+\s*1[.)]\s+\S", doc.body(intro), re.I)
+            m = re.search(r"(\*\*|### )Reproduction( Steps)?:?(\*\*)?:?.*\n+\s*1[.)]\s+\S", doc.body(intro), re.IGNORECASE)
             if not m:
                 self.add(doc, intro.line, "error", "BUG_REPRO", 'no numbered list below "### Reproduction Steps" in the Introduction.', "repro")
         forms = {
@@ -729,7 +727,7 @@ class Linter:
                     self.add(doc, at, "error", "CRIT_UNTESTED", f"no test case and no property covers criterion {c.id}.", c.id)
         alt = doc.find(r"alternatives considered")
         if alt:
-            shapes = [s for s in doc.children(alt) if re.match(r"Shape\b", s.title, re.I)]
+            shapes = [s for s in doc.children(alt) if re.match(r"Shape\b", s.title, re.IGNORECASE)]
             no_code = [s.title for s in shapes if not any(n in doc.code for n in range(s.line, s.end + 1))]
             body = doc.body(alt)
             problems = []
@@ -744,14 +742,14 @@ class Linter:
         blast = doc.find(r"blast radius")
         if blast:
             body = doc.body(blast)
-            if not re.search(r"\*\*Safety fact:?\*\*:?\s*\S", body, re.I) or not spec.proof or any(p not in spec.cases for p in spec.proof):
+            if not re.search(r"\*\*Safety fact:?\*\*:?\s*\S", body, re.IGNORECASE) or not spec.proof or any(p not in spec.cases for p in spec.proof):
                 self.add(doc, blast.line, "error", "BLAST_FACT", 'the Blast Radius needs "**Safety fact:** <one fact>" and "**Proof:** TC-n", where TC-n is a test case.', "fact")
-            risks = next((s for s in doc.children(blast) if re.match(r"risks?\b|confirmed risks?\b", s.title, re.I)), None)
+            risks = next((s for s in doc.children(blast) if re.match(r"risks?\b|confirmed risks?\b", s.title, re.IGNORECASE)), None)
             rows = [(n, l) for n, l in doc.prose(blast.line + 1, blast.end) if l.startswith("|")][2:]
             if risks:
                 rows += [(n, l) for n, l in doc.prose(risks.line + 1, risks.end) if re.match(r"\s*([-*]|\d+\.)\s+\S", l)]
             for n, line in rows:
-                if not CITE.search(line) and not re.match(r"\s*[-*]\s+none\b", line, re.I):
+                if not CITE.search(line) and not re.match(r"\s*[-*]\s+none\b", line, re.IGNORECASE):
                     self.add(doc, n, "warning", "BLAST_CITE", "this risk cites no file:line. Cite the code that can break.", f"risk@{line.strip()[:40]}")
         plan = doc.find(r"implementation (plan|approach|phases)", (2,))
         if plan:
@@ -819,7 +817,7 @@ class Linter:
         for t in tasks:
             kind = self.kind(t, last)
             self.task_fields(doc, t, kind)
-            if re.search(r"\ball\b", t.fields.get("requirements", "") + t.fields.get("bugfix", ""), re.I):
+            if re.search(r"\ball\b", t.fields.get("requirements", "") + t.fields.get("bugfix", ""), re.IGNORECASE):
                 self.add(doc, t.line, "error", "REQ_ALL", f'task {t.id} cites "All". Name each criterion, so that a gap is visible.', t.id)
             unknown = [i for i in t.requirements if i not in known]
             if unknown and known:
@@ -867,7 +865,7 @@ class Linter:
     def only_tests(t: Task) -> bool:
         if t.files:
             return all(TEST_FILE.search(f) for f in t.files)
-        return bool(re.match(r"(write|add|create)\b.*\btests?\b", t.title, re.I))
+        return bool(re.match(r"(write|add|create)\b.*\btests?\b", t.title, re.IGNORECASE))
 
     def task_fields(self, doc: Doc, t: Task, kind: str) -> None:
         missing = [] if t.acceptance else ["Acceptance"]

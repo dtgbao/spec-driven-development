@@ -19,12 +19,13 @@ import shutil
 import signal
 import subprocess
 import sys
-import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import spec_lint  # noqa: E402
+from collections.abc import Collection
+
+import spec_lint
 
 SKILL = Path(__file__).resolve().parents[1]
 PHASE_DIR = SKILL / "phases"
@@ -47,7 +48,7 @@ BATCH = {"serial": SERIAL_MAX, "single": None}  # tasks in one implementer. None
 WORK = ".flow"
 ARTIFACTS = ("requirements", "bugfix", "design", "tasks")  # the only files that stay
 MARK = {"pending": " ", "queued": "~", "red": "-", "failed": "-", "blocked": "-", "done": "x"}
-NO_TESTS = re.compile(r"^(NO TESTS RAN|Ran 0 tests|no tests ran|collected 0 items)", re.M)
+NO_TESTS = re.compile(r"^(NO TESTS RAN|Ran 0 tests|no tests ran|collected 0 items)", re.MULTILINE)
 
 
 class Stop(Exception):
@@ -58,10 +59,10 @@ class Stop(Exception):
         self.code = code
 
 
-FIX_PART = re.compile(r"fix implementation|root cause", re.I)
+FIX_PART = re.compile(r"fix implementation|root cause", re.IGNORECASE)
 
 def now() -> datetime:
-    return datetime.now(timezone.utc).replace(microsecond=0)
+    return datetime.now(UTC).replace(microsecond=0)
 
 
 def stamp(t: datetime) -> str:
@@ -74,12 +75,12 @@ def sha(text: str) -> str:
 
 def text_digest(kind: str, text: str) -> str:
     if kind == "tasks":  # the checkboxes are a view of the state
-        text = re.sub(r"^(\s*- )\[.\]", r"\1[ ]", text, flags=re.M)
+        text = re.sub(r"^(\s*- )\[.\]", r"\1[ ]", text, flags=re.MULTILINE)
     return sha(text)
 
 
 def repo_root() -> Path:
-    r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
     return Path(r.stdout.strip()) if r.returncode == 0 else Path.cwd()
 
 
@@ -160,7 +161,7 @@ def inputs(state: dict, phase: str) -> list[str]:
     return ["intent", "exploration"] + before if phase != "intake" else []
 
 
-def drift(store: Store, state: dict, skip: list[str] = ()) -> list[str]:
+def drift(store: Store, state: dict, skip: Collection[str] = ()) -> list[str]:
     """Approved files that changed after the approval."""
     return [k for k, a in state["artifacts"].items()
             if a.get("approved") and not a.get("stale") and k not in skip and store.digest(k) != a["sha256"]]
@@ -267,7 +268,7 @@ def cmd_new(store: Store, a) -> None:
     for d in ("reports", "extracts", "logs"):
         (store.work / d).mkdir(parents=True, exist_ok=True)
     (store.dir.parent / ".gitignore").write_text(f"*/{WORK}/\n", encoding="utf-8")
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=store.root, capture_output=True, text=True)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=store.root, capture_output=True, text=True, check=False)
     state = {
         "schema": 1, "name": store.name, "workflow": a.workflow, "design_level": a.design_level,
         "base_commit": head.stdout.strip() if head.returncode == 0 else None, "test_commands": [], "start_command": None, "baseline": None,
@@ -370,7 +371,7 @@ def cmd_set(store: Store, a) -> None:
             state["test_commands"] = commands + [a.value] * (a.value not in commands)
             state.pop("test_command", None)
         elif a.key == "base_commit":  # the fixed point of the review
-            r = subprocess.run(["git", "rev-parse", "--verify", f"{a.value}^{{commit}}"], cwd=store.root, capture_output=True, text=True)
+            r = subprocess.run(["git", "rev-parse", "--verify", f"{a.value}^{{commit}}"], cwd=store.root, capture_output=True, text=True, check=False)
             if r.returncode:
                 raise Stop(f"{a.value} is not a commit.", 2)
             state["base_commit"] = a.value = r.stdout.strip()
@@ -427,7 +428,7 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
             alt = doc.find(r"alternatives considered")
             out += [f"  {s.title}" for s in (doc.children(alt) if alt else []) if s.title.lower().startswith("shape")]
             for label in ("Reason", "Safety fact", "Proof"):
-                m = re.search(rf"\*\*{label}:?\*\*:?\s*(.+)", "\n".join(doc.lines), re.I)
+                m = re.search(rf"\*\*{label}:?\*\*:?\s*(.+)", "\n".join(doc.lines), re.IGNORECASE)
                 if m:
                     out.append(f"  {label}: {m.group(1)}")
             out += [f"  Seam {doc.lines[n - 1].strip().lstrip('-*| ').replace('**', '')}" for n in spec.seams.values()]
@@ -502,23 +503,23 @@ def cmd_gate(store: Store, a) -> None:
 
 def intake_gate(store: Store, state: dict) -> None:
     text = store.artifact("intent").read_text(encoding="utf-8")
-    absent = [k for k, pat in spec_lint.INTENT.items() if not re.search(rf"^\s*(?:[-*]\s+)?\*\*{pat}:?\*\*:?\s*\S", text, re.I | re.M)]
+    absent = [k for k, pat in spec_lint.INTENT.items() if not re.search(rf"^\s*(?:[-*]\s+)?\*\*{pat}:?\*\*:?\s*\S", text, re.IGNORECASE | re.MULTILINE)]
     if absent:
         raise Stop(f"intent.md does not state: {', '.join(absent)}. Use one list item for each field: - **Outcome:** text")
     if not store.artifact("exploration").is_file():
         raise Stop("MISSING exploration.md. Start spec-explorer first.")
     found = store.artifact("exploration").read_text(encoding="utf-8")
     if not test_commands(state):  # the explorer ran each suite and recorded it
-        commands = re.findall(r"\*\*Test command:?\*\*:?\s*`([^`]+)`", found, re.I)
-        if not commands and not re.search(r"\*\*Test command:?\*\*:?\s*none\b", found, re.I):
+        commands = re.findall(r"\*\*Test command:?\*\*:?\s*`([^`]+)`", found, re.IGNORECASE)
+        if not commands and not re.search(r"\*\*Test command:?\*\*:?\s*none\b", found, re.IGNORECASE):
             raise Stop("exploration.md has no line \"**Test command:** `…`\" (one for each suite), "
                        "and no line \"**Test command:** none\" (a repository with no suite). Ask the user for the commands, and add the lines.")
         state["test_commands"] = commands
         state.pop("test_command", None)
-    m = re.search(r"\*\*Start:?\*\*:?\s*`([^`]+)`", found, re.I)
+    m = re.search(r"\*\*Start:?\*\*:?\s*`([^`]+)`", found, re.IGNORECASE)
     if m and not state.get("start_command"):
         state["start_command"] = m.group(1)
-    m = re.search(r"^\s*(?:[-*]\s+)?\*\*Standards:?\*\*:?(.*)$", found, re.I | re.M)
+    m = re.search(r"^\s*(?:[-*]\s+)?\*\*Standards:?\*\*:?(.*)$", found, re.IGNORECASE | re.MULTILINE)
     if m:  # the references of the coding-standards skill that the change touches
         state["standards"] = [s for s in re.findall(r"`([^`]+)`", m.group(1)) if (store.root / s).is_file()]
     runs = []
@@ -621,7 +622,7 @@ def rebuild_state(store: Store) -> None:
     for d in ("reports", "extracts", "logs"):
         (store.work / d).mkdir()
     for k in found:  # the version in HEAD is the approved one. Else nothing changed after the run
-        head = subprocess.run(["git", "show", f"HEAD:./{store.rel(store.artifact(k))}"], cwd=store.root, capture_output=True, text=True)
+        head = subprocess.run(["git", "show", f"HEAD:./{store.rel(store.artifact(k))}"], cwd=store.root, capture_output=True, text=True, check=False)
         (old / f"{k}.md").write_text(head.stdout if head.returncode == 0 else store.artifact(k).read_text(encoding="utf-8"), encoding="utf-8")
     spec = spec_lint.Spec(old)
     last = spec.tasks[-1]
@@ -674,7 +675,7 @@ def fingerprint(store: Store, spec: spec_lint.Spec, task: spec_lint.Task) -> str
     crits = {c.id: c.text for c in spec.criteria}
     cases = re.findall(r"TC-\d+|P\d+", task.fields.get("design", ""))
     props = {p: spec.docs["design"].body(s) for p, (s, _) in spec.properties.items()} if "design" in spec.docs else {}
-    text = re.sub(r"^(\s*- )\[.\]", r"\1[ ]", task.text, flags=re.M)
+    text = re.sub(r"^(\s*- )\[.\]", r"\1[ ]", task.text, flags=re.MULTILINE)
     return sha(json.dumps([text, [crits.get(i) for i in task.requirements],
                            [spec.cases.get(c, (0, None))[1] if c.startswith("TC") else props.get(c) for c in cases]]))
 
@@ -724,7 +725,7 @@ def reopen(store: Store, state: dict, task: str, note: str) -> None:
 
 def snapshot(store: Store) -> dict[str, str]:
     """Hash each file that Git does not ignore. The specs folder is not part of the code."""
-    r = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=store.root, capture_output=True, text=True)
+    r = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=store.root, capture_output=True, text=True, check=False)
     if r.returncode == 0:
         names = [n for n in r.stdout.split("\0") if n]
     else:
@@ -1056,7 +1057,7 @@ def run_command(store: Store, command: str, label: str) -> tuple[int, Path]:
         f.write(f"$ {command}\n")
         f.flush()
         try:
-            code = subprocess.run(command, shell=True, cwd=store.root, stdout=f, stderr=subprocess.STDOUT, env=env, timeout=900).returncode
+            code = subprocess.run(command, shell=True, cwd=store.root, stdout=f, stderr=subprocess.STDOUT, env=env, timeout=900, check=False).returncode
         except subprocess.TimeoutExpired:
             f.write("\nTIMEOUT after 900 seconds\n")
             code = 124
@@ -1311,11 +1312,11 @@ def review_scope(store: Store, state: dict) -> list[str]:
     pathspec = "-- . ':(exclude).specs'"
     if not base:
         return [f"NEW git ls-files --others --exclude-standard {pathspec}", "BASE none: the repository had no commit. Review each file of the change."]
-    r = subprocess.run(["git", "rev-parse", "--verify", f"{base}^{{commit}}"], cwd=store.root, capture_output=True, text=True)
+    r = subprocess.run(["git", "rev-parse", "--verify", f"{base}^{{commit}}"], cwd=store.root, capture_output=True, text=True, check=False)
     if r.returncode:
         raise Stop(f"BASE {base} is not a commit. Run: spec.py set {store.name} base_commit <ref>", 2)
-    diff = subprocess.run(["git", "diff", "--merge-base", base, "--name-only", "--", ".", ":(exclude).specs"], cwd=store.root, capture_output=True, text=True)
-    new = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--", ".", ":(exclude).specs"], cwd=store.root, capture_output=True, text=True)
+    diff = subprocess.run(["git", "diff", "--merge-base", base, "--name-only", "--", ".", ":(exclude).specs"], cwd=store.root, capture_output=True, text=True, check=False)
+    new = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--", ".", ":(exclude).specs"], cwd=store.root, capture_output=True, text=True, check=False)
     if not (diff.stdout.strip() or new.stdout.strip()):
         raise Stop(f"the diff since {base} is empty. Name another fixed point: spec.py set {store.name} base_commit <ref>", 2)
     return [f"BASE {base}", f"DIFF git diff --merge-base {base} {pathspec}", f"NEW git ls-files --others --exclude-standard {pathspec}",
@@ -1484,7 +1485,7 @@ def add_fix_steps(store: Store, fixes: list[tuple[dict, str]], later: list[dict]
         steps = [i for i, line in enumerate(lines) if re.match(rf"\s*- \[.\]\*?\s*{re.escape(task)}\.\d+", line)]
         if not steps:
             raise Stop(f"task {task} has no step in tasks.md.", 2)
-        last = max(int(re.search(rf"{re.escape(task)}\.(\d+)", lines[i]).group(1)) for i in steps)
+        last = max(int(re.findall(rf"{re.escape(task)}\.(\d+)", lines[i])[0]) for i in steps)
         lines.insert(steps[-1] + 1, f"- [ ] {task}.{last + 1} Fix [R{n} {f['id']}] {f['title']}")
     if later:
         notes = next((i for i, line in enumerate(lines) if line.strip() == "## Notes"), None)
@@ -1523,7 +1524,7 @@ def apply_fixes(store: Store, state: dict, fixes: list[tuple[dict, str]], later:
     for f, task in fixes:
         notes.setdefault(task, []).append(f"- [{f['id']}] {f['where']}: {f['description']}\n  Fix:\n{f['fix']}")
         declared = set(files.get(task, [])) | {d["file"] for d in state["deviations"] if d["task"] == task}
-        extra = [p for p in dict.fromkeys(re.findall(r"^(?:\+\+\+ b|--- a)/(\S+)", str(f["fix"]), re.M)) if p not in declared]
+        extra = [p for p in dict.fromkeys(re.findall(r"^(?:\+\+\+ b|--- a)/(\S+)", str(f["fix"]), re.MULTILINE)) if p not in declared]
         for p in extra:  # the user decided the fix, so its files belong to the task
             state["deviations"].append({"task": task, "file": p, "reason": f"review {n} {f['id']}: the fix changes it"})
         if extra:
@@ -1557,7 +1558,7 @@ def review_gate(store: Store, state: dict) -> None:
         pairs = [(f, owner_task(store, state, f, None)) for f in proven]
         rv["stage"] = "auto"
         write_report(store, state)
-        tasks = apply_fixes(store, state, pairs, [], "automatic rework of the proven P0 and P1 findings")
+        apply_fixes(store, state, pairs, [], "automatic rework of the proven P0 and P1 findings")
         print(f"REWORK automatic, {AUTO_REWORK} round at most: {', '.join(f['id'] + ' task ' + t for f, t in pairs)}")
         print(f"REPORT {store.rel(review_path(store, n))}\nNEXT execute. Run: spec.py wave {store.name}")
         return
@@ -1617,9 +1618,9 @@ def cmd_decide(store: Store, a) -> None:
         missing = [i for i in found if i not in named]
         no_reason = [i for i, r in wont.items() if not r.strip()]
         if unknown or twice or missing or no_reason:
-            raise Stop("; ".join(part for part in (
-                unknown and f"no finding {', '.join(unknown)}", twice and f"more than one decision for {', '.join(twice)}",
-                missing and f"no decision for {', '.join(missing)}", no_reason and f"--wontfix needs ID=reason for {', '.join(no_reason)}") if part), 2)
+            raise Stop("; ".join(text for ids, text in (
+                (unknown, f"no finding {', '.join(unknown)}"), (twice, f"more than one decision for {', '.join(twice)}"),
+                (missing, f"no decision for {', '.join(missing)}"), (no_reason, f"--wontfix needs ID=reason for {', '.join(no_reason)}")) if ids), 2)
         pairs = [(found[i], owner_task(store, state, found[i], t)) for i, t in fix.items()]
         for f, task in pairs:
             f["decision"] = f"fix, in task {task}"
