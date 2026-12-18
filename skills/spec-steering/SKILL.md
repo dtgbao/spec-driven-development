@@ -30,7 +30,7 @@ Run `STEER detect`. It prints the project types and the manifest of each. `STACK
 
 Read all the sources before the first question about a rule. Each question must name a finding, so the audit comes first.
 
-1. The `guide` lines of `CONFIG`: `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` and docs such as `docs/coding-guidelines.md`. A person wrote these rules. Use them first.
+1. The `guide` lines of `CONFIG`: `README.md`, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md` and docs such as `docs/coding-guidelines.md`. A person wrote these rules. Use them first.
 2. The `skill` lines of `CONFIG`: the other skills of the project. Check each claim against the code: each path, symbol, command and flag. A false claim is a `CONFLICT`. Mark each skill:
    - `MERGE`: it holds coding rules. Its true rules go into the topics. Section 5 deletes it after a yes.
    - `KEEP`: it holds a workflow, for example a review or a release. If it repeats a rule, it gets a pointer to `coding-standards`.

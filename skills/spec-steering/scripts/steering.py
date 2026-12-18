@@ -22,6 +22,7 @@ import argparse
 import contextlib
 import gzip
 import http.client
+import itertools
 import json
 import re
 import signal
@@ -89,7 +90,7 @@ CONFIGS = [
     (".github/workflows/*.y*ml", "ci"), (".gitlab-ci.yml", "ci"), (".circleci/config.yml", "ci"),
     ("azure-pipelines.yml", "ci"), ("Jenkinsfile", "ci"), ("**/Dockerfile", "deploy"), ("**/docker-compose*.y*ml", "deploy"),
     ("**/compose*.y*ml", "deploy"), ("**/*.tf", "deploy"), ("AGENTS.md", "guide"), ("**/AGENTS.md", "guide"),
-    ("CLAUDE.md", "guide"), ("CONTRIBUTING.md", "guide"), (".github/copilot-instructions.md", "guide"),
+    ("CLAUDE.md", "guide"), ("CONTRIBUTING.md", "guide"), ("CODING_STANDARDS.md", "guide"), ("README.md", "guide"), (".github/copilot-instructions.md", "guide"),
     (".github/pull_request_template.md", "git"), (".github/CODEOWNERS", "git"), ("CODEOWNERS", "git"),
     (".cursor/rules/*", "guide"), (".kiro/steering/*.md", "guide"), ("docs/**/*guideline*.md", "guide"),
     ("docs/**/*convention*.md", "guide"), ("docs/**/*standard*.md", "guide"),
@@ -1002,7 +1003,7 @@ def readme_lint(readme: Path, root: Path) -> list[Finding]:
         if name.lower() not in secs:
             put(readme, 1, "README_SECTION", f"has no section \"## {name}\".")
     known = [(secs[s.lower()][0], secs[s.lower()][1], s) for s in README_ORDER if s.lower() in secs]
-    for (a, _, x), (b, n, y) in zip(known, known[1:]):
+    for (a, _, x), (b, n, y) in itertools.pairwise(known):
         if b < a:
             put(readme, n, "README_SECTION", f"\"## {y}\" comes before \"## {x}\". The order is: {', '.join(README_ORDER)}.")
 
@@ -1027,7 +1028,7 @@ def readme_lint(readme: Path, root: Path) -> list[Finding]:
             name = s["name"].split("/")[-1]
             want = s["version"].lstrip("v")
             # the version directly after the name: "Vue 3", "vue@3.5", "Python (3.14)". "Vue Router 5" is no Vue version
-            pattern = re.compile(rf"(?<![\w@/-]){re.escape(name)}\**\s*(?:@|\()?\s*v?(\d+(?:\.\d+)*)\b", re.I)
+            pattern = re.compile(rf"(?<![\w@/-]){re.escape(name)}\**\s*(?:@|\()?\s*v?(\d+(?:\.\d+)*)\b", re.IGNORECASE)
             for n, line in part:
                 m = pattern.search(line)
                 if m and not (want == m.group(1) or want.startswith(m.group(1) + ".")):

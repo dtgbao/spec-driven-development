@@ -819,6 +819,7 @@ class ReviewTests(Flow):
 
     def test_two_briefs_with_their_sources(self):
         self.put("CLAUDE.md", "# Rules\n")
+        self.put("CODING_STANDARDS.md", "# Rules\n")
         self.put(".claude/skills/coding-standards/SKILL.md", "---\n")
         self.put(".claude/skills/coding-standards/references/api-standards.md", "# API\n")
         self.done()
@@ -827,7 +828,8 @@ class ReviewTests(Flow):
         self.assertRegex(spec, r"IN \S*intent.md \S*requirements.md \S*design.md \S*tasks.md")
         self.assertIn(f"DIFF git diff --merge-base {self.state['base_commit']}", spec)
         self.assertNotIn("SOURCES", spec)
-        self.assertIn("SOURCES .claude/skills/coding-standards/SKILL.md .claude/skills/coding-standards/references/api-standards.md CLAUDE.md", standards)
+        self.assertIn("SOURCES .claude/skills/coding-standards/SKILL.md .claude/skills/coding-standards/references/api-standards.md CLAUDE.md CODING_STANDARDS.md", standards)
+        self.assertRegex(standards, r"SOURCES .* README\.md")
         self.assertIn("templates/smells.md", standards)
         self.assertNotIn("PREVIOUS", standards)
 

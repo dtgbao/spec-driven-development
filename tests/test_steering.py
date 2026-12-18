@@ -351,10 +351,11 @@ class DetectTests(unittest.TestCase):
             "package.json": '{"dependencies": {"vue": "3"}}',
             ".claude/skills/review/SKILL.md": "---\n", ".agents/skills/coding-standards/SKILL.md": "---\n",
             ".github/skills/api-rules/SKILL.md": "---\n", "docs/coding-guidelines.md": "# Guide\n",
+            "README.md": "# x\n", "CODING_STANDARDS.md": "# Rules\n",
         }))
         self.assertEqual({(c["kind"], c["path"]) for c in r["configs"]}, {
             ("skill", ".claude/skills/review/SKILL.md"), ("skill", ".github/skills/api-rules/SKILL.md"),
-            ("guide", "docs/coding-guidelines.md")})
+            ("guide", "docs/coding-guidelines.md"), ("guide", "README.md"), ("guide", "CODING_STANDARDS.md")})
         self.assertEqual(r["skills"], [".agents/skills/coding-standards"])
 
     def test_present_skill_in_any_folder(self):
@@ -460,7 +461,7 @@ class ReadmeTests(unittest.TestCase):
     def test_optional_sections_can_be_absent(self):
         p = self.root / R
         text = p.read_text(encoding="utf-8")
-        p.write_text(re.sub(r"## Core concepts\n.*?(?=## Project structure)", "", text, flags=re.S), encoding="utf-8")
+        p.write_text(re.sub(r"## Core concepts\n.*?(?=## Project structure)", "", text, flags=re.DOTALL), encoding="utf-8")
         self.assertEqual(self.lint(), [])
 
     def test_other_sections_of_a_person_stay(self):

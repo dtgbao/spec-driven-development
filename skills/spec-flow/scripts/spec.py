@@ -1278,7 +1278,7 @@ AXES = ("spec", "standards")
 SEVERITY = {"P0": ("🔴", "Critical"), "P1": ("🟠", "High"), "P2": ("🟡", "Medium"), "P3": ("🔵", "Low"), "P4": ("⚪", "Nit")}
 LEVELS = {1: "said so", 2: "pointed at the line", 3: "showed the bad case cannot happen", 4: "ran it", 5: "reproduced it in the app"}
 STANDARD_FILES = ["AGENTS.md", "CLAUDE.md", "CODING_STANDARDS.md", "CONTRIBUTING.md", "STYLE.md", "STYLEGUIDE.md",
-                  ".github/copilot-instructions.md", ".editorconfig"]
+                  "README.md", ".github/copilot-instructions.md", ".editorconfig"]  # README.md: its Key conventions
 STANDARD_GLOBS = [".cursor/rules/*", ".kiro/steering/*.md", "docs/**/*standard*.md", "docs/**/*style*.md",
                   "docs/**/*convention*.md", "docs/**/*guideline*.md", "*/AGENTS.md", "*/*/AGENTS.md", "*/CLAUDE.md"]
 SKILL_FOLDERS = (".claude/skills", ".agents/skills", ".github/skills")

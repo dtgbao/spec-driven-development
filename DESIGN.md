@@ -204,7 +204,7 @@ flowchart TD
 | Axis | Reads | Looks for |
 |---|---|---|
 | Spec | intent, answers, requirements or bugfix, design, tasks | Missed or partial criteria, wrong behavior for an input that no test has, tests that prove nothing, broken readers in Blast Radius, scope creep |
-| Standards | `coding-standards` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, other docs, `templates/smells.md` | Breaks of a documented rule. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
+| Standards | `coding-standards` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, the Key conventions of `README.md`, other docs, `templates/smells.md` | Breaks of a documented rule. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
 
 - `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point and writes the briefs again.
 - Each finding has a severity P0 to P4 and a proof level 1 to 5.
@@ -434,7 +434,7 @@ The form comes from the `react-best-practices` skill of vercel-labs.
 
 ### Method
 
-1. `steering.py detect` finds the project types from the manifests and proposes topics from `topics.md`. Its `STACK` lines give the versions from the lock file, else from the manifest. Its `CONFIG skill` lines list the other skills and docs of the project.
+1. `steering.py detect` finds the project types from the manifests and proposes topics from `topics.md`. Its `STACK` lines give the versions from the lock file, else from the manifest. Its `CONFIG skill` lines list the other skills of the project. Its `CONFIG guide` lines list the docs, for example `README.md`, `AGENTS.md` and `CODING_STANDARDS.md`.
 2. The skill audits all sources before the first question: guides, other skills, configs, code and official docs. It reads the configs before a count of a code pattern.
 3. It checks each claim of another skill on the code, then marks it `MERGE` or `KEEP`. A merged skill gets `DELETE` in the file list.
 4. It checks each code rule that uses a framework API on the official docs of the version in use. Code can hold bugs and tech debt.
