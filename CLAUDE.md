@@ -75,5 +75,5 @@ Each push to `main` needs a new version. The version is in `.claude-plugin/plugi
 - Copy the layout and style of the reference specs (NOTES.md §7). Their example sections are not mandatory sections.
 - Do not read the older `sdd` plugin. Do not run the reference CLI of NOTES.md §4: its 3 uses are spent.
 - A real session costs credits. Run one only when the user asks, and ask where it stops. A format check stops at the gate of `tasks.md`.
-- `evals/run.py` runs the evals of `evals/evals.json`. `evals/grade.py` and `evals/benchmark.py` grade an iteration. A change of an eval script needs no real session: grade `evals/iteration-1` again.
+- `evals/run.py` runs the evals of `evals/cases/<skill>.json`, one file for each skill. `evals/grade.py` and `evals/benchmark.py` grade an iteration. A change of an eval script needs no real session: grade `evals/iteration-1` again. Git ignores the iteration folders. If `evals/iteration-1` is not on this machine, run `git archive 5315513 evals/iteration-1 | tar -x`.
 - Tests leave no files in the user's harness configuration. Use project files or a temporary folder.

@@ -3,7 +3,7 @@
 
 Usage: python3 -B evals/grade.py <iteration-dir>
 
-Writes grading.json into each <eval>/<harness>/run-*/ folder. Each eval in evals.json lists its expectations.
+Writes grading.json into each <eval>/<harness>/run-*/ folder. Each eval in cases/<skill>.json lists its expectations.
 CHECKS below holds one check for each expectation, in the same order. A check reads only the outputs/ folder,
 so it grades a committed run and a new run in the same way.
 """
@@ -13,6 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+
+import cases
 
 EV = Path(__file__).resolve().parent
 SPEC_LINT = EV.parent / "skills/spec-flow/scripts/spec_lint.py"
@@ -410,7 +412,7 @@ def grade(run_dir: Path, ev: dict, harness: str) -> dict:
 
 
 def main(iteration: str) -> int:
-    evals = {e["id"]: e for e in json.loads((EV / "evals.json").read_text())["evals"]}
+    evals = cases.load()
     for meta in sorted(Path(iteration).glob("eval-*/eval_metadata.json"), key=lambda p: int(p.parent.name.split("-")[1])):
         ev = evals[json.loads(meta.read_text())["id"]]
         for run_dir in sorted(meta.parent.glob("*/run-*")):

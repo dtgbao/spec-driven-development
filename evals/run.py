@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the evals of evals.json in Claude Code, one claude -p call for each user turn.
+"""Run the evals of cases/<skill>.json in Claude Code, one claude -p call for each user turn.
 
 Usage: python3 -B evals/run.py <iteration-dir> [--eval 3,4] [--model sonnet] [--effort high] [--work DIR]
 
@@ -32,10 +32,10 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+import cases
 from collect import collect
 from run_turn import PLUGIN, make_repo, play
 
-EV = Path(__file__).resolve().parent
 REPLY = ("(Simulated user.) Reply to your last question with this script. "
          "Answer only what you asked. If you asked nothing, continue the work. Script: {script}")
 
@@ -123,7 +123,7 @@ def main() -> int:
     work = Path(a.work).resolve() if a.work else Path(tempfile.gettempdir()) / "spec-evals" / iteration.name
     if work.is_relative_to(PLUGIN):
         sys.exit(f"{work} is inside the plugin. Give a --work folder outside it.")
-    evals = {e["id"]: e for e in json.loads((EV / "evals.json").read_text())["evals"]}
+    evals = cases.load()
     ids = [int(i) for i in a.eval.split(",") if i] or [i for i, e in evals.items() if "claude-code" in e["harnesses"]]
     for i in ids:
         if "claude-code" not in evals[i]["harnesses"]:

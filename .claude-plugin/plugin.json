@@ -4,5 +4,6 @@
   "description": "Spec workflows with a human gate after each artifact, a lint for each artifact, and tasks that prove their own work.",
   "author": {"name": "baodang"},
   "license": "MIT",
-  "keywords": ["spec", "requirements", "design", "tasks", "tdd"]
+  "keywords": ["spec", "requirements", "design", "tasks", "tdd"],
+  "experimental": {"evals": "evals/plugin"}
 }

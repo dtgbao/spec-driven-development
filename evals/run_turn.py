@@ -12,7 +12,7 @@ The flags turn off the user plugins for this session only, and the sandbox keeps
   stream-json on stdin and --permission-prompt-tool stdio. The script answers each question with its "(Recommended)"
   option, else the first option, and writes an "eval_answer" line into the stream. It denies each other tool request.
   play(answers={regex: text}) gives a free-text answer to each question whose header or text matches the regex.
-run.py imports play() to run the evals of evals.json.
+run.py imports play() to run the evals of cases/<skill>.json.
 Keep WORK_DIR outside this plugin: Claude Code reads each CLAUDE.md above the working folder.
 """
 import json

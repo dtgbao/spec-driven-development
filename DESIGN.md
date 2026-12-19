@@ -42,7 +42,7 @@ spec-driven-development/
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
   tests/                       unit tests, good specs in tests/specs/, a good coding standard in tests/standards/
   examples/book-holds/         a full spec in the current format
-  evals/                       evals.json, run, grade and benchmark scripts, fixtures, runs in iteration-N/
+  evals/                       cases/<skill>.json, run, grade and benchmark scripts, fixtures, runs in iteration-N/ (not in Git)
   CLAUDE.md                    commands, and the steps for a change of the format
 ```
 

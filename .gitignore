@@ -6,3 +6,9 @@ __pycache__/
 !.agents/
 !.claude/
 .claude/settings.local.json
+
+# Reports of claude plugin eval.
+evals/plugin/results/
+
+# Eval runs stay on the machine that ran them. evals/README.md keeps the results.
+evals/iteration-*/
