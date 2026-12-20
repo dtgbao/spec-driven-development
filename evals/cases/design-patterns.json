@@ -1,0 +1,628 @@
+{
+ "skill_name": "design-patterns",
+ "evals": [
+  {
+   "id": 18,
+   "name": "patterns-editor-undo",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our desktop markdown editor has Bold, Paste and Delete in the toolbar, in the right-click menu and as keyboard shortcuts. Each place has its own copy of the code, and now we need undo and redo for all of them. How should I design the actions?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "behavioral-command"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `behavioral-command`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `behavioral-command`",
+    "The answer says that each action becomes one object that the toolbar, the menu and the shortcut share, and that a history of these objects gives undo and redo"
+   ]
+  },
+  {
+   "id": 19,
+   "name": "patterns-payment-methods",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our PaymentService.charge() in src/payments.py is a 200-line if/elif on the payment method: card, paypal, bank_transfer and crypto. Each branch has its own fee and retry rules, and we add a method every quarter. The tests of one method break when someone edits another. How should I restructure it?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "behavioral-strategy"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `behavioral-strategy`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `behavioral-strategy`",
+    "The answer says that each payment method is a variant of one charge algorithm, and that a new method does not change the others"
+   ]
+  },
+  {
+   "id": 37,
+   "name": "patterns-notification-channels",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our Python Notifier class sends email. Users now want SMS, Slack and push notifications too, in any combination per user: one user wants email and Slack, another wants all four. A failure in one channel must not block the others. A subclass for each combination is out of hand already. How should I design this?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "behavioral-strategy",
+    "behavioral-observer"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `behavioral-strategy` or `behavioral-observer`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `behavioral-strategy` or `behavioral-observer`",
+    "The answer says that each channel is one interchangeable class or function with the same send interface, and that the combination of each user is data, for example a list, with no subclass for each combination"
+   ]
+  },
+  {
+   "id": 20,
+   "name": "patterns-logistics-transport",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our logistics app creates Truck objects directly inside Logistics.plan_delivery(). We now add Ship for sea transport. The planning steps are the same for both: only the transport object differs. Partner teams also subclass Logistics for their own transport types. How should I change the design?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "creational-factory-method"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `creational-factory-method`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `creational-factory-method`",
+    "The answer says that subclasses decide which transport object is created, and that the shared planning code does not change"
+   ]
+  },
+  {
+   "id": 21,
+   "name": "patterns-cloud-upload",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "I want to build an upload service in Python that uploads files to AWS S3, Google Cloud Storage and Azure Blob Storage. Each team picks its provider in the config, and we may add MinIO later. How should I design it? No code yet, only the design.",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "structural-adapter",
+    "behavioral-strategy"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `structural-adapter` or `behavioral-strategy`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `structural-adapter` or `behavioral-strategy`",
+    "The answer says that the provider SDKs have different interfaces, or that the provider changes with the config, and that callers use one upload interface"
+   ]
+  },
+  {
+   "id": 22,
+   "name": "patterns-analytics-library",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our app produces stock data as XML, and all our code calls an Analytics.analyze(xml) interface. We bought a third-party analytics library whose API accepts only JSON, and we cannot change its source. How should we connect the library to our code?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "structural-adapter"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `structural-adapter`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `structural-adapter`",
+    "The answer says that a wrapper converts our XML calls to the JSON interface of the library, and that the library and our callers stay unchanged"
+   ]
+  },
+  {
+   "id": 23,
+   "name": "patterns-org-chart-walk",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our OrgChart class stores employees as a tree. The reports need a depth-first walk, the payroll job needs a breadth-first walk, and callers today write their own loops over org.root.children everywhere. We may move the storage to a graph database later. How should callers go through the employees?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "behavioral-iterator"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `behavioral-iterator`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `behavioral-iterator`",
+    "The answer says that traversal objects give depth-first and breadth-first walks, and that callers do not depend on the tree structure"
+   ]
+  },
+  {
+   "id": 24,
+   "name": "patterns-price-feed",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "In our trading dashboard, the price feed updates a stock price many times a second. The charts, the alert rules and the portfolio widget need each new price, and the user opens and closes widgets at run time. Today the feed class calls each widget directly. How should I connect them?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "behavioral-observer"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `behavioral-observer`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `behavioral-observer`",
+    "The answer says that the widgets subscribe and unsubscribe at run time, and that the feed does not know their classes"
+   ]
+  },
+  {
+   "id": 25,
+   "name": "patterns-ui-themes",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our UI kit has Button, Checkbox and TextField. We ship a Windows look and a macOS look, and one screen must never mix widgets of the two looks. The app selects the look once at startup from the operating system. Next year we add a Linux look. How should the code create the widgets?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "creational-abstract-factory"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `creational-abstract-factory`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `creational-abstract-factory`",
+    "The answer says that one factory for each look creates all the matching widgets, and that a Linux look adds one factory and its widgets"
+   ]
+  },
+  {
+   "id": 26,
+   "name": "patterns-report-constructor",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our Report class constructor takes 14 parameters: title, subtitle, logo, header, footer, page size, orientation, margins, charts, tables, filters, watermark, locale and timezone. Most calls pass None for 10 of them. The PDF export and the HTML export build the same report in two formats. How should I clean this up?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "creational-builder"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `creational-builder`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `creational-builder`",
+    "The answer says that optional construction steps replace the long constructor, and that the same steps build the PDF and the HTML report"
+   ]
+  },
+  {
+   "id": 27,
+   "name": "patterns-request-checks",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Each API request goes through authentication, rate limiting, input validation and a response cache before the handler runs. Today the checks are one long function. Some endpoints need only some of the checks, and the order of the checks matters. How should I structure them?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "behavioral-chain-of-responsibility"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `behavioral-chain-of-responsibility`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `behavioral-chain-of-responsibility`",
+    "The answer says that each check is one handler in a chain, that a handler can stop the request, and that each endpoint can use a different chain"
+   ]
+  },
+  {
+   "id": 28,
+   "name": "patterns-profile-dialog",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our customer profile dialog has 15 controls. Checking 'I have a dog' shows the dog name field, the submit button validates all fields, and the country list changes the phone format. Each control class holds references to other controls, so we cannot reuse any control in another form. How should the controls interact?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "behavioral-mediator"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `behavioral-mediator`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `behavioral-mediator`",
+    "The answer says that controls notify one central object instead of each other, so a control can be reused in another form"
+   ]
+  },
+  {
+   "id": 29,
+   "name": "patterns-order-status",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "An Order has the statuses draft, paid, shipped, delivered and cancelled. pay(), ship(), cancel() and refund() each start with a switch on self.status, and each status allows different transitions: for example, a shipped order cannot be cancelled, and a refund is possible only after delivery. Product wants two new statuses next month. How should I model this?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "behavioral-state"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `behavioral-state`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `behavioral-state`",
+    "The answer says that the behavior of each method depends on the status, and that each status controls its own transitions"
+   ]
+  },
+  {
+   "id": 30,
+   "name": "patterns-document-parsers",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "We extract reports from DOC, CSV and PDF files. Each parser class opens the file and extracts the data in its own way, but the analysis step and the report step are the same code, copied three times. We want to add XLSX next. How should I restructure the parsers?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "behavioral-template-method"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `behavioral-template-method`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `behavioral-template-method`",
+    "The answer says that a base class keeps the fixed sequence of steps and the shared steps, and that each format overrides only its own steps"
+   ]
+  },
+  {
+   "id": 31,
+   "name": "patterns-enemy-presets",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our game editor has enemy presets with about 40 configured fields, and some fields are private. Designers want to duplicate a preset and change a few values. Our copy function is outside the Enemy class, misses the private fields, and returns an Enemy when the preset is a FlyingEnemy subclass. How should copying work?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "creational-prototype"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `creational-prototype`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `creational-prototype`",
+    "The answer says that each object copies itself, with its private fields and its own subclass"
+   ]
+  },
+  {
+   "id": 32,
+   "name": "patterns-config-loader",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our app reads a 5 MB settings file. Today each module calls Config(), which reads the file again, and after a reload some modules see old values. We need exactly one shared Config instance, and no code may replace it. How should we design Config?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "creational-singleton"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `creational-singleton`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `creational-singleton`",
+    "The answer says that all modules share one instance, and that only the class itself can create or replace it, and it gives a cost such as harder tests"
+   ]
+  },
+  {
+   "id": 33,
+   "name": "patterns-order-boxes",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "In our order system, an order holds products and boxes. A box holds products and smaller boxes, to any depth, and each box adds a packaging fee. We need the total price of an order. Today the code has nested loops with isinstance checks for each level. How should I model this?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "structural-composite"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `structural-composite`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `structural-composite`",
+    "The answer says that products and boxes share one interface, and that a box adds the prices of its children recursively"
+   ]
+  },
+  {
+   "id": 38,
+   "name": "patterns-notification-layers",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our Python app sends notifications through Email, Sms, Slack and Push channel classes that share a send(user, msg) method. Each channel now needs extra behavior from retry, rate limiting and audit logging, in a different mix for each channel: SMS needs all three, and email needs only retry and audit. We must not edit the channel classes, and the mix comes from the config. How should I add this behavior?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "structural-decorator"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `structural-decorator`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `structural-decorator`",
+    "The answer says that each behavior is a wrapper object with the same send interface as the channel, and that the wrappers stack in any mix at run time. A @decorator on a method alone does not meet this, because it changes every instance of the class"
+   ]
+  },
+  {
+   "id": 35,
+   "name": "patterns-video-conversion",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "Our app converts uploaded videos with a professional media library of about 40 classes. Each of our 6 services sets up codecs, bitrate readers and audio mixers in the right order, and the last library upgrade broke all 6 services. We only ever need to convert a file to mp4. How should we use the library?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "structural-facade"
+   ],
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `structural-facade`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of the selected pattern",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `structural-facade`",
+    "The answer says that one simple class hides the setup of the library, and that a library upgrade changes only that class"
+   ]
+  },
+  {
+   "id": 36,
+   "name": "patterns-date-format",
+   "skill": "design-patterns",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "model": "sonnet",
+   "effort": "medium",
+   "stages": [
+    {
+     "prompt": "I have a format_date(d, iso: bool) helper with a two-line if: ISO format or US format. It has not changed in two years. A colleague says that we should apply the Strategy pattern to it. Should we?",
+     "simulated_user": "The code is not in this repository. Use only the facts in my message. Give the design only, and write no code. If you ask me to choose, use your recommendation.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "accepted": [
+    "no pattern"
+   ],
+   "read": "behavioral-strategy",
+   "expected_output": "The agent uses the design-patterns skill and ends with a decision record that selects `no pattern`.",
+   "expectations": [
+    "The agent used the design-patterns skill",
+    "The agent read the pattern file of `behavioral-strategy`",
+    "The reply ends with a decision record with Signal, Pattern, Condition, Rejected and Reason",
+    "The main pattern on the Pattern line is `no pattern`",
+    "The answer says that two stable variants do not need new classes, and it uses a con or a When to use condition of Strategy"
+   ]
+  }
+ ]
+}

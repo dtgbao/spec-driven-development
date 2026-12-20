@@ -422,6 +422,59 @@ def no_artifact_yet(r: Run):
     return R(ok and not early, f"artifacts: {early}; {ev}")
 
 
+PATTERN_ID = re.compile(r"\b(?:creational|structural|behavioral)-[a-z]+(?:-[a-z]+)*")
+DECISION = ("Signal", "Pattern", "Condition", "Rejected", "Reason")
+
+
+def decision(r: Run) -> dict[str, str]:
+    """The fields of the last decision record of the design-patterns skill in the replies."""
+    text = replies(r)
+    return {k: m[-1].strip() for k in DECISION if (m := re.findall(rf"(?m)^\W*{k}:\**\s*(.+)$", text))}
+
+
+def main_pattern(r: Run) -> str:
+    """The first pattern id on the Pattern line, or "no pattern"."""
+    line = decision(r).get("Pattern", "")
+    found = PATTERN_ID.search(line)
+    if found and not re.match(r"\W*no pattern", line, re.I):
+        return found.group(0)
+    return "no pattern" if re.search(r"\bno pattern\b", line, re.I) else ""
+
+
+def used_skill(name: str):
+    """The main agent called the Skill tool with this skill, with or without the plugin prefix."""
+    def check(r: Run):
+        calls = [i.get("skill", "") for m in r.messages for n, i in m if n == "Skill"]
+        return R(any(c.split(":")[-1] == name for c in calls), calls or "no Skill call")
+    return check
+
+
+def read_pattern(pid: str | None):
+    """The agent read patterns/<pid>.md. With no pid: the file of the main pattern."""
+    def check(r: Run):
+        want = pid or main_pattern(r)
+        paths = [i.get("file_path") or i.get("command") or "" for m in r.messages for n, i in m if n in ("Read", "Bash")]
+        # a Read of the file, or a command in the patterns folder that names the id, for example a loop over $f.md
+        hit = want not in ("", "no pattern") and any(re.search(rf"patterns/{re.escape(want)}\.md", p)
+                                                      or ("design-patterns/patterns" in p and re.search(rf"\b{re.escape(want)}\b", p)) for p in paths)
+        return R(hit, want or "no Pattern line")
+    return check
+
+
+def decision_record(r: Run):
+    found = decision(r)
+    return R(len(found) == len(DECISION), {k: v[:80] for k, v in found.items()} or "no decision record")
+
+
+def selected(*accepted: str):
+    return lambda r: R(main_pattern(r) in accepted, decision(r).get("Pattern", "no Pattern line"))
+
+
+def pattern_checks(ev: dict) -> list:
+    """The checks of one design-patterns eval. The case gives the accepted patterns and the file to read."""
+    return [used_skill("design-patterns"), read_pattern(ev.get("read")), decision_record, selected(*ev["accepted"]), judge()]
+
+
 class Judge:
     """An expectation that an LLM grades. files: globs under outputs/ that the judge reads with transcript.md."""
 
@@ -649,6 +702,7 @@ CHECKS = {
         done,
     ],
 }
+CHECKS.update({ev["name"]: pattern_checks(ev) for ev in cases.load().values() if ev.get("skill") == "design-patterns"})
 
 
 def grade(run_dir: Path, ev: dict, harness: str, model: str = os.environ.get("JUDGE_MODEL", "sonnet"), call: bool = True) -> dict:

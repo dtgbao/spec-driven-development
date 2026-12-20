@@ -1,6 +1,6 @@
 ---
 name: design-patterns
-description: Select a design pattern from the 22 GoF patterns for a design problem, or check a pattern in code. Use when you design classes or module boundaries, when you refactor type conditionals, subclass explosion or tight coupling, or when the user names a pattern.
+description: Select a design pattern from the 22 GoF patterns for a design problem, or check a pattern in code. Use when you design or restructure classes, object models or module boundaries: type or state conditionals, subclass explosion, tight coupling, object creation or copying, trees of objects, third-party interfaces, or behavior added to classes that must not change. Use also when the user names a pattern or asks whether to apply one.
 ---
 
 # Design Patterns
@@ -20,20 +20,23 @@ Use these patterns when you:
 
 1. Write the problem signal in one sentence. Take it from the code or the design, not from a pattern name.
 2. Find the rows of that signal in Problem Signals. If no row fits, compare the signal with the intents in Quick Reference.
-3. Read the candidate files in impact order.
+3. Read the candidate files in impact order. Quick Reference is only an index: the "When to use it?" conditions and the cons are in the files.
 4. Check each candidate against its "When to use it?" section and its cons. Compare it with the design without a pattern.
 5. Select the simplest design that solves the problem. End the answer with the decision record.
 
-The selection is complete when each candidate has a check result and the choice has a reason. "No pattern" is a valid result: a pattern adds classes, so it must remove a larger cost.
+The selection is complete when each candidate has a check result, and the decision record quotes a condition from the file of the selected pattern. "No pattern" is a valid result: a pattern adds classes, so it must remove a larger cost.
 
 ### Decision record
 
 ```
 **Signal:** <the problem signal, in one sentence>
 **Pattern:** <the id of the selected pattern, for example `behavioral-strategy`, or `no pattern`>
+**Condition:** <the line of "When to use it?" in the file of the selected pattern that the facts meet, quoted word for word>
 **Rejected:** <each other candidate id, with one reason>
-**Reason:** <the facts of the problem that the selected pattern solves, and the cost that it adds>
+**Reason:** <the facts of the problem that meet the condition, and the cost that the pattern adds>
 ```
+
+For `no pattern`, quote the condition of the nearest candidate that the facts do not meet.
 
 Put the main pattern first on the Pattern line. A supporting pattern can follow it, for example `structural-adapter`, with `creational-factory-method` to create the adapter.
 

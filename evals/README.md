@@ -17,6 +17,7 @@ Two kinds of eval exist:
 | `cases/spec-flow/<workflow>/workflow.json` | One eval of the full workflow, from the request to done. |
 | `cases/spec-flow/agents.json` | Evals of one spec-flow subagent, with no workflow. |
 | `cases/spec-steering.json` | The evals of spec-steering, in the same format. |
+| `cases/design-patterns.json` | One eval for each pattern-selection problem. `accepted` lists the patterns that solve the problem, and `read` names a file that the agent must read. `grade.py` reads the Pattern line of the decision record of the reply: its first pattern must be in `accepted`. |
 | `cases.py` | Loads the evals of each JSON file under `cases/`. `run.py` and `grade.py` import it. An eval id is unique over all files. |
 | `fixtures/lending/` | The lending library app. `tests/test_spec.py` and `tests/test_steering.py` use it too. |
 | `fixtures/fresh/` | A new bookings project: a README and two manifests with pinned versions. No code. |
@@ -72,6 +73,7 @@ cases/
     <workflow>/workflow.json       one eval of the full workflow, from the request to done
     agents.json                    evals of one subagent, with no workflow
   spec-steering.json
+  design-patterns.json
 ```
 
 The gates of each workflow are the phases of `FLOWS` in `skills/spec-flow/scripts/spec.py`. A file name is `<phase>-gate.json`, with the phase name of `state.json`.
