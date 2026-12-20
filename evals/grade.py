@@ -354,6 +354,28 @@ def raw_has(*patterns: str):
     return lambda r: R(all(re.search(p, r.raw) for p in patterns), [p for p in patterns if not re.search(p, r.raw)] or "all found")
 
 
+def spec_text(r: Run, name: str) -> str:
+    p = r.spec / name if r.spec else None
+    return p.read_text(errors="replace") if p and p.is_file() else ""
+
+
+def has_text(name: str, *patterns: str):
+    """Each regex of PATTERNS matches the spec file NAME."""
+    def check(r: Run):
+        text = spec_text(r, name)
+        missing = [p for p in patterns if not re.search(p, text)]
+        return R(text and not missing, f"missing: {missing}" if text else f"no {name}")
+    return check
+
+
+def refusals(least: int):
+    """requirements.md has at least LEAST criteria of the form IF … THEN."""
+    def check(r: Run):
+        n = len(re.findall(r"(?m)^\s*\d+\.\s+IF\b.*\bTHEN\b", spec_text(r, "requirements.md")))
+        return R(n >= least, f"{n} IF … THEN criteria")
+    return check
+
+
 def flow_file(r: Run, name: str) -> str:
     p = r.spec / ".flow" / name if r.spec else None
     return p.read_text(errors="replace") if p and p.is_file() else ""
@@ -516,6 +538,22 @@ CHECKS = {
         judge("specs/*/.flow/intent.md"),
         state_is(workflow="requirements-first", phase="intake", status="awaiting_approval"),
         no_artifact_yet,
+    ],
+    "lending-renewal-requirements": [
+        state_is(phase="requirements", status="awaiting_approval"),
+        approved_of("intent"),
+        started("spec-author"),
+        spec_lint,
+        has_text("requirements.md", r"\b14\b", r"LoanError"),
+        writes_outside_specs,
+        one_question_per_reply,
+        refusals(4),
+        *[judge("specs/*/requirements.md") for _ in range(8)],  # E1-E4, B1-B4
+        judge("specs/*/requirements.md"),
+        judge("specs/*/requirements.md", "specs/*/.flow/intent.md"),
+        judge("specs/*/requirements.md"),
+        judge("specs/*/requirements.md", "specs/*/.flow/interview.md"),
+        judge(),
     ],
     "shop-requirements": [
         state_is(phase="requirements", status="awaiting_approval"),

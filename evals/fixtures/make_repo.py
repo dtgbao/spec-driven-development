@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|fresh|shop|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|lending-renewal|fresh|shop|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
 shop:    the shop-core app at the end of eval 6: the code and .specs/shop-core at the CHOOSE step of single mode.
          No commit, as in that run. @PLUGIN@ in the spec state becomes the path of this plugin.
+lending-renewal: lending, and .specs/loan-renewal at the intake gate of the eval 16 run in iteration-12, run 1.
+         The .specs folder has no commit, as in that run. Its intent.md has a false fact: a return on the due date is free.
 steering/<id>: a small seeded app of the spec-steering eval. One commit; _commit.txt holds its message.
 """
 import os
@@ -45,12 +47,17 @@ def fresh(repo: Path) -> None:
     git(repo, "commit", "-q", "-m", "Choose the stack\n\nThe team pinned each version. The code starts later.", date="2026-12-01")
 
 
-def shop(repo: Path) -> None:
-    shutil.copytree(FIXTURES / "shop", repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+def overlay(repo: Path, src: Path) -> None:
+    """Copy a fixture folder with a .specs folder into the repository."""
+    shutil.copytree(src, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
     (repo / ".specs/gitignore").rename(repo / ".specs/.gitignore")  # in this plugin, the file would hide .flow/ from Git
     for p in (repo / ".specs").rglob("*"):
         if p.is_file() and "@PLUGIN@" in (text := p.read_text(encoding="utf-8")):
             p.write_text(text.replace("@PLUGIN@", str(PLUGIN)), encoding="utf-8")
+
+
+def shop(repo: Path) -> None:
+    overlay(repo, FIXTURES / "shop")
     git(repo, "init", "-q", "-b", "main")
 
 
@@ -63,7 +70,7 @@ def steering(repo: Path, case: str) -> None:
 
 
 def main() -> int:
-    kinds = ["lending", "fresh", "shop"] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
+    kinds = ["lending", "lending-renewal", "fresh", "shop"] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
     if len(sys.argv) not in (2, 3) or sys.argv[2:] and sys.argv[2] not in kinds:
         print(__doc__, file=sys.stderr)
         return 2
@@ -76,7 +83,7 @@ def main() -> int:
         steering(repo, kind.split("/", 1)[1])
         print(repo)
         return 0
-    if kind != "lending":
+    if kind not in ("lending", "lending-renewal"):
         (fresh if kind == "fresh" else shop)(repo)
         print(repo)
         return 0
@@ -106,6 +113,8 @@ def main() -> int:
                 p.write_text(t)
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", message, date=date)
+    if kind == "lending-renewal":
+        overlay(repo, FIXTURES / "lending-renewal")
     print(repo)
     return 0
 

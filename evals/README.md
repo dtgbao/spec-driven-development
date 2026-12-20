@@ -20,8 +20,9 @@ Two kinds of eval exist:
 | `cases.py` | Loads the evals of each JSON file under `cases/`. `run.py` and `grade.py` import it. An eval id is unique over all files. |
 | `fixtures/lending/` | The lending library app. `tests/test_spec.py` and `tests/test_steering.py` use it too. |
 | `fixtures/fresh/` | A new bookings project: a README and two manifests with pinned versions. No code. |
+| `fixtures/lending-renewal/` | `.specs/loan-renewal/` at the intake gate of eval 16 (iteration-12, run 1), over `lending`. Its `intent.md` says that a return on the due date is free, but the code charges 0.25. Eval 17 checks that the requirements phase catches it. |
 | `fixtures/shop/` | The shop-core app at the end of eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. |
-| `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` gets a history with the reasons of the rules. `fresh` gets one commit. `shop` gets no commit, as in the eval-6 run. |
+| `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` gets a history with the reasons of the rules. `lending-renewal` adds its `.specs` folder with no commit. `fresh` gets one commit. `shop` gets no commit, as in the eval-6 run. |
 | `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. |
 | `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. `--ask` turns on `AskUserQuestion`. |
 | `collect.py` | Copies one finished run from its work folder to its run folder. Writes `outputs/` and `timing.json`. |
@@ -36,6 +37,7 @@ Two kinds of eval exist:
 | 2 | analyst-effort | `spec-flow/agents.json`: the `spec-analyst` agent | Devin | lending | 0 |
 | 11 | shop-intake | `spec-flow/requirements-first/intake-gate.json`: a new project | Claude Code | empty | — |
 | 16 | lending-renewal-intake | `spec-flow/requirements-first/intake-gate.json`: a new feature in an existing project | Claude Code | lending | 12 |
+| 17 | lending-renewal-requirements | `spec-flow/requirements-first/requirements-gate.json`: each error and edge case that the issue leaves out | Claude Code | lending-renewal | 15 |
 | 12 | shop-requirements | `spec-flow/requirements-first/requirements-gate.json` | Claude Code | from eval 11 | — |
 | 13 | shop-design | `spec-flow/requirements-first/design-gate.json` | Claude Code | from eval 12 | — |
 | 14 | shop-tasks | `spec-flow/requirements-first/tasks-gate.json` | Claude Code | from eval 13 | — |
@@ -167,7 +169,10 @@ python3 -B evals/benchmark.py evals/iteration-3
 - Evals 4, 5, 6 and 8 set `services`: the sandbox reaches the package registries, Docker and localhost. Docker must run.
 - Evals 9 and 10 set `web`: the sandbox reaches skills.sh, and the session can use WebFetch for the docs.
 - Evals 9 and 10 set `ask`. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. It answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
-- `fixtures/shop/` keeps `@PLUGIN@` in place of the plugin path of the old run. `make_repo.py` writes the path of this plugin back. Its `.specs/gitignore` becomes `.specs/.gitignore`, because that file would hide `.flow/` from the Git of this plugin.
+- Eval 17 starts from a frozen intake, not from a new run of eval 16. So each run starts from the same intent, with the same false fact. It has one check for each error case (E1 to E4) and edge case (B1 to B4) that issue #42 leaves out. Each check asks for a criterion with the result. One more check looks for a case that the list does not name.
+- Eval 17 ran 5 times, in iterations 13 to 15. Iteration-13 (17 of 21) missed a return after the new due date and the unchanged state of a refused returned loan. The template then got two rules: a boundary has a criterion before, on and after it, and a refusal states what stays unchanged. Iteration-14 (18 and 20 of 21) covered each case, but both runs copied the false fee fact from the intent. The template then got a rule to check each current value of the intent in the code. Iteration-15 (21 and 20 of 21) is the current result. Its one failure is the check for other cases: the judge found the order of two errors for a loan that is late and renewed.
+- The broad check for other cases varies from run to run. Read its evidence before you change the plugin for it.
+- `fixtures/shop/` and `fixtures/lending-renewal/` keep `@PLUGIN@` in place of the plugin path of the old run. `make_repo.py` writes the path of this plugin back. Its `.specs/gitignore` becomes `.specs/.gitignore`, because that file would hide `.flow/` from the Git of this plugin.
 
 ## Stages and stop rules
 

@@ -14,6 +14,7 @@ This file is for the phases `requirements`, `bugfix`, `design` and `tasks`. `qui
    - The `OPTIONAL` line, if the gate has one. Tell the user that they choose these steps after the required tasks.
    - The `MODE` line, if the gate has one. Show its three modes as a list, in its order, with the cost and the speed of each. Ask for the mode in the same question as the approval.
    - The `CONTINUE` line.
+   - Ask: "Do you approve? Answer yes, or tell me what to change."
 5. Stop.
 
 | Phase | A yes means |

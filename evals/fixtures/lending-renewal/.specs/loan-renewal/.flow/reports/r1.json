@@ -1,0 +1,10 @@
+{
+  "run": "r1",
+  "phase": "intake",
+  "result": "awaiting_approval",
+  "at": "2026-12-20T07:40:04Z",
+  "paths": [
+    ".specs/loan-renewal/.flow/intent.md"
+  ],
+  "baseline_exit": 0
+}

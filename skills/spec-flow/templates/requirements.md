@@ -42,7 +42,10 @@ In the design-first workflow, design.md holds the intent. The Introduction here 
 - One criterion is one behavior that one test can prove. Write exact values: dates, limits, messages.
 - Write what the user can observe, not how the code does it.
 - For each `WHEN`, look for its failure, its boundary and its repeat. Add a criterion, or an `Out of scope` item.
+- A boundary, such as a date or a limit, has three sides: before, on and after. Write a criterion for each side.
+- A refusal also states what stays unchanged, for example "SHALL keep `due` unchanged".
 - Use the facts in exploration.md for the current behavior. Do not state a guess as a fact. Put it in `OPEN`.
+- If the intent gives a value of a behavior that exists today, such as a fee, check the value in the code. If the code differs, and the intent does not ask to change that behavior, put it in `OPEN`.
 - Things that you will not build go to `Out of scope`, not into a criterion.
 - Write the criteria of each requirement as a numbered list that starts at 1. Other files cite item 1 of Requirement 2 as `2.1`.
 - Put an empty line and `---` between two requirements. Put none after the last one.

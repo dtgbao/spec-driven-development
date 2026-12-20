@@ -281,7 +281,7 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 
 - **Style**: brief text. The Introduction has two or three sentences with the confirmed intent. Extra headings are optional. `LONG` limits the length of each item to the maximums of seven Kiro specs.
 - **Layout**: an empty line after each heading. `---` between requirements and between the `##` parts of the design. A part starts with one sentence, then a table, code or a diagram.
-- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number.
+- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal states what stays unchanged.
 - **Design**: the Kiro parts stay at the `##` level. Architecture gets `### Systems Touched` and `### Alternatives Considered` (two shapes with signatures, and the reason). Testing Strategy gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`).
 - **Components**: the heading is the signature. Then one sentence and `**Raises:**`. Code only for a calculation.
 - **Topic parts**: optional `##` parts for a process, a queue or a state that changes with time. A process is a trigger line and numbered steps.
