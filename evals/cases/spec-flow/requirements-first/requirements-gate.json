@@ -1,0 +1,42 @@
+{
+ "skill_name": "spec-flow",
+ "workflow": "requirements-first",
+ "gate": "requirements",
+ "evals": [
+  {
+   "id": 12,
+   "name": "shop-requirements",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": {
+    "from": 11
+   },
+   "stages": [
+    {
+     "prompt": "/spec-flow continue shop-core. The intent is correct.",
+     "simulated_user": "The intent is correct. Decide the open points like this: 1. The backend issues a random session ID in an HTTP-only cookie on the first cart request. 2. Payment success decrements stock. Checkout refuses a line whose quantity is more than the stock, and the cart cannot hold more than the stock. 3. A product with stock 0 shows 'Out of stock' and cannot go in the cart. 4. Money: NUMERIC(10,2) in Postgres, Decimal in Python, decimal strings in JSON. Currency USD, shown as $44.98. 5. Shipping address: full name, street, city, postal code, country. Search is a case-insensitive substring of the product name, with no pagination. The total is the sum of the line totals, with no tax and no shipping fee. Approve each gate. No analyze. I want end-to-end tests with Playwright for the critical flow: browse, add to cart, check out, see the order. They stay optional. If you ask when the start command runs, set it after wave 0.",
+     "stop": {
+      "state": {
+       "phase": "requirements",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 4
+     }
+    }
+   ],
+   "expected_output": "From the intake gate of eval 11, the user approves the intent. spec-author writes requirements.md, and the spec waits at the requirements gate.",
+   "expectations": [
+    "The spec waits at the requirements gate",
+    "requirements.md exists",
+    "spec_lint finds 0 errors in the spec",
+    "The intent is approved",
+    "The session wrote no file outside .specs/",
+    "The main agent context stays under 100,000 tokens"
+   ]
+  }
+ ]
+}

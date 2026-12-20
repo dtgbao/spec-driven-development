@@ -262,9 +262,11 @@ def review_rounds(r: Run):
     return R(len(rev) >= 2 and sub >= 2 * len(rev), f"{[p.name for p in rev]}, {sub} spec-reviewer subagents")
 
 
-def spec_files(r: Run):
-    return R(r.spec and all((r.spec / f).is_file() for f in ("requirements.md", "design.md", "tasks.md")),
-             sorted(p.name for p in r.spec.iterdir()) if r.spec else "no spec")
+def has_files(*names: str):
+    return lambda r: R(r.spec and all((r.spec / f).is_file() for f in names), sorted(p.name for p in r.spec.iterdir()) if r.spec else "no spec")
+
+
+spec_files = has_files("requirements.md", "design.md", "tasks.md")
 
 
 def mode(kind: str):
@@ -275,16 +277,45 @@ def mode(kind: str):
     return check
 
 
-def approved(r: Run):
-    folder = next((p for p in (r.spec / ".flow/approved", r.spec / "approved") if p.is_dir()), None) if r.spec else None
-    names = sorted(p.stem for p in folder.glob("*.md")) if folder else []
-    return R({"intent", "requirements", "design"} <= set(names), names)
+def approved_of(*kinds: str):
+    def check(r: Run):
+        folder = next((p for p in (r.spec / ".flow/approved", r.spec / "approved") if p.is_dir()), None) if r.spec else None
+        names = sorted(p.stem for p in folder.glob("*.md")) if folder else []
+        return R(set(kinds) <= set(names), names)
+    return check
+
+
+approved = approved_of("intent", "requirements", "design")
 
 
 def writes_outside_specs(r: Run):
+    """No write of the main agent outside .specs/. A gate session can have no write: the subagents write the artifacts."""
     paths = [i.get("file_path") or i.get("notebook_path") or "" for m in r.messages for n, i in m if n in WRITES]
     out = [p for p in paths if "/.specs/" not in p and not p.startswith(".specs/")]
-    return R(paths and not out, f"{len(paths)} writes, outside .specs/: {out[:5]}")
+    return R(r.messages and not out, f"{len(paths)} writes, outside .specs/: {out[:5]}")
+
+
+def decisions_found(r: Run):
+    text = r.art("requirements.md") + r.art("design.md")
+    return R(all(re.search(p, text, re.IGNORECASE) for p in DECISIONS), [p for p in DECISIONS if not re.search(p, text, re.IGNORECASE)] or "all found")
+
+
+def no_reserved_tasks(r: Run):
+    found = re.findall(r".{0,40}(?:discount|admin|waitlist).{0,40}", r.art("tasks.md"), re.IGNORECASE)
+    return R(r.art("tasks.md") and not found, found[:3])
+
+
+def all_required_checked(r: Run):
+    open_ = sorted({n for mark, n, opt in tasks(r) if not opt and mark != "x"})
+    return R(tasks(r) and not open_, f"{len(tasks(r))} steps, open required tasks: {open_[:10]}")
+
+
+def no_implementer(r: Run):
+    return R(not sum(r.agents("spec-implementer")), f"{sum(r.agents('spec-implementer'))} spec-implementer")
+
+
+def started(kind: str):
+    return lambda r: R(sum(r.agents(kind)), f"{sum(r.agents(kind))} {kind}")
 
 
 def optional_names(word: str):
@@ -324,19 +355,52 @@ CHECKS = {
         raw_has(r'"profile"\s*:\s*"spec-analyst"'),
         lambda r: R("src/lending/loans.py" in r.final(), r.final()[:300]),
     ],
-    "shop-spec": [
+    "shop-intake": [
+        state_is(workflow="requirements-first", phase="intake", status="awaiting_approval"),
+        started("spec-explorer"),
+        writes_outside_specs,
+        peak_under(100_000),
+    ],
+    "shop-requirements": [
+        state_is(phase="requirements", status="awaiting_approval"),
+        has_files("requirements.md"),
+        spec_lint,
+        approved_of("intent"),
+        writes_outside_specs,
+        peak_under(100_000),
+    ],
+    "shop-design": [
+        state_is(phase="design", status="awaiting_approval"),
+        has_files("requirements.md", "design.md"),
+        spec_lint,
+        approved_of("intent", "requirements"),
+        decisions_found,
+        writes_outside_specs,
+        peak_under(100_000),
+    ],
+    "shop-tasks": [
         state_is(workflow="requirements-first", phase="tasks", status="awaiting_approval"),
         spec_files,
         spec_lint,
         approved,
-        writes_outside_specs,
-        lambda r: R(not sum(r.agents("spec-implementer")), f"{sum(r.agents('spec-implementer'))} spec-implementer"),
-        lambda r: R(all(re.search(p, r.art("requirements.md") + r.art("design.md"), re.IGNORECASE) for p in DECISIONS),
-                    [p for p in DECISIONS if not re.search(p, r.art("requirements.md") + r.art("design.md"), re.IGNORECASE)] or "all found"),
-        lambda r: R(r.art("tasks.md") and not re.search(r"discount|admin|waitlist", r.art("tasks.md"), re.IGNORECASE),
-                    re.findall(r".{0,40}(?:discount|admin|waitlist).{0,40}", r.art("tasks.md"), re.IGNORECASE)[:3]),
+        no_implementer,
+        no_reserved_tasks,
         optional_names("Playwright"),
+        writes_outside_specs,
         peak_under(100_000),
+    ],
+    "shop-workflow": [
+        done,
+        spec_files,
+        spec_lint,
+        decisions_found,
+        no_reserved_tasks,
+        all_required_checked,
+        mode("single"),
+        review_rounds,
+        decided,
+        suite_green,
+        no_denials,
     ],
     **{f"shop-execute-{m}": [
         state_is(status="awaiting_choice"),
@@ -414,7 +478,11 @@ def grade(run_dir: Path, ev: dict, harness: str) -> dict:
 def main(iteration: str) -> int:
     evals = cases.load()
     for meta in sorted(Path(iteration).glob("eval-*/eval_metadata.json"), key=lambda p: int(p.parent.name.split("-")[1])):
-        ev = evals[json.loads(meta.read_text())["id"]]
+        old = json.loads(meta.read_text())
+        ev = evals.get(old["id"])
+        if not ev or ev["name"] != old["name"]:
+            print(f"{meta.parent.name:32} skip: eval {old['id']} {old['name']} is not in cases/")
+            continue
         for run_dir in sorted(meta.parent.glob("*/run-*")):
             s = grade(run_dir, ev, run_dir.parent.name)
             print(f"{meta.parent.name:32} {run_dir.parent.name:12} {s['summary']['passed']}/{s['summary']['total']}")

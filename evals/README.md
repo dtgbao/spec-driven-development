@@ -7,15 +7,17 @@ Two kinds of eval exist:
 | Kind | What it checks | Files | Runner |
 |---|---|---|---|
 | Plugin | The router of Claude Code starts `spec-flow` on a real prompt, or stays quiet. Each case runs with the plugin and without it. | `plugin/` (empty now) | `claude plugin eval` |
-| Behavioral | A full session follows the workflow from the prompt to the gate or to the code. | `cases/<skill>.json`, `iteration-*/` | `run.py`, `grade.py`, `benchmark.py` |
+| Behavioral | A full session follows the workflow from the prompt to the gate or to the code. | `cases/`, `iteration-*/` | `run.py`, `grade.py`, `benchmark.py` |
 
 ## Files
 
 | File | What it does |
 |---|---|
-| `cases/spec-flow.json` | Evals 1 to 6: harnesses, fixture, stages, simulated-user script, stop rule and expectations. |
-| `cases/spec-steering.json` | Evals 7 to 10, in the same format. |
-| `cases.py` | Loads the evals of each `cases/*.json` file. `run.py` and `grade.py` import it. An eval id is unique over all files. |
+| `cases/spec-flow/<workflow>/<phase>-gate.json` | The evals of one gate of one spec-flow workflow: harnesses, fixture, stages, simulated-user script, stop rule and expectations. See [Case layout](#case-layout). |
+| `cases/spec-flow/<workflow>/workflow.json` | One eval of the full workflow, from the request to done. |
+| `cases/spec-flow/agents.json` | Evals of one spec-flow subagent, with no workflow. |
+| `cases/spec-steering.json` | The evals of spec-steering, in the same format. |
+| `cases.py` | Loads the evals of each JSON file under `cases/`. `run.py` and `grade.py` import it. An eval id is unique over all files. |
 | `fixtures/lending/` | The lending library app. `tests/test_spec.py` and `tests/test_steering.py` use it too. |
 | `fixtures/fresh/` | A new bookings project: a README and two manifests with pinned versions. No code. |
 | `fixtures/shop/` | The shop-core app at the end of eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. |
@@ -28,22 +30,58 @@ Two kinds of eval exist:
 
 ## Evals
 
-| # | Eval | Skill | Harness | Fixture | Iteration |
+| # | Eval | File | Harness | Fixture | Iteration |
 |---|---|---|---|---|---|
-| 1 | intake-explorer | `spec-flow` intake step 1 | Codex, Copilot, Devin | lending | 0 |
-| 2 | analyst-effort | the `spec-analyst` agent | Devin | lending | 0 |
-| 3 | shop-spec | `spec-flow`, requirements-first, to the `tasks.md` gate | Claude Code | empty | 1 |
-| 4 | shop-execute-parallel | `spec-flow` execute, parallel mode | Claude Code | from eval 3 | 1 |
-| 5 | shop-execute-serial | `spec-flow` execute, serial mode | Claude Code | from eval 3 | 1 |
-| 6 | shop-execute-single | `spec-flow` execute, single mode | Claude Code | from eval 3 | 1 |
+| 1 | intake-explorer | `spec-flow/quick/intake-gate.json` (step 1 only) | Codex, Copilot, Devin | lending | 0 |
+| 2 | analyst-effort | `spec-flow/agents.json`: the `spec-analyst` agent | Devin | lending | 0 |
+| 11 | shop-intake | `spec-flow/requirements-first/intake-gate.json` | Claude Code | empty | — |
+| 12 | shop-requirements | `spec-flow/requirements-first/requirements-gate.json` | Claude Code | from eval 11 | — |
+| 13 | shop-design | `spec-flow/requirements-first/design-gate.json` | Claude Code | from eval 12 | — |
+| 14 | shop-tasks | `spec-flow/requirements-first/tasks-gate.json` | Claude Code | from eval 13 | — |
+| 4 | shop-execute-parallel | `spec-flow/requirements-first/execute-gate.json`: parallel mode | Claude Code | from eval 14 | 1 |
+| 5 | shop-execute-serial | `spec-flow/requirements-first/execute-gate.json`: serial mode | Claude Code | from eval 14 | 1 |
+| 6 | shop-execute-single | `spec-flow/requirements-first/execute-gate.json`: single mode | Claude Code | from eval 14 | 1 |
+| 15 | shop-workflow | `spec-flow/requirements-first/workflow.json`: request to done, single mode, two reviews | Claude Code | empty | — |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
 | 10 | shop-steering-sources | `spec-steering new` on shop-core: code rules checked on the docs | Claude Code | shop | 3 |
 
-Each skill has one file in `cases/`. An eval goes into the file of the skill that its first stage starts. Evals 7 and 8 also run `spec-flow` in stage 2. Eval 2 tests the `spec-analyst` agent of `spec-flow`.
+Evals 7 to 10 are in `spec-steering.json`: an eval goes into the file of the skill that its first stage starts. Evals 7 and 8 also run `spec-flow` in stage 2.
+
+On 2026-12-20, evals 11 to 15 replaced eval 3 (shop-spec). Eval 3 ran from the request to the tasks gate in one session. Its expectations now go to the gate that they check, and `grade.py` skips its old run. The iteration-1 runs of evals 4 to 6 started from the tasks gate of the eval 3 run.
 
 An eval with `—` has no current run. Run it again to get a result. The runs of evals 7, 8 and 9 were removed on 2026-12-19: they came before the spec-steering changes of 2026-12-17 and failed the current lint. Iteration-3 replaces the iteration-2 run of eval 10, so iteration-2 was removed too. Git history keeps them.
+
+## Case layout
+
+```
+cases/
+  spec-flow/
+    <workflow>/<phase>-gate.json   the evals of one gate
+    <workflow>/workflow.json       one eval of the full workflow, from the request to done
+    agents.json                    evals of one subagent, with no workflow
+  spec-steering.json
+```
+
+The gates of each workflow are the phases of `FLOWS` in `skills/spec-flow/scripts/spec.py`. A file name is `<phase>-gate.json`, with the phase name of `state.json`.
+
+| Workflow | Gates, in order | Files now |
+|---|---|---|
+| `requirements-first` | intake, requirements, design, tasks, execute, review | intake to execute, workflow |
+| `design-first` | intake, design, requirements, tasks, execute, review | none |
+| `bugfix` | intake, bugfix, design, tasks, execute, review | none |
+| `quick` | intake, quick, execute, review | intake |
+
+Rules for a gate eval:
+
+- It starts at the previous gate: `"fixture": {"from": <id of the eval of the previous gate>}`. The eval of the intake gate starts from a fixture.
+- Its prompt approves the previous artifact, for example `/spec-flow continue shop-core. I approve design.md.`
+- Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`.
+- Its expectations check only the artifact and the behavior of its own phase. The workflow eval checks the full run.
+- A gate file comes with its first eval. Do not add an empty file.
+
+To improve one phase, change its phase file and run only its gate eval. `run.py` runs the evals of the earlier gates first if their repositories are not in the work folder.
 
 ## Iterations
 
@@ -59,7 +97,7 @@ git archive 5315513 evals/iteration-1 | tar -x
 
 | Eval | State | Peak context | Full suite | Cost (USD) |
 |---|---|---|---|---|
-| [3 shop-spec](iteration-1/eval-3-shop-spec/claude-code/run-1/outputs/transcript.md) | stopped by plan at the `tasks.md` gate | 56,926 | no code yet | 4.72 |
+| [3 shop-spec](iteration-1/eval-3-shop-spec/claude-code/run-1/outputs/transcript.md) (replaced by evals 11 to 15) | stopped by plan at the `tasks.md` gate | 56,926 | no code yet | 4.72 |
 | [4 shop-execute-parallel](iteration-1/eval-4-shop-execute-parallel/claude-code/run-1/outputs/transcript.md) | stopped by plan at `CHOOSE`, 22 of 22 required tasks | 69,905 | each wave check green | 1.93 |
 | [5 shop-execute-serial](iteration-1/eval-5-shop-execute-serial/claude-code/run-1/outputs/transcript.md) | `BLOCKED` on task 2, then unblocked, then `CHOOSE`, 22 of 22 | 52,032 | each wave check green | 1.42 (the second turn reports this; not clear if it includes the first) |
 | [6 shop-execute-single](iteration-1/eval-6-shop-execute-single/claude-code/run-1/outputs/transcript.md) | stopped by plan at `CHOOSE`, 22 of 22 required tasks | 41,538 (the implementer peak is 101,125) | each wave check green | 1.13 |
@@ -117,7 +155,7 @@ python3 -B evals/benchmark.py evals/iteration-3
 
 - `--model` and `--effort` override the main agent of each eval. The default is the model and effort of the eval in `cases/`.
 - `--work` sets the folder of the repositories. The default is `<temp>/spec-evals/<iteration name>`. It must be outside this plugin, because Claude Code reads each `CLAUDE.md` above the working folder.
-- An eval with `"fixture": {"from": 3}` starts from a copy of the repository at the end of eval 3, in the same work folder. `run.py` runs eval 3 first if its repository is not there.
+- An eval with `"fixture": {"from": 14}` starts from a copy of the repository at the end of eval 14, in the same work folder. `run.py` runs eval 14 first if its repository is not there, and so on down the chain.
 - Evals 4, 5, 6 and 8 set `services`: the sandbox reaches the package registries, Docker and localhost. Docker must run.
 - Evals 9 and 10 set `web`: the sandbox reaches skills.sh, and the session can use WebFetch for the docs.
 - Evals 9 and 10 set `ask`. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. It answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
