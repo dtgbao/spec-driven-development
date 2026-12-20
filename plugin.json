@@ -1,8 +1,10 @@
 {
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "spec-driven-development",
   "version": "0.4.2",
   "description": "Spec workflows with a human gate after each artifact, a lint for each artifact, and tasks that prove their own work.",
   "author": {"name": "baodang"},
+  "repository": "https://github.com/dtgbao/spec-driven-development",
   "license": "MIT",
-  "skills": "./skills/"
+  "keywords": ["spec", "requirements", "design", "tasks", "tdd"]
 }

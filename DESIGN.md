@@ -32,7 +32,8 @@ Reason: the chosen shape has one owner for the state and one way to continue. Th
 
 ```
 spec-driven-development/
-  .claude-plugin/  .codex-plugin/  .agents/plugins/    manifests and local marketplaces
+  plugin.json                  Agent Plugins manifest (agent-plugins.org, schema 1.0.0)
+  .claude-plugin/  .agents/plugins/    Claude Code manifest, and the local marketplaces
   agents/                      6 agents, Claude Code format. Source for the other formats
   skills/spec-flow/SKILL.md    router, 60 lines maximum
   skills/spec-flow/phases/     intake, artifact, quick, analyze, sync, execute, review

@@ -25,6 +25,10 @@ python3 -B -m unittest tests.test_steering
 ```
 
 ```bash
+python3 -B -m unittest tests.test_manifest
+```
+
+```bash
 claude plugin validate --strict .
 ```
 
@@ -57,12 +61,12 @@ A rule that needs judgment goes into `agents/spec-author.md` and `agents/spec-re
 
 ## Push to main
 
-Each push to `main` needs a new version. The version is in `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`. The two values must be the same.
+Each push to `main` needs a new version. The version is in `plugin.json` and `.claude-plugin/plugin.json`. The two values must be the same.
 
 1. Run `git fetch origin`. Then list the commits that are not on the remote and that changed the version:
 
    ```bash
-   git log --oneline -G '"version"' origin/main..HEAD -- .claude-plugin/plugin.json .codex-plugin/plugin.json
+   git log --oneline -G '"version"' origin/main..HEAD -- plugin.json .claude-plugin/plugin.json
    ```
 
 2. If the command lists a commit, keep that version. One push gets one bump.
@@ -71,6 +75,7 @@ Each push to `main` needs a new version. The version is in `.claude-plugin/plugi
 ## Constraints
 
 - The scripts use only the Python standard library.
+- `plugin.json` at the root is the portable manifest of the [Agent Plugins spec](https://agent-plugins.org/specification). It has only the fields of the 1.0.0 schema. Do not move to 1.1.0: Codex 0.179.0 refuses the 1.1.0 `$schema` with `missing or invalid plugin.json`. Claude Code does not read it, so `.claude-plugin/plugin.json` stays. Put each Claude Code field (for example `experimental`) only in `.claude-plugin/plugin.json`.
 - Write all plugin prose in ASD-STE100. EARS keywords, code and quoted headings of the reference specs are exempt.
 - Copy the layout and style of the reference specs (NOTES.md §7). Their example sections are not mandatory sections.
 - Do not read the older `sdd` plugin. Do not run the reference CLI of NOTES.md §4: its 3 uses are spent.
