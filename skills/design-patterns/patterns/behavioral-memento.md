@@ -1,6 +1,13 @@
-# Memento
+---
+title: Memento
+category: behavioral
+impact: LOW
+popularity: 1
+complexity: 3
+tags: snapshot, undo, rollback, encapsulation
+---
 
-**Category:** Behavioral
+# Memento
 
 Save and restore the state of an object without access to its details.
 
@@ -49,13 +56,22 @@ class History:                         // caretaker
             editor.restore(stack.pop())
 ```
 
+## Pros and cons
+
+- Pro: You make snapshots without breaking encapsulation.
+- Pro: The caretaker keeps the history, so the originator stays simple.
+- Con: Frequent snapshots use a lot of RAM.
+- Con: Caretakers must delete old mementos.
+- Con: Dynamic languages cannot guarantee that a memento stays unchanged.
+
 ## Relations with other patterns
 
-- [Command](command.md): Commands run operations. Mementos save the state before each one.
-- [Iterator](iterator.md): A memento saves the iteration state.
-- [Prototype](prototype.md): A simpler alternative if the state is small and has no external links.
+- [Command](behavioral-command.md): Commands run operations. Mementos save the state before each one.
+- [Iterator](behavioral-iterator.md): A memento saves the iteration state.
+- [Prototype](creational-prototype.md): A simpler alternative if the state is small and has no external links.
 
 ## References
 
 - https://refactoring.guru/design-patterns/memento
+- https://refactoring.guru/design-patterns/memento/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

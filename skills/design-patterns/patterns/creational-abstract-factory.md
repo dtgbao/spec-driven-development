@@ -1,6 +1,13 @@
-# Abstract Factory
+---
+title: Abstract Factory
+category: creational
+impact: HIGH
+popularity: 3
+complexity: 2
+tags: creation, product family, variant
+---
 
-**Category:** Creational
+# Abstract Factory
 
 Create families of related objects without their concrete classes.
 
@@ -47,16 +54,25 @@ function furnish(factory: FurnitureFactory):
     room.add(factory.createSofa())
 ```
 
+## Pros and cons
+
+- Pro: Products from one factory always match.
+- Pro: Client code is not coupled to concrete products.
+- Pro: Creation code is in one place.
+- Pro: New variants do not break client code.
+- Con: Many new interfaces and classes make the code more complex.
+
 ## Relations with other patterns
 
-- [Factory Method](factory-method.md): The usual start point. Abstract Factory is often a set of factory methods.
-- [Prototype](prototype.md): You can compose the factory methods with prototypes instead.
-- [Builder](builder.md): Builder makes one complex object step by step. Abstract Factory returns each product at once.
-- [Facade](facade.md): An alternative if you only want to hide how subsystem objects are created.
-- [Bridge](bridge.md): The factory can create only the pairs of abstraction and implementation that work together.
-- [Singleton](singleton.md): A factory can be a singleton.
+- [Factory Method](creational-factory-method.md): The usual start point. Abstract Factory is often a set of factory methods.
+- [Prototype](creational-prototype.md): You can compose the factory methods with prototypes instead.
+- [Builder](creational-builder.md): Builder makes one complex object step by step. Abstract Factory returns each product at once.
+- [Facade](structural-facade.md): An alternative if you only want to hide how subsystem objects are created.
+- [Bridge](structural-bridge.md): The factory can create only the pairs of abstraction and implementation that work together.
+- [Singleton](creational-singleton.md): A factory can be a singleton.
 
 ## References
 
 - https://refactoring.guru/design-patterns/abstract-factory
+- https://refactoring.guru/design-patterns/abstract-factory/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

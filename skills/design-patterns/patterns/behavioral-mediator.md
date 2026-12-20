@@ -1,6 +1,13 @@
-# Mediator
+---
+title: Mediator
+category: behavioral
+impact: MEDIUM
+popularity: 2
+complexity: 2
+tags: coupling, coordination, components
+---
 
-**Category:** Behavioral
+# Mediator
 
 Stop direct communication between objects. They talk only through a mediator object.
 
@@ -48,14 +55,23 @@ class ProfileDialog implements Mediator:
             dogName.visible = hasDog.checked
 ```
 
+## Pros and cons
+
+- Pro: Communication between components is in one place.
+- Pro: New mediators need no change to components.
+- Pro: Components have less coupling.
+- Pro: Components are easier to reuse.
+- Con: A mediator can become a god object.
+
 ## Relations with other patterns
 
-- [Chain of Responsibility](chain-of-responsibility.md): It passes a request along a chain.
-- [Command](command.md): It connects senders to receivers in one direction.
-- [Observer](observer.md): Observer makes dynamic one-way links. Mediator removes mutual dependencies. A mediator can use Observer.
-- [Facade](facade.md): Both organize classes. A facade adds no function, and its subsystem does not know it.
+- [Chain of Responsibility](behavioral-chain-of-responsibility.md): It passes a request along a chain.
+- [Command](behavioral-command.md): It connects senders to receivers in one direction.
+- [Observer](behavioral-observer.md): Observer makes dynamic one-way links. Mediator removes mutual dependencies. A mediator can use Observer.
+- [Facade](structural-facade.md): Both organize classes. A facade adds no function, and its subsystem does not know it.
 
 ## References
 
 - https://refactoring.guru/design-patterns/mediator
+- https://refactoring.guru/design-patterns/mediator/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

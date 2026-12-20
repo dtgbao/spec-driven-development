@@ -1,6 +1,13 @@
-# Singleton
+---
+title: Singleton
+category: creational
+impact: MEDIUM
+popularity: 2
+complexity: 1
+tags: single instance, global access, shared resource
+---
 
-**Category:** Creational
+# Singleton
 
 Give a class only one instance and one global access point.
 
@@ -47,15 +54,26 @@ class Database:
 Database.getInstance().query("SELECT ...")
 ```
 
+## Pros and cons
+
+- Pro: The class has only one instance.
+- Pro: All code has one access point to it.
+- Pro: The instance is created only on first use.
+- Con: It solves two problems, so it breaks the Single Responsibility Principle.
+- Con: It can hide components that know too much about each other.
+- Con: Threads need special protection.
+- Con: Client code is difficult to unit test, because the instance is difficult to mock.
+
 ## Relations with other patterns
 
-- [Facade](facade.md): One facade object is usually enough, so a facade can be a singleton.
-- [Flyweight](flyweight.md): Flyweight can have many instances with different state, and they do not change. A singleton is one instance that can change.
-- [Abstract Factory](abstract-factory.md): It can be a singleton.
-- [Builder](builder.md): It can be a singleton.
-- [Prototype](prototype.md): It can be a singleton.
+- [Facade](structural-facade.md): One facade object is usually enough, so a facade can be a singleton.
+- [Flyweight](structural-flyweight.md): Flyweight can have many instances with different state, and they do not change. A singleton is one instance that can change.
+- [Abstract Factory](creational-abstract-factory.md): It can be a singleton.
+- [Builder](creational-builder.md): It can be a singleton.
+- [Prototype](creational-prototype.md): It can be a singleton.
 
 ## References
 
 - https://refactoring.guru/design-patterns/singleton
+- https://refactoring.guru/design-patterns/singleton/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

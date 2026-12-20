@@ -29,6 +29,10 @@ python3 -B -m unittest tests.test_manifest
 ```
 
 ```bash
+python3 -B -m unittest tests.test_design_patterns
+```
+
+```bash
 claude plugin validate --strict .
 ```
 
@@ -45,6 +49,7 @@ claude plugin validate --strict .
 - `evals/fixtures/` has 4 fixtures for `make_repo.py`: `lending`, `lending-renewal` (`lending` with the intake of eval 16), `fresh` and `shop` (the shop-core app at the end of eval 6).
 - `tests/specs/` and `examples/book-holds/` are good specs. They must lint with 0 errors and 0 warnings.
 - `skills/spec-steering/scripts/steering.py` finds the project types and versions, searches skills.sh (`skills`), writes the Topics and Quick Reference of a `coding-standards` skill (`index`), and lints the skill. `topics.md` is its topic list. `sources.md` has the docs rules and the rules for outside skills. `tests/standards/coding-standards/` is the good example: it must lint with 0 errors and 0 warnings against `evals/fixtures/lending`. `steering.py readme` lints a project overview of `templates/README.md`. `tests/readme/` is its good example over a copy of `evals/fixtures/lending`.
+- `skills/design-patterns/` selects one of the 22 GoF patterns. `patterns/` has one file for each pattern. Its frontmatter `impact` comes from the refactoring.guru popularity and complexity ratings, with the rule in the Impact Levels table of `SKILL.md`. `tests.test_design_patterns` checks the files against the tables of `SKILL.md`.
 
 ## Change of the spec format
 

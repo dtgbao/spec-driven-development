@@ -1,6 +1,13 @@
-# Adapter
+---
+title: Adapter
+category: structural
+impact: CRITICAL
+popularity: 3
+complexity: 1
+tags: interface, conversion, legacy, third-party
+---
 
-**Category:** Structural
+# Adapter
 
 Let objects with incompatible interfaces work together.
 
@@ -44,16 +51,23 @@ class AnalyticsAdapter implements Analytics:
         service.analyzeJson(json)
 ```
 
+## Pros and cons
+
+- Pro: Conversion code is separate from business logic.
+- Pro: New adapters do not break client code.
+- Con: New interfaces and classes add complexity. A change to the service class can be simpler.
+
 ## Relations with other patterns
 
-- [Bridge](bridge.md): You design Bridge at the start. You add Adapter to an existing application.
-- [Decorator](decorator.md): It keeps or extends the interface and allows recursion. Adapter changes the interface.
-- [Proxy](proxy.md): It keeps the same interface.
-- [Facade](facade.md): It defines a new interface for a whole subsystem. Adapter usually wraps one object.
-- [State](state.md): Similar structure with composition, but a different problem.
-- [Strategy](strategy.md): Similar structure with composition, but a different problem.
+- [Bridge](structural-bridge.md): You design Bridge at the start. You add Adapter to an existing application.
+- [Decorator](structural-decorator.md): It keeps or extends the interface and allows recursion. Adapter changes the interface.
+- [Proxy](structural-proxy.md): It keeps the same interface.
+- [Facade](structural-facade.md): It defines a new interface for a whole subsystem. Adapter usually wraps one object.
+- [State](behavioral-state.md): Similar structure with composition, but a different problem.
+- [Strategy](behavioral-strategy.md): Similar structure with composition, but a different problem.
 
 ## References
 
 - https://refactoring.guru/design-patterns/adapter
+- https://refactoring.guru/design-patterns/adapter/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

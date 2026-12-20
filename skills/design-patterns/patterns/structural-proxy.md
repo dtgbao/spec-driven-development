@@ -1,6 +1,13 @@
-# Proxy
+---
+title: Proxy
+category: structural
+impact: LOW
+popularity: 1
+complexity: 2
+tags: lazy loading, access control, cache, remote
+---
 
-**Category:** Structural
+# Proxy
 
 Put a substitute in front of an object to control access to it.
 
@@ -47,13 +54,23 @@ class CachedVideoService implements VideoService:
         return cache[id]
 ```
 
+## Pros and cons
+
+- Pro: You control the service without the knowledge of clients.
+- Pro: You manage the life cycle of the service.
+- Pro: The proxy works when the service is not ready.
+- Pro: New proxies need no change to the service or clients.
+- Con: Many new classes add complexity.
+- Con: The response from the service can be slower.
+
 ## Relations with other patterns
 
-- [Adapter](adapter.md): Adapter changes the interface. Proxy keeps it.
-- [Decorator](decorator.md): Similar structure, different intent. The client composes decorators; a proxy usually manages its service.
-- [Facade](facade.md): Both buffer a complex entity. Only a proxy is interchangeable with its service.
+- [Adapter](structural-adapter.md): Adapter changes the interface. Proxy keeps it.
+- [Decorator](structural-decorator.md): Similar structure, different intent. The client composes decorators; a proxy usually manages its service.
+- [Facade](structural-facade.md): Both buffer a complex entity. Only a proxy is interchangeable with its service.
 
 ## References
 
 - https://refactoring.guru/design-patterns/proxy
+- https://refactoring.guru/design-patterns/proxy/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

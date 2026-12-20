@@ -1,6 +1,13 @@
-# State
+---
+title: State
+category: behavioral
+impact: MEDIUM
+popularity: 2
+complexity: 1
+tags: state machine, transition, conditional
+---
 
-**Category:** Behavioral
+# State
 
 An object changes its behavior when its internal state changes.
 
@@ -49,13 +56,21 @@ class Document:                        // context
     method publish(): state.publish(this)
 ```
 
+## Pros and cons
+
+- Pro: Code for each state is in its own class.
+- Pro: New states need no change to other states or the context.
+- Pro: Large state conditionals go away.
+- Con: It is too much for a machine with few states that seldom changes.
+
 ## Relations with other patterns
 
-- [Strategy](strategy.md): State extends Strategy. States can know each other and change the context; strategies cannot.
-- [Bridge](bridge.md): Similar structure with composition, different problem.
-- [Adapter](adapter.md): Somewhat similar structure, different problem.
+- [Strategy](behavioral-strategy.md): State extends Strategy. States can know each other and change the context; strategies cannot.
+- [Bridge](structural-bridge.md): Similar structure with composition, different problem.
+- [Adapter](structural-adapter.md): Somewhat similar structure, different problem.
 
 ## References
 
 - https://refactoring.guru/design-patterns/state
+- https://refactoring.guru/design-patterns/state/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

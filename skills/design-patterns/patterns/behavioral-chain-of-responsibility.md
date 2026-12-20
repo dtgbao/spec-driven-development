@@ -1,6 +1,13 @@
-# Chain of Responsibility
+---
+title: Chain of Responsibility
+category: behavioral
+impact: MEDIUM
+popularity: 2
+complexity: 2
+tags: handler, pipeline, middleware, sequence
+---
 
-**Category:** Behavioral
+# Chain of Responsibility
 
 Pass a request along a chain of handlers. Each handler processes it, passes it on, or both.
 
@@ -49,15 +56,23 @@ chain.setNext(new ValidationHandler()).setNext(new OrderHandler())
 chain.handle(request)
 ```
 
+## Pros and cons
+
+- Pro: You control the order of request handling.
+- Pro: Callers are decoupled from the classes that do the work.
+- Pro: New handlers do not break client code.
+- Con: Some requests can stay unhandled.
+
 ## Relations with other patterns
 
-- [Command](command.md): Command connects a sender to a receiver in one direction. Handlers can be commands, or the request can be a command.
-- [Mediator](mediator.md): It removes direct links; senders and receivers talk through one object.
-- [Observer](observer.md): Receivers subscribe and unsubscribe at run time.
-- [Composite](composite.md): A leaf can pass a request up to the root.
-- [Decorator](decorator.md): Similar structure. Only a handler can stop the request.
+- [Command](behavioral-command.md): Command connects a sender to a receiver in one direction. Handlers can be commands, or the request can be a command.
+- [Mediator](behavioral-mediator.md): It removes direct links; senders and receivers talk through one object.
+- [Observer](behavioral-observer.md): Receivers subscribe and unsubscribe at run time.
+- [Composite](structural-composite.md): A leaf can pass a request up to the root.
+- [Decorator](structural-decorator.md): Similar structure. Only a handler can stop the request.
 
 ## References
 
 - https://refactoring.guru/design-patterns/chain-of-responsibility
+- https://refactoring.guru/design-patterns/chain-of-responsibility/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

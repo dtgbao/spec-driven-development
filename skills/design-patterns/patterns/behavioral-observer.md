@@ -1,6 +1,13 @@
-# Observer
+---
+title: Observer
+category: behavioral
+impact: HIGH
+popularity: 3
+complexity: 2
+tags: event, subscription, publish-subscribe, notification
+---
 
-**Category:** Behavioral
+# Observer
 
 Subscribers get a notification about events in a publisher.
 
@@ -48,13 +55,20 @@ class Customer implements Subscriber:
     method update(product): sendMail(product)
 ```
 
+## Pros and cons
+
+- Pro: New subscribers need no change to the publisher.
+- Pro: You connect objects at run time.
+- Con: Subscribers receive notifications in a random order.
+
 ## Relations with other patterns
 
-- [Chain of Responsibility](chain-of-responsibility.md): It passes a request along a chain.
-- [Command](command.md): It connects senders to receivers in one direction.
-- [Mediator](mediator.md): It removes mutual dependencies through one object. It can use Observer for its events.
+- [Chain of Responsibility](behavioral-chain-of-responsibility.md): It passes a request along a chain.
+- [Command](behavioral-command.md): It connects senders to receivers in one direction.
+- [Mediator](behavioral-mediator.md): It removes mutual dependencies through one object. It can use Observer for its events.
 
 ## References
 
 - https://refactoring.guru/design-patterns/observer
+- https://refactoring.guru/design-patterns/observer/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

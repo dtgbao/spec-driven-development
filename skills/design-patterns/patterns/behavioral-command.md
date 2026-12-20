@@ -1,6 +1,13 @@
-# Command
+---
+title: Command
+category: behavioral
+impact: CRITICAL
+popularity: 3
+complexity: 1
+tags: request object, undo, queue, history
+---
 
-**Category:** Behavioral
+# Command
 
 Turn a request into an object that holds all data of the request.
 
@@ -51,17 +58,27 @@ class Button:                          // sender
 history.pop().undo()
 ```
 
+## Pros and cons
+
+- Pro: Callers are decoupled from the classes that do the work.
+- Pro: New commands do not break client code.
+- Pro: You get undo and redo.
+- Pro: You get deferred execution.
+- Pro: Simple commands combine into a complex one.
+- Con: A new layer between senders and receivers adds complexity.
+
 ## Relations with other patterns
 
-- [Chain of Responsibility](chain-of-responsibility.md): Handlers can be commands, or the request can be a command.
-- [Mediator](mediator.md): It removes direct links between senders and receivers.
-- [Observer](observer.md): Receivers subscribe to requests at run time.
-- [Memento](memento.md): It saves the state for undo before each command.
-- [Strategy](strategy.md): Command makes any operation an object. Strategy swaps ways to do one thing.
-- [Prototype](prototype.md): Clone commands before you save them.
-- [Visitor](visitor.md): A more powerful command for objects of different classes.
+- [Chain of Responsibility](behavioral-chain-of-responsibility.md): Handlers can be commands, or the request can be a command.
+- [Mediator](behavioral-mediator.md): It removes direct links between senders and receivers.
+- [Observer](behavioral-observer.md): Receivers subscribe to requests at run time.
+- [Memento](behavioral-memento.md): It saves the state for undo before each command.
+- [Strategy](behavioral-strategy.md): Command makes any operation an object. Strategy swaps ways to do one thing.
+- [Prototype](creational-prototype.md): Clone commands before you save them.
+- [Visitor](behavioral-visitor.md): A more powerful command for objects of different classes.
 
 ## References
 
 - https://refactoring.guru/design-patterns/command
+- https://refactoring.guru/design-patterns/command/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

@@ -1,6 +1,13 @@
-# Prototype
+---
+title: Prototype
+category: creational
+impact: MEDIUM
+popularity: 2
+complexity: 1
+tags: creation, clone, copy, preset
+---
 
-**Category:** Creational
+# Prototype
 
 Copy existing objects without a dependency on their classes.
 
@@ -43,17 +50,25 @@ class Registry:
     method create(key): return items[key].clone()
 ```
 
+## Pros and cons
+
+- Pro: You clone objects without coupling to their classes.
+- Pro: Clones of preset objects replace repeated setup code.
+- Pro: Presets replace subclasses that differ only in setup.
+- Con: Objects with circular references are difficult to clone.
+
 ## Relations with other patterns
 
-- [Factory Method](factory-method.md): It uses inheritance but needs no setup of a clone. Prototype is the opposite.
-- [Abstract Factory](abstract-factory.md): A factory can use prototypes for its creation methods.
-- [Command](command.md): Clone commands before you save them in a history.
-- [Composite](composite.md): Clone complex trees instead of a new construction.
-- [Decorator](decorator.md): Clone decorated structures in the same way.
-- [Memento](memento.md): Prototype is a simpler alternative if the state is small and has no external links.
-- [Singleton](singleton.md): A prototype registry can be a singleton.
+- [Factory Method](creational-factory-method.md): It uses inheritance but needs no setup of a clone. Prototype is the opposite.
+- [Abstract Factory](creational-abstract-factory.md): A factory can use prototypes for its creation methods.
+- [Command](behavioral-command.md): Clone commands before you save them in a history.
+- [Composite](structural-composite.md): Clone complex trees instead of a new construction.
+- [Decorator](structural-decorator.md): Clone decorated structures in the same way.
+- [Memento](behavioral-memento.md): Prototype is a simpler alternative if the state is small and has no external links.
+- [Singleton](creational-singleton.md): A prototype registry can be a singleton.
 
 ## References
 
 - https://refactoring.guru/design-patterns/prototype
+- https://refactoring.guru/design-patterns/prototype/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

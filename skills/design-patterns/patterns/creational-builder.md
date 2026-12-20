@@ -1,6 +1,13 @@
-# Builder
+---
+title: Builder
+category: creational
+impact: HIGH
+popularity: 3
+complexity: 2
+tags: creation, constructor, configuration, step by step
+---
 
-**Category:** Creational
+# Builder
 
 Construct a complex object step by step. The same steps can produce different representations.
 
@@ -52,15 +59,23 @@ new Director().buildLuxuryHouse(builder)
 house = builder.getResult()
 ```
 
+## Pros and cons
+
+- Pro: You can build step by step, defer steps or run steps recursively.
+- Pro: The same steps build different representations.
+- Pro: Complex construction is separate from business logic.
+- Con: Many new classes make the code more complex.
+
 ## Relations with other patterns
 
-- [Factory Method](factory-method.md): Designs often start there and later move to Builder.
-- [Abstract Factory](abstract-factory.md): It returns a product at once. Builder lets you run more steps first.
-- [Composite](composite.md): Recursive builder steps can build a Composite tree.
-- [Bridge](bridge.md): The director is the abstraction. The builders are the implementations.
-- [Singleton](singleton.md): A builder can be a singleton.
+- [Factory Method](creational-factory-method.md): Designs often start there and later move to Builder.
+- [Abstract Factory](creational-abstract-factory.md): It returns a product at once. Builder lets you run more steps first.
+- [Composite](structural-composite.md): Recursive builder steps can build a Composite tree.
+- [Bridge](structural-bridge.md): The director is the abstraction. The builders are the implementations.
+- [Singleton](creational-singleton.md): A builder can be a singleton.
 
 ## References
 
 - https://refactoring.guru/design-patterns/builder
+- https://refactoring.guru/design-patterns/builder/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

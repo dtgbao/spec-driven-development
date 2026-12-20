@@ -1,6 +1,13 @@
-# Iterator
+---
+title: Iterator
+category: behavioral
+impact: HIGH
+popularity: 3
+complexity: 2
+tags: traversal, collection, cursor
+---
 
-**Category:** Behavioral
+# Iterator
 
 Walk through a collection without knowledge of its internal structure.
 
@@ -52,14 +59,24 @@ it = tree.createIterator()
 while it.hasNext(): process(it.next())
 ```
 
+## Pros and cons
+
+- Pro: Traversal code is separate from collections and clients.
+- Pro: New collections and iterators do not break code.
+- Pro: Several iterators can walk one collection at the same time.
+- Pro: You can pause an iteration and continue later.
+- Con: It is too much for simple collections.
+- Con: It can be slower than direct access to special collections.
+
 ## Relations with other patterns
 
-- [Composite](composite.md): Iterators walk Composite trees.
-- [Factory Method](factory-method.md): Collection subclasses can return matching iterators.
-- [Memento](memento.md): It saves the iteration position for a rollback.
-- [Visitor](visitor.md): The iterator walks, and the visitor operates on each element.
+- [Composite](structural-composite.md): Iterators walk Composite trees.
+- [Factory Method](creational-factory-method.md): Collection subclasses can return matching iterators.
+- [Memento](behavioral-memento.md): It saves the iteration position for a rollback.
+- [Visitor](behavioral-visitor.md): The iterator walks, and the visitor operates on each element.
 
 ## References
 
 - https://refactoring.guru/design-patterns/iterator
+- https://refactoring.guru/design-patterns/iterator/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

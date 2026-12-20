@@ -1,6 +1,13 @@
-# Flyweight
+---
+title: Flyweight
+category: structural
+impact: LOW
+popularity: 1
+complexity: 3
+tags: memory, shared state, many objects
+---
 
-**Category:** Structural
+# Flyweight
 
 Fit more objects in RAM. Objects share the common parts of their state.
 
@@ -48,13 +55,20 @@ class Particle:                        // extrinsic
     method draw(canvas): type.draw(canvas, x, y)
 ```
 
+## Pros and cons
+
+- Pro: It saves a lot of RAM when there are many similar objects.
+- Con: You can trade RAM for CPU when context data needs recalculation.
+- Con: The code becomes much more complex.
+
 ## Relations with other patterns
 
-- [Composite](composite.md): Shared leaf nodes can be flyweights.
-- [Facade](facade.md): Flyweight makes many small objects. Facade makes one object for a subsystem.
-- [Singleton](singleton.md): A singleton is one object that can change. Flyweights are many and immutable.
+- [Composite](structural-composite.md): Shared leaf nodes can be flyweights.
+- [Facade](structural-facade.md): Flyweight makes many small objects. Facade makes one object for a subsystem.
+- [Singleton](creational-singleton.md): A singleton is one object that can change. Flyweights are many and immutable.
 
 ## References
 
 - https://refactoring.guru/design-patterns/flyweight
+- https://refactoring.guru/design-patterns/flyweight/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

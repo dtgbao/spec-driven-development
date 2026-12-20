@@ -1,6 +1,13 @@
-# Visitor
+---
+title: Visitor
+category: behavioral
+impact: LOW
+popularity: 1
+complexity: 3
+tags: double dispatch, operation, object structure
+---
 
-**Category:** Behavioral
+# Visitor
 
 Separate algorithms from the objects that they operate on.
 
@@ -48,13 +55,22 @@ export = new XmlExport()
 foreach node in graph: node.accept(export)
 ```
 
+## Pros and cons
+
+- Pro: New behavior works on many classes without changes to them.
+- Pro: Variants of one behavior are in one class.
+- Pro: A visitor can collect data while it walks a structure.
+- Con: Each new or removed element class changes all visitors.
+- Con: Visitors can lack access to private members of elements.
+
 ## Relations with other patterns
 
-- [Command](command.md): Visitor is a powerful version of Command for objects of different classes.
-- [Composite](composite.md): A visitor operates on a whole tree.
-- [Iterator](iterator.md): The iterator walks the structure, and the visitor operates on each element.
+- [Command](behavioral-command.md): Visitor is a powerful version of Command for objects of different classes.
+- [Composite](structural-composite.md): A visitor operates on a whole tree.
+- [Iterator](behavioral-iterator.md): The iterator walks the structure, and the visitor operates on each element.
 
 ## References
 
 - https://refactoring.guru/design-patterns/visitor
+- https://refactoring.guru/design-patterns/visitor/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

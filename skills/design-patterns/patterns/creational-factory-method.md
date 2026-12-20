@@ -1,6 +1,13 @@
-# Factory Method
+---
+title: Factory Method
+category: creational
+impact: CRITICAL
+popularity: 3
+complexity: 1
+tags: creation, subclass, framework extension
+---
 
-**Category:** Creational
+# Factory Method
 
 A superclass declares a method that creates objects. Subclasses change the type of the created object.
 
@@ -46,15 +53,23 @@ logistics = (config.mode == "road") ? new RoadLogistics() : new SeaLogistics()
 logistics.planDelivery()
 ```
 
+## Pros and cons
+
+- Pro: The creator is not coupled to concrete products.
+- Pro: Product creation code is in one place.
+- Pro: New product types do not break client code.
+- Con: Each product type needs a new creator subclass.
+
 ## Relations with other patterns
 
-- [Abstract Factory](abstract-factory.md): Designs often start with Factory Method and later move to Abstract Factory. Abstract Factory often uses a set of factory methods.
-- [Builder](builder.md): A more flexible and more complex alternative.
-- [Prototype](prototype.md): It needs no inheritance, but cloned objects need complex setup. Factory Method needs no such setup.
-- [Iterator](iterator.md): Collection subclasses can return the iterator that fits them.
-- [Template Method](template-method.md): Factory Method is a special case of it. It can also be one step of a template method.
+- [Abstract Factory](creational-abstract-factory.md): Designs often start with Factory Method and later move to Abstract Factory. Abstract Factory often uses a set of factory methods.
+- [Builder](creational-builder.md): A more flexible and more complex alternative.
+- [Prototype](creational-prototype.md): It needs no inheritance, but cloned objects need complex setup. Factory Method needs no such setup.
+- [Iterator](behavioral-iterator.md): Collection subclasses can return the iterator that fits them.
+- [Template Method](behavioral-template-method.md): Factory Method is a special case of it. It can also be one step of a template method.
 
 ## References
 
 - https://refactoring.guru/design-patterns/factory-method
+- https://refactoring.guru/design-patterns/factory-method/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

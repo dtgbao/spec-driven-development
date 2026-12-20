@@ -1,6 +1,13 @@
-# Composite
+---
+title: Composite
+category: structural
+impact: MEDIUM
+popularity: 2
+complexity: 2
+tags: tree, recursion, part-whole
+---
 
-**Category:** Structural
+# Composite
 
 Compose objects into trees. Use a single object and a group in the same way.
 
@@ -46,17 +53,24 @@ class Box implements Item:
         return total
 ```
 
+## Pros and cons
+
+- Pro: Polymorphism and recursion make trees easy to use.
+- Pro: New element types do not break the code that uses the tree.
+- Con: Very different classes need an over-general common interface.
+
 ## Relations with other patterns
 
-- [Builder](builder.md): Recursive steps can build the tree.
-- [Chain of Responsibility](chain-of-responsibility.md): A leaf can pass a request up through its parents.
-- [Iterator](iterator.md): It walks the tree.
-- [Visitor](visitor.md): It runs an operation on the whole tree.
-- [Flyweight](flyweight.md): Shared leaf nodes save RAM.
-- [Decorator](decorator.md): A decorator has one child and adds behavior. A composite combines many children. You can use both.
-- [Prototype](prototype.md): Clone complex trees instead of a new construction.
+- [Builder](creational-builder.md): Recursive steps can build the tree.
+- [Chain of Responsibility](behavioral-chain-of-responsibility.md): A leaf can pass a request up through its parents.
+- [Iterator](behavioral-iterator.md): It walks the tree.
+- [Visitor](behavioral-visitor.md): It runs an operation on the whole tree.
+- [Flyweight](structural-flyweight.md): Shared leaf nodes save RAM.
+- [Decorator](structural-decorator.md): A decorator has one child and adds behavior. A composite combines many children. You can use both.
+- [Prototype](creational-prototype.md): Clone complex trees instead of a new construction.
 
 ## References
 
 - https://refactoring.guru/design-patterns/composite
+- https://refactoring.guru/design-patterns/composite/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog

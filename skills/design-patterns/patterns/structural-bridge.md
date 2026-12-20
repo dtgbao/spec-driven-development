@@ -1,6 +1,13 @@
-# Bridge
+---
+title: Bridge
+category: structural
+impact: LOW
+popularity: 1
+complexity: 3
+tags: abstraction, implementation, platform, dimension
+---
 
-**Category:** Structural
+# Bridge
 
 Split a large class into two hierarchies, abstraction and implementation, that change independently.
 
@@ -47,15 +54,23 @@ class Circle extends Shape:
 new Circle(new Red()).draw()
 ```
 
+## Pros and cons
+
+- Pro: Classes and applications become platform-independent.
+- Pro: Client code sees only high-level abstractions.
+- Pro: Abstractions and implementations grow independently.
+- Con: A highly cohesive class becomes more complex.
+
 ## Relations with other patterns
 
-- [Adapter](adapter.md): Adapter repairs an existing application. Bridge is a design decision made early.
-- [State](state.md): Similar structure, different intent.
-- [Strategy](strategy.md): Similar structure, different intent.
-- [Abstract Factory](abstract-factory.md): It creates only the valid pairs of abstraction and implementation.
-- [Builder](builder.md): The director is the abstraction. The builders are the implementations.
+- [Adapter](structural-adapter.md): Adapter repairs an existing application. Bridge is a design decision made early.
+- [State](behavioral-state.md): Similar structure, different intent.
+- [Strategy](behavioral-strategy.md): Similar structure, different intent.
+- [Abstract Factory](creational-abstract-factory.md): It creates only the valid pairs of abstraction and implementation.
+- [Builder](creational-builder.md): The director is the abstraction. The builders are the implementations.
 
 ## References
 
 - https://refactoring.guru/design-patterns/bridge
+- https://refactoring.guru/design-patterns/bridge/java/example (popularity and complexity)
 - https://refactoring.guru/design-patterns/catalog
