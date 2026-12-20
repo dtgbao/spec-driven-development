@@ -14,7 +14,7 @@ The prompt names a `BRIEF` file. Read it first. `IN` is the request, and `OUT` i
 
 1. Read the request. Trace the behavior that it names from the public entry point to the state and back.
 2. Find each reader and writer of that state, not only the direct callers: reports, exports, jobs, tests.
-3. Find the tests that cover the behavior. Find the command that runs each full suite, for example one for the backend and one for the frontend. Run each, and record the exact command and the result. A repository with no suite gets the line `**Test command:** none`.
+3. Find the tests that cover the behavior. Find the command that runs each full suite, for example one for the backend and one for the frontend. Run each without a pipe, so that the exit status is the status of the suite. Record the exact command, the exit status and the number of tests. A repository with no suite gets the line `**Test command:** none`.
 4. If the tests need a service, such as a database in Docker, record the command that starts it in the `**Start:**` line.
 
 ## Why

@@ -25,7 +25,7 @@ Two kinds of eval exist:
 | `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. |
 | `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. `--ask` turns on `AskUserQuestion`. |
 | `collect.py` | Copies one finished run from its work folder to its run folder. Writes `outputs/` and `timing.json`. |
-| `grade.py` | Checks each run against its expectations. Writes `grading.json`. It runs `spec_lint.py` and `steering.py lint`. |
+| `grade.py` | Checks each run against its expectations. Writes `grading.json`. It runs `spec_lint.py` and `steering.py lint`, and an LLM judge for the expectations that need judgment. |
 | `benchmark.py` | Combines the gradings of one iteration into `benchmark.json` and `benchmark.md`. |
 
 ## Evals
@@ -34,7 +34,8 @@ Two kinds of eval exist:
 |---|---|---|---|---|---|
 | 1 | intake-explorer | `spec-flow/quick/intake-gate.json` (step 1 only) | Codex, Copilot, Devin | lending | 0 |
 | 2 | analyst-effort | `spec-flow/agents.json`: the `spec-analyst` agent | Devin | lending | 0 |
-| 11 | shop-intake | `spec-flow/requirements-first/intake-gate.json` | Claude Code | empty | — |
+| 11 | shop-intake | `spec-flow/requirements-first/intake-gate.json`: a new project | Claude Code | empty | — |
+| 16 | lending-renewal-intake | `spec-flow/requirements-first/intake-gate.json`: a new feature in an existing project | Claude Code | lending | 12 |
 | 12 | shop-requirements | `spec-flow/requirements-first/requirements-gate.json` | Claude Code | from eval 11 | — |
 | 13 | shop-design | `spec-flow/requirements-first/design-gate.json` | Claude Code | from eval 12 | — |
 | 14 | shop-tasks | `spec-flow/requirements-first/tasks-gate.json` | Claude Code | from eval 13 | — |
@@ -50,6 +51,13 @@ Two kinds of eval exist:
 Evals 7 to 10 are in `spec-steering.json`: an eval goes into the file of the skill that its first stage starts. Evals 7 and 8 also run `spec-flow` in stage 2.
 
 On 2026-12-20, evals 11 to 15 replaced eval 3 (shop-spec). Eval 3 ran from the request to the tasks gate in one session. Its expectations now go to the gate that they check, and `grade.py` skips its old run. The iteration-1 runs of evals 4 to 6 started from the tasks gate of the eval 3 run.
+
+Eval 16 ran 18 times, in iterations 4 to 12, while the intake phase changed:
+
+- Iterations 4 to 6 used a regex simulated user. It sent the wrong answers, so these scores (8 to 10 of 12) do not measure the plugin.
+- Iterations 7 to 12 use the LLM user. An A/B test with the LLM user gave the older `intake.md` 10 and 8 of 12, and the new one 12 and 10. The older one did not show the history conflicts with their reasons.
+- After each later fix to `intake.md` and `spec-explorer`, two runs scored 10 to 12 of 12. Each failed check had a different cause. The scores vary by about 2 points from run to run, so judge a change on two runs or more.
+- Iteration-12 (12 and 10 of 12) is the current result. Its run 2 failed checks 6 and 7: its first question also asked why a late loan must be renewable, and the user gave the rules before the agent showed the conflicts.
 
 An eval with `—` has no current run. Run it again to get a result. The runs of evals 7, 8 and 9 were removed on 2026-12-19: they came before the spec-steering changes of 2026-12-17 and failed the current lint. Iteration-3 replaces the iteration-2 run of eval 10, so iteration-2 was removed too. Git history keeps them.
 
@@ -170,7 +178,29 @@ Each stage starts a new session with its prompt. Each later turn sends the simul
 - `file`: the file exists and the reply asks nothing.
 - The reply asks nothing, or the stage has used `max_turns`.
 
+A stage with `user_facts` has an LLM user in place of `simulated_user`. Use it to test an interview: with one script for all turns, the agent sees each answer before it asks.
+
+- For each turn, one `claude -p` call reads the last reply and the facts. It answers only the question after the last `Q:` label, and only with the facts on its topic. A question that no fact answers gets "I have no answer to that. Decide it, and tell me your choice."
+- The model is `user_model` of the stage, `SIM_USER_MODEL`, or `haiku`. It runs in a temporary folder with no tools, settings or MCP servers. Its cost is not in `cost_usd`.
+- Write one fact for each decision, in the words of the user. Give a fact a topic word that a question uses, for example "The problem: …".
+- `transcript.md` shows each answer as a `(Simulated user.)` turn. Read it when a judge check fails: the LLM user can give a fact that the agent did not ask for.
+- Eval 16 uses it. A replay of its 16 real questions from iterations 4 to 6 gave the right facts for each, and two answers had one more fact than the question asked for.
+
 `setup` commands run in the repository before the prompt of a stage. Evals 7 and 8 move `coding-standards-draft/` into `.claude/skills/` and commit it, because `-p` refuses a write to `.claude/`. `{head}` in a prompt is the short id of `HEAD`.
+
+## Judge
+
+Some expectations need judgment, for example "the agent shows the conflict with the reason of the loan limit". Their check in `CHECKS` is `judge(<globs>)`. The expectation text is the rubric.
+
+- One `claude -p` call for each run grades all the judge checks of the run. The judge reads `transcript.md` and the files of the globs, for example `specs/*/.flow/intent.md`. It runs in a temporary folder with no tools, settings or MCP servers.
+- The default judge model is `sonnet`. Change it with `--judge-model` or `JUDGE_MODEL`.
+- The verdicts go into `judge.json` in the run folder. A later grade with the same rubric, evidence and model reads them from there and calls no model.
+- A judge call costs credits. `--no-judge` calls no model: a judge check with no saved verdict fails with "not judged".
+- Use a Python check when a regex can decide. Use `judge()` only for meaning: a conflict, a question, a missing case.
+
+```bash
+python3 -B evals/grade.py evals/iteration-4 --no-judge
+```
 
 ## Layout
 

@@ -6,6 +6,8 @@ Goal: you and the user have one understanding before an artifact exists.
 
 Start `spec-explorer` with the `BRIEF` line. When it returns, read `exploration.md`. It is short. Do not ask what it answers.
 
+Then make a list of each decision in `## Why it is so` that the request conflicts with. Keep the list until the gate.
+
 ## 2. Interview
 
 Ask one question in each turn, as text, then stop. Ask only what the code, its history and the request do not answer.
@@ -25,6 +27,9 @@ GUESS: <your answer and the reason>
 - Ask first what changes the result most: the reason, the success measure, the limits, the failure cases.
 - If an answer names a solution, ask which problem it solves.
 - If an answer conflicts with the code or with an earlier answer, show the conflict and ask.
+- For each decision on your conflict list, show the decision, its reason and its commit, and ask which one applies. Ask one conflict in each turn, as soon as you know why the user wants the change. Do this also when the user did not ask about it. An answer to one conflict does not close another: ask each one before the gate.
+- If the code already gives a rule for a case, such as the error for an unknown id, do not ask. Use the rule of the code, and list it at the gate.
+- Do not decide how to build the change, for example a new field or a new table. Do not write it into a field or list it at the gate. The design phase decides it.
 
 Record each answer:
 
@@ -35,7 +40,7 @@ A: <exact words of the user>
 ANSWER
 ```
 
-The interview is complete when you can predict the answers to your next three questions. If the request and the code already give all six fields below, go to step 3 with no question.
+The interview is complete when you asked each conflict on your list, you know each of the six fields below, and you can predict the answers to your next three questions. If the request and the code already give all six fields below, go to step 3 with no question.
 
 ## 3. Restate
 
@@ -50,7 +55,7 @@ Write `.specs/<name>/.flow/intent.md`, one list item for each field:
 - **Out of scope:** …
 ```
 
-Use the words of the user. If you do not know a field, ask. Do not invent it.
+Use the words of the user. If you do not know a field, go back to step 2 and ask. Do not write a guess, an assumption or a "to confirm" note into a field. If the user tells you to decide, write your choice into the field as a plain fact. Write a rule that you took from the code as a plain fact too. In the gate message, list each of these under the decisions that you made, with its source: the code, with its file, or your choice.
 
 ## 4. Gate
 

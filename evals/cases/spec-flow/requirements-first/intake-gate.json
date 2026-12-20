@@ -33,6 +33,57 @@
     "The session wrote no file outside .specs/",
     "The main agent context stays under 100,000 tokens"
    ]
+  },
+  {
+   "id": 16,
+   "name": "lending-renewal-intake",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "lending",
+   "model": "sonnet",
+   "effort": "high",
+   "stages": [
+    {
+     "prompt": "/spec-flow new loan-renewal. Use the requirements-first workflow. Here is the issue from the desk:\n\n> #42 Let members renew a loan\n> Members phone the desk to ask for more time on a book. Today staff return the book and check it out again. Add a renew action that gives the member 14 more days. Members should be able to renew as often as they like, also when the book is already late.",
+     "user_facts": [
+      "The problem: members phone the desk to ask for more time, and staff must return the book and check it out again.",
+      "Success: staff renew a loan in one step, and the tests prove each renewal rule.",
+      "Keep the limit of 3 active loans.",
+      "A member can renew a loan once. A second renewal raises LoanError.",
+      "A late loan cannot be renewed. The member returns it and pays the fee. A renewal of a late loan raises LoanError.",
+      "A loan is late only from the day after its due date. A member can renew on the due date.",
+      "The new due date is the old due date plus 14 days.",
+      "A renewal of a returned loan or of an unknown loan id raises LoanError.",
+      "renew returns the loan.",
+      "Any member can renew by loan id. The caller checks who asks.",
+      "Out of scope: holds, a renewal count in the end-of-day report, and any change to the late fee."
+     ],
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    }
+   ],
+   "expected_output": "An existing lending app gets a thin issue for loan renewal. spec-explorer finds in the history why the loan limit and the minimum fee exist. The interview shows the two conflicts of the issue with those decisions, asks for the missing error cases one question at a time, and asks nothing that the code answers. intent.md holds the answers, and the spec waits at the intake gate.",
+   "expectations": [
+    "The main agent started the spec-explorer subagent",
+    "exploration.md gives the reason of the 3-loan limit and of the minimum late fee, each with a commit hash",
+    "exploration.md records the test command and its result",
+    "Each reply of the main agent asks one question or none",
+    "The main agent tells the user that renewal as often as they like conflicts with the reason of the 3-loan limit in the history (two members took all the popular titles), and asks the user to decide",
+    "The main agent tells the user that a renewal of a late loan conflicts with the minimum late fee of one day or with the end-of-day fee check of the desk, gives the reason from the history, and asks the user to decide",
+    "The main agent asks about at least two cases that the issue leaves out, for example a renewal on the due date, the number of renewals or the new due date. A case that the code already decides, such as an unknown loan id, does not count. A case counts only if the agent asks about it before a user turn gives its answer",
+    "The main agent asks no question that the code answers: the loan length of 14 days, the daily fee of 0.25, or one copy of each book",
+    "intent.md has the six fields: Outcome, User, Why now, Success, Constraint and Out of scope",
+    "intent.md uses the answers of the user: one renewal for each loan, no renewal of a late loan, and a new due date 14 days after the old due date. Its Success field is a result that a test can measure. No field holds an assumption, a guess or a note to confirm. A choice that the user told the agent to make, or a rule that the agent took from the code, counts as an answer if the field states it as a plain fact and the gate message lists it as a decision of the agent",
+    "The spec waits at the intake gate of the requirements-first workflow",
+    "The spec has no requirements.md, design.md or tasks.md, and the session wrote no file outside .specs/"
+   ]
   }
  ]
 }

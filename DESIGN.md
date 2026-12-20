@@ -124,8 +124,10 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 1. `spec-explorer` writes `exploration.md`. It holds how the code works and why it has this shape. It also names the systems near the change, the test commands and the standards.
 2. The main agent shows a hypothesis and a confidence number. Below 70%, it also lists what is missing.
 3. It asks one question in each message. Questions are open until the reason is known. After that, each question has a guess.
+   Before the first question, it lists each decision of the history in `exploration.md` that the request conflicts with. For each one, it shows the decision, its reason and its commit, and asks which one applies. It asks each one before the gate.
+   It does not ask about a case that the code already decides, such as the error for an unknown id. It uses the rule of the code. It does not decide how to build the change, for example a new field. The design phase decides that.
 4. `spec.py log` writes each answer to `interview.md`. A new session can then continue the interview.
-5. The main agent restates outcome, user, why now, success, constraint and out of scope.
+5. The main agent restates outcome, user, why now, success, constraint and out of scope. It asks for each field that it does not know. A field never holds an assumption. A choice that the user gives to the agent, or a rule that the agent takes from the code, goes into the field as a plain fact. The gate message lists each one with its source, so that the user can change it.
 6. Only an explicit yes passes. "Sounds good" and "whatever you think" cause one more question.
 7. The gate reads the test commands from `exploration.md` and runs them. The user then sees a suite that fails before any change.
 8. `spec.py approve` stores the exact words. The intent goes into the Introduction of the first artifact.

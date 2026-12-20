@@ -25,7 +25,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-PLUGIN = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[1]
+PLUGIN = Path(os.environ.get("EVAL_PLUGIN_DIR") or REPO).resolve()  # EVAL_PLUGIN_DIR: run another copy of the plugin, for an A/B test
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 SETTINGS = {"sandbox": {"enabled": True, "autoAllowBashIfSandboxed": True, "allowUnsandboxedCommands": False}}
 HOME = Path.home()
