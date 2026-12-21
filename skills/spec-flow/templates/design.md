@@ -5,7 +5,7 @@ Headings are exact, because the lint reads them. A signature, a table or a small
 Work in this order:
 
 1. Trace each system that the change touches: callers, readers of the same state, stored data, tests. Use `file:line`.
-2. Compare the change with the signals in Principles below. Read only the files whose signal matches.
+2. Compare the change with each signal in Principles below. Apply only the files whose signal matches.
 3. Sketch two shapes that are really different: other owner of the state, or other module boundary. Two names for one shape is one shape.
 4. Select the shape where each piece of state has one owner, each task has one way, and callers know least.
 5. Find the one fact that makes the change safe. Select a test case that proves it with code that runs.
@@ -13,13 +13,13 @@ Work in this order:
 
 ## Principles
 
-The `PRINCIPLES` line of the brief has the paths. A change with no signal needs none of these files.
+The `PRINCIPLES` line of the brief has the folder of these files. You can read each file of `spec-flow/principles/`: they are small. Open `design-patterns/SKILL.md` only after its signal matches, and then only the file of the selected pattern. If a file is not there, continue without it.
 
 | Signal in the change | File | The result goes into |
 |---|---|---|
-| A new module, or a changed signature that another module calls | `principles/modules.md` | Alternatives Considered, Components and Interfaces, Seams |
-| A route, an event, a public library or an outside API | `principles/contracts.md` | Components and Interfaces, Error Handling, Blast Radius, Migration and Compatibility |
-| A write that a client, a queue or a job can send again | `principles/retries.md` | Data Models, Error Handling, a test case |
+| A new module, or a changed signature that another module calls | `spec-flow/principles/modules.md` | Alternatives Considered, Components and Interfaces, Seams |
+| A route, an event, a public library or an outside API | `spec-flow/principles/contracts.md` | Components and Interfaces, Error Handling, Blast Radius, Migration and Compatibility |
+| A write that a client, a queue or a job can send again | `spec-flow/principles/retries.md` | Data Models, Error Handling, a test case |
 | Conditionals on a type or a state, a subclass for each variant, or an interface that does not fit | `design-patterns/SKILL.md` | Key Decisions |
 
 - When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `STANDARDS` files, the present code, the principles.

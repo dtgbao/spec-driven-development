@@ -1041,9 +1041,9 @@ class Quick(Flow):
         self.assertIn("PHASE quick", out)
         self.assertIn("phases/quick.md", out)  # the main agent writes the artifacts
         self.assertIn("templates/rules.md", self.brief)
-        paths = re.search(r"^PRINCIPLES (.+)$", self.brief, re.MULTILINE).group(1).split()
-        self.assertEqual([Path(p).name for p in paths], ["contracts.md", "modules.md", "retries.md", "SKILL.md"])
-        self.assertTrue(all(Path(p).is_file() for p in paths))
+        folder = Path(re.search(r"^PRINCIPLES (.+)$", self.brief, re.MULTILINE).group(1))
+        self.assertTrue((folder / "spec-flow/principles/modules.md").is_file())  # the folder only, not a list of files
+        self.assertTrue((folder / "design-patterns/SKILL.md").is_file())
         self.assertNotIn("REPORT", self.brief)
         self.artifact("requirements")
         self.assertIn("MISSING", self.stops(1, "gate"))

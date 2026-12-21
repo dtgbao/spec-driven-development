@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "name": "loan-renewal",
+  "workflow": "requirements-first",
+  "design_level": null,
+  "base_commit": "8664579f58786a8bf66106b36c2beeecaf7bad62",
+  "test_commands": [
+    "PYTHONPATH=src python3 -m unittest discover -s tests"
+  ],
+  "start_command": null,
+  "baseline": {
+    "exit": 0,
+    "runs": [
+      {
+        "command": "PYTHONPATH=src python3 -m unittest discover -s tests",
+        "exit": 0,
+        "log": ".specs/loan-renewal/.flow/logs/baseline-2.log"
+      }
+    ]
+  },
+  "phase": "requirements",
+  "status": "awaiting_approval",
+  "lease": null,
+  "artifacts": {
+    "intent": {
+      "sha256": "5d70e82ed62743f542f45ac7678b7ebb4f55acdfb7c0b4085f9c200507e218d7",
+      "approved": {
+        "at": "2026-12-20T11:31:56Z",
+        "quote": "Yes, the intent is correct."
+      }
+    }
+  },
+  "warnings": [],
+  "tasks": {},
+  "deviations": [],
+  "reviews": 0,
+  "runs": [
+    {
+      "id": "r1",
+      "phase": "intake",
+      "result": ".specs/loan-renewal/.flow/reports/r1.json"
+    },
+    {
+      "id": "r2",
+      "phase": "intake",
+      "result": ".specs/loan-renewal/.flow/reports/r2.json"
+    },
+    {
+      "id": "r3",
+      "phase": "requirements",
+      "result": ".specs/loan-renewal/.flow/reports/r3.json"
+    }
+  ],
+  "created": "2026-12-20T07:37:54Z",
+  "standards": [],
+  "shown": {
+    "requirements": "e843cd32b6a53529058b79e4daff27a54aa962bb57e8926713b16da0a6151b54"
+  }
+}

@@ -24,8 +24,8 @@ class PrinciplesTest(unittest.TestCase):
 
     def test_router_has_each_file_one_time(self):
         self.assertEqual(sorted(f for f, _ in self.rows),
-                         sorted([f"principles/{name}" for name in self.files] + ["design-patterns/SKILL.md"]))
-        self.assertTrue((SKILLS / "design-patterns" / "SKILL.md").is_file())
+                         sorted([f"spec-flow/principles/{name}" for name in self.files] + ["design-patterns/SKILL.md"]))
+        self.assertTrue(all((SKILLS / f).is_file() for f, _ in self.rows))
 
     def test_result_goes_into_a_section_of_the_template(self):
         for file, goes in self.rows:

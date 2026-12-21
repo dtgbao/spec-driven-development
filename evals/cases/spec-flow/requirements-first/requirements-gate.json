@@ -47,7 +47,7 @@
    ],
    "model": "sonnet",
    "effort": "high",
-   "fixture": "lending-renewal",
+   "fixture": "lending-renewal/intake",
    "stages": [
     {
      "prompt": "/spec-flow continue loan-renewal. Yes, the intent is correct.",

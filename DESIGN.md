@@ -38,7 +38,7 @@ spec-driven-development/
   skills/spec-flow/SKILL.md    router, 60 lines maximum
   skills/spec-flow/phases/     intake, artifact, quick, analyze, sync, execute, review
   skills/spec-flow/templates/  one template for each artifact, rules.md, smells.md
-  skills/spec-flow/principles/ modules, contracts, retries: design principles, read only on a signal
+  skills/spec-flow/principles/ modules, contracts, retries: design principles, applied only on a signal
   skills/spec-flow/scripts/    spec.py, spec_lint.py
   skills/spec-setup/           SKILL.md, scripts/spec_setup.py
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
@@ -283,7 +283,7 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - **Layout**: an empty line after each heading. `---` between requirements and between the `##` parts of the design. A part starts with one sentence, then a table, code or a diagram.
 - **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal states what stays unchanged.
 - **Design**: the Kiro parts stay at the `##` level. Architecture gets `### Systems Touched` and `### Alternatives Considered` (two shapes with signatures, and the reason). Testing Strategy gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`).
-- **Design principles**: `next` puts a `PRINCIPLES` line in the brief of the phases `design` and `quick`. See Design principles below.
+- **Design principles**: `next` puts a `PRINCIPLES` line with the `skills/` folder in the brief of the phases `design` and `quick`. See Design principles below.
 - **Components**: the heading is the signature. Then one sentence and `**Raises:**`. Code only for a calculation.
 - **Topic parts**: optional `##` parts for a process, a queue or a state that changes with time. A process is a trigger line and numbered steps.
 - **Testing Strategy**: seams with a size, for example `S1` (small): what it catches, what it misses. Small has no I/O, medium uses localhost, large uses a browser or an external service. A large seam names its framework.
@@ -297,12 +297,14 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 
 | Shape | Result |
 |---|---|
-| Chosen: one router, and files that the author reads on a signal | A design pays only for the principles that it needs. A new principle is one file and one row |
+| Chosen: one router, and files that the author applies on a signal | The large `design-patterns` skill stays closed without a signal. A new principle is one file and one row |
 | Rejected: all principles in `design.md` | Each design pays for all the text |
 | Rejected: one skill for each principle | More always-loaded descriptions (§1), and skills that name each other |
 
 - The precedence is: confirmed intent and criteria, `STANDARDS`, present code, principles. A principle never adds scope. A gap is an `OPEN` decision.
-- `design-patterns` stays a skill, because it also works alone. `spec-author` has no Skill tool, so it reads the file by its path. If the skill is not installed, the line leaves it out.
+- `design-patterns` stays a skill, because it also works alone. `spec-author` has no Skill tool, so it reads the file by its path. If the skill is not installed, the author continues without it.
+- The brief gives the folder, not the files. With a list of four paths, `spec-author` opened all of them (eval 39, iteration-17). With the folder, it left out `design-patterns`, but it still opened the three small principle files (iteration-18). This is permitted: they have about 1,300 tokens, and neither design had an unwanted abstraction. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
+- `spec-author` reads these files, not the main agent. `spec-author` has a fixed model (`opus`), and the user can run the main agent on a smaller one. A quick spec is the exception: the main agent writes it, so the main agent reads them.
 - API style, such as route names and status codes, has one owner: the `coding-standards` skill.
 - The spec gets no new heading, so the lint has no new rule.
 

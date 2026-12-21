@@ -50,6 +50,7 @@ class Run:
         specs = sorted(p for p in (self.out / "specs").glob("*") if p.is_dir()) if (self.out / "specs").is_dir() else []
         self.spec = specs[0] if specs else None
         self.standard = self.out / "coding-standards"
+        self.sub_tools = []  # the tool calls of the subagents, as (tool name, input)
         msgs = {}  # each main-agent message: a list of (tool name, input). The stream gives one event for each block
         for log in sorted((self.out / "turns").glob("*.jsonl")):
             for line in log.read_text().splitlines():
@@ -57,9 +58,13 @@ class Run:
                     e = json.loads(line)
                 except ValueError:
                     continue
-                if e.get("type") == "assistant" and not e.get("parent_tool_use_id"):
-                    msgs.setdefault(e["message"].get("id") or len(msgs), []).extend(
-                        (b["name"], b.get("input", {})) for b in e["message"]["content"] if b.get("type") == "tool_use")
+                if e.get("type") != "assistant":
+                    continue
+                calls = [(b["name"], b.get("input", {})) for b in e["message"]["content"] if b.get("type") == "tool_use"]
+                if e.get("parent_tool_use_id"):
+                    self.sub_tools += calls
+                else:
+                    msgs.setdefault(e["message"].get("id") or len(msgs), []).extend(calls)
         self.messages = list(msgs.values())
 
     def art(self, name: str) -> str:
@@ -376,6 +381,37 @@ def refusals(least: int):
     return check
 
 
+CITATION = re.compile(r"\b((?:src|tests)/[\w./-]+\.py):(\d+)(?:-(\d+))?")
+
+
+def citations_exist(root: Path):
+    """Each file:line of design.md is in the code at ROOT. The design phase changes no code, so ROOT can be the fixture.
+    The line after the last one is correct too: new code can go there."""
+    def check(r: Run):
+        found = {m.groups() for m in CITATION.finditer(spec_text(r, "design.md"))}
+        lines = {f: len((root / f).read_text().splitlines()) if (root / f).is_file() else 0 for f, _, _ in found}
+        bad = sorted(f"{f}:{a}" + (f"-{b}" if b else "") for f, a, b in found if not (lines[f] and 1 <= int(a) <= int(b or a) <= lines[f] + 1))
+        return R(found and not bad, f"{len(found)} citations, not in the code: {bad}")
+    return check
+
+
+PRINCIPLES = sorted(p.stem for p in (EV.parent / "skills/spec-flow/principles").glob("*.md"))
+
+
+def principles_read(r: Run) -> tuple[list[str], bool]:
+    """The files of principles/ that the subagents opened, and if they opened a file of design-patterns."""
+    calls = [i.get("file_path") or i.get("command") or "" for n, i in r.sub_tools if n in ("Read", "Bash")]
+    parts = [c for c in calls if "principles/" in c]
+    read = [p for p in PRINCIPLES if any(re.search(rf"\b{p}\b|principles/\*", c) for c in parts)]
+    return read, any(re.search(r"design-patterns/\S*(?:\.md|\*)", c) for c in calls)
+
+
+def read_on_signal(r: Run):
+    """For a small change: no design-patterns file. The files of principles/ are evidence only, because the author can read them."""
+    read, patterns = principles_read(r)
+    return R(r.sub_tools and not patterns, f"{len(r.sub_tools)} subagent calls, principles: {read}, design-patterns: {patterns}")
+
+
 def flow_file(r: Run, name: str) -> str:
     p = r.spec / ".flow" / name if r.spec else None
     return p.read_text(errors="replace") if p and p.is_file() else ""
@@ -624,6 +660,22 @@ CHECKS = {
         decisions_found,
         writes_outside_specs,
         peak_under(100_000),
+    ],
+    "lending-renewal-design": [
+        state_is(phase="design", status="awaiting_approval"),
+        approved_of("intent", "requirements"),
+        started("spec-author"),
+        spec_lint,
+        writes_outside_specs,
+        one_question_per_reply,
+        citations_exist(LENDING),
+        *[judge("specs/*/design.md") for _ in range(6)],  # systems, shapes, safety fact, guards, field, seam
+        judge("specs/*/design.md", "specs/*/requirements.md"),
+        judge("specs/*/design.md"),
+        judge("specs/*/design.md", "specs/*/requirements.md"),
+        judge(),
+        judge("specs/*/design.md"),
+        read_on_signal,
     ],
     "shop-tasks": [
         state_is(workflow="requirements-first", phase="tasks", status="awaiting_approval"),

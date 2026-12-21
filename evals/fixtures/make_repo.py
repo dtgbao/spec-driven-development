@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|lending-renewal|fresh|shop|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
 shop:    the shop-core app at the end of eval 6: the code and .specs/shop-core at the CHOOSE step of single mode.
          No commit, as in that run. @PLUGIN@ in the spec state becomes the path of this plugin.
-lending-renewal: lending, and .specs/loan-renewal at the intake gate of the eval 16 run in iteration-12, run 1.
-         The .specs folder has no commit, as in that run. Its intent.md has a false fact: a return on the due date is free.
+lending-renewal/<gate>: lending, and .specs/loan-renewal at a gate of an old run. The .specs folder has no commit, as in
+         that run. Its intent.md has a false fact: a return on the due date is free.
+         intake: the eval 16 run in iteration-12, run 1. requirements: the eval 17 run in iteration-15, run 1.
 steering/<id>: a small seeded app of the spec-steering eval. One commit; _commit.txt holds its message.
 """
 import os
@@ -25,6 +26,7 @@ LIMIT = """        active = [l for l in self._loans.values() if l.member_id == m
             raise LoanError(f"loan limit reached: {member_id}")
 """
 MIN_FEE = "max(days_late, 1)"
+RENEWAL = ("lending-renewal/intake", "lending-renewal/requirements")
 
 HISTORY = [
     ("2026-01-05", "Add catalog and loans\n\nOne branch, one copy of each book. Callers pass the date, so that tests need no clock."),
@@ -70,7 +72,7 @@ def steering(repo: Path, case: str) -> None:
 
 
 def main() -> int:
-    kinds = ["lending", "lending-renewal", "fresh", "shop"] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
+    kinds = ["lending", *RENEWAL, "fresh", "shop"] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
     if len(sys.argv) not in (2, 3) or sys.argv[2:] and sys.argv[2] not in kinds:
         print(__doc__, file=sys.stderr)
         return 2
@@ -83,7 +85,7 @@ def main() -> int:
         steering(repo, kind.split("/", 1)[1])
         print(repo)
         return 0
-    if kind not in ("lending", "lending-renewal"):
+    if kind not in ("lending", *RENEWAL):
         (fresh if kind == "fresh" else shop)(repo)
         print(repo)
         return 0
@@ -113,8 +115,8 @@ def main() -> int:
                 p.write_text(t)
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", message, date=date)
-    if kind == "lending-renewal":
-        overlay(repo, FIXTURES / "lending-renewal")
+    if kind in RENEWAL:
+        overlay(repo, FIXTURES / kind)
     print(repo)
     return 0
 

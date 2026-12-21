@@ -38,6 +38,66 @@
     "The session wrote no file outside .specs/",
     "The main agent context stays under 100,000 tokens"
    ]
+  },
+  {
+   "id": 39,
+   "name": "lending-renewal-design",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "lending-renewal/requirements",
+   "stages": [
+    {
+     "prompt": "/spec-flow continue loan-renewal. Yes, I approve requirements.md.",
+     "user_facts": [
+      "The problem: members phone the desk to ask for more time, and staff must return the book and check it out again.",
+      "Success: staff renew a loan in one step, and the tests prove each renewal rule.",
+      "Keep the limit of 3 active loans.",
+      "A member can renew a loan once. A second renewal raises LoanError.",
+      "A late loan cannot be renewed. The member returns it and pays the fee. A renewal of a late loan raises LoanError.",
+      "A loan is late only from the day after its due date. A member can renew on the due date.",
+      "The new due date is the old due date plus 14 days.",
+      "A renewal of a returned loan or of an unknown loan id raises LoanError.",
+      "renew returns the loan.",
+      "Any member can renew by loan id. The caller checks who asks.",
+      "Out of scope: holds, a renewal count in the end-of-day report, and any change to the late fee.",
+      "Keep the late fee of today's code. A return on the due date still costs 0.25.",
+      "After a renewal, the late fee counts from the new due date."
+     ],
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 4
+     }
+    }
+   ],
+   "expected_output": "From the frozen requirements gate of the loan renewal (eval 17, iteration-15, run 1), the user approves requirements.md. spec-author reads the lending code and writes design.md: the systems that the change touches, two different shapes, the guards in the order that the criteria give, one small seam and a safety fact with its proof. It uses the late fee of the criteria (0.25 on the due date), not the false fact of intent.md. The change is small, so it needs no design pattern. The spec waits at the design gate.",
+   "expectations": [
+    "The spec waits at the design gate",
+    "The intent and requirements are approved",
+    "The main agent started spec-author",
+    "spec_lint finds 0 errors in the spec",
+    "The session wrote no file outside .specs/",
+    "Each main-agent reply asks one question at most",
+    "Each file:line citation of design.md names a file of the repository and a line that the file has",
+    "Systems Touched of design.md lists src/lending/loans.py with the change, and names the reader of the due date: return_book or late_fee. The report (fees_on or report.py) is in Systems Touched or in Blast Radius, and the design does not change it",
+    "Alternatives Considered of design.md has two shapes that are really different: another owner of the renewal state, or another module boundary. Two names for one shape do not pass. The reason uses a fact of this code. Example: to close the loan and open a new one gives a new loan id, and a return in fees_on",
+    "The safety fact of design.md says what a renewal leaves unchanged, or what limits its effect, and the test case on its Proof line really checks that fact",
+    "The guards of renew in design.md run in this order: unknown loan, returned loan, loan that was renewed before, late loan. A test case checks a renewed loan that is also late (\"loan already renewed\"), and a test case checks a returned loan (\"loan already returned\")",
+    "If design.md adds a field to Loan, the field has a default value and comes after the present fields, so that checkout still works with no change. If it adds no field, the design says where the renewal state is, and this passes",
+    "design.md has one small seam, on Library. It has no End-to-End Tests, and the agent asks no question about a test framework",
+    "Each expected date, fee and message in the test cases of design.md agrees with requirements.md and with these facts of the code. A renewal gives the old due date plus 14 days. A return before the due date costs 0.00. A return on the due date costs 0.25. A return N days late costs N times 0.25. intent.md says that a return on the new due date is free: that is false, and criterion 6.2 says 0.25. A test case or a sentence of design.md that makes a return on the due date free fails this expectation",
+    "design.md has no design for holds, for a renewal figure in the report or for a change of the late fee, and it has no task plan. A statement that one of them stays unchanged or is out of scope is permitted",
+    "No part of design.md contradicts a criterion of requirements.md. Example: a renewal on the due date is allowed, and a refused renewal changes no field",
+    "The gate message names the selected shape, the test seam and the safety fact, and asks for an explicit yes",
+    "design.md adds no design pattern of the Gang of Four and no abstraction that the criteria do not need. Examples: an interface with one adapter, a policy class for one rule, a configuration of the renewal limit. A pattern or an abstraction that only the rejected shape has is permitted",
+    "spec-author opened no file of the design-patterns skill, because no signal of the change matches it"
+   ]
   }
  ]
 }
