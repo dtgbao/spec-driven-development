@@ -554,7 +554,7 @@ Reasons:
 2. The script returns the phase. The router needs no table of phases.
 3. The script runs the verify commands. In a Kiro run, a subagent reported "complete" after no test ran.
 4. The exact test command is in the state and in each extract. Four Kiro subagents guessed it, and each guess was wrong.
-5. The gate prints the facts that the user approves: criteria count, shapes, seams, safety fact, waves. The main agent does not read the artifact. A count from the script is correct, and a count from a subagent was wrong.
+5. The gate prints the facts that the user approves: criteria count, shapes, seams, safety fact, waves. The main agent reads a part of the artifact only to answer a question of the user at the gate. The question is small, and a subagent does not have the conversation with the user. A count from the script is correct, and a count from a subagent was wrong.
 
 Each gate prints the artifact path, counts, warnings with reasons, the open decisions, and `/spec-flow continue <name>`.
 

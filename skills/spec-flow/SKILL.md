@@ -40,7 +40,7 @@ REQUEST
 ## Rules for each phase
 
 - `next` prints the phase. Read only the file on its `READ` line, and do what it says.
-- Do not read the artifacts. Use the output of `TOOL` and the reports of the subagents.
+- Do not read the artifacts, except to answer a question of the user at a gate. Use the output of `TOOL` and the reports of the subagents.
 - Do not edit `state.json` or the checkboxes. `TOOL` writes them.
 - `.specs/<name>/` holds only the artifacts and the review reports in `reviews/`. The working files are in `.specs/<name>/.flow/`. `TOOL` deletes that folder after the user approves the review.
 - The prompt of a subagent is the `BRIEF` line or the `TASK` line that `TOOL` printed, and nothing else.
