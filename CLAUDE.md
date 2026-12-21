@@ -29,7 +29,7 @@ python3 -B -m unittest tests.test_manifest
 ```
 
 ```bash
-python3 -B -m unittest tests.test_design_patterns
+python3 -B -m unittest tests.test_design_patterns tests.test_principles
 ```
 
 ```bash
@@ -44,10 +44,11 @@ claude plugin validate --strict .
 - `skills/spec-flow/scripts/spec.py` is the only writer of `.specs/<name>/.flow/state.json`. It selects the phase, opens and closes gates, writes the task extracts and runs the verify commands.
 - `skills/spec-flow/scripts/spec_lint.py` checks each artifact. `spec.py` imports its parsers (`Spec`, `parse_tasks`, `parse_graph`).
 - `skills/spec-flow/templates/` are the source of truth for the spec format. `templates/rules.md` has the writing rules. `spec-author` reads them, and the main agent reads them in a quick spec (`phases/quick.md`).
+- `skills/spec-flow/principles/` has the design principles, one file for each kind of change. The signal table of `templates/design.md` is the only router to them and to `design-patterns`. A principle file names no other file, no phase and no spec section. To add one, write the file and add its row. `tests.test_principles` checks this.
 - `skills/spec-flow/phases/` hold the steps of the main agent for each phase. `SKILL.md` only routes.
 - The scripts are inside the skill folder, because each harness knows only the skill base folder.
 - `evals/fixtures/` has 4 fixtures for `make_repo.py`: `lending`, `lending-renewal` (`lending` with the intake of eval 16), `fresh` and `shop` (the shop-core app at the end of eval 6).
-- `tests/specs/` and `examples/book-holds/` are good specs. They must lint with 0 errors and 0 warnings.
+- `tests/specs/` has good specs. They must lint with 0 errors and 0 warnings.
 - `skills/spec-steering/scripts/steering.py` finds the project types and versions, searches skills.sh (`skills`), writes the Topics and Quick Reference of a `coding-standards` skill (`index`), and lints the skill. `topics.md` is its topic list. `sources.md` has the docs rules and the rules for outside skills. `tests/standards/coding-standards/` is the good example: it must lint with 0 errors and 0 warnings against `evals/fixtures/lending`. `steering.py readme` lints a project overview of `templates/README.md`. `tests/readme/` is its good example over a copy of `evals/fixtures/lending`.
 - `skills/design-patterns/` selects one of the 22 GoF patterns. `patterns/` has one file for each pattern. Its frontmatter `impact` comes from the refactoring.guru popularity and complexity ratings, with the rule in the Impact Levels table of `SKILL.md`. `tests.test_design_patterns` checks the files against the tables of `SKILL.md`.
 
@@ -58,7 +59,7 @@ A format change is not complete until the lint checks it. For each change of a t
 1. Find each new rule that a script can check. Add the check to `spec_lint.py`.
 2. Add one bad case for each check to `BAD` in `tests/test_spec_lint.py`.
 3. If a parser changes, check what `spec.py` reads from it: the extract, the gate summary and the fingerprint.
-4. Update `tests/specs/` and `examples/book-holds/` to the new format.
+4. Update `tests/specs/` to the new format.
 5. Break the example in each way that the new rule forbids. Each break must give its finding.
 6. Update DESIGN.md §8 and §9 in the same edit.
 

@@ -5,10 +5,28 @@ Headings are exact, because the lint reads them. A signature, a table or a small
 Work in this order:
 
 1. Trace each system that the change touches: callers, readers of the same state, stored data, tests. Use `file:line`.
-2. Sketch two shapes that are really different: other owner of the state, or other module boundary. Two names for one shape is one shape.
-3. Select the shape where each piece of state has one owner, each task has one way, and callers know least.
-4. Find the one fact that makes the change safe. Select a test case that proves it with code that runs.
-5. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
+2. Compare the change with the signals in Principles below. Read only the files whose signal matches.
+3. Sketch two shapes that are really different: other owner of the state, or other module boundary. Two names for one shape is one shape.
+4. Select the shape where each piece of state has one owner, each task has one way, and callers know least.
+5. Find the one fact that makes the change safe. Select a test case that proves it with code that runs.
+6. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
+
+## Principles
+
+The `PRINCIPLES` line of the brief has the paths. A change with no signal needs none of these files.
+
+| Signal in the change | File | The result goes into |
+|---|---|---|
+| A new module, or a changed signature that another module calls | `principles/modules.md` | Alternatives Considered, Components and Interfaces, Seams |
+| A route, an event, a public library or an outside API | `principles/contracts.md` | Components and Interfaces, Error Handling, Blast Radius, Migration and Compatibility |
+| A write that a client, a queue or a job can send again | `principles/retries.md` | Data Models, Error Handling, a test case |
+| Conditionals on a type or a state, a subclass for each variant, or an interface that does not fit | `design-patterns/SKILL.md` | Key Decisions |
+
+- When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `STANDARDS` files, the present code, the principles.
+- A principle changes how you build the change. It never adds a feature, a field or a limit that the criteria do not ask for.
+- If a principle shows a gap that the criteria do not answer, it is a decision of the user. Report it as an `OPEN` decision.
+- Write the decision, not the name of the principle.
+- For a selected pattern, write one row in Key Decisions: the problem, the pattern, and the condition that the facts meet with its cost. Do not write the decision record of that skill. For no pattern, write nothing.
 
 ````markdown
 # Design Document: <name>
@@ -175,7 +193,7 @@ For any <inputs>, <result that is always true>.
 - One test case checks one result. Two results are two cases.
 - Each case names its own inputs. The shared setup holds only data that all cases use.
 - Add a property only if a universal rule exists: round trip, limit, order, total. Else write `**No property:** <reason>`.
-- Optional sections: `Key Decisions` (more than one real choice that a reader can question), `Migration and Compatibility` (a public interface or stored data changes), `Glossary` (new terms).
+- Optional sections: `Key Decisions` (more than one real choice that a reader can question, or a selected pattern), `Migration and Compatibility` (a public interface or stored data changes), `Glossary` (new terms).
 - Do not write a task plan here.
 
 ## Bugfix workflow

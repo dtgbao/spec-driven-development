@@ -328,6 +328,10 @@ def write_brief(store: Store, state: dict) -> Path:
         files, out = [store.artifact(i) for i in inputs(state, phase)], [store.artifact(k) for k in kinds]
         lines.append(f"TEMPLATE {' '.join(str(SKILL / 'templates' / (k + '.md')) for k in (kinds if phase == 'quick' else [phase]))}")
         lines.append(f"RULES {SKILL / 'templates' / 'rules.md'}")
+        if phase in ("design", "quick"):  # templates/design.md says when to read each one
+            patterns = SKILL.parent / "design-patterns" / "SKILL.md"
+            principles = [*sorted((SKILL / "principles").glob("*.md")), *([patterns] if patterns.is_file() else [])]
+            lines.append(f"PRINCIPLES {' '.join(map(str, principles))}")
         lines.append(f"LINT python3 {SKILL / 'scripts' / 'spec_lint.py'} {store.rel(store.dir)}")
     lines.append(f"IN {' '.join(store.rel(f) for f in files if f.is_file())}")
     lines.append(f"OUT {' '.join(store.rel(f) for f in out)}")

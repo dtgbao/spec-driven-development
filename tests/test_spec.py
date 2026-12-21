@@ -1011,6 +1011,7 @@ class DesignFirst(Flow):
         self.intake()
         self.ok("next")
         self.assertIn("LEVEL low", self.brief)
+        self.assertIn("PRINCIPLES ", self.brief)
         self.artifact("design")
         p = self.dir / "design.md"
         final = p.read_text()
@@ -1018,6 +1019,7 @@ class DesignFirst(Flow):
         self.ok("gate")
         self.ok("approve", "--quote", "yes")
         self.ok("next")
+        self.assertNotIn("PRINCIPLES", self.brief)
         self.artifact("requirements")
         self.assertIn("CASE_REF", self.stops(1, "gate"))
         p.write_text(final)
@@ -1039,6 +1041,9 @@ class Quick(Flow):
         self.assertIn("PHASE quick", out)
         self.assertIn("phases/quick.md", out)  # the main agent writes the artifacts
         self.assertIn("templates/rules.md", self.brief)
+        paths = re.search(r"^PRINCIPLES (.+)$", self.brief, re.MULTILINE).group(1).split()
+        self.assertEqual([Path(p).name for p in paths], ["contracts.md", "modules.md", "retries.md", "SKILL.md"])
+        self.assertTrue(all(Path(p).is_file() for p in paths))
         self.assertNotIn("REPORT", self.brief)
         self.artifact("requirements")
         self.assertIn("MISSING", self.stops(1, "gate"))

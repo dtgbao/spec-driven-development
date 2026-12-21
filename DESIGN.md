@@ -38,11 +38,11 @@ spec-driven-development/
   skills/spec-flow/SKILL.md    router, 60 lines maximum
   skills/spec-flow/phases/     intake, artifact, quick, analyze, sync, execute, review
   skills/spec-flow/templates/  one template for each artifact, rules.md, smells.md
+  skills/spec-flow/principles/ modules, contracts, retries: design principles, read only on a signal
   skills/spec-flow/scripts/    spec.py, spec_lint.py
   skills/spec-setup/           SKILL.md, scripts/spec_setup.py
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
   tests/                       unit tests, good specs in tests/specs/, a good coding standard in tests/standards/
-  examples/book-holds/         a full spec in the current format
   evals/                       cases/ (spec-flow: one file for each workflow gate), run, grade and benchmark scripts, fixtures, runs in iteration-N/ (not in Git)
   CLAUDE.md                    commands, and the steps for a change of the format
 ```
@@ -283,12 +283,28 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - **Layout**: an empty line after each heading. `---` between requirements and between the `##` parts of the design. A part starts with one sentence, then a table, code or a diagram.
 - **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal states what stays unchanged.
 - **Design**: the Kiro parts stay at the `##` level. Architecture gets `### Systems Touched` and `### Alternatives Considered` (two shapes with signatures, and the reason). Testing Strategy gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`).
+- **Design principles**: `next` puts a `PRINCIPLES` line in the brief of the phases `design` and `quick`. See Design principles below.
 - **Components**: the heading is the signature. Then one sentence and `**Raises:**`. Code only for a calculation.
 - **Topic parts**: optional `##` parts for a process, a queue or a state that changes with time. A process is a trigger line and numbered steps.
 - **Testing Strategy**: seams with a size, for example `S1` (small): what it catches, what it misses. Small has no I/O, medium uses localhost, large uses a browser or an external service. A large seam names its framework.
 - **Test groups**: Unit Tests, Integration Tests, Edge Cases and, for a user flow, End-to-End Tests. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. Cases at a large seam go only in End-to-End Tests. The lint also reads the old case table.
 - **Correctness Properties**: properties, or `**No property:** <reason>`. Kiro accepts no reason, so its agent invented a property to clear the warning.
 - **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties.
+
+### Design principles
+
+The signal table of `templates/design.md` is the only router. It maps a signal in the change to one file, and to the sections that get the result. The files know neither each other nor the workflow.
+
+| Shape | Result |
+|---|---|
+| Chosen: one router, and files that the author reads on a signal | A design pays only for the principles that it needs. A new principle is one file and one row |
+| Rejected: all principles in `design.md` | Each design pays for all the text |
+| Rejected: one skill for each principle | More always-loaded descriptions (§1), and skills that name each other |
+
+- The precedence is: confirmed intent and criteria, `STANDARDS`, present code, principles. A principle never adds scope. A gap is an `OPEN` decision.
+- `design-patterns` stays a skill, because it also works alone. `spec-author` has no Skill tool, so it reads the file by its path. If the skill is not installed, the line leaves it out.
+- API style, such as route names and status codes, has one owner: the `coding-standards` skill.
+- The spec gets no new heading, so the lint has no new rule.
 
 ### Tasks
 
@@ -545,7 +561,7 @@ Start a new session after each gate. The files hold all that the next session ne
 ## 13. Tests
 
 1. Unit tests: one good and one bad case for each lint rule, plus tests for `spec.py`, `spec_setup.py` and `steering.py`.
-2. `tests/specs/` and `examples/book-holds/` must lint with 0 errors and 0 warnings.
+2. `tests/specs/` must lint with 0 errors and 0 warnings.
 3. `tests/standards/coding-standards/` must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
 4. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
 5. Codex, Devin and Copilot: install, setup, one subagent run, then removal of all added files.
