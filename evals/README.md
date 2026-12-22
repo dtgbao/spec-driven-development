@@ -101,6 +101,7 @@ Rules for a gate eval:
 - Its prompt approves the previous artifact, for example `/spec-flow continue shop-core. I approve design.md.`
 - Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`. Eval 45 is an exception: it also does the review and ends done.
 - Its expectations check only the artifact and the behavior of its own phase. The workflow eval checks the full run.
+- Write each item of `user_facts` for one topic. A sentence that answers a second question makes the simulated user give an answer too early, and the check of that question then fails.
 - `"base": 40` takes the models, the efforts and the facts of the user from eval 40. An expectation with the same text has the same check.
 - A gate file comes with its first eval. Do not add an empty file.
 
@@ -258,6 +259,7 @@ python3 -B evals/benchmark.py evals/iteration-3
   - The lint gives `CRIT_NEW_NAME` for a class that the code does not have. It finds the `UploadError` of eval 42.
   - The lint gives `CASE_VAGUE` for a result that raises with no error. It finds the three cases of eval 43.
   - The saved spec has criteria for a file name with no usable part, and for wrong GCS credentials.
+  - Each fact of the simulated user covers one topic. The old fact on failures also said that no file goes to the other provider, so a question on the selection of the provider drew it out: 6 of 8 calls. The new facts: 0 of 16.
 - What the checks of iteration-25 do not show, from a manual read:
   - Two of the four interview questions had two parts, for example the failure and the size limit. The check for one question counts only the `Q:` labels.
   - The agent never named a second provider as a fallback. The judge accepted its question about the error, and `requirements.md` has no criterion on a fallback.
