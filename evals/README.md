@@ -51,9 +51,9 @@ Two kinds of eval exist:
 | 6 | shop-execute-single | `spec-flow/requirements-first/execute-gate.json`: single mode | Claude Code | from eval 14 | 1 |
 | 15 | shop-workflow | `spec-flow/requirements-first/workflow.json`: request to done, single mode, two reviews | Claude Code | empty | — |
 | 40 | upload-workflow | `spec-flow/requirements-first/workflow.json`: a request of one sentence for an existing app, to done | Claude Code | expenses | 25, 26, 27 |
-| 41 | upload-intake | `spec-flow/requirements-first/intake-gate.json`: stage 1 of eval 40 | Claude Code | expenses | 28 |
-| 42 | upload-requirements | `spec-flow/requirements-first/requirements-gate.json`: stage 2 of eval 40 | Claude Code | expenses-upload/intake | 28 |
-| 43 | upload-design | `spec-flow/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | 28 |
+| 41 | upload-intake | `spec-flow/requirements-first/intake-gate.json`: stage 1 of eval 40 | Claude Code | expenses | 28, 29 |
+| 42 | upload-requirements | `spec-flow/requirements-first/requirements-gate.json`: stage 2 of eval 40 | Claude Code | expenses-upload/intake | 28, 29 |
+| 43 | upload-design | `spec-flow/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | 28, 29 |
 | 44 | upload-tasks | `spec-flow/requirements-first/tasks-gate.json`: stage 4 of eval 40 | Claude Code | expenses-upload/design | 28 |
 | 45 | upload-execute | `spec-flow/requirements-first/execute-gate.json`: stage 5 of eval 40, single mode and the review, to done | Claude Code | expenses-upload/tasks | 28 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
@@ -255,11 +255,26 @@ python3 -B evals/benchmark.py evals/iteration-3
   - Design: TC-33, TC-35 and TC-39 say only that `load_settings` raises, with no error type. The case before each one has the exact error.
   - Design took 478 s. Its three questions caused two author restarts and a second requirements gate. Two of the questions come from a gap in `fixtures/expenses-upload/requirements.md`: no criterion covered a file name with no usable part.
   - `grade.py` first said that no author opened design-patterns. The author read it through a shell variable (`cat $P/SKILL.md`). The check now expands the variables. In 60 saved runs, this changes only that verdict.
-- After iteration-28, these fixes came. No real run has tested them:
+- After iteration-28, these fixes came. Iteration-29 is their first test:
   - The lint gives `CRIT_NEW_NAME` for a class that the code does not have. It finds the `UploadError` of eval 42.
   - The lint gives `CASE_VAGUE` for a result that raises with no error. It finds the three cases of eval 43.
   - The saved spec has criteria for a file name with no usable part, and for wrong GCS credentials.
   - Each fact of the simulated user covers one topic. The old fact on failures also said that no file goes to the other provider, so a question on the selection of the provider drew it out: 6 of 8 calls. The new facts: 0 of 16.
+- Iteration-29 (2026-12-22) runs evals 41, 42 and 43 again, with `--jobs 3`: 24 of 27, $2.70, 6.1 minutes from start to end.
+
+  | Eval | Iteration-28 | Iteration-29 | Time | Cost (USD) | Turns |
+  |---|---|---|---|---|---|
+  | 41 upload-intake | 7 of 8 | 7 of 8 | 231 s → 219 s | 0.42 | 10 → 9 |
+  | 42 upload-requirements | 6 of 7 | 7 of 7 | 259 s → 223 s | 0.88 | 4 → 2 |
+  | 43 upload-design | 11 of 12 | 10 of 12 | 478 s → 352 s | 1.40 | 5 → 2 |
+
+  - The simulated user gave no answer on failures too early. The agent asked what happens when the provider still fails, and the check passes.
+  - The saved spec works: the design asked one question, not three, and the requirements gate stayed closed.
+  - The criteria name no new class, and no case raises without an error. But `CRIT_NEW_NAME` and `CASE_VAGUE` gave no finding in these runs. So the authors wrote correct text the first time, and the two checks have no proof from a real run.
+  - Each of the three failures has 2 of 3 votes:
+    - Eval 41, the providers of the first version: the verdict is wrong. The agent asked "Providers: all three (S3, GCS, Azure), or only some?" in turn 4. The evidence of the judge says so too.
+    - Eval 43, the errors of the SDK: each adapter converts the SDK errors, but lets the built-in `TimeoutError` through. `Uploads` converts it. The expectation does not say if this is correct.
+    - Eval 43, the test cases: the judge calls TC-6, TC-12, TC-15 and TC-16 weak. TC-15 does prove its criterion, because an empty fault list shows the second attempt.
 - What the checks of iteration-25 do not show, from a manual read:
   - Two of the four interview questions had two parts, for example the failure and the size limit. The check for one question counts only the `Q:` labels.
   - The agent never named a second provider as a fallback. The judge accepted its question about the error, and `requirements.md` has no criterion on a fallback.
