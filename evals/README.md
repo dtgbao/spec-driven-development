@@ -50,7 +50,7 @@ Two kinds of eval exist:
 | 5 | shop-execute-serial | `spec-flow/requirements-first/execute-gate.json`: serial mode | Claude Code | from eval 14 | 1 |
 | 6 | shop-execute-single | `spec-flow/requirements-first/execute-gate.json`: single mode | Claude Code | from eval 14 | 1 |
 | 15 | shop-workflow | `spec-flow/requirements-first/workflow.json`: request to done, single mode, two reviews | Claude Code | empty | — |
-| 40 | upload-workflow | `spec-flow/requirements-first/workflow.json`: a request of one sentence for an existing app, to done | Claude Code | expenses | 25, 26, 27 |
+| 40 | upload-workflow | `spec-flow/requirements-first/workflow.json`: a request of one sentence for an existing app, to done | Claude Code | expenses | 25, 26, 27, 31 |
 | 41 | upload-intake | `spec-flow/requirements-first/intake-gate.json`: stage 1 of eval 40 | Claude Code | expenses | 28, 29 |
 | 42 | upload-requirements | `spec-flow/requirements-first/requirements-gate.json`: stage 2 of eval 40 | Claude Code | expenses-upload/intake | 28, 29 |
 | 43 | upload-design | `spec-flow/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | 28, 29, 30 |
@@ -305,6 +305,14 @@ python3 -B evals/benchmark.py evals/iteration-3
   - The rule works. TC-18 gives four faults, and one is left. The author wrote it in the first draft, so `CASE_ATTEMPTS` gave no finding.
   - All judge checks pass with 3 of 3 votes.
   - The failure is a wrong citation: `errors.py:30` for the new `UploadError`, but the file has 27 lines. The author cites the line where the class will be. The five designs before it cite line 26, so this is one case.
+- Iteration-31 (2026-12-22) runs eval 40 again after the fixes of iterations 28 to 30: 31 of 35, $4.80, 22 turns, 1,277 s. Iteration-27 has 29 of 35, $4.37, 16 turns and 1,045 s. Iterations 25 and 26 have 32 of 35.
+  - The spec ends done. 56 tests pass, and the review has only two P4 findings.
+  - The fixes work in the full workflow. The agent asks which providers to support and what occurs after the last try. No criterion names a new class or module. TC-19 and TC-20 prove three attempts.
+  - Two failures have one cause. The design finds the providers with `pkgutil.iter_modules`, which is plugin discovery. The author wrote "Adapter" but did not open the design-patterns skill.
+    - The design cites 14.1 for "a fourth provider changes no existing file". 14.1 does not say that. The words come from success item 6 of the intent, which the main agent wrote after "Decide it".
+    - A dictionary of two providers satisfies 14.1. The spec-reviewer did not report the discovery.
+  - The question about who selects the provider fails with 2 of 3 votes. Turn 3 asks "one provider, chosen by configuration, or several". It does not offer the caller as a choice.
+  - The check of the named test cases fails with 2 of 3 votes, and the verdict is strict. TC-22 shows 0 calls to `gcs.Client`, so the second provider cannot hold a file. The text asks for "holds no file".
 - What the checks of iteration-25 do not show, from a manual read:
   - Two of the four interview questions had two parts, for example the failure and the size limit. The check for one question counts only the `Q:` labels.
   - The agent never named a second provider as a fallback. The judge accepted its question about the error, and `requirements.md` has no criterion on a fallback.
