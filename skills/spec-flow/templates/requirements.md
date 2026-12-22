@@ -40,7 +40,8 @@ In the design-first workflow, design.md holds the intent. The Introduction here 
 - If constraints or excluded things matter to the reader, put them below the Introduction in a short list with its own `###` heading. Select the headings that this feature needs. Most small features need none.
 - EARS forms: `WHEN` (event), `WHILE` (state), `IF … THEN` (failure), `WHERE` (option), `THE` (always). Each criterion has one `SHALL`.
 - One criterion is one behavior that one test can prove. Write exact values: dates, limits, messages.
-- Write what the user can observe, not how the code does it.
+- Write what the user or the caller can observe, not how the code does it. A criterion names no design pattern, and no class, module or file that the change adds. For a new error, give its present base class, its code and its message.
+- A goal for the code, such as "easy to extend", is a constraint. Put it below the Introduction. Its criterion gives a result that a test can see: "WHEN the app has an export format that is not built in, THE Export SHALL write the file in that format". Do not write "no code needs an edit" as a criterion, because no test can prove it.
 - For each `WHEN`, look for its failure, its boundary and its repeat. Add a criterion, or an `Out of scope` item.
 - A boundary, such as a date or a limit, has three sides: before, on and after. Write a criterion for each side.
 - Look for each existing rule that stays and that the change can touch, such as a limit. Write one criterion that shows the new behavior at that limit, for example "WHEN a cart has the maximum of 20 items, THE Shop SHALL change the quantity of an item".

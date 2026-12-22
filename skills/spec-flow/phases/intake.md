@@ -41,7 +41,21 @@ A: <exact words of the user>
 ANSWER
 ```
 
-The interview is complete when you asked each conflict on your list, you know each of the six fields below, and you can predict the answers to your next three questions. If the request and the code already give all six fields below, go to step 3 with no question.
+Before step 3, go through these topics. For each topic that the request touches, find the answer of the user or the rule of the code. If there is none, ask.
+
+- **Scope:** which items the first version includes. Name the possible items in the question. "Export to several formats" does not say which formats.
+- **Who decides:** a setting, the caller or the user.
+- **Size:** the largest input, the smallest input and an empty input.
+- **Outside system:** what the user or the caller gets if it still fails after the last try, and if something else takes its place.
+- **Repeat:** the same input or action a second time.
+- **Result:** what the user or the caller gets back.
+
+Two things do not close a topic:
+
+- A rule of the code that states only a part of it. A rule about retries does not say what occurs after the last try.
+- A fact in your `HYPOTHESIS` or `GUESS` that your question did not ask about.
+
+The interview is complete when you asked each conflict on your list, each topic above is closed, you know each of the six fields below, and you can predict the answers to your next three questions. If the request and the code already give all six fields below and close each topic, go to step 3 with no question.
 
 ## 3. Restate
 

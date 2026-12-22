@@ -79,7 +79,7 @@ _Requirements: 1.1, 2.1_
 ## Rules
 
 - A task is one observable behavior from the public interface to the state, with its test. It is not a layer, a file or a step.
-- The title is a verb and an object in user words, eight words or less: "Place a hold on a loaned book". Do not start with "Implement" or "Create".
+- The title is a verb and an object in user words, eight words or less: "Place a hold on a loaned book". Do not use "and". Do not start with the verb of a code step: implement, create, add, write, set up, define, extend, update, refactor, build or modify.
 - Task 1 is the thinnest path that gives the user a result. Each later task adds one behavior.
 - A checkbox is one short action, as a line on a list: "Add validation: the book must be on loan". Use one checkbox for each rule.
 - The first checkbox writes the failing tests. It names each test case and property in parentheses. Each ID is in one task, with one exception: the last task names the proof again.
@@ -88,7 +88,7 @@ _Requirements: 1.1, 2.1_
 - End-to-end tests (the cases of End-to-End Tests) go in one `e2e` task just before the last task. Each of its steps is optional. The user chooses the optional steps after the required tasks. If the user does not select them, the task does not run. `spec-e2e`, a light model, writes them. The last task does not run the end-to-end command. Leave out the task if the design has no End-to-End Tests.
 - You can also use another short layout: a checkbox for each task, its steps below it, and one `_Requirements_` line below a step. Use one layout in one file.
 - The text has only what a person reads. What the scripts need goes into `details`, with one entry for each task:
-  - `design`: the headings of design.md that the implementer needs, such as a component signature. Leave it out if there is none. The extract also gets each test case and property that a step names, such as `(TC-3)`. Do not name a heading such as `Testing Strategy` or `Unit Tests`. The extract has the test setup already.
+  - `design`: the headings of design.md that the implementer needs, such as a component signature. Leave it out if there is none. The extract also gets each test case and property that a step names, such as `(TC-3)`. Case and backticks do not matter. Do not name `Testing Strategy`, one of its test groups or `Correctness Properties`. The extract has the test setup already.
   - `files`: each file that the task changes or makes, tests included. The scripts reject other changes.
   - `verify`: one command that runs only the tests of this task. Run the command form in the repository before you use it. Do not start a service in it: `spec.py` runs the `START` command of the brief first.
   - `start`: only in the setup task that makes a service, such as a database in Docker. The command starts the service and waits until it is ready: `docker compose up -d --wait db`. After the task passes, `spec.py` runs it, then before each verify command. One task at most has it. Leave it out if the repository starts the service already.

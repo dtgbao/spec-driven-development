@@ -192,6 +192,21 @@ class RuleTests(LintCase):
         self.assertEqual(rules, {b[0] for b in BAD})
 
 
+class RulesFileTests(unittest.TestCase):
+    """The author reads the limits in the templates, not in the source of the lint."""
+
+    def test_limits(self):
+        text = (Path(spec_lint.__file__).parents[1] / "templates" / "rules.md").read_text()
+        rows = {k: int(v) for k, v in re.findall(r"^\| ([a-z ]+) \| (\d+) \|$", text, re.MULTILINE)}
+        self.assertEqual(rows, spec_lint.LIMIT)
+
+    def test_task_title_verbs(self):
+        text = (Path(spec_lint.__file__).parents[1] / "templates" / "tasks.md").read_text()
+        verbs = re.split(r", | or ", re.search(r"the verb of a code step: ([^.]+)\.", text).group(1))
+        self.assertEqual([v for v in verbs if not spec_lint.STEP_TITLE.match(v)], [])
+        self.assertEqual(len(verbs), spec_lint.STEP_TITLE.pattern.count("|") + 1)
+
+
 class FormatTests(LintCase):
     def test_refusals_with_one_message_or_an_inline_state_are_complete(self):
         """Two sides of one boundary have the same message. A refusal can also state in its own text what it keeps."""

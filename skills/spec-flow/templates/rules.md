@@ -4,6 +4,8 @@
 
 ## Steps
 
+If the prompt has "Read the new answers" or "The gate is closed", do the steps of Restart below. Else do these steps.
+
 1. Read each file on the `IN` line, the `TEMPLATE` files, and the `FEEDBACK`, `ANSWERS` and `CHANGE` files if the brief has them.
 2. Read the code that the artifact is about. Prove each statement about the code with the code.
    - List each current behavior that the intent, the answers or `exploration.md` states. A note can be wrong, also when it cites a line.
@@ -12,6 +14,18 @@
 3. Write the files on the `OUT` line. If there is more than one, write them in order: requirements, design, tasks.
 4. Run the `LINT` command. Correct each error. Correct each warning, or record why the text is right: `TOOL reason <name> RULE FILE WHERE "reason"`. `WHERE` is the criterion, case or task ID in the message.
 5. Repeat step 4 until the lint shows no error.
+
+The messages of the lint and these files state each rule. Do not read the source of the scripts.
+
+## Restart
+
+The draft on the `OUT` line is complete, and its author read all the files of the brief. Change only what is new.
+
+1. Read the draft. For new answers, read `ANSWERS`. For a closed gate, run `LINT`.
+2. Find each line that an answer or a finding changes. If the draft agrees with the answer already, leave it as it is.
+3. Read only the code that those lines are about. Prove each new statement about the code. Do not read the other files of the brief again. Open `TEMPLATE` only to add a new part.
+4. Make the smallest edit. Keep all IDs.
+5. Do steps 4 and 5 of Steps.
 
 ## Content
 
@@ -39,3 +53,16 @@ Write brief text, to the point. A reader must understand each section in one loo
 - The headings of the template are exact. Add another heading only when its content helps the reader. Leave out an optional section that has nothing to say.
 - The size of the spec follows the size of the change. A one-line fix needs a few lines in each section.
 - The lint gives `LONG` for an item that is too long. Remove words first. Divide the item second. Do not record a reason to keep it long.
+
+| Item | Most words |
+|---|---|
+| introduction | 70 |
+| paragraph | 55 |
+| criterion | 35 |
+| list item | 30 |
+| glossary term | 25 |
+| table cell | 20 |
+| acceptance point | 20 |
+| subtask | 15 |
+| requirement title | 8 |
+| task title | 8 |

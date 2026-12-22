@@ -174,7 +174,7 @@ For any <inputs>, <result that is always true>.
 
 - `Systems Touched` has only what the change edits, and what reads the changed state.
 - Put `file:line` only in the tables. In sentences, use the name of the function.
-- Write a test case in plain words: who does what, then `→`, then the exact value or message. Put the data that all cases share in a short list at the start of Testing Strategy. Do not write code in a test case.
+- Write a test case in plain words: who does what, then `→`, then the exact value or message. Put the data that all cases share in a short list at the start of Testing Strategy. Do not write code in a test case: the lint refuses a code span with `(` or `=`. Give a call or a value a name in the shared list, and use the name.
 - Add a topic part when the feature has a process, a queue or a state that changes with time. Its name is a domain word. A small feature needs none.
 - Write a process as steps: one line with the trigger, then a numbered list, then bullets for the details of a step. One step is one short action.
 - Write a calculation as code. Do not show one thing as code and as steps. If a topic part has the steps of a method, its part in Components has no code.

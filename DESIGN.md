@@ -126,6 +126,7 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 3. It asks one question in each message. Questions are open until the reason is known. After that, each question has a guess.
    Before the first question, it lists each decision of the history in `exploration.md` that the request conflicts with. For each one, it shows the decision, its reason and its commit, and asks which one applies. It asks each one before the gate.
    It does not ask about a case that the code already decides, such as the error for an unknown id. It uses the rule of the code. It does not decide how to build the change, for example a new field. The design phase decides that.
+   Before the gate, it goes through a list of topics: scope, who decides, size, outside system, repeat and result. It asks each one that the request touches and that no answer or rule closes.
 4. `spec.py log` writes each answer to `interview.md`. A new session can then continue the interview.
 5. The main agent restates outcome, user, why now, success, constraint and out of scope. It asks for each field that it does not know. A field never holds an assumption. A choice that the user gives to the agent, or a rule that the agent takes from the code, goes into the field as a plain fact. The gate message lists each one under its source, so that the user can change it. The agent asks about a guess that it infers from an answer: a list of its guesses under "you told me to decide" is false.
 6. Only an explicit yes passes. "Sounds good" and "whatever you think" cause one more question.
@@ -244,6 +245,8 @@ flowchart TD
 
 Each writer runs the code for each fact that the intent or `exploration.md` states. It asks the user about each difference.
 
+A new `spec-author` applies the answers of the user or the findings of a closed gate. It has a fresh context, but the draft is complete. So it reads only the draft, the answers and the code of the lines that change (`rules.md`, Restart). All the answers go into one restart.
+
 A decision of the user has two routes, because there are two writers:
 
 | Writer | Route |
@@ -297,9 +300,9 @@ The templates in `skills/spec-flow/templates/` are the source of truth. This sec
 
 The layout copies the newest Kiro specs, because their outline is shallow and easy to read. Additions of the plugin are `###` parts below the Kiro `##` parts.
 
-- **Style**: brief text. The Introduction has two or three sentences with the confirmed intent. Extra headings are optional. `LONG` limits the length of each item to the maximums of seven Kiro specs.
+- **Style**: brief text. The Introduction has two or three sentences with the confirmed intent. Extra headings are optional. `LONG` limits the length of each item to the maximums of seven Kiro specs. `rules.md` lists the limits, and a test compares them with the lint. So the first draft can obey them.
 - **Layout**: an empty line after each heading. `---` between requirements and between the `##` parts of the design. A part starts with one sentence, then a table, code or a diagram.
-- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal is its own requirement, and it states what stays unchanged. An existing rule that stays and that the change can touch, such as a limit, gets a criterion. If two refusals can apply at the same time, a criterion says which one comes first.
+- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal is its own requirement, and it states what stays unchanged. An existing rule that stays and that the change can touch, such as a limit, gets a criterion. If two refusals can apply at the same time, a criterion says which one comes first. A criterion names no part of the code that the change adds. A goal for the code is a constraint, and its criterion gives a result that a test can see.
 - **Design**: the Kiro parts stay at the `##` level. Architecture gets `### Systems Touched` and `### Alternatives Considered` (two shapes with signatures, and the reason). Testing Strategy gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`).
 - **Design principles**: `next` puts a `PRINCIPLES` line with the `skills/` folder in the brief of the phases `design` and `quick`. See Design principles below.
 - **Components**: the heading is the signature. Then one sentence and `**Raises:**`. Code only for a calculation.
