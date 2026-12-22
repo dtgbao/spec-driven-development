@@ -167,6 +167,18 @@ def drift(store: Store, state: dict, skip: Collection[str] = ()) -> list[str]:
             if a.get("approved") and not a.get("stale") and k not in skip and store.digest(k) != a["sha256"]]
 
 
+def need_no_drift(store: Store, state: dict, skip: Collection[str] = ()) -> None:
+    changed = drift(store, state, skip)
+    if changed:
+        raise Stop(f"CHANGED {', '.join(c + '.md' for c in changed)} after the approval.\nRUN /spec-flow sync {store.name}", 4)
+
+
+def need_decisions(store: Store, state: dict) -> None:
+    rv = state.get("review") or {}
+    if state["phase"] == "review" and rv.get("stage") == "shown" and rv.get("findings"):
+        raise Stop(f"decide each finding first: spec.py decide {store.name} …", 2)
+
+
 def advance(state: dict) -> None:
     flow = state.get("flow") or FLOWS[state["workflow"]]
     i = flow.index(state["phase"]) + 1
@@ -287,9 +299,7 @@ def cmd_next(store: Store, a) -> None:
         if state["status"] == "done":
             print(f"DONE {store.name}. All phases are complete.")
             return
-        changed = drift(store, state)
-        if changed:
-            raise Stop(f"CHANGED {', '.join(c + '.md' for c in changed)} after the approval.\nRUN /spec-flow sync {store.name}", 4)
+        need_no_drift(store, state)
         if state["status"] == "awaiting_approval":
             print(f"SPEC {store.name} PHASE {state['phase']}. The gate is open.\n"
                   f"Run: spec.py gate {store.name}. Show the result to the user. Then use approve or reject.")
@@ -564,14 +574,13 @@ def cmd_approve(store: Store, a) -> None:
         if state["status"] != "awaiting_approval":
             raise Stop(f"no gate is open (phase {state['phase']}, status {state['status']}). Run: spec.py gate {store.name}", 2)
         phase = state["phase"]
-        rv = state.get("review") or {}
-        if phase == "review" and rv.get("stage") == "shown" and rv.get("findings"):
-            raise Stop(f"decide each finding first: spec.py decide {store.name} …", 2)
+        need_decisions(store, state)
         approved = {"at": stamp(now()), "quote": a.quote}
         kinds = outputs(state, phase)
         if {k: store.digest(k) for k in kinds} != state["shown"]:
             raise Stop("the artifact changed after the gate opened. "
                        f"Run: spec.py gate {store.name}, show it again, and ask again.", 4)
+        need_no_drift(store, state, skip=kinds)
         save_change(store, state, kinds)
         for k in kinds:
             state["artifacts"][k] = {"sha256": store.digest(k), "approved": approved}
@@ -594,6 +603,7 @@ def cmd_reject(store: Store, a) -> None:
     with store.edit() as state:
         if state["status"] != "awaiting_approval":
             raise Stop("no gate is open.", 2)
+        need_decisions(store, state)
         phase = state["phase"]
         n = len(list((store.work / "reports").glob(f"feedback-{phase}-*.md"))) + 1
         path = store.work / "reports" / f"feedback-{phase}-{n}.md"
@@ -666,6 +676,8 @@ def cmd_sync(store: Store, a) -> None:
         state["phase"], state["status"], state["lease"] = first, "running", None
         (store.work / "reports" / "change.diff").unlink(missing_ok=True)
         state["reviews"] = 0
+        if "review" in state:  # the code changes, so the reports and the fixes of this round do not count
+            state["review"]["stage"] = "none"
         stale = [k for k in order(state) if state["artifacts"].get(k, {}).get("stale")]
     print(f"CHANGED {' '.join(changed)}\nSTALE {' '.join(stale)}\nREAD {PHASE_DIR / 'sync.md'}\nNEXT {first}. Run: spec.py next {store.name}")
 
@@ -692,9 +704,9 @@ def load_tasks(store: Store, state: dict) -> None:
         if before and before["fingerprint"] == mark and before["status"] == "done" and t is not last:
             state["tasks"][t.id] = before
         else:
-            # a task that ran before has code already, so its new test can pass at once
-            state["tasks"][t.id] = {"status": "pending", "attempts": 0, "kind": spec_lint.Linter.kind(t, last),
-                                    "fingerprint": mark, **({"again": True} if before and before["status"] == "done" else {})}
+            # a task that ran before has code already, so its new test can pass at once. An open task keeps the note to correct
+            keep = {"again": True} if before and before["status"] == "done" else {k: before[k] for k in ("again", "rework") if before and k in before}
+            state["tasks"][t.id] = {"status": "pending", "attempts": 0, "kind": spec_lint.Linter.kind(t, last), "fingerprint": mark, **keep}
     show_marks(store, state)
 
 
@@ -816,9 +828,7 @@ def start_wave(store: Store) -> list[str]:
     """Select the next wave and write one extract for each task. Return the tasks that must run."""
     with store.edit() as state:
         need_execute(state)
-        changed = drift(store, state)
-        if changed:
-            raise Stop(f"CHANGED {', '.join(c + '.md' for c in changed)} after the approval.\nRUN /spec-flow sync {store.name}", 4)
+        need_no_drift(store, state)
         blocked = [t for t, v in state["tasks"].items() if v["status"] == "blocked"]
         if blocked:
             raise Stop(f"BLOCKED task {', '.join(blocked)}. Ask the user. Then: spec.py unblock {store.name} TASK", 5)
@@ -1540,6 +1550,7 @@ def apply_fixes(store: Store, state: dict, fixes: list[tuple[dict, str]], later:
 
 
 def review_gate(store: Store, state: dict) -> None:
+    need_no_drift(store, state)
     rv = review_round(state)
     if state["status"] == "awaiting_approval":
         if rv["stage"] in ("fixed", "decided"):
@@ -1611,6 +1622,7 @@ def cmd_decide(store: Store, a) -> None:
         rv = review_round(state)
         if state["phase"] != "review" or state["status"] != "awaiting_approval" or rv.get("stage") != "shown":
             raise Stop(f"no review report waits for a decision. Run: spec.py gate {store.name}", 2)
+        need_no_drift(store, state)  # the decision approves tasks.md
         found = {f["id"]: f for f in rv["findings"]}
         fix = dict(x.split("=", 1) if "=" in x else (x, None) for x in a.fix)
         wont = dict(x.split("=", 1) if "=" in x else (x, "") for x in a.wontfix)
@@ -1653,6 +1665,7 @@ def cmd_review(store: Store, a) -> None:
         rv = review_round(state)
         if state["phase"] != "review" or state["status"] != "awaiting_approval" or (rv["stage"] == "shown" and rv["findings"]):
             raise Stop(f"a review starts only after the decisions or the fixes. Run: spec.py gate {store.name}", 2)
+        need_no_drift(store, state)
         state["status"] = "running"
         rv["stage"] = "done"
         print_review_briefs(store, state)

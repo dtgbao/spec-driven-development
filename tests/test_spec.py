@@ -966,6 +966,82 @@ class ReviewTests(Flow):
         self.assertIn(f"BASE {head}", (self.work / "brief-review-spec.md").read_text())
 
 
+class ReviewSyncTests(Flow):
+    """A plan change during the review or during its fixes."""
+    P1, P4, done = ReviewTests.P1, ReviewTests.P4, ReviewTests.done
+
+    def edit(self):
+        self.change("requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on")
+
+    def sync(self):
+        self.edit()
+        self.ok("sync", "--take")
+        self.ok("next")
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        for kind in ("design", "tasks"):
+            self.ok("next")
+            self.assertIn(f"NO CHANGE {kind}", self.ok("gate"))
+
+    def run_open_tasks(self):
+        out = self.ok("wave")
+        while "ALL TASKS DONE" not in out:
+            for t, v in self.state["tasks"].items():
+                if v["status"] == "queued":
+                    self.ok("green", t)
+            out = self.ok("wave")
+        return out
+
+    def test_sync_during_the_fixes_keeps_the_note_and_needs_a_new_review(self):
+        self.done()
+        self.review(1, spec=[self.P1])
+        self.ok("gate")
+        self.ok("decide", "--fix", "P1-1", "--quote", "fix it")
+        self.sync()
+        self.assertIn("[P1-1] src/lending/loans.py:80", self.state["tasks"]["3"]["rework"])
+        self.assertTrue(self.state["tasks"]["3"]["again"])
+        out = self.run_open_tasks()
+        self.assertIn("NEXT review", out)
+        self.assertNotIn("FIXED", out)
+        self.assertIn("ROUND 2", (self.work / "brief-review-spec.md").read_text())
+        self.stops(2, "approve", "--quote", "finish")
+
+    def test_reports_from_before_a_sync_do_not_count(self):
+        self.done()
+        self.review(1)
+        self.sync()
+        self.run_open_tasks()
+        self.assertIn("MISSING", self.stops(1, "gate"))
+        self.review(2)
+        self.assertIn("review-2.md", self.ok("gate"))
+
+    def test_a_changed_plan_cannot_finish(self):
+        self.done()
+        self.review(1, standards=[self.P4])
+        self.edit()
+        self.assertIn("CHANGED requirements.md", self.stops(4, "gate"))
+        self.change("requirements", "renews one active", "renews an active")
+        self.ok("gate")
+        self.change("tasks", "## Notes", "A new line.\n\n## Notes")
+        self.assertIn("CHANGED tasks.md", self.stops(4, "decide", "--later", "P4-1", "--quote", "later"))
+        self.change("tasks", "A new line.\n\n## Notes", "## Notes")
+        self.ok("decide", "--later", "P4-1", "--quote", "later")
+        self.edit()
+        self.assertIn("sync", self.stops(4, "approve", "--quote", "ship it"))
+        self.stops(4, "review")
+        self.change("requirements", "renews one active", "renews an active")
+        self.assertIn("DONE", self.ok("approve", "--quote", "ship it"))
+
+    def test_reject_needs_the_decisions_first(self):
+        self.done()
+        self.review(1, spec=[self.P1])
+        self.ok("gate")
+        self.assertIn("decide each finding first", self.stops(2, "reject", "--note", "Rename it.", "--task", "1"))
+        self.assertEqual(list((self.work / "reports").glob("feedback-review-*")), [])
+        self.ok("decide", "--wontfix", "P1-1=accepted", "--quote", "no")
+        self.assertIn("REWORK task 1", self.ok("reject", "--note", "Rename it.", "--task", "1"))
+
+
 class SyncTests(Flow):
     def test_changed_requirement(self):
         self.to_execute()

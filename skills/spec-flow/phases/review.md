@@ -26,7 +26,9 @@ TOOL decide <name> --fix P1-1 --fix P2-1=4 --wontfix "P3-1=<reason>" --later P4-
 - `--wontfix "ID=reason"` keeps the reason in the report file only.
 - `reviews/review-<n>.md` in the spec folder keeps the report and each decision. It stays after the run.
 
-If a fix changes a requirement or the design, read `phases/sync.md` after `decide`. The artifact changes first.
+If a fix changes a requirement or the design, read `phases/sync.md` after `decide`. The artifact changes first. A new review then runs after the tasks, with no `FIXED` question.
+
+`CHANGED`: a plan file changed after its approval. Read `phases/sync.md`.
 
 ## 3. Fix
 
@@ -37,4 +39,4 @@ At `FIXED`, ask the user: another review, or finish.
 - Another review: `TOOL review <name>`. Then start at section 1, step 2. The new report marks each new finding.
 - Finish: `TOOL approve <name> --quote "<exact words>"`.
 
-A change that no finding has: `TOOL reject <name> --note "<exact words>" --task <ID>`.
+A change that no finding has: `TOOL reject <name> --note "<exact words>" --task <ID>`. Record the decision for each finding first.

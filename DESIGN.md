@@ -88,7 +88,7 @@ The name `spec-flow` does not conflict with skills named `spec-driven-developmen
 | `gate` | Runs the lint. Opens the gate only with no error. Prints the facts to approve |
 | `reason` | Records the reason for one warning |
 | `approve` | Records the exact words of the user. Needs the hash that the gate showed |
-| `reject` | Records the note, and opens the phase again |
+| `reject` | Records the note, and opens the phase again. At the review gate, each finding needs its decision first |
 | `mode` | Records `parallel`, `serial` or `single` with the exact words |
 | `optional` | Records `property`, `e2e`, `both` or `none`, then queues the optional steps |
 | `extract` | Writes the extract of one task |
@@ -152,7 +152,10 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 1. The analyst lists the affected parts.
 2. The author gets the diff against `approved/` and changes only those parts.
 3. Each changed artifact gets a gate, also in Quick Spec. One gate for all artifacts can let an old design through.
-4. A completed task stays done if its criteria did not change.
+4. A completed task stays done if its criteria did not change. An open task keeps its note to correct.
+5. The next review is a new round. The reports and the fixes from before the sync do not count, because the code changes.
+
+Each gate command refuses a changed plan file: `gate`, `approve`, `decide` and `review`. Else a run could finish with a plan that no one approved.
 
 ### Execute
 
