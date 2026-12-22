@@ -345,6 +345,8 @@ A stage with `user_facts` has an LLM user in place of `simulated_user`. Use it t
 Some expectations need judgment, for example "the agent shows the conflict with the reason of the loan limit". Their check in `CHECKS` is `judge(<globs>)`. The expectation text is the rubric.
 
 - One `claude -p` call grades all the judge checks of a run. Three calls vote at the same time, and the majority decides (`JUDGE_VOTES`). The evidence of a check shows the votes, for example "2 of 3 votes". The judge reads `transcript.md` and the files of the globs, for example `specs/*/.flow/intent.md`. It runs in a temporary folder with no tools, settings or MCP servers.
+- The judge writes the evidence before the verdict. With the verdict first, it wrote `false` and then found evidence against it.
+- A vote needs a verdict for each expectation. An incomplete vote gets a new call (`JUDGE_TRIES`) and never counts as a failure of the run.
 - The default judge model is `sonnet`. Change it with `--judge-model` or `JUDGE_MODEL`.
 - The votes go into `judge.json` in the run folder. A later grade with the same rubric, evidence and model reads them from there and calls no model. An older file with one vote stays valid. A grade without `--no-judge` adds the missing votes.
 - A judge call costs credits. `--no-judge` calls no model: a judge check with no saved verdict fails with "not judged".

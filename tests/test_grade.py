@@ -66,8 +66,33 @@ class JudgeVotes(unittest.TestCase):
         self.assertEqual(([ok for ok, _ in got], calls), ([True, True], 1))
 
     def test_a_missing_verdict_is_not_a_pass(self):
-        got, _ = self.judged(vote(True), vote(True), vote(True, True))
-        self.assertEqual([ok for ok, _ in got], [True, False])
+        got, _ = self.judged(*[vote(True)] * 6)
+        self.assertIsInstance(got, RuntimeError)
+        self.assertFalse((self.dir / "judge.json").exists())
+
+    def test_an_incomplete_vote_gets_a_new_call(self):
+        """Iteration-29: one vote of eval 41 had 1 of 5 verdicts, and the other 4 counted as failures."""
+        got, calls = self.judged([{"id": 1, "passed": True}, {"expectations_note": ""}], *[vote(True, True)] * 3)
+        self.assertEqual(([ok for ok, _ in got], calls), ([True, True], 4))
+        self.assertIn("3 of 3 votes", got[1][1])
+
+    def test_a_full_vote_can_leave_out_an_id(self):
+        got, calls = self.judged(*[[{"id": 1, "passed": True}, {"passed": False, "evidence": "no"}]] * 3)
+        self.assertEqual(([ok for ok, _ in got], calls), ([True, False], 3))
+
+    def test_a_saved_incomplete_vote_does_not_count(self):
+        self.judged(*[vote(True, True)] * 3)
+        file = self.dir / "judge.json"
+        saved = json.loads(file.read_text())
+        next(iter(saved.values()))["votes"][1] = vote(True)
+        file.write_text(json.dumps(saved))
+        got, calls = self.judged(vote(True, False))
+        self.assertEqual((calls, got[1][1]), (1, "judge (sonnet, 2 of 3 votes): says True"))
+
+    def test_the_evidence_comes_before_the_verdict(self):
+        """A judge that writes the verdict first can then find evidence against it."""
+        form = grade.judge_prompt(["first"], "none").rpartition("Return only")[2]
+        self.assertLess(form.index('"evidence"'), form.index('"passed"'))
 
 
 GOOD = {
