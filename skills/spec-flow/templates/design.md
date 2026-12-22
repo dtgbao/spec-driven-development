@@ -144,12 +144,13 @@ Test a flow of many steps through `Library` (S1):
 Test the boundaries through `Library` (S1):
 
 - **TC-3**: <Scenario> → <exact value or message> (2.1)
+- **TC-4**: <A return with no renewal> → <the same fee as before the change> (3.1)
 
 ### End-to-End Tests
 
 Test a critical user flow in the browser (S2):
 
-- **TC-4**: <A user flow in plain words> → <what the user sees> (1.1, 2.1)
+- **TC-5**: <A user flow in plain words> → <what the user sees> (1.1, 2.1)
 
 ### Blast Radius
 
@@ -182,12 +183,12 @@ For any <inputs>, <result that is always true>.
 - Write a calculation as code. Do not show one thing as code and as steps. If a topic part has the steps of a method, its part in Components has no code.
 - Put each test case in the group that fits: Unit Tests, Integration Tests or Edge Cases. Leave out an empty group. The line above the list names the seam.
 - A test case has one behavior. If its input needs many steps, divide it.
-- Each criterion has a test case or a property.
+- Each criterion has a test case at a small or medium seam. Property tests and end-to-end tests are optional, so they do not replace it.
 - A test case gives the code each input that its criterion names, for example a time zone. So the interface must take that input. If it does not, the case passes with any value and proves nothing.
 - If a criterion limits the number of attempts, one case proves the number. Give one failure more than the limit, and check what is left: "the mail server fails 6 times → `MailError`, and 1 failure is left" proves a limit of 5. `MailError` alone proves nothing, because code with fewer attempts also gives it.
+- If a criterion says that another system gets nothing or stays unchanged, its case has that system too and checks it: "the mail server refuses 3 times → `MailError`, and the second server has 0 mails". A case with only the first server also passes when the code uses the second one.
 - Do not remove an input that a criterion names. If the design is better without it, that is a decision of the user: give the criterion IDs, and recommend to keep the input or to change those criteria.
 - Get each expected value from the criterion or by hand. Do not calculate it as the code does.
-- Property tests are optional, so each criterion also has a test case.
 - Each seam has a size. Small: one process, no I/O. Medium: localhost only, for example a test database. Large: a browser or an external service.
 - Use the smallest size that catches the defect. A large seam is only for a critical user flow. Its cases go in End-to-End Tests, and only its cases go there. They run in the optional e2e task, so each criterion also has a case at a small or medium seam. Leave out End-to-End Tests if the change has no user flow.
 - The large seam names its framework. If the request does not name one, it is a decision of the user, with these options:

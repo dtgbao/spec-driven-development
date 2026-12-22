@@ -46,6 +46,7 @@ In the design-first workflow, design.md holds the intent. The Introduction here 
 - A boundary, such as a date or a limit, has three sides: before, on and after. Write a criterion for each side.
 - Look for each existing rule that stays and that the change can touch, such as a limit. Write one criterion that shows the new behavior at that limit, for example "WHEN a cart has the maximum of 20 items, THE Shop SHALL change the quantity of an item".
 - A refusal also states what stays unchanged, in its own `IF` criterion, for example "SHALL keep `due` unchanged". For an unknown item, it is all the data: "SHALL keep all loans unchanged".
+- If the intent or an answer says that a failure does not go to another system, that is a result. Write it in an `IF` criterion, not only as a constraint: "IF the mail server refuses the mail 3 times, THEN THE Mailer SHALL send no mail through the second server".
 - If two refusals can apply at the same time, say which one comes first, in a criterion of that refusal. Example: "IF the cart is empty and the coupon is expired, THEN THE Shop SHALL give the error `cart is empty`".
 - Start from the facts in exploration.md for the current behavior, and prove each one that a criterion uses. Do not state a guess as a fact. It is a decision of the user.
 - If the intent gives a value of a behavior that exists today, such as a fee, check the value in the code. If the code differs, and the intent does not ask to change that behavior, it is a decision of the user. Do not write the value of the intent as a criterion before the answer.

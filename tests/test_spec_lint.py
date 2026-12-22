@@ -226,6 +226,13 @@ class NewNameTests(LintCase):
         (repo.parent / "shared.py").write_text("class RenewalError(Exception):\n    pass\n")
         self.assertEqual(found(), [])
 
+    def test_an_error_with_no_backticks(self):
+        """A product name such as GitHub is not a class."""
+        repo, found = self.names()
+        r = repo / ".specs" / F / "requirements.md"
+        r.write_text(r.read_text().replace("`RenewalError`, a", "RenewalError for GitHub, a"))
+        self.assertEqual(found(), ["RenewalError"])
+
     def test_no_repository_gives_no_finding(self):
         self.assertEqual(self.names(git=False)[1](), [])
 

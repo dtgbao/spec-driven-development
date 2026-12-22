@@ -30,4 +30,4 @@ After the answer:
 - Yes, with no mode, at the tasks gate: ask for the mode alone, with the three modes of the `MODE` line. Then do the step above. If the user lets you choose, use parallel.
 - Yes, at another gate: `TOOL approve <name> --quote "<exact words>"`, then `TOOL next <name>`.
 - A change: `TOOL reject <name> --note "<exact words>"`, then `TOOL next <name>`. `spec-author` reads the `FEEDBACK` file.
-- A question: answer it yourself, in 100 words or less. Read only the part of the artifact that it names, and the code or the `.flow/` file that has the reason. Do not change the artifact. Then ask for the approval again.
+- A question: answer it yourself. Give the answer and its reason, and nothing that the user did not ask about. Read only the part of the artifact that it names, and the code or the `.flow/` file that has the reason. Do not change the artifact. Then ask for the approval again.

@@ -44,7 +44,7 @@ Each run reads outside skills, also for a project with many rules in the code. A
    - It keeps only GitHub sources with 1,000 installs or more. skills.sh counts installs, not stars.
    - It prints the 3 best `SKILL` lines. An `OWNER` line comes first: the skill of the framework team. Then the most installs.
    - A popular skill on another host is a `SKIP` line. It can copy a known name, for example `vercel-react-kit.surge.sh` for Vercel.
-2. Read 2 or 3 `SKILL` lines. If the vendor of the framework has a skill, read it. Use `--owner`, for example `--owner vercel-labs` for Next.js.
+2. Read the skill of each `SKILL` line. If the vendor of the framework has a skill, read it. Use `--owner`, for example `--owner vercel-labs` for Next.js.
 3. Read the `SKILL.md` and its rule files on GitHub. Never install the skill, and never run its scripts.
 4. Take only rules in the `Cover` of a kept topic, and valid for the version in use.
 5. Check each rule on the official docs. The docs page is the evidence, not the skill. List the docs page in `## Reference`, never the skill.

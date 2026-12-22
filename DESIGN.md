@@ -24,7 +24,7 @@ flowchart LR
 | Boundary | `spec.py next <name>` returns the phase, the one phase file to read and a brief for each subagent | `spec-requirements`, `spec-design`, `spec-tasks`, … Each skill finds its own state and names the next skill |
 | State owner | `spec.py` only | Each skill writes state |
 | Ways to continue | One: `/spec-flow continue <name>` | One for each phase. The user must know the order |
-| Always-loaded text | 3 skill descriptions | 9 or more descriptions |
+| Always-loaded text | 4 skill descriptions | 9 or more descriptions |
 
 Reason: the chosen shape has one owner for the state and one way to continue. The caller knows only the spec name.
 
@@ -42,6 +42,7 @@ spec-driven-development/
   skills/spec-flow/scripts/    spec.py, spec_lint.py
   skills/spec-setup/           SKILL.md, scripts/spec_setup.py
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
+  skills/design-patterns/      SKILL.md, patterns/ (one file for each of the 22 GoF patterns)
   tests/                       unit tests, good specs in tests/specs/, a good coding standard in tests/standards/
   evals/                       cases/ (spec-flow: one file for each workflow gate), run, grade and benchmark scripts, fixtures, runs in iteration-N/ (not in Git)
   CLAUDE.md                    commands, and the steps for a change of the format
@@ -73,6 +74,7 @@ The approval of the review gate deletes `.flow/`. Then only the artifacts and th
 | `spec-flow` | `new <name>`, `continue <name>`, `analyze <name>`, `sync <name>`, `run <name>`, `status` | Model and user |
 | `spec-setup` | `<harness>` | User only |
 | `spec-steering` | `new`, `update`, `readme` | User only |
+| `design-patterns` | None. `spec-author` also reads it by its path | Model and user |
 
 The name `spec-flow` does not conflict with skills named `spec-driven-development` or with `/spec` commands.
 
@@ -122,7 +124,7 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 ### Intake
 
 1. `spec-explorer` writes `exploration.md`. It holds how the code works and why it has this shape. It also names the systems near the change, the test commands and the standards.
-2. The main agent shows a hypothesis and a confidence number. Below 70%, it also lists what is missing.
+2. The main agent shows a hypothesis and a confidence number in each turn, with what it does not know yet.
 3. It asks one question in each message. Questions are open until the reason is known. After that, each question has a guess.
    Before the first question, it lists each decision of the history in `exploration.md` that the request conflicts with. For each one, it shows the decision, its reason and its commit, and asks which one applies. It asks each one before the gate.
    It does not ask about a case that the code already decides, such as the error for an unknown id. It uses the rule of the code. It does not decide how to build the change, for example a new field. The design phase decides that.
@@ -143,13 +145,13 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 
 ### Analyze Requirements
 
-`spec-analyst` looks for inconsistency, ambiguity, conflicting constraints, unstated assumptions and missing edge cases. It writes questions, affected criteria and possible resolutions to `analysis.json`. JSON, because Claude Code refuses a Markdown report from a subagent. The main agent asks the questions one at a time. The user can answer or dismiss each one. It does not accept a bugfix spec.
+`spec-analyst` looks for conflicts, ambiguity, gaps, drift from the intent and false statements about the code. It writes questions, affected criteria and possible resolutions to `analysis.json`. JSON, because Claude Code refuses a Markdown report from a subagent. The main agent asks the questions one at a time. The user can answer or dismiss each one. It also accepts `bugfix.md`. The analysis of Kiro does not (NOTES.md §2).
 
 ### Sync after an edit
 
 `state.json` holds a hash of each approved artifact and of its inputs. An edit makes the later artifacts stale, and `next` returns `sync`.
 
-1. The analyst lists the affected parts.
+1. `spec.py sync` finds the first changed artifact and makes each later artifact stale.
 2. The author gets the diff against `approved/` and changes only those parts.
 3. Each changed artifact gets a gate, also in Quick Spec. One gate for all artifacts can let an old design through.
 4. A completed task stays done if its criteria did not change. An open task keeps its note to correct.
@@ -232,12 +234,12 @@ flowchart TD
 |---|---|---|---|
 | `spec-explorer` | How and why | `exploration.md` | sonnet, medium |
 | `spec-author` | One artifact, lint until no error. Not in Quick Spec | the artifact | opus, high |
-| `spec-analyst` | Analyze, sync impact | `analysis.json` | opus, high |
+| `spec-analyst` | Analyze | `analysis.json` | opus, high |
 | `spec-implementer` | One task, one chain or one batch, test first | code, tests | sonnet, medium |
 | `spec-e2e` | The end-to-end tests of the e2e task | tests | haiku, medium |
 | `spec-reviewer` | One review axis, with proof | `reports/review-N-<axis>.json` | opus, high |
 
-`next` writes the prompt of each subagent to `brief.md` and prints its path. The main agent passes only the `BRIEF` or `TASK` line. Each brief names `templates/rules.md` on a `RULES` line. The main agent uses the agent name exactly as its list shows it. In Claude Code, a plugin agent has the prefix `spec-driven-development:`, and a call without it fails.
+`next` writes the prompt of each subagent to `brief.md` and prints its path. The main agent passes the `BRIEF`, `TASK` or `CHAIN` line, and adds only the text that the phase file gives. The brief of each artifact phase names `templates/rules.md` on a `RULES` line. The main agent uses the agent name exactly as its list shows it. In Claude Code, a plugin agent has the prefix `spec-driven-development:`, and a call without it fails.
 
 `spec-author` is a subagent, and the main agent does not write the requirements or the design itself:
 
@@ -289,7 +291,7 @@ OPEN: <decisions for the user, or none>
 }
 ```
 
-- `status`: `running`, `awaiting_approval`, `blocked`, `done`.
+- `status`: `running`, `awaiting_approval`, `awaiting_choice`, `blocked`, `done`. `awaiting_choice` starts at `CHOOSE` and ends when the user selects the optional steps.
 - `test_commands`: one command for each suite. An empty list means that the repository has no suite yet. An older state holds one string in `test_command`.
 - `start_command`: from `**Start:**` in `exploration.md`, or from `start` of the setup task after it passes. `spec.py` runs it before the baseline, `red`, `green` and the wave check. A failure stops the run, and the attempt does not count.
 - `lease`: stops two runs on the same spec.
@@ -312,6 +314,7 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - **Topic parts**: optional `##` parts for a process, a queue or a state that changes with time. A process is a trigger line and numbered steps.
 - **Testing Strategy**: seams with a size, for example `S1` (small): what it catches, what it misses. Small has no I/O, medium uses localhost, large uses a browser or an external service. A large seam names its framework.
 - **Limit on attempts**: one test case gives one failure more than the limit, and its result shows what is left or the number of calls. The last error alone also comes from code with fewer attempts. The lint looks only for a word such as "calls" or "faults" in a result.
+- **Untouched systems**: a failure that must not go to another system gets a criterion, and its test case checks that system too. A constraint alone has no test. This rule needs judgment, so the author and the Spec reviewer apply it, not the lint.
 - **Inputs of a criterion**: the interface takes each input that a criterion names, and the test case gives it. To remove such an input is a decision of the user, because the criterion can then never fail. The requirements then change first, with a sync. This rule needs judgment, so the author and the Spec reviewer apply it, not the lint.
 - **Test groups**: Unit Tests, Integration Tests, Edge Cases and, for a user flow, End-to-End Tests. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. Cases at a large seam go only in End-to-End Tests. The lint also reads the old case table.
 - **Correctness Properties**: properties, or `**No property:** <reason>`. Kiro accepts no reason, so its agent invented a property to clear the warning.
@@ -412,7 +415,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT` |
 | error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, or a required step in the e2e task), `TASK_FIELD` (also an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
-| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL`, `CRIT_NEW_NAME` (a criterion names a class that the code of the repository does not have), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged) (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `START_MISSING` (a task makes a compose file, and no task or intake gives the start command) |
+| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NEW_NAME` (a criterion names a class that the code of the repository does not have. An error class counts also with no backticks), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `START_MISSING` (a task makes a compose file, and no task or intake gives the start command) |
 | info | `OPTIONAL` |
 
 A refusal is an `IF` criterion whose result has a word such as "raise", "reject" or "refuse". Two criteria with the same quoted message are one refusal, for example the two sides of a limit. A refusal that says in its own text what it keeps is complete. The two rules are warnings, because they read words and not the meaning.
@@ -589,7 +592,7 @@ Reasons:
 4. The exact test command is in the state and in each extract. Without it, each subagent guesses the command.
 5. The gate prints the facts that the user approves: criteria count, shapes, seams, safety fact, waves. The main agent reads a part of the artifact only to answer a question of the user at the gate. The question is small, and a subagent does not have the conversation with the user. A count from the script is correct. A count from a subagent can be wrong.
 
-Each gate prints the artifact path, counts, warnings with reasons, the open decisions, and `/spec-flow continue <name>`.
+Each gate prints the artifact path, counts, warnings with reasons, and `/spec-flow continue <name>`. The main agent asks the open decisions before the gate.
 
 Start a new session after each gate. The files hold all that the next session needs. A full workflow in one session goes above the target, except for Quick Spec. [NOTES.md](NOTES.md) §9 has the measured peaks.
 
@@ -609,5 +612,4 @@ Start a new session after each gate. The files hold all that the next session ne
 - `red` needs one failing test. It does not show that each new test fails.
 - A sync does not change `intent.md`. The agent tells the user.
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
-- The reviewer Description has a limit of 2 sentences. Reviewers write 3, and `spec.py` does not check it.
 - The interview needs a live user.

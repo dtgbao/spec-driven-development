@@ -26,11 +26,19 @@ _Requirements: 1.1, 1.2_
 
 …
 
+### 3. Keep the fee without a renewal
+
+_Requirements: 3.1_
+
+- [ ] 3.1 Write a test that passes before the change (TC-4)
+
+**Acceptance:** the fee of a loan with no renewal is the same.
+
 ### 4. Check the critical flows end to end
 
 _Requirements: 1.1, 2.1_
 
-- [ ] 4.1* Write end-to-end tests (TC-4)
+- [ ] 4.1* Write end-to-end tests (TC-5)
 
 **Acceptance:** a member can renew a loan in the browser.
 
@@ -46,7 +54,7 @@ _Requirements: 1.1, 2.1_
 ```json
 {
   "waves": [
-    { "id": 0, "tasks": ["1"] },
+    { "id": 0, "tasks": ["1", "3"] },
     { "id": 1, "tasks": ["2"] },
     { "id": 2, "tasks": ["4"] },
     { "id": 3, "tasks": ["5"] }
@@ -56,6 +64,12 @@ _Requirements: 1.1, 2.1_
       "design": ["Library.renew"],
       "files": ["src/lending/loans.py", "tests/test_renew.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
+    },
+    "3": {
+      "kind": "guard",
+      "design": ["Blast Radius"],
+      "files": ["tests/test_fee_guard.py"],
+      "verify": "PYTHONPATH=src python3 -m unittest tests.test_fee_guard"
     },
     "4": {
       "kind": "e2e",

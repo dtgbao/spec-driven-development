@@ -83,5 +83,6 @@ A choice with neither source is a guess: go back to step 2 and ask.
 2. Show the six fields and the `CONTINUE` line. Ask: "Is this correct? Answer yes, or tell me what to change."
 3. Stop.
 
+"Sounds good" and "whatever you think" are not an explicit yes: ask one more time.
 On an explicit yes, run `TOOL approve <name> --quote "<exact words>"`. Then run `TOOL next <name>`.
 On a correction, change `intent.md`, run the gate again, and ask again.

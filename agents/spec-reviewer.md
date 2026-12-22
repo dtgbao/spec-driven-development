@@ -42,6 +42,7 @@ Level 4 is usually one small script. It imports the same library that the app us
 - A criterion that looks satisfied, but the code is wrong for an input that the tests do not have. Try that input.
 - A test whose expected value comes from the code, not from the criterion. A test that passes with wrong code.
 - A test of a limit on attempts that checks only the last error. Code with fewer attempts also passes it. The test must check the number of calls, or what is left of the failures.
+- A test of "no fallback" or "stays unchanged" that looks at only one system. The test must also check the other system that the criterion names.
 - A test that does not give the code the input that its criterion names, for example a time zone that the function does not take. Compare each criterion with the signature and with its test.
 - A line of Blast Radius whose reader breaks. Follow the changed state to each reader.
 - Code that differs from the selected shape of the design: the owner of each state, the signatures, the errors.
@@ -76,7 +77,7 @@ A functional bug stays P1 when a workaround exists. A finding in another module 
  "safe_because": {"fact": "<the one fact>", "level": 4, "proof": "<command and output>, or empty and level 0 if unproven"},
  "findings": [
   {"severity": "P1", "title": "<10 words maximum>", "task": "3", "where": "src/x.py:41",
-   "description": "<2 sentences maximum: what goes wrong, its trigger, and the rule or criterion that it breaks>",
+   "description": "<short sentences: what goes wrong, its trigger, and the rule or criterion that it breaks>",
    "impact": "<one sentence: the result for the user or the business>",
    "level": 4, "proof": "<the command that you ran, and its output>",
    "fix": "<a unified diff, one hunk for each change, with the path and the lines>", "new": true}

@@ -21,8 +21,7 @@ Other implementers work in this repository at the same time. Change only the fil
    5. Run the `GREEN` command.
 3. `kind=guard`: write the test. The code does not change. Run the `GREEN` command.
 4. In a bugfix, the extract keeps the fix in a separate file. Write the test from the expected behavior first. `RED` then prints the path of the fix.
-5. `kind=e2e`: write the end-to-end tests of the task. The code exists. If a test fails, report it as `failed`: do not change the code of another task. Run the `GREEN` command.
-6. `kind=setup`: make the files of the task. Install the pinned dependencies that these files declare, in the project only (a virtual environment, `node_modules`). Run the `GREEN` command.
+5. `kind=setup`: make the files of the task. Install the pinned dependencies that these files declare, in the project only (a virtual environment, `node_modules`). Run the `GREEN` command.
 
 ## Rules
 

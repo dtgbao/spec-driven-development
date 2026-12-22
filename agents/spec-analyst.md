@@ -26,7 +26,7 @@ Write the findings to the output path of the prompt, as JSON:
   "options": ["A) …", "B) …"], "recommendation": "A, because …"}]
 ```
 
-Put the finding with the largest effect first. Write 10 findings maximum. Write `[]` if there is none. Do not change an artifact.
+Put the finding with the largest effect first. Write `[]` if there is none. Do not change an artifact.
 
 ## Report
 

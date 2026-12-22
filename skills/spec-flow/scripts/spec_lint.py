@@ -113,6 +113,7 @@ KEEPS = re.compile(r"\b(unchanged|keep|leave|not (change|store|save|create|add|s
                    r"(change|store|save|create|add|send|write|record|charge) (no|nothing)|CONTINUE TO)\b", re.IGNORECASE)
 QUOTED = re.compile(r'"([^"]+)"|`([^`]+)`|“([^”]+)”')
 CLASS_NAME = re.compile(r"\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+\b")
+ERROR_NAME = re.compile(r"\b(?:[A-Z][a-z0-9]+)+(?:Error|Exception)\b")  # a class also with no backticks. "GitHub" is not
 PLACEHOLDER = re.compile(r"\b(TBD|TODO|FIXME|XXX)\b|\?\?\?|<(describe|name|fill|your|insert)[^>]*>", re.IGNORECASE)
 CITE = re.compile(r"[\w./-]+\.\w+:\d+")
 TEST_WORD = re.compile(r"\btests?\b", re.IGNORECASE)
@@ -618,10 +619,10 @@ class Linter:
         """A criterion names no class that the change adds. The code of the repository shows which classes exist."""
         names: dict[str, list[Criterion]] = {}
         for c in self.spec.criteria:
-            for span in re.findall(r"`([^`\s]+)`", c.text):
-                for name in CLASS_NAME.findall(span):
-                    if c not in names.setdefault(name, []):
-                        names[name].append(c)
+            spans = " ".join(re.findall(r"`([^`\s]+)`", c.text))
+            for name in CLASS_NAME.findall(spans) + ERROR_NAME.findall(c.text):
+                if c not in names.setdefault(name, []):
+                    names[name].append(c)
         for name, used in names.items():
             if not hasattr(builtins, name) and in_code(self.spec.folder, name) is False:
                 ids = ", ".join(c.id for c in used)
