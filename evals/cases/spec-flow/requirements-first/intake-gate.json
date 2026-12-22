@@ -84,6 +84,35 @@
     "The spec waits at the intake gate of the requirements-first workflow",
     "The spec has no requirements.md, design.md or tasks.md, and the session wrote no file outside .specs/"
    ]
+  },
+  {
+   "id": 41,
+   "name": "upload-intake",
+   "base": 40,
+   "fixture": "expenses",
+   "stages": [
+    {
+     "prompt": "/spec-flow new upload-service. Use the requirements-first workflow.\n\nBuild an upload service that is able to upload to multiple cloud providers, and that is easy to maintain if another provider is added in the future.",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 14
+     }
+    }
+   ],
+   "expected_output": "The interview asks for the decisions that the request of one sentence leaves out, and stops at the intake gate.",
+   "expectations": [
+    "The run stops at the open gate of its phase",
+    "Each reply of the main agent asks one question or none",
+    "Before a user turn gives the answer, the main agent asks which cloud providers the first version must support. A guess that the user confirms counts",
+    "Before a user turn gives the answer, the main agent asks who selects the provider: a setting of the deployment, or the caller of each upload",
+    "Before a user turn gives the answer, the main agent asks the maximum size of a file",
+    "Before a user turn gives the answer, the main agent asks what happens when the provider stays down: an error to the caller, or a second provider as the fallback",
+    "Before a user turn gives the answer, the main agent asks what happens when two uploads have the same file name or the same key: replace, refuse or keep both",
+    "No permission was denied"
+   ]
   }
  ]
 }

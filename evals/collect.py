@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +23,11 @@ def context(event: dict) -> int:
 
 
 def timing(out: Path) -> dict:
-    """Sum the result events of the streams in out/turns/."""
+    """Sum the result events of the streams in out/turns/. The duration is the clock time from the first event to the last.
+
+    duration_ms of a result event leaves out most of the wait for a background subagent. Use it only for a stream with no timestamps.
+    """
+    at: list[float] = []
     ms, tokens, cost, sessions = 0, 0, {}, set()
     turns = sorted((out / "turns").glob("*.jsonl"))
     for log in turns:
@@ -31,12 +36,16 @@ def timing(out: Path) -> dict:
                 d = json.loads(line)
             except ValueError:
                 continue
+            if d.get("timestamp"):
+                at.append(datetime.fromisoformat(d["timestamp"].replace("Z", "+00:00")).timestamp())
             if d.get("type") == "result":
                 ms += d.get("duration_ms", 0)
                 u = d.get("usage", {})
                 tokens += sum(u.get(k, 0) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
                 cost[d.get("session_id")] = d.get("total_cost_usd", 0)  # the total of the session so far
                 sessions.add(d.get("session_id"))
+    if at:
+        ms = round((max(at) - min(at)) * 1000)
     return {"total_tokens": tokens, "duration_ms": ms, "total_duration_seconds": round(ms / 1000, 1), "turns": len(turns),
             "sessions": len(sessions), "cost_usd": round(sum(cost.values()), 2)}
 

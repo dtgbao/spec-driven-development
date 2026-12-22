@@ -25,6 +25,10 @@ class CloudSdkTests(unittest.TestCase):
         c.faults = [503]
         with self.assertRaises(gcs.ServiceUnavailable):
             blob.download_as_bytes()
+        c.faults = [502]  # a status with no class
+        with self.assertRaises(gcs.GoogleAPICallError) as e:
+            blob.download_as_bytes()
+        self.assertEqual(e.exception.code, 502)
 
     def test_azure(self):
         c = azure.BlobServiceClient("https://account.example.invalid", credential="secret")

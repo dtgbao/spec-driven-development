@@ -24,9 +24,10 @@ Two kinds of eval exist:
 | `fixtures/lending-renewal/intake/` | `.specs/loan-renewal/` at the intake gate of eval 16 (iteration-12, run 1), over `lending`. Its `intent.md` says that a return on the due date is free, but the code charges 0.25. Eval 17 checks that the requirements phase catches it. |
 | `fixtures/lending-renewal/requirements/` | The same spec at the requirements gate of eval 17 (iteration-15, run 1). `requirements.md` has the correct fee, and `intent.md` keeps the false one. Eval 39 checks that the design uses the criteria. |
 | `fixtures/shop/` | The shop-core app at the end of eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. |
-| `fixtures/expenses/` | An expense-report app with modules to reuse: `config.py`, `errors.py`, `retry.py` and `files.py`. `src/cloudsdk/` has offline editions of the S3, Google Cloud Storage and Azure SDKs, with different calls and errors. Python standard library only. Eval 40 uses it. |
+| `fixtures/expenses/` | An expense-report app with modules to reuse: `config.py`, `errors.py`, `retry.py` and `files.py`. `src/cloudsdk/` has offline editions of the S3, Google Cloud Storage and Azure SDKs, with different calls and errors. Python standard library only. Evals 40 and 41 use it. |
+| `fixtures/expenses-upload/` | The artifacts and the answers of the user from eval 40, iteration-27, corrected by hand. `make_repo.py` plays them through `spec.py` up to the gate `intake`, `requirements`, `design` or `tasks`, over `expenses`. Evals 42 to 45 start there. |
 | `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` gets a history with the reasons of the rules. `lending-renewal/<gate>` adds the `.specs` folder of that gate with no commit. `expenses` gets five commits with the reason of each module. `fresh` gets one commit. `shop` gets no commit, as in the eval-6 run. |
-| `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. |
+| `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. `--jobs N` runs N evals at the same time. |
 | `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. `--ask` turns on `AskUserQuestion`. |
 | `collect.py` | Copies one finished run from its work folder to its run folder. Writes `outputs/` and `timing.json`. |
 | `grade.py` | Checks each run against its expectations. Writes `grading.json`. It runs `spec_lint.py` and `steering.py lint`, and an LLM judge for the expectations that need judgment. |
@@ -49,7 +50,12 @@ Two kinds of eval exist:
 | 5 | shop-execute-serial | `spec-flow/requirements-first/execute-gate.json`: serial mode | Claude Code | from eval 14 | 1 |
 | 6 | shop-execute-single | `spec-flow/requirements-first/execute-gate.json`: single mode | Claude Code | from eval 14 | 1 |
 | 15 | shop-workflow | `spec-flow/requirements-first/workflow.json`: request to done, single mode, two reviews | Claude Code | empty | — |
-| 40 | upload-workflow | `spec-flow/requirements-first/workflow.json`: a request of one sentence for an existing app, to done | Claude Code | expenses | 25, 26 |
+| 40 | upload-workflow | `spec-flow/requirements-first/workflow.json`: a request of one sentence for an existing app, to done | Claude Code | expenses | 25, 26, 27 |
+| 41 | upload-intake | `spec-flow/requirements-first/intake-gate.json`: stage 1 of eval 40 | Claude Code | expenses | — |
+| 42 | upload-requirements | `spec-flow/requirements-first/requirements-gate.json`: stage 2 of eval 40 | Claude Code | expenses-upload/intake | — |
+| 43 | upload-design | `spec-flow/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | — |
+| 44 | upload-tasks | `spec-flow/requirements-first/tasks-gate.json`: stage 4 of eval 40 | Claude Code | expenses-upload/design | — |
+| 45 | upload-execute | `spec-flow/requirements-first/execute-gate.json`: stage 5 of eval 40, single mode and the review, to done | Claude Code | expenses-upload/tasks | — |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -91,10 +97,11 @@ The gates of each workflow are the phases of `FLOWS` in `skills/spec-flow/script
 
 Rules for a gate eval:
 
-- It starts at the previous gate: `"fixture": {"from": <id of the eval of the previous gate>}`. The eval of the intake gate starts from a fixture.
+- It starts at the previous gate: `"fixture": {"from": <id of the eval of the previous gate>}`. The eval of the intake gate starts from a fixture. An eval can also start from a saved spec at the previous gate, such as `expenses-upload/design`. Then it needs no earlier run.
 - Its prompt approves the previous artifact, for example `/spec-flow continue shop-core. I approve design.md.`
-- Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`.
+- Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`. Eval 45 is an exception: it also does the review and ends done.
 - Its expectations check only the artifact and the behavior of its own phase. The workflow eval checks the full run.
+- `"base": 40` takes the models, the efforts and the facts of the user from eval 40. An expectation with the same text has the same check.
 - A gate file comes with its first eval. Do not add an empty file.
 
 To improve one phase, change its phase file and run only its gate eval. `run.py` runs the evals of the earlier gates first if their repositories are not in the work folder.
@@ -170,6 +177,16 @@ python3 -B evals/benchmark.py evals/iteration-3
 ```
 
 - `"agents"` in a case sets the model and the effort of subagents. `run.py` then runs a copy of the plugin, `<work>/eval-<id>-<name>-plugin`, with these values in the frontmatter of the agents. Eval 40 uses Opus medium for `spec-author` and `spec-reviewer`, and Sonnet medium for `spec-implementer`. Its check 4 reads the model of each subagent in the streams. The streams do not show the effort.
+- Evals 41 to 45 are the five stages of eval 40. Run them at the same time:
+
+  ```bash
+  python3 -B evals/run.py evals/iteration-28 --eval 41,42,43,44,45 --jobs 5
+  ```
+
+  - After a change of one phase, run only its eval. Run eval 40 before a push, because only eval 40 checks the full chain.
+  - The longest stage sets the time. In iteration-27, the stages of eval 40 took 2.6 to 4.6 minutes each.
+  - If a template changes, correct `fixtures/expenses-upload/` too. `tests.test_grade` fails if the saved specs do not lint.
+  - Eval 44 has no judge check of the slices. No run has tested evals 41 to 45: only a dry run with a fake `claude`.
 - `--model` and `--effort` override the main agent of each eval. The default is the model and effort of the eval in `cases/`.
 - `--work` sets the folder of the repositories. The default is `<temp>/spec-evals/<iteration name>`. It must be outside this plugin, because Claude Code reads each `CLAUDE.md` above the working folder.
 - An eval with `"fixture": {"from": 14}` starts from a copy of the repository at the end of eval 14, in the same work folder. `run.py` runs eval 14 first if its repository is not there, and so on down the chain.
@@ -193,7 +210,7 @@ python3 -B evals/benchmark.py evals/iteration-3
   - A provider that stays down: the agent did not ask. The LLM user gave the answer in turn 3, in its reply to a different question.
   - Requirements that name code: the criteria name the new class `UploadError`, and 12.1 names the registration of a provider. The requirements of iteration-25 name an "Upload error" with a code, and no new class.
   - Retry of temporary failures only: a defect of the fixture. `src/cloudsdk/gcs.py` gives code 0 for each status with no class, so the app cannot separate 502 and 504 from 428 and 499. The author asked, and the design retries code 0. This also added requirement 13 and two questions.
-- The time of `timing.json` is too low if a run has background subagents. `collect.py` adds `duration_ms`, and that value leaves out most of the wait for a subagent. It gives 9.8 minutes for iteration-25 and 9.3 minutes for iteration-26. The times above come from the clock.
+- `collect.py` now takes the time from the event timestamps. Before iteration-27, it added `duration_ms`, which leaves out most of the wait for a background subagent. So `timing.json` has 587 s for iteration-25 and 559 s for iteration-26.
 - Where the time of eval 40 goes, from the event timestamps:
 
   | Part | Iteration-25 | Iteration-26 |
@@ -204,6 +221,24 @@ python3 -B evals/benchmark.py evals/iteration-3
   | `spec-explorer` | 28 s | 23 s |
   | Main agent | 200 s | 225 s |
   | Between turns: start of `claude` and the LLM user | 147 s | 201 s |
+
+- After iteration-26, four changes make the run shorter:
+  - A restarted `spec-author` reads only the draft, the answers and the code of the changed lines. Three restarts took 172 s in iteration-26.
+  - The GCS SDK of the fixture gives each status its code.
+  - `rules.md` and `design.md` state the word limits and the lint rule for code in a test case. The first design of iteration-26 had 42 warnings and 3 errors.
+  - `tasks.md` states the headings and the title verbs that the lint refuses, and `rules.md` tells the author not to read the source of the scripts.
+- Iteration-27 (2026-12-22) tests the four changes: 28 of 34, $4.37, 16 turns, 17.4 minutes, peak context 53,946. The spec ended done with 54 green tests, three P3 findings and one P4 finding.
+  - `spec-author` used 495 s. It had two restarts, which took 45 s. The first lint of the design had one warning. No author read the source of the scripts.
+  - A restarted author still read the intent, the requirements and the template again, so it obeys the Restart rule only in part.
+  - The changes explain only a part of the 7.5 minutes. Iteration-26 also had the fixture defect. Iteration-25 did not hit that defect, and iteration-27 is 11 % shorter than it.
+- The six failures of iteration-27:
+  - Interview: the agent did not ask which providers the first version supports, or what happens when a provider stays down. For the second question, iteration-26 has the same failure.
+  - Requirements: no criterion names an empty file or says that no other provider gets the file. The interview did not find these two answers.
+  - Requirements that name code: 12.2 says that the modules need no edit. Its test case, TC-40, cannot fail, so the check of the test cases fails too.
+  - Errors of the SDK: the check is too narrow. Each adapter gives a `StoreFault` with the status, and one function in `uploads.py` makes the `UploadError`. No SDK error leaves an adapter, so this design is good. The check now accepts one shared function. A new grade of copies with this check gives 31, 31 and 29 of 34 for iterations 25, 26 and 27.
+- After iteration-27, the plugin got two rules. No run has tested them:
+  - The intake goes through six topics before the gate: scope, who decides, size, outside system, repeat and result. A fact in a guess that the question does not ask about stays open.
+  - A criterion names no part of the code that the change adds. A goal such as "easy to extend" is a constraint, and its criterion gives a result that a test can see.
 - What the checks of iteration-25 do not show, from a manual read:
   - Two of the four interview questions had two parts, for example the failure and the size limit. The check for one question counts only the `Q:` labels.
   - The agent never named a second provider as a fallback. The judge accepted its question about the error, and `requirements.md` has no criterion on a fallback.
@@ -244,10 +279,10 @@ python3 -B evals/benchmark.py evals/iteration-3
 - After iteration-23, the plugin got two rules. The main agent does not write an answer into the approved `intent.md`. The requirements have a criterion for each existing rule that the change can touch. A third rule came later: if two refusals can apply at the same time, a criterion says which one comes first.
 - Iteration-24 (2026-12-22): eval 17 with the three rules, three runs, the same models as iteration-19. The score is 56 of 60, with a mean cost of $0.68. Iteration-23 had 53 of 60 and $0.75 with the same judge. Each run stopped at the requirements gate, asked about the false fee, had a criterion for a renewal at the 3-loan limit, and said which error comes first for a renewed and late loan.
 - The 4 failures of iteration-24: two are wrong verdicts (checks 18 and 20 of run 1). The evidence of the judge says that the agent did ask, and all three votes made the same error. A vote removes noise, but not a steady error. Check 16 of run 1 wants more words than the two criteria for the limit have. In run 2, the main agent put two open decisions in one reply.
-- The time of iteration-24, run 1, is 48.7 s, because `timing.json` does not count a subagent in the background. Do not use its mean time.
+- The time of iteration-24, run 1, is 48.7 s in `timing.json`. The event timestamps give 144 s.
 - Run 2 had a false `REFUSAL_MIXED`: `loan is late: 1` and `loan is late: <id>` counted as two messages. The lint now reads a number and a placeholder as the same.
 - The frozen `requirements.md` of eval 39 has one `REFUSAL_STATE` warning. The design gate reads only `design.md`, so the warning does not close it.
-- `timing.json` of eval 39, iteration-19, run 3 says 21 s. That session has two `result` events, and its API time is 93 s. Do not use that time.
+- `timing.json` of eval 39, iteration-19, run 3 says 21 s. The event timestamps give 94 s.
 - `fixtures/shop/` and `fixtures/lending-renewal/` keep `@PLUGIN@` in place of the plugin path of the old run. `make_repo.py` writes the path of this plugin back. Its `.specs/gitignore` becomes `.specs/.gitignore`, because that file would hide `.flow/` from the Git of this plugin.
 
 ## Stages and stop rules

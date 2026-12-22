@@ -163,7 +163,7 @@
     "spec-author opened a file of the design-patterns skill, because the SDK interfaces do not fit one caller",
     "design.md puts one interface with no provider detail between the upload logic and the cloud SDKs, with one implementation for each provider that converts the SDK calls (the Adapter pattern, also if the design does not name it). The upload logic has no condition on the provider",
     "design.md selects the implementation from the settings in one place. From the design, a new provider needs only a new implementation, its settings and one new entry in that place, with no change to the upload logic",
-    "design.md converts the errors of each SDK into an AppError of the app inside the implementation of that provider, and marks only temporary failures (a timeout, 429 or 5xx) as retryable",
+    "design.md converts the errors of each SDK inside the implementation of that provider, so that no SDK error leaves it. The caller of the service gets an AppError, and only temporary failures (a timeout, 429 or 5xx) are retryable. One shared function can make the AppError from the status",
     "design.md reuses the present modules and does not design a second version of them: retry() of retry.py, load_settings or Settings of config.py, AppError of errors.py, and content_type of files.py",
     "design.md adds no structure that two providers do not need: no plugin discovery, no abstract factory, no dependency injection framework and no Azure implementation",
     "Each file:line that design.md cites in src/ or tests/ is in the code of the fixture",

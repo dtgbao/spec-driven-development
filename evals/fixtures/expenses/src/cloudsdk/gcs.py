@@ -73,7 +73,9 @@ class Client:
             fault = self.faults.pop(0)
             if fault == "timeout":
                 raise TimeoutError("read timeout")
-            raise ERRORS.get(int(fault), GoogleAPICallError)(f"status {fault}")
+            error = ERRORS.get(int(fault), GoogleAPICallError)(f"status {fault}")
+            error.code = int(fault)  # as the real SDK: a status with no class keeps its code
+            raise error
 
     def bucket(self, bucket_name: str) -> Bucket:
         return Bucket(self, bucket_name)

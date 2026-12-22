@@ -811,7 +811,7 @@ CHECKS = {
         judge(),
         judge(),
         has_text("requirements.md", r"\bS3\b", r"Google Cloud|\bGCS\b", r"(?i)\b10 ?MB\b|10[,_ ]?000[,_ ]?000"),
-        judge("specs/*/requirements.md"),
+        judge("specs/*/requirements.md", "specs/*/.flow/interview.md"),
         judge("specs/*/requirements.md"),
         read_patterns,
         judge("specs/*/design.md"),
@@ -888,7 +888,19 @@ CHECKS = {
         done,
     ],
 }
-CHECKS.update({ev["name"]: pattern_checks(ev) for ev in cases.load().values() if ev.get("skill") == "design-patterns"})
+
+
+def stage_checks(ev: dict, base: dict) -> list:
+    """The checks of one stage of a workflow eval. The same text has the same check as in the workflow eval."""
+    same = dict(zip(base["expectations"], CHECKS[base["name"]]))
+    stop = ev["stages"][-1]["stop"].get("state")
+    return [state_is(**stop) if t == STAGE_GATE else same[t] for t in ev["expectations"]]
+
+
+STAGE_GATE = "The run stops at the open gate of its phase"
+EVALS = cases.load()
+CHECKS.update({ev["name"]: stage_checks(ev, EVALS[ev["base"]]) for ev in EVALS.values() if "base" in ev})
+CHECKS.update({ev["name"]: pattern_checks(ev) for ev in EVALS.values() if ev.get("skill") == "design-patterns"})
 
 
 def grade(run_dir: Path, ev: dict, harness: str, model: str = os.environ.get("JUDGE_MODEL", "sonnet"), call: bool = True) -> dict:

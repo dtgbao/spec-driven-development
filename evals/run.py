@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Run the evals of cases/<skill>.json in Claude Code, one claude -p call for each user turn.
 
-Usage: python3 -B evals/run.py <iteration-dir> [--eval 13,14] [--model sonnet] [--effort high] [--work DIR] [--run N]
+Usage: python3 -B evals/run.py <iteration-dir> [--eval 13,14] [--model sonnet] [--effort high] [--work DIR] [--run N] [--jobs N]
 
 Each stage starts a new session with its prompt. Each later turn sends the simulated-user script, until the stop rule holds,
 the reply asks nothing, or max_turns is reached. A stage can give setup commands, which run in the repository before its prompt.
 {head} in a prompt is the short id of HEAD.
 
 The fixture of an eval is "lending" (the fixture with its history), "fresh" (manifests only), "shop" (the shop-core app
-at the end of eval 6), "expenses" (modules to reuse and offline cloud SDKs), "empty" (git init only), or {"from": ID}: a copy of the repository at the end of eval ID in the
+at the end of eval 6), "expenses" (modules to reuse and offline cloud SDKs), "expenses-upload/<gate>" (expenses with the saved spec of
+eval 40 at that open gate), "empty" (git init only), or {"from": ID}: a copy of the repository at the end of eval ID in the
 same work folder. run.py runs eval ID first if its repository is not there. fixtures/make_repo.py makes the first four.
 "web": true lets the sandbox reach skills.sh and allows WebFetch, for an eval of spec-steering.
 "ask": true turns on AskUserQuestion. The script answers each question with its recommended option (run_turn.py --ask).
@@ -27,6 +28,7 @@ because Claude Code reads each CLAUDE.md above the working folder. Each run writ
 <iteration>/eval-<id>-<name>/claude-code/run-<N>/ with outputs/ and timing.json, and eval_metadata.json in the eval folder.
 --run N (default 1) selects the run folder and the work subfolder run-<N>, so that runs of one eval can go in parallel.
 EVAL_PLUGIN_DIR runs another copy of the plugin, for example one with an older phase file, for an A/B test.
+--jobs N runs N evals at the same time. An eval that starts from another eval waits for it, and the evals with services run one by one.
 Then run grade.py and benchmark.py.
 
 Only Claude Code has a runner. The codex, copilot and devin runs of iteration-0 were played by hand.
@@ -40,6 +42,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -188,6 +191,19 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
     collect(work, name(ev), run_dir, stages=ran)
 
 
+def groups(ids: list[int], evals: dict) -> list[list[int]]:
+    """Evals that cannot run at the same time are in one group: a chain of {"from": ID}, and the chains with services."""
+    def first(i: int) -> int:
+        while isinstance(evals[i]["fixture"], dict):
+            i = evals[i]["fixture"]["from"]
+        return i
+    services = {first(i) for i in ids if evals[i].get("services")}
+    found: dict[int, list[int]] = {}
+    for i in ids:
+        found.setdefault(-1 if first(i) in services else first(i), []).append(i)
+    return list(found.values())
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("iteration")
@@ -196,6 +212,7 @@ def main() -> int:
     ap.add_argument("--effort", help="the main agent effort; default: the effort of the eval")
     ap.add_argument("--work", help="the folder of the repositories, outside this plugin")
     ap.add_argument("--run", type=int, default=1, help="the run number: run-<N> folder and work subfolder")
+    ap.add_argument("--jobs", type=int, default=1, help="the number of evals that run at the same time")
     a = ap.parse_args()
     iteration = Path(a.iteration).resolve()
     work = (Path(a.work).resolve() if a.work else Path(tempfile.gettempdir()) / "spec-evals" / iteration.name) / (f"run-{a.run}" if a.run > 1 else "")
@@ -203,11 +220,18 @@ def main() -> int:
         sys.exit(f"{work} is inside the plugin. Give a --work folder outside it.")
     evals = cases.load()
     ids = [int(i) for i in a.eval.split(",") if i] or [i for i, e in evals.items() if "claude-code" in e["harnesses"]]
-    for i in ids:
-        if "claude-code" not in evals[i]["harnesses"]:
-            print(f"skip eval {i}: no runner for {', '.join(evals[i]['harnesses'])}", file=sys.stderr)
-            continue
-        run_one(evals[i], evals, work, iteration, a)
+    for i in [i for i in ids if "claude-code" not in evals[i]["harnesses"]]:
+        print(f"skip eval {i}: no runner for {', '.join(evals[i]['harnesses'])}", file=sys.stderr)
+        ids.remove(i)
+
+    def run_group(group: list[int]) -> None:
+        for i in group:
+            run_one(evals[i], evals, work, iteration, a)
+
+    with ThreadPoolExecutor(max(a.jobs, 1)) as pool:
+        jobs = [pool.submit(run_group, g) for g in (groups(ids, evals) if a.jobs > 1 else [ids])]
+    for j in jobs:  # one failed group does not stop the others
+        j.result()
     return 0
 
 

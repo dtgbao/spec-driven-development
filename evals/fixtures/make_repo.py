@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
@@ -9,6 +9,9 @@ shop:    the shop-core app at the end of eval 6: the code and .specs/shop-core a
          No commit, as in that run. @PLUGIN@ in the spec state becomes the path of this plugin.
 expenses: expense reports with modules to reuse (settings, errors, retry, file checks) and three offline cloud SDKs.
          The history gives the reason of each module.
+expenses-upload/<gate>: expenses, and .specs/upload-service at the open gate intake, requirements, design or tasks.
+         expenses-upload/ holds the artifacts and the answers of the user, from eval 40 in iteration-27, corrected by hand.
+         spec.py plays them up to the gate, so a change of the state format needs no new fixture.
 lending-renewal/<gate>: lending, and .specs/loan-renewal at a gate of an old run. The .specs folder has no commit, as in
          that run. Its intent.md has a false fact: a return on the due date is free.
          intake: the eval 16 run in iteration-12, run 1. requirements: the eval 17 run in iteration-15, run 1.
@@ -29,6 +32,15 @@ LIMIT = """        active = [l for l in self._loans.values() if l.member_id == m
 """
 MIN_FEE = "max(days_late, 1)"
 RENEWAL = ("lending-renewal/intake", "lending-renewal/requirements")
+
+UPLOAD_REQUEST = ("Build an upload service that is able to upload to multiple cloud providers, "
+                  "and that is easy to maintain if another provider is added in the future.")
+UPLOAD_GATES = {  # the gate, and the words that approve it
+    "intake": "Yes, the intent is correct.",
+    "requirements": "Yes, I approve requirements.md. No analysis.",
+    "design": "Yes, I approve design.md.",
+    "tasks": "I approve tasks.md.",
+}
 
 HISTORY = [
     ("2026-01-05", "Add catalog and loans\n\nOne branch, one copy of each book. Callers pass the date, so that tests need no clock."),
@@ -87,6 +99,34 @@ def expenses(repo: Path) -> None:
         git(repo, "commit", "-q", "-m", message, date=date)
 
 
+def upload(repo: Path, gate: str) -> None:
+    """Play the saved artifacts through spec.py, up to the open gate."""
+    expenses(repo)
+    src, spec = FIXTURES / "expenses-upload", repo / ".specs/upload-service"
+    tool = Path(os.environ.get("EVAL_PLUGIN_DIR") or PLUGIN) / "skills/spec-flow/scripts/spec.py"
+    answers = dict(part.split("\n", 1) for part in (src / "answers.txt").read_text().split("== ")[1:])
+
+    def run(command: str, *args: str) -> None:
+        done = subprocess.run([sys.executable, "-B", str(tool), command, "upload-service", *args], cwd=repo, capture_output=True, text=True,
+                              check=False, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        if done.returncode:
+            raise SystemExit(f"{command} at the {phase} gate: {done.stdout}{done.stderr}")
+
+    phase = "intake"
+    run("new", "--workflow", "requirements-first", "--request", UPLOAD_REQUEST)
+    shutil.copy(src / "exploration.md", spec / ".flow/exploration.md")
+    for phase, quote in UPLOAD_GATES.items():
+        for block in answers.get(phase, "").strip().split("\n\n"):
+            if block:
+                run("log", block)
+        shutil.copy(src / ("intent.md" if phase == "intake" else f"{phase}.md"), spec / (".flow/intent.md" if phase == "intake" else ""))
+        run("gate")
+        if phase == gate:
+            return
+        run("approve", "--quote", quote)
+        run("next")
+
+
 def steering(repo: Path, case: str) -> None:
     src = FIXTURES / "steering" / case
     shutil.copytree(src, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "_commit.txt"))
@@ -96,7 +136,7 @@ def steering(repo: Path, case: str) -> None:
 
 
 def main() -> int:
-    kinds = ["lending", *RENEWAL, "fresh", "shop", "expenses"] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
+    kinds = ["lending", *RENEWAL, "fresh", "shop", "expenses", *(f"expenses-upload/{g}" for g in UPLOAD_GATES)] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
     if len(sys.argv) not in (2, 3) or sys.argv[2:] and sys.argv[2] not in kinds:
         print(__doc__, file=sys.stderr)
         return 2
@@ -105,8 +145,8 @@ def main() -> int:
         print(f"{repo} is not empty.", file=sys.stderr)
         return 2
     kind = sys.argv[2] if sys.argv[2:] else "lending"
-    if kind.startswith("steering/"):
-        steering(repo, kind.split("/", 1)[1])
+    if kind.startswith(("steering/", "expenses-upload/")):
+        {"steering": steering, "expenses-upload": upload}[kind.split("/")[0]](repo, kind.split("/", 1)[1])
         print(repo)
         return 0
     if kind not in ("lending", *RENEWAL):

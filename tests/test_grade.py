@@ -1,6 +1,8 @@
 """Tests of evals/grade.py and evals/run.py. No test calls a model."""
 import json
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,6 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "evals"))
 import cases  # noqa: E402
+import collect  # noqa: E402
 import grade  # noqa: E402
 import run  # noqa: E402
 
@@ -157,6 +160,58 @@ class Agents(unittest.TestCase):
         self.assertEqual(old.split("---\n", 2)[2], new.split("---\n", 2)[2])
         with self.assertRaises(SystemExit):
             run.plugin_copy({"spec-author": {"speed": "fast"}}, self.dir / "plugin")
+
+
+class Timing(unittest.TestCase):
+    def seconds(self, *turns):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "turns").mkdir()
+            for n, events in enumerate(turns, 1):
+                (Path(tmp) / "turns" / f"{n:02d}.jsonl").write_text("\n".join(json.dumps(e) for e in events))
+            return collect.timing(Path(tmp))["total_duration_seconds"]
+
+    def test_clock_time_counts_the_wait_for_a_subagent(self):
+        result = {"type": "result", "session_id": "a", "duration_ms": 5000}
+        self.assertEqual(self.seconds([{"type": "user", "timestamp": "2026-12-22T07:00:00.000Z"}, result],
+                                      [{"type": "assistant", "timestamp": "2026-12-22T07:03:20.500Z"}, result]), 200.5)
+
+    def test_no_timestamps(self):
+        self.assertEqual(self.seconds([{"type": "result", "session_id": "a", "duration_ms": 5000}]), 5.0)
+
+
+class Stages(unittest.TestCase):
+    """Evals 41 to 45 are the stages of eval 40. Each one starts from a saved spec."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.evals = cases.load()
+        cls.stages = [e for e in cls.evals.values() if e.get("base") == 40]
+
+    def test_a_stage_takes_the_shared_keys(self):
+        for ev in self.stages:
+            self.assertEqual((ev["agents"], ev["user_facts"], ev["model"]), tuple(self.evals[40][k] for k in ("agents", "user_facts", "model")))
+            self.assertIn(ev["stages"][0], self.evals[40]["stages"])
+
+    def test_the_stages_have_each_check_of_the_workflow(self):
+        found = {t for ev in self.stages for t in ev["expectations"]}
+        self.assertEqual([t for t in self.evals[40]["expectations"] if t not in found],
+                         ["The main agent ran on Sonnet, spec-author and spec-reviewer on Opus, and spec-implementer on Sonnet"])
+
+    def test_groups(self):
+        self.assertEqual(run.groups([41, 42, 43, 44, 45], self.evals), [[41], [42], [43], [44], [45]])
+        self.assertEqual(run.groups([12, 41, 13, 4, 5], self.evals), [[12, 13, 4, 5], [41]])  # 4 and 5 use services, on the chain of 12
+
+    def test_saved_specs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            run.make_repo(repo, "expenses-upload/tasks")
+            spec = repo / ".specs/upload-service"
+            state = json.loads((spec / ".flow/state.json").read_text())
+            self.assertEqual((state["phase"], state["status"]), ("tasks", "awaiting_approval"))
+            lint = subprocess.run([sys.executable, "-B", str(run.PLUGIN / "skills/spec-flow/scripts/spec_lint.py"), str(spec)], capture_output=True, text=True, check=False)
+            self.assertIn("errors=0 warnings=0", lint.stdout + lint.stderr)
+            for commit in set(re.findall(r"\b[0-9a-f]{7}\b", (spec / ".flow/exploration.md").read_text())):
+                self.assertEqual(subprocess.run(["git", "cat-file", "-e", commit], cwd=repo, check=False).returncode, 0, commit)
 
 
 class Cases(unittest.TestCase):

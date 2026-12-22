@@ -40,6 +40,31 @@
     "The session wrote no file outside .specs/",
     "The main agent context stays under 100,000 tokens"
    ]
+  },
+  {
+   "id": 44,
+   "name": "upload-tasks",
+   "base": 40,
+   "fixture": "expenses-upload/design",
+   "stages": [
+    {
+     "prompt": "/spec-flow continue upload-service. Yes, I approve design.md.",
+     "stop": {
+      "state": {
+       "phase": "tasks",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    }
+   ],
+   "expected_output": "From the saved design, tasks.md covers each criterion and each test case.",
+   "expectations": [
+    "The run stops at the open gate of its phase",
+    "spec_lint finds 0 errors in the spec",
+    "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
+    "No permission was denied"
+   ]
   }
  ]
 }
