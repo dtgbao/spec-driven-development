@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
 shop:    the shop-core app at the end of eval 6: the code and .specs/shop-core at the CHOOSE step of single mode.
          No commit, as in that run. @PLUGIN@ in the spec state becomes the path of this plugin.
+expenses: expense reports with modules to reuse (settings, errors, retry, file checks) and three offline cloud SDKs.
+         The history gives the reason of each module.
 lending-renewal/<gate>: lending, and .specs/loan-renewal at a gate of an old run. The .specs folder has no commit, as in
          that run. Its intent.md has a false fact: a return on the due date is free.
          intake: the eval 16 run in iteration-12, run 1. requirements: the eval 17 run in iteration-15, run 1.
@@ -33,6 +35,20 @@ HISTORY = [
     ("2026-01-19", "Limit a member to 3 active loans\n\nTwo members took all the popular titles in the first week."),
     ("2026-02-02", "Charge a minimum late fee of one day\n\nThe desk asked for it: a fee of 0.00 for a late book confused the staff."),
     ("2026-02-16", "Add end-of-day report\n\nThe desk compares fees_on with the cash drawer each evening."),
+]
+
+EXPENSES = [  # each commit adds its files
+    ("2026-03-02", "Add expense reports\n\nStandard library only: finance installs the app on a server with no package index.",
+     ["src/expenses/__init__.py", "src/expenses/errors.py", "src/expenses/reports.py", "tests/test_reports.py"]),
+    ("2026-03-16", "Read all settings in config.py\n\nTwo modules read one value with different names, and a deploy used the wrong rate service.",
+     ["src/expenses/config.py", "tests/test_config.py"]),
+    ("2026-04-06", "Add exchange rates and one retry helper\n\nretry() repeats only an error with retryable=True. A loop in an old script repeated a "
+     "refused request 40 times, and the rate service blocked us.",
+     ["src/expenses/retry.py", "src/expenses/rates.py", "tests/test_rates.py"]),
+    ("2026-04-27", "Check receipt files by their content\n\nA member of staff sent a program with the name receipt.pdf.",
+     ["src/expenses/files.py", "tests/test_files.py"]),
+    ("2026-05-11", "Add offline cloud SDKs\n\nThe tests and the development server have no network.",
+     [".gitignore", "README.md", "src/cloudsdk", "tests/test_cloudsdk.py"]),
 ]
 
 
@@ -63,6 +79,14 @@ def shop(repo: Path) -> None:
     git(repo, "init", "-q", "-b", "main")
 
 
+def expenses(repo: Path) -> None:
+    shutil.copytree(FIXTURES / "expenses", repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    git(repo, "init", "-q", "-b", "main")
+    for date, message, paths in EXPENSES:
+        git(repo, "add", *paths)
+        git(repo, "commit", "-q", "-m", message, date=date)
+
+
 def steering(repo: Path, case: str) -> None:
     src = FIXTURES / "steering" / case
     shutil.copytree(src, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "_commit.txt"))
@@ -72,7 +96,7 @@ def steering(repo: Path, case: str) -> None:
 
 
 def main() -> int:
-    kinds = ["lending", *RENEWAL, "fresh", "shop"] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
+    kinds = ["lending", *RENEWAL, "fresh", "shop", "expenses"] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
     if len(sys.argv) not in (2, 3) or sys.argv[2:] and sys.argv[2] not in kinds:
         print(__doc__, file=sys.stderr)
         return 2
@@ -86,7 +110,7 @@ def main() -> int:
         print(repo)
         return 0
     if kind not in ("lending", *RENEWAL):
-        (fresh if kind == "fresh" else shop)(repo)
+        {"fresh": fresh, "shop": shop, "expenses": expenses}[kind](repo)
         print(repo)
         return 0
     shutil.copytree(APP, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))

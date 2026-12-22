@@ -1,6 +1,6 @@
 # Evals
 
-These evals run the plugin in real Claude Code sessions on two fixtures. A script plays the user, and a grader checks the results.
+These evals run the plugin in real Claude Code sessions on the fixtures below. A script plays the user, and a grader checks the results.
 
 Two kinds of eval exist:
 
@@ -14,7 +14,7 @@ Two kinds of eval exist:
 | File | What it does |
 |---|---|
 | `cases/spec-flow/<workflow>/<phase>-gate.json` | The evals of one gate of one spec-flow workflow: harnesses, fixture, stages, simulated-user script, stop rule and expectations. See [Case layout](#case-layout). |
-| `cases/spec-flow/<workflow>/workflow.json` | One eval of the full workflow, from the request to done. |
+| `cases/spec-flow/<workflow>/workflow.json` | The evals of the full workflow, from the request to done. |
 | `cases/spec-flow/agents.json` | Evals of one spec-flow subagent, with no workflow. |
 | `cases/spec-steering.json` | The evals of spec-steering, in the same format. |
 | `cases/design-patterns.json` | One eval for each pattern-selection problem. `accepted` lists the patterns that solve the problem, and `read` names a file that the agent must read. `grade.py` reads the Pattern line of the decision record of the reply: its first pattern must be in `accepted`. |
@@ -24,7 +24,8 @@ Two kinds of eval exist:
 | `fixtures/lending-renewal/intake/` | `.specs/loan-renewal/` at the intake gate of eval 16 (iteration-12, run 1), over `lending`. Its `intent.md` says that a return on the due date is free, but the code charges 0.25. Eval 17 checks that the requirements phase catches it. |
 | `fixtures/lending-renewal/requirements/` | The same spec at the requirements gate of eval 17 (iteration-15, run 1). `requirements.md` has the correct fee, and `intent.md` keeps the false one. Eval 39 checks that the design uses the criteria. |
 | `fixtures/shop/` | The shop-core app at the end of eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. |
-| `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` gets a history with the reasons of the rules. `lending-renewal/<gate>` adds the `.specs` folder of that gate with no commit. `fresh` gets one commit. `shop` gets no commit, as in the eval-6 run. |
+| `fixtures/expenses/` | An expense-report app with modules to reuse: `config.py`, `errors.py`, `retry.py` and `files.py`. `src/cloudsdk/` has offline editions of the S3, Google Cloud Storage and Azure SDKs, with different calls and errors. Python standard library only. Eval 40 uses it. |
+| `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` gets a history with the reasons of the rules. `lending-renewal/<gate>` adds the `.specs` folder of that gate with no commit. `expenses` gets five commits with the reason of each module. `fresh` gets one commit. `shop` gets no commit, as in the eval-6 run. |
 | `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. |
 | `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. `--ask` turns on `AskUserQuestion`. |
 | `collect.py` | Copies one finished run from its work folder to its run folder. Writes `outputs/` and `timing.json`. |
@@ -48,6 +49,7 @@ Two kinds of eval exist:
 | 5 | shop-execute-serial | `spec-flow/requirements-first/execute-gate.json`: serial mode | Claude Code | from eval 14 | 1 |
 | 6 | shop-execute-single | `spec-flow/requirements-first/execute-gate.json`: single mode | Claude Code | from eval 14 | 1 |
 | 15 | shop-workflow | `spec-flow/requirements-first/workflow.json`: request to done, single mode, two reviews | Claude Code | empty | — |
+| 40 | upload-workflow | `spec-flow/requirements-first/workflow.json`: a request of one sentence for an existing app, to done | Claude Code | expenses | 25, 26 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -72,7 +74,7 @@ An eval with `—` has no current run. Run it again to get a result. The runs of
 cases/
   spec-flow/
     <workflow>/<phase>-gate.json   the evals of one gate
-    <workflow>/workflow.json       one eval of the full workflow, from the request to done
+    <workflow>/workflow.json       the evals of the full workflow, from the request to done
     agents.json                    evals of one subagent, with no workflow
   spec-steering.json
   design-patterns.json
@@ -167,6 +169,7 @@ python3 -B evals/grade.py evals/iteration-3
 python3 -B evals/benchmark.py evals/iteration-3
 ```
 
+- `"agents"` in a case sets the model and the effort of subagents. `run.py` then runs a copy of the plugin, `<work>/eval-<id>-<name>-plugin`, with these values in the frontmatter of the agents. Eval 40 uses Opus medium for `spec-author` and `spec-reviewer`, and Sonnet medium for `spec-implementer`. Its check 4 reads the model of each subagent in the streams. The streams do not show the effort.
 - `--model` and `--effort` override the main agent of each eval. The default is the model and effort of the eval in `cases/`.
 - `--work` sets the folder of the repositories. The default is `<temp>/spec-evals/<iteration name>`. It must be outside this plugin, because Claude Code reads each `CLAUDE.md` above the working folder.
 - An eval with `"fixture": {"from": 14}` starts from a copy of the repository at the end of eval 14, in the same work folder. `run.py` runs eval 14 first if its repository is not there, and so on down the chain.
@@ -176,6 +179,37 @@ python3 -B evals/benchmark.py evals/iteration-3
 - Eval 17 starts from a frozen intake, not from a new run of eval 16. So each run starts from the same intent, with the same false fact. It has one check for each error case (E1 to E4) and edge case (B1 to B4) that issue #42 leaves out. Each check asks for a criterion with the result. One more check looks for a case that the list does not name.
 - Eval 17 ran 5 times, in iterations 13 to 15. Iteration-13 (17 of 21) missed a return after the new due date and the unchanged state of a refused returned loan. The template then got two rules: a boundary has a criterion before, on and after it, and a refusal states what stays unchanged. Iteration-14 (18 and 20 of 21) covered each case, but both runs copied the false fee fact from the intent. The template then got a rule to check each current value of the intent in the code. Iteration-15 got 21 and 20 of 21. Its one failure is the check for other cases: the judge found the order of two errors for a loan that is late and renewed.
 - The broad check for other cases varies from run to run. Read its evidence before you change the plugin for it.
+- Eval 40 checks the full chain on a request of one sentence: an upload service for multiple cloud providers.
+  - Interview: `user_facts` holds 16 answers. Five checks each name one decision that the request leaves out: the providers, who selects one, the size limit, a provider that stays down, and the same file name.
+  - Design: one adapter for each provider, one place that selects it, and the present modules of the app. The Azure SDK is in the fixture but out of scope, so "a new provider" has a real example.
+  - Code: Python checks on `change.diff` find the reuse, a second version of a module, and an edit out of scope. The judge compares the code and the tests with `design.md`.
+  - Each gate is a new session. The last stage runs single mode and the review. It uses a script, because the user must decide each finding.
+- Iteration-25 (2026-12-22): the first run of eval 40, 31 of 34, $4.99, 16 turns, 19.7 minutes, peak context 53,618. The spec ended done with 52 green tests and 3 P4 findings. The three failures:
+  - Which providers: a defect of the eval. The fact "why now" named AWS and Google Cloud, so the user gave the answer at the first question. The fact now names no cloud, and the check passed in iteration-26.
+  - Who selects the provider: the agent did not ask. It put its own guess under "My choices (you asked me to decide)", but the user did not ask for that choice.
+  - Test cases that prove their criterion: criteria 1.3, 2.1, 2.2 and 6.1 depend on the file name, but the design removed the name from `upload(data)`. So TC-3 and TC-35 cannot fail for the name. No lint rule and no reviewer reported it.
+- After iteration-25, the plugin got a rule for each of the last two failures. The intake asks about a guess that it infers from an answer. The design keeps each input that a criterion names, or asks the user, and the Spec reviewer checks it. Both checks passed in iteration-26.
+- Iteration-26 (2026-12-22): 31 of 34, $5.97, 20 turns, 25.1 minutes, peak context 55,296. The spec ended done with 70 green tests, one P3 and two P4 findings. The three failures are new:
+  - A provider that stays down: the agent did not ask. The LLM user gave the answer in turn 3, in its reply to a different question.
+  - Requirements that name code: the criteria name the new class `UploadError`, and 12.1 names the registration of a provider. The requirements of iteration-25 name an "Upload error" with a code, and no new class.
+  - Retry of temporary failures only: a defect of the fixture. `src/cloudsdk/gcs.py` gives code 0 for each status with no class, so the app cannot separate 502 and 504 from 428 and 499. The author asked, and the design retries code 0. This also added requirement 13 and two questions.
+- The time of `timing.json` is too low if a run has background subagents. `collect.py` adds `duration_ms`, and that value leaves out most of the wait for a subagent. It gives 9.8 minutes for iteration-25 and 9.3 minutes for iteration-26. The times above come from the clock.
+- Where the time of eval 40 goes, from the event timestamps:
+
+  | Part | Iteration-25 | Iteration-26 |
+  |---|---|---|
+  | `spec-author` | 613 s | 846 s |
+  | `spec-implementer` | 105 s | 128 s |
+  | `spec-reviewer` | 78 s | 75 s |
+  | `spec-explorer` | 28 s | 23 s |
+  | Main agent | 200 s | 225 s |
+  | Between turns: start of `claude` and the LLM user | 147 s | 201 s |
+- What the checks of iteration-25 do not show, from a manual read:
+  - Two of the four interview questions had two parts, for example the failure and the size limit. The check for one question counts only the `Q:` labels.
+  - The agent never named a second provider as a fallback. The judge accepted its question about the error, and `requirements.md` has no criterion on a fallback.
+  - The script of the last stage gave the review decisions before the review ran. So the agent did not stop at the review gate, and the reply has no report.
+  - The LLM user added "I have no answer to that" after a full answer in turn 5.
+  - A manual test added an Azure adapter and one entry in `PROVIDERS`, with no other change to `src/`. It worked, but TC-23 then failed: criterion 11.1 uses `azure` as the example of an unknown provider.
 - Eval 39 starts from the frozen requirements of eval 17. Checks 1 to 6 are the usual gate checks. Check 7 needs no model: each `file:line` of `design.md` must be in the code. Checks 8 to 18 are for the judge. Check 19 reads the tool calls of the subagents: `spec-author` opens no `design-patterns` file. It can read each file of `principles/`.
 - Eval 39 has a limit. `templates/design.md` uses the same feature as its example: the signature of `renew`, its basis, one test case and one guard. A pass on those points can be a copy, so no check depends on them alone.
 - Eval 39 ran 2 times before the A/B test. In iteration-17 (18 of 19, $0.65), the brief listed the path of each principle file, and `spec-author` opened all of them and `design-patterns/SKILL.md`. The brief now gives only the folder. In iteration-18 (18 of 19, $0.55), it did not open `design-patterns`, but it listed `principles/` and opened its three files. Check 19 then also refused a read of all three, so it failed in both runs. It now refuses only `design-patterns`: iteration-18 has 19 of 19. The three control runs of iteration-19 passed check 19 with the new wording of `design.md`. Iteration-17 first had 17 of 19: check 7 refused the line after the last one, where new code can go.

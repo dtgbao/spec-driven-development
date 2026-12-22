@@ -8,8 +8,8 @@ the reply asks nothing, or max_turns is reached. A stage can give setup commands
 {head} in a prompt is the short id of HEAD.
 
 The fixture of an eval is "lending" (the fixture with its history), "fresh" (manifests only), "shop" (the shop-core app
-at the end of eval 6), "empty" (git init only), or {"from": ID}: a copy of the repository at the end of eval ID in the
-same work folder. run.py runs eval ID first if its repository is not there. fixtures/make_repo.py makes the first three.
+at the end of eval 6), "expenses" (modules to reuse and offline cloud SDKs), "empty" (git init only), or {"from": ID}: a copy of the repository at the end of eval ID in the
+same work folder. run.py runs eval ID first if its repository is not there. fixtures/make_repo.py makes the first four.
 "web": true lets the sandbox reach skills.sh and allows WebFetch, for an eval of spec-steering.
 "ask": true turns on AskUserQuestion. The script answers each question with its recommended option (run_turn.py --ask).
 "answers" maps a regex to a free-text answer, for a question whose header or text matches it, for example the folder.
@@ -17,6 +17,10 @@ A stage with "user_facts" (a list of facts) has an LLM user: for each turn, one 
 and the facts, and answers only the questions of the reply, only from the facts. A question that no fact answers gets
 "I have no answer to that. Decide it, and tell me your choice." So the agent does not see a fact before it asks for
 it. The model is "user_model" of the stage, or SIM_USER_MODEL, or haiku.
+
+"user_facts" of the eval hold for each stage that has no "simulated_user" and no facts of its own.
+"agents" sets the model and the effort of subagents, for example {"spec-author": {"model": "opus", "effort": "medium"}}.
+The runs then use a copy of the plugin in the work folder, with these values in the frontmatter of the agents.
 
 The repositories stay in the work folder (default: <temp>/spec-evals/<iteration name>). It must be outside this plugin,
 because Claude Code reads each CLAUDE.md above the working folder. Each run writes
@@ -136,6 +140,22 @@ def build(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> Path:
     return repo
 
 
+def plugin_copy(agents: dict[str, dict[str, str]], target: Path) -> Path:
+    """Copy the plugin to TARGET, and set the frontmatter values of AGENTS there."""
+    shutil.rmtree(target, ignore_errors=True)
+    for part in (".claude-plugin", "agents", "skills"):
+        shutil.copytree(PLUGIN / part, target / part, ignore=shutil.ignore_patterns("__pycache__"))
+    for agent, values in agents.items():
+        file = target / "agents" / f"{agent}.md"
+        _, front, body = file.read_text().split("---\n", 2)
+        for key, value in values.items():
+            front, n = re.subn(rf"(?m)^{key}: .*$", f"{key}: {value}", front)
+            if n != 1:
+                raise SystemExit(f"{agent}.md has no {key} line")
+        file.write_text(f"---\n{front}---\n{body}")
+    return target
+
+
 def name(ev: dict) -> str:
     return f"eval-{ev['id']}-{ev['name']}"
 
@@ -149,8 +169,12 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
     (iteration / name(ev) / "eval_metadata.json").write_text(json.dumps(ev, indent=1, ensure_ascii=False) + "\n")
     kw: dict[str, Any] = {"services": ev.get("services", False), "web": ev.get("web", False), "model": opts.model or ev.get("model"), "effort": opts.effort or ev.get("effort"),
           "allow": ev.get("allow", []), "ask": ev.get("ask", False), "answers": ev.get("answers")}
+    if ev.get("agents"):
+        kw["plugin"] = plugin_copy(ev["agents"], work / f"{name(ev)}-plugin")
     ran, n = [], 0
     for stage in ev["stages"]:
+        if ev.get("user_facts") and "simulated_user" not in stage:
+            stage = {"user_facts": ev["user_facts"], **stage}
         for cmd in stage.get("setup", []):
             subprocess.run(cmd, shell=True, cwd=repo, check=True)
         head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True, check=False).stdout.strip()

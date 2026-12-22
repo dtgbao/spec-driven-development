@@ -124,7 +124,7 @@ def converse(command: list[str], message: str, repo: Path, f, timeout: float | N
 
 def play(work: Path, run: str, message: str, *, new_session: bool = False, services: bool = False, web: bool = False,
          model: str | None = None, effort: str | None = None, allow: Sequence[str] = (), fixture: str = "lending",
-         timeout: float | None = None, ask: bool = False, answers: dict | None = None) -> dict:
+         timeout: float | None = None, ask: bool = False, answers: dict | None = None, plugin: Path = PLUGIN) -> dict:
     """Send one user message. Return the turn record that RUN.json keeps. After TIMEOUT seconds, raise subprocess.TimeoutExpired."""
     work.mkdir(parents=True, exist_ok=True)
     repo, meta = work / run, work / f"{run}.json"
@@ -132,7 +132,7 @@ def play(work: Path, run: str, message: str, *, new_session: bool = False, servi
         make_repo(repo, fixture)
     m = json.loads(meta.read_text()) if meta.exists() else {"turns": []}
     session = None if new_session or not m["turns"] else m["turns"][-1]["session"]
-    command = ["claude", *([] if ask else ["-p"]), "--model", model or os.environ.get("EVAL_MODEL", "sonnet"), "--plugin-dir", str(PLUGIN), "--setting-sources", "project", "--strict-mcp-config",
+    command = ["claude", *([] if ask else ["-p"]), "--model", model or os.environ.get("EVAL_MODEL", "sonnet"), "--plugin-dir", str(plugin), "--setting-sources", "project", "--strict-mcp-config",
                "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits", "--settings", json.dumps(settings(services, web)),
                "--allowedTools", ",".join(["Bash", "Read", "Write", "Edit", "Glob", "Grep", "Agent", "Task", "Skill", *(["WebFetch"] if web else []), *allow])]
     effort = effort or os.environ.get("EVAL_EFFORT")

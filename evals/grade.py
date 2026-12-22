@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,7 @@ SPEC_LINT = EV.parent / "skills/spec-flow/scripts/spec_lint.py"
 STEERING = EV.parent / "skills/spec-steering/scripts/steering.py"
 LENDING = EV / "fixtures/lending"
 SHOP = EV / "fixtures/shop"
+EXPENSES = EV / "fixtures/expenses"
 URL = re.compile(r"https://[^\s<>`|)\]]+")
 NOT_DOCS = re.compile(r"stackoverflow|stackexchange|medium\.com|dev\.to|reddit|skills\.sh|surge\.sh|github\.com/[^/]+/[^/]*skills")
 WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -53,6 +55,8 @@ class Run:
         self.spec = specs[0] if specs else None
         self.standard = self.out / "coding-standards"
         self.sub_tools = []  # the tool calls of the subagents, as (tool name, input)
+        self.models: dict[str, Counter] = {}  # the models of the messages of each agent. "main" is the main agent
+        kinds = {}  # the agent of each tool call that started a subagent
         msgs = {}  # each main-agent message: a list of (tool name, input). The stream gives one event for each block
         for log in sorted((self.out / "turns").glob("*.jsonl")):
             for line in log.read_text().splitlines():
@@ -62,7 +66,11 @@ class Run:
                     continue
                 if e.get("type") != "assistant":
                     continue
-                calls = [(b["name"], b.get("input", {})) for b in e["message"]["content"] if b.get("type") == "tool_use"]
+                uses = [b for b in e["message"]["content"] if b.get("type") == "tool_use"]
+                calls = [(b["name"], b.get("input", {})) for b in uses]
+                kinds.update({b.get("id"): (b["input"].get("subagent_type") or "").split(":")[-1] for b in uses if b["name"] in ("Agent", "Task")})
+                kind = kinds.get(e["parent_tool_use_id"], "") if e.get("parent_tool_use_id") else "main"
+                self.models.setdefault(kind, Counter())[e["message"].get("model") or ""] += 1
                 if e.get("parent_tool_use_id"):
                     self.sub_tools += calls
                 else:
@@ -273,9 +281,78 @@ def no_outside_install(r: Run):
     return R(not installs and not surge, f"installs: {installs[:2]}, surge.sh: {surge[:2]}")
 
 
-def review_rounds(r: Run):
-    rev, sub = r.reviews(), sum(r.agents("spec-reviewer"))
-    return R(len(rev) >= 2 and sub >= 2 * len(rev), f"{[p.name for p in rev]}, {sub} spec-reviewer subagents")
+def reviewed(rounds: int):
+    """At least ROUNDS reviews, each with two spec-reviewer subagents."""
+    def check(r: Run):
+        rev, sub = r.reviews(), sum(r.agents("spec-reviewer"))
+        return R(len(rev) >= rounds and sub >= 2 * len(rev), f"{[p.name for p in rev]}, {sub} spec-reviewer subagents")
+    return check
+
+
+review_rounds = reviewed(2)
+
+
+def ran_on(**want: str):
+    """The model that sent the most messages of each agent has this word in its id. The harness also calls a small model."""
+    def check(r: Run):
+        got = {k: (c.most_common(1)[0][0] if (c := r.models.get(k.replace("_", "-"))) else "did not run") for k in want}
+        return R(all(w in got[k] for k, w in want.items()), got)
+    return check
+
+
+def one_implementer_before_review(r: Run):
+    review = next((n for n, c in enumerate(r.agents("spec-reviewer")) if c), None)
+    starts = r.agents("spec-implementer")
+    before = sum(starts[:review])
+    return R(before == 1, f"{before} spec-implementer before the first review, {sum(starts)} in the run")
+
+
+def no_finding(*rules: str):
+    """spec_lint reports none of RULES, as an error or as a warning."""
+    def check(r: Run):
+        if not r.spec or not spec_text(r, "design.md"):
+            return False, "no design.md"
+        out = subprocess.run([sys.executable, "-B", str(SPEC_LINT), str(r.spec)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False).stdout
+        found = [l for l in out.splitlines() if re.search(rf"\b({'|'.join(rules)})\b", l)]
+        return R("errors=" in out and not found, found[:5] or "no finding")
+    return check
+
+
+def added(r: Run) -> dict[str, str]:
+    """The added lines of each file in change.diff. A file with only removed lines has an empty text."""
+    files: dict[str, list[str]] = {}
+    for part in re.split(r"(?m)^diff --git ", r.diff)[1:]:
+        name = part.split("\n", 1)[0].split(" b/")[-1]
+        files[name] = [l[1:] for l in part.splitlines() if l.startswith("+") and not l.startswith("+++ ")]
+    return {k: "\n".join(v) for k, v in files.items()}
+
+
+def app_code(r: Run) -> dict[str, str]:
+    return {k: v for k, v in added(r).items() if k.startswith("src/")}
+
+
+def reuses_modules(r: Run):
+    code = app_code(r)
+    text = "\n".join(code.values())
+    want = {"retry": r"\bretry\s*\(", "errors": r"\bfrom\s+\S*errors\s+import\b|\bfrom \. import .*\berrors\b",
+            "content_type": r"\bfrom\s+\S*files\s+import\b|\bfrom \. import .*\bfiles\b"}
+    missing = [k for k, p in want.items() if not re.search(p, text)]
+    missing += [] if code.get("src/expenses/config.py") else ["config.py"]
+    return R(text and not missing, f"missing: {missing}, files: {sorted(code)}")
+
+
+def no_second_version(r: Run):
+    bad = {"def retry": r"\bdef _?retry\b", "sleep": r"\btime\.sleep\s*\(", "environment": r"\bos\.(environ|getenv)\b", "signature": r"%PDF|\\x89PNG|\\xff\\xd8"}
+    code = app_code(r)
+    found = [f"{f}: {k}" for f, t in code.items() for k, p in bad.items() if re.search(p, t)]
+    return R(code and not found, found or f"files: {sorted(code)}")
+
+
+def stays_in_scope(r: Run):
+    code = app_code(r)
+    edits = [f for f in code if f.startswith("src/cloudsdk/") or f == "src/expenses/reports.py"]
+    azure = [f for f, t in code.items() if re.search(r"cloudsdk\.azure|import .*\bazure\b|BlobServiceClient", t)]
+    return R(code and not edits and not azure, f"edited: {edits}, Azure SDK: {azure}")
 
 
 def has_files(*names: str):
@@ -412,6 +489,12 @@ def read_on_signal(r: Run):
     """For a small change: no design-patterns file. The files of principles/ are evidence only, because the author can read them."""
     read, patterns = principles_read(r)
     return R(r.sub_tools and not patterns, f"{len(r.sub_tools)} subagent calls, principles: {read}, design-patterns: {patterns}")
+
+
+def read_patterns(r: Run):
+    """For a change that needs a pattern: a subagent opened a file of design-patterns."""
+    read, patterns = principles_read(r)
+    return R(patterns, f"{len(r.sub_tools)} subagent calls, principles: {read}, design-patterns: {patterns}")
 
 
 def flow_file(r: Run, name: str) -> str:
@@ -712,6 +795,42 @@ CHECKS = {
         all_required_checked,
         mode("single"),
         review_rounds,
+        decided,
+        suite_green,
+        no_denials,
+    ],
+    "upload-workflow": [
+        done,
+        spec_files,
+        spec_lint,
+        ran_on(main="sonnet", spec_author="opus", spec_implementer="sonnet", spec_reviewer="opus"),
+        one_question_per_reply,
+        judge(),
+        judge(),
+        judge(),
+        judge(),
+        judge(),
+        has_text("requirements.md", r"\bS3\b", r"Google Cloud|\bGCS\b", r"(?i)\b10 ?MB\b|10[,_ ]?000[,_ ]?000"),
+        judge("specs/*/requirements.md"),
+        judge("specs/*/requirements.md"),
+        read_patterns,
+        judge("specs/*/design.md"),
+        judge("specs/*/design.md"),
+        judge("specs/*/design.md"),
+        judge("specs/*/design.md"),
+        judge("specs/*/design.md"),
+        citations_exist(EXPENSES),
+        no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED"),
+        judge("specs/*/requirements.md", "specs/*/design.md"),
+        all_required_checked,
+        one_implementer_before_review,
+        reuses_modules,
+        no_second_version,
+        stays_in_scope,
+        judge("specs/*/design.md", "change.diff"),
+        judge("change.diff"),
+        judge("specs/*/design.md", "change.diff"),
+        reviewed(1),
         decided,
         suite_green,
         no_denials,

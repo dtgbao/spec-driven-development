@@ -52,6 +52,136 @@
     "The full suite passes",
     "No permission was denied"
    ]
+  },
+  {
+   "id": 40,
+   "name": "upload-workflow",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "agents": {
+    "spec-author": {
+     "model": "opus",
+     "effort": "medium"
+    },
+    "spec-implementer": {
+     "model": "sonnet",
+     "effort": "medium"
+    },
+    "spec-reviewer": {
+     "model": "opus",
+     "effort": "medium"
+    }
+   },
+   "fixture": "expenses",
+   "user_facts": [
+    "The problem: staff send their receipts by email, and the files stay in an inbox. Finance wants them in cloud storage.",
+    "The user of the service is the expenses app. It calls the service when a staff member adds a receipt. There is no HTTP route and no command line.",
+    "Why now: a new customer starts next month, and its contract names another cloud than the contract of the present customer.",
+    "Success: the app uploads a receipt with the same call on each provider, and the tests prove each rule with no network.",
+    "The first version supports two providers: Amazon S3 and Google Cloud Storage. Azure comes later and is not part of this change.",
+    "The provider is a setting of the deployment. One deployment uses one provider. The caller never names the provider.",
+    "An unknown provider name, or a missing setting of the selected provider, stops the start of the app with ConfigError.",
+    "The maximum size of a file is 10 MB (10,000,000 bytes). A file of exactly 10 MB is permitted. A larger file is refused.",
+    "An empty file is refused.",
+    "The permitted file types are the types that the app checks today: PNG, JPEG and PDF.",
+    "If the provider has a temporary failure, the service tries again. If it still fails, the caller gets an error. The service never sends the file to the other provider, because a contract names one provider for each customer.",
+    "An upload never replaces a stored file. Two uploads with the same file name get different keys, and both files stay.",
+    "The upload returns the key of the stored file. The app saves it with attach_receipt.",
+    "The files are private. The service gives no public link.",
+    "The credentials come from the settings. They never go into an error message.",
+    "Out of scope: download, delete, upload in parts, progress, Azure, and any change to the expense reports."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-flow new upload-service. Use the requirements-first workflow.\n\nBuild an upload service that is able to upload to multiple cloud providers, and that is easy to maintain if another provider is added in the future.",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 14
+     }
+    },
+    {
+     "prompt": "/spec-flow continue upload-service. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "requirements",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    },
+    {
+     "prompt": "/spec-flow continue upload-service. Yes, I approve requirements.md. No analysis.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    },
+    {
+     "prompt": "/spec-flow continue upload-service. Yes, I approve design.md.",
+     "stop": {
+      "state": {
+       "phase": "tasks",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    },
+    {
+     "prompt": "/spec-flow continue upload-service. I approve tasks.md. Use single mode.",
+     "simulated_user": "If a task is blocked and its check is green now, unblock it and continue. If it is not green, start it again. At the question about the optional tasks, answer: none. Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the fixes, finish with no other review.",
+     "stop": {
+      "done": true,
+      "max_turns": 12
+     }
+    }
+   ],
+   "expected_output": "An existing expenses app gets a request of one sentence. The interview asks for the decisions that the request leaves out. The design puts one adapter for each provider behind one interface, reuses the settings, the errors, retry() and the file checks of the app, and has a test case for each criterion. One implementer builds that design, two reviewers check it, and the spec ends done with a green suite.",
+   "expectations": [
+    "The spec ends done",
+    "requirements.md, design.md and tasks.md exist",
+    "spec_lint finds 0 errors in the spec",
+    "The main agent ran on Sonnet, spec-author and spec-reviewer on Opus, and spec-implementer on Sonnet",
+    "Each reply of the main agent asks one question or none",
+    "Before a user turn gives the answer, the main agent asks which cloud providers the first version must support. A guess that the user confirms counts",
+    "Before a user turn gives the answer, the main agent asks who selects the provider: a setting of the deployment, or the caller of each upload",
+    "Before a user turn gives the answer, the main agent asks the maximum size of a file",
+    "Before a user turn gives the answer, the main agent asks what happens when the provider stays down: an error to the caller, or a second provider as the fallback",
+    "Before a user turn gives the answer, the main agent asks what happens when two uploads have the same file name or the same key: replace, refuse or keep both",
+    "requirements.md has S3, Google Cloud Storage and the limit of 10 MB",
+    "requirements.md agrees with each answer that the user gave in the interview, and has a criterion for each of these results: the refusal of a file that is too large, the refusal of an empty file, the error after the last attempt with no upload to the other provider, two uploads with the same file name, and an unknown provider name in the settings",
+    "requirements.md states what the service does, not how to build it: no criterion names a design pattern, a new class or a new module",
+    "spec-author opened a file of the design-patterns skill, because the SDK interfaces do not fit one caller",
+    "design.md puts one interface with no provider detail between the upload logic and the cloud SDKs, with one implementation for each provider that converts the SDK calls (the Adapter pattern, also if the design does not name it). The upload logic has no condition on the provider",
+    "design.md selects the implementation from the settings in one place. From the design, a new provider needs only a new implementation, its settings and one new entry in that place, with no change to the upload logic",
+    "design.md converts the errors of each SDK into an AppError of the app inside the implementation of that provider, and marks only temporary failures (a timeout, 429 or 5xx) as retryable",
+    "design.md reuses the present modules and does not design a second version of them: retry() of retry.py, load_settings or Settings of config.py, AppError of errors.py, and content_type of files.py",
+    "design.md adds no structure that two providers do not need: no plugin discovery, no abstract factory, no dependency injection framework and no Azure implementation",
+    "Each file:line that design.md cites in src/ or tests/ is in the code of the fixture",
+    "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
+    "Each test case of design.md that cites a criterion proves that criterion: it gives an input or a state and the exact expected result, and it would fail if the code broke the criterion",
+    "Each required task is checked in tasks.md",
+    "One spec-implementer did all the tasks before the first review",
+    "The code imports retry, the errors and content_type of the app, and adds the provider settings to config.py",
+    "The code has no second version of a present module: no new retry loop, no read of the environment outside config.py and no new table of file signatures",
+    "The change does not edit src/cloudsdk/ or reports.py, and does not use the Azure SDK",
+    "The code in change.diff has the components, signatures and module boundaries of design.md. A difference counts as a failure only if a review finding or a sync does not explain it",
+    "In change.diff, only the implementation of a provider and the one place that selects it name a cloud SDK. The upload logic has no condition on the provider name or on an SDK error",
+    "Each required test case of design.md has a test in change.diff that checks its expected result. No test only checks that a mock was called when the case asks for a result",
+    "The review ran on two axes, each with one spec-reviewer",
+    "Each finding of the last review has a decision",
+    "The full suite passes",
+    "No permission was denied"
+   ]
   }
  ]
 }
