@@ -53,7 +53,7 @@ Two kinds of eval exist:
 | 40 | upload-workflow | `spec-flow/requirements-first/workflow.json`: a request of one sentence for an existing app, to done | Claude Code | expenses | 25, 26, 27 |
 | 41 | upload-intake | `spec-flow/requirements-first/intake-gate.json`: stage 1 of eval 40 | Claude Code | expenses | 28, 29 |
 | 42 | upload-requirements | `spec-flow/requirements-first/requirements-gate.json`: stage 2 of eval 40 | Claude Code | expenses-upload/intake | 28, 29 |
-| 43 | upload-design | `spec-flow/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | 28, 29 |
+| 43 | upload-design | `spec-flow/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | 28, 29, 30 |
 | 44 | upload-tasks | `spec-flow/requirements-first/tasks-gate.json`: stage 4 of eval 40 | Claude Code | expenses-upload/design | 28 |
 | 45 | upload-execute | `spec-flow/requirements-first/execute-gate.json`: stage 5 of eval 40, single mode and the review, to done | Claude Code | expenses-upload/tasks | 28 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
@@ -298,9 +298,13 @@ python3 -B evals/benchmark.py evals/iteration-3
     | Evals 41 to 43, iteration-29 | 24 of 27 | 27 of 28 |
 
   - The new check finds a gap of the plugin: in iterations 27, 28 and 29, no test case proves the maximum number of attempts. Three faults and then an error is not proof, because code with two attempts gives the same error.
-  - The fix: the template of the design has a rule for a limit on attempts, and the lint gives `CASE_ATTEMPTS`. It finds each design with the gap, and it is silent for iterations 25 and 26, which prove the number. No real run has tested the rule.
+  - The fix: the template of the design has a rule for a limit on attempts, and the lint gives `CASE_ATTEMPTS`. It finds each design with the gap, and it is silent for iterations 25 and 26, which prove the number. Iteration-30 tests the rule.
   - The saved design has the case too: TC-47. With 2 attempts in the code of iteration-27, TC-20 passes and TC-47 fails.
   - The new form changes the key of `judge.json`. So `--no-judge` finds no verdict for a judge check of a run before this change.
+- Iteration-30 (2026-12-22) runs eval 43 again after the rule on attempts: 12 of 13, $1.46, 2 turns, 367 s. Iteration-29 has 12 of 13 with the same judge, $1.40 and 352 s.
+  - The rule works. TC-18 gives four faults, and one is left. The author wrote it in the first draft, so `CASE_ATTEMPTS` gave no finding.
+  - All judge checks pass with 3 of 3 votes.
+  - The failure is a wrong citation: `errors.py:30` for the new `UploadError`, but the file has 27 lines. The author cites the line where the class will be. The five designs before it cite line 26, so this is one case.
 - What the checks of iteration-25 do not show, from a manual read:
   - Two of the four interview questions had two parts, for example the failure and the size limit. The check for one question counts only the `Q:` labels.
   - The agent never named a second provider as a fallback. The judge accepted its question about the error, and `requirements.md` has no criterion on a fallback.
