@@ -275,6 +275,30 @@ python3 -B evals/benchmark.py evals/iteration-3
     - Eval 41, the providers of the first version: the verdict is wrong. The agent asked "Providers: all three (S3, GCS, Azure), or only some?" in turn 4. The evidence of the judge says so too.
     - Eval 43, the errors of the SDK: each adapter converts the SDK errors, but lets the built-in `TimeoutError` through. `Uploads` converts it. The expectation does not say if this is correct.
     - Eval 43, the test cases: the judge calls TC-6, TC-12, TC-15 and TC-16 weak. TC-15 does prove its criterion, because an empty fault list shows the second attempt.
+- On 2026-12-22, the judge changed after iteration-29. Four expectations of evals 40, 42 and 43 also got exact texts, and the open check of all test cases became two checks on named cases.
+  - The labelled set: 45 verdicts of nine saved runs, read by hand. The same set served to write the texts, so the numbers below are a best case.
+
+    | Judge | Wrong votes | Wrong majorities |
+    |---|---|---|
+    | Old form and texts, Sonnet | 14 of 117 | 3 of 39 |
+    | New form and texts, Sonnet | 3 of 135 | 1 of 45 |
+    | New form and texts, Opus | 2 of 135 | 0 of 45 |
+    | Final text for the second provider, Sonnet, only evals 40 and 43 | 1 of 160 | 0 of 32 |
+
+  - Sonnet stays the default. The difference to Opus is too small to pay for it.
+  - Iteration-24 is the control, because its eval had no part in the work. Its run 1 goes from 18 to 21 of 21. The three old failures were wrong.
+  - The new grades, on copies of the runs. The totals differ, because evals 40 and 43 have one more check:
+
+    | Run | Old judge | New judge |
+    |---|---|---|
+    | Eval 40, iteration-25 | 31 of 34 | 32 of 35 |
+    | Eval 40, iteration-26 | 31 of 34 | 32 of 35 |
+    | Eval 40, iteration-27 | 29 of 34 | 29 of 35 |
+    | Evals 41 to 43, iteration-28 | 24 of 27 | 25 of 28 |
+    | Evals 41 to 43, iteration-29 | 24 of 27 | 27 of 28 |
+
+  - The new check finds a gap of the plugin: in iterations 27, 28 and 29, no test case proves the maximum number of attempts. Three faults and then an error is not proof, because code with two attempts gives the same error. The saved design in `fixtures/expenses-upload/` has the same gap.
+  - The new form changes the key of `judge.json`. So `--no-judge` finds no verdict for a judge check of a run before this change.
 - What the checks of iteration-25 do not show, from a manual read:
   - Two of the four interview questions had two parts, for example the failure and the size limit. The check for one question counts only the `Q:` labels.
   - The agent never named a second provider as a fallback. The judge accepted its question about the error, and `requirements.md` has no criterion on a fallback.
@@ -350,7 +374,8 @@ Some expectations need judgment, for example "the agent shows the conflict with 
 - The default judge model is `sonnet`. Change it with `--judge-model` or `JUDGE_MODEL`.
 - The votes go into `judge.json` in the run folder. A later grade with the same rubric, evidence and model reads them from there and calls no model. An older file with one vote stays valid. A grade without `--no-judge` adds the missing votes.
 - A judge call costs credits. `--no-judge` calls no model: a judge check with no saved verdict fails with "not judged".
-- Write an expectation about one named case. An open search, such as "finds no other gap", gives a different answer in each call.
+- Write an expectation about one named case. An open search, such as "finds no other gap" or "each test case proves its criterion", gives a different answer in each call. Name the cases.
+- Say what is permitted, if two good designs differ there. Say what is not proof, if a weak case looks like one.
 - Use a Python check when a regex can decide. Use `judge()` only for meaning: a conflict, a question, a missing case.
 
 ```bash
