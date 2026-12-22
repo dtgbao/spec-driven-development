@@ -35,7 +35,7 @@ In the design-first workflow, design.md holds the intent. The Introduction here 
 
 ## Rules
 
-- One requirement is one rule with one to four criteria. A refusal is its own requirement. The title has eight words or less.
+- One requirement is one rule with one to four criteria. A refusal is its own requirement: an unknown item and a closed item are two refusals. The title has eight words or less.
 - The Introduction gives the confirmed intent of intent.md in your own short words. Do not copy the fields, and do not repeat a rule that a criterion states.
 - If constraints or excluded things matter to the reader, put them below the Introduction in a short list with its own `###` heading. Select the headings that this feature needs. Most small features need none.
 - EARS forms: `WHEN` (event), `WHILE` (state), `IF … THEN` (failure), `WHERE` (option), `THE` (always). Each criterion has one `SHALL`.
@@ -43,9 +43,11 @@ In the design-first workflow, design.md holds the intent. The Introduction here 
 - Write what the user can observe, not how the code does it.
 - For each `WHEN`, look for its failure, its boundary and its repeat. Add a criterion, or an `Out of scope` item.
 - A boundary, such as a date or a limit, has three sides: before, on and after. Write a criterion for each side.
-- A refusal also states what stays unchanged, for example "SHALL keep `due` unchanged".
-- Use the facts in exploration.md for the current behavior. Do not state a guess as a fact. Put it in `OPEN`.
-- If the intent gives a value of a behavior that exists today, such as a fee, check the value in the code. If the code differs, and the intent does not ask to change that behavior, put it in `OPEN`.
+- Look for each existing rule that stays and that the change can touch, such as a limit. Write one criterion that shows the new behavior at that limit, for example "WHEN a cart has the maximum of 20 items, THE Shop SHALL change the quantity of an item".
+- A refusal also states what stays unchanged, in its own `IF` criterion, for example "SHALL keep `due` unchanged". For an unknown item, it is all the data: "SHALL keep all loans unchanged".
+- If two refusals can apply at the same time, say which one comes first, in a criterion of that refusal. Example: "IF the cart is empty and the coupon is expired, THEN THE Shop SHALL give the error `cart is empty`".
+- Start from the facts in exploration.md for the current behavior, and prove each one that a criterion uses. Do not state a guess as a fact. It is a decision of the user.
+- If the intent gives a value of a behavior that exists today, such as a fee, check the value in the code. If the code differs, and the intent does not ask to change that behavior, it is a decision of the user. Do not write the value of the intent as a criterion before the answer.
 - Things that you will not build go to `Out of scope`, not into a criterion.
 - Write the criteria of each requirement as a numbered list that starts at 1. Other files cite item 1 of Requirement 2 as `2.1`.
 - Put an empty line and `---` between two requirements. Put none after the last one.

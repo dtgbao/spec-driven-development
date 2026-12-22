@@ -6,6 +6,9 @@
 
 1. Read each file on the `IN` line, the `TEMPLATE` files, and the `FEEDBACK`, `ANSWERS` and `CHANGE` files if the brief has them.
 2. Read the code that the artifact is about. Prove each statement about the code with the code.
+   - List each current behavior that the intent, the answers or `exploration.md` states. A note can be wrong, also when it cites a line.
+   - Run the real code for each one: before, on and after each boundary. Compare the results with the statement.
+   - A difference between the intent and the code is a decision of the user, unless the intent asks for that change. Give both values and the `file:line`.
 3. Write the files on the `OUT` line. If there is more than one, write them in order: requirements, design, tasks.
 4. Run the `LINT` command. Correct each error. Correct each warning, or record why the text is right: `TOOL reason <name> RULE FILE WHERE "reason"`. `WHERE` is the criterion, case or task ID in the message.
 5. Repeat step 4 until the lint shows no error.
@@ -13,6 +16,8 @@
 ## Content
 
 - The confirmed intent is the limit. Add nothing that it does not ask for.
+- A decision of the user goes to the user before the gate. `spec-author` puts it in `OPEN`. The main agent has no `OPEN`, so it asks. A note in the artifact does not replace the question.
+- An answer in `interview.md` replaces the part of `intent.md` that it contradicts. `intent.md` stays as the user approved it.
 - Use only the facts in the files of the brief and in the code. A later session has only the files.
 - Do not change an input file, the code or the tests. There is one exception: in the design-first workflow, the requirements phase fills the criterion IDs in design.md.
 - If `CHANGE` is in the brief, make the smallest edit that agrees with the changed artifact. Keep all IDs. If nothing must change, leave the file as it is.

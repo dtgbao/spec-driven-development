@@ -24,7 +24,7 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 
 - When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `STANDARDS` files, the present code, the principles.
 - A principle changes how you build the change. It never adds a feature, a field or a limit that the criteria do not ask for.
-- If a principle shows a gap that the criteria do not answer, it is a decision of the user. Report it as an `OPEN` decision.
+- If a principle shows a gap that the criteria do not answer, it is a decision of the user.
 - Write the decision, not the name of the principle.
 - For a selected pattern, write one row in Key Decisions: the problem, the pattern, and the condition that the facts meet with its cost. Do not write the decision record of that skill. For no pattern, write nothing.
 
@@ -185,7 +185,7 @@ For any <inputs>, <result that is always true>.
 - Property tests are optional, so each criterion also has a test case.
 - Each seam has a size. Small: one process, no I/O. Medium: localhost only, for example a test database. Large: a browser or an external service.
 - Use the smallest size that catches the defect. A large seam is only for a critical user flow. Its cases go in End-to-End Tests, and only its cases go there. They run in the optional e2e task, so each criterion also has a case at a small or medium seam. Leave out End-to-End Tests if the change has no user flow.
-- The large seam names its framework. If the request does not name one, report it as an `OPEN` decision with these options:
+- The large seam names its framework. If the request does not name one, it is a decision of the user, with these options:
   - Playwright (recommended): a test runner with exit codes. It runs headless.
   - e2e (`e2e-inc/e2e`): TypeScript tests on Playwright. Its natural-language steps need a model key.
   - agent-browser: a browser CLI for agents, not a test runner. Each test is a shell script that exits with 1 on a failure.

@@ -26,9 +26,9 @@ _Requirements: 2.1_
 
 ### 3. Reject a second renewal
 
-_Requirements: 1.2, 2.1_
+_Requirements: 1.2, 1.3, 2.1_
 
-- [ ] 3.1 Write failing tests (TC-2, TC-3)
+- [ ] 3.1 Write failing tests (TC-2, TC-3, TC-5)
 - [ ] 3.2 Add the smallest code that passes
 
 **Acceptance:** the error is "renewal limit reached" and the fee uses the new due date.

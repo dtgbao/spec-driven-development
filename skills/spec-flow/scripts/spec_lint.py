@@ -100,6 +100,10 @@ VAGUE = re.compile(
     r"\b(fast|quick(ly)?|slow|easy|easily|simple|simply|user[- ]friendly|intuitive|appropriate(ly)?|proper(ly)?|"
     r"reasonabl[ey]|robust|seamless(ly)?|efficient(ly)?|gracefully|as needed|if necessary|etc\.?|and so on)\b", re.IGNORECASE)
 VAGUE_RESULT = re.compile(r"^(it |the )?(result )?(is |are )?(works?|correct(ly)?|right|ok|okay|success(ful)?|pass(es)?|as expected|valid|proper)( (correctly|result|output|value|as expected|fine))?\.?$", re.IGNORECASE)
+REFUSES = re.compile(r"\b(raise|reject|refuse|deny|decline)\b", re.IGNORECASE)  # the result of a refusal
+KEEPS = re.compile(r"\b(unchanged|keep|leave|not (change|store|save|create|add|send|write|record|charge)|"
+                   r"(change|store|save|create|add|send|write|record|charge) (no|nothing)|CONTINUE TO)\b", re.IGNORECASE)
+QUOTED = re.compile(r'"([^"]+)"|`([^`]+)`|“([^”]+)”')
 PLACEHOLDER = re.compile(r"\b(TBD|TODO|FIXME|XXX)\b|\?\?\?|<(describe|name|fill|your|insert)[^>]*>", re.IGNORECASE)
 CITE = re.compile(r"[\w./-]+\.\w+:\d+")
 TEST_WORD = re.compile(r"\btests?\b", re.IGNORECASE)
@@ -625,6 +629,7 @@ class Linter:
             for k, c in enumerate(own, 1):
                 if c.id != f"{num}.{k}":
                     self.add(doc, c.line, "error", "CRIT_ID", f"criterion {c.id} must be {num}.{k}.", c.id)
+            self.refusals(doc, s, num, own)
         for c in self.spec.criteria:
             if not re.match(r"(WHEN|WHILE|IF|WHERE|THE)\b", c.text) or not re.search(r"\bSHALL\b", c.text):
                 self.add(doc, c.line, "error", "CRIT_EARS", f"criterion {c.id} is not in EARS form. Start with WHEN, WHILE, IF, WHERE or THE, and use SHALL.", c.id)
@@ -632,6 +637,20 @@ class Linter:
                 re.match(r"IF\b", c.text) or re.search(r"\b(reject|error|fail|raise|refuse|invalid|empty|unknown|not exist)", c.text, re.IGNORECASE)
                 for c in self.spec.criteria):
             self.add(doc, area.line if area else 1, "warning", "CRIT_NO_FAILURE", "no criterion states what occurs when an input is wrong or an operation fails.", "failure")
+
+    def refusals(self, doc: Doc, head: Section, num: str, own: list[Criterion]) -> None:
+        """A refusal is an IF criterion whose result refuses the action. It needs its own requirement and its unchanged state."""
+        results = [(c, c.text.partition("SHALL")[2]) for c in own if re.match(r"IF\b", c.text)]
+        # A criterion that refuses and also says what it keeps is complete.
+        bare = [(c, r) for c, r in results if REFUSES.search(r) and not KEEPS.search(r)]
+        if not bare:
+            return
+        # Two criteria with the same quoted message are two sides of one refusal. `loan is late: 1` and `loan is late: <id>` are the same.
+        kinds = {tuple(re.sub(r"<[^<>]*>|\d+", "#", m) for q in QUOTED.findall(r) if " " in (m := "".join(q))) or c.id for c, r in bare}
+        if len(kinds) > 1:
+            self.add(doc, head.line, "warning", "REFUSAL_MIXED", f"requirement {num} has more than one refusal ({', '.join(c.id for c, _ in bare)}). Give each refusal its own requirement.", num)
+        if not any(KEEPS.search(r) and not REFUSES.search(r) for _, r in results):
+            self.add(doc, bare[0][0].line, "warning", "REFUSAL_STATE", f"requirement {num}: no IF criterion states what stays unchanged after the refusal of {bare[0][0].id}.", num)
 
     def bugfix(self, doc: Doc) -> None:
         self.ids(doc)

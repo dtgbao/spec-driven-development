@@ -74,6 +74,7 @@ Test one operation at a time through `Library` (S1):
 
 - **TC-1**: loan due 2026-03-15, renew on 2026-03-10 → due is 2026-03-29 (1.1)
 - **TC-2**: second renewal → LoanError "renewal limit reached" (1.2)
+- **TC-5**: refused second renewal of a loan due 2026-03-29 → due is 2026-03-29 (1.3)
 
 ### Integration Tests
 

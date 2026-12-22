@@ -183,7 +183,7 @@ class GateTests(Flow):
         self.intake()
         self.assertEqual(self.state["phase"], "requirements")
         out = self.phase("requirements")
-        self.assertIn("Requirement 1: Renew an active loan (2 criteria)", out)
+        self.assertIn("Requirement 1: Renew an active loan (3 criteria)", out)
         self.assertIn("CONTINUE /spec-flow continue loan-renewal", out)
         out = self.phase("design")
         self.assertIn("Seam S1", out)

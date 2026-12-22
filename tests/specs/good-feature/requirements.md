@@ -20,6 +20,7 @@ The desk gets 20 renewal calls each day from members who want to keep a book lon
 
 1. WHEN a member renews an active loan on or before its due date, THE Library SHALL set the due date to 14 days after the old due date
 2. IF the loan has one renewal, THEN THE Library SHALL raise a LoanError with the message "renewal limit reached"
+3. IF the Library refuses a second renewal, THEN THE Library SHALL keep the due date unchanged
 
 ---
 

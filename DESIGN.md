@@ -235,6 +235,17 @@ flowchart TD
 
 `next` writes the prompt of each subagent to `brief.md` and prints its path. The main agent passes only the `BRIEF` or `TASK` line. Each brief names `templates/rules.md` on a `RULES` line.
 
+`spec-author` stays a subagent. An A/B test let the main agent write the requirements and the design (evals 17 and 39, iterations 19 and 20, three runs each, Sonnet as the main agent):
+
+- The fold cost 31% to 53% less and was faster.
+- It never asked the user about a false fact in the intent. `spec-author` led to that question in 2 of 3 runs.
+- The peak context of the design went from 41,000 to 65,000 tokens.
+- With a rule to run the code for each stated fact, the fold asked in 3 of 3 runs (iteration-21). On Sonnet, its requirements were still weaker: each run put two refusals in one requirement.
+- With Opus as the main agent, the fold had the quality of `spec-author` (iteration-22). But it cost $0.76, and `spec-author` with a Sonnet main agent cost $0.60.
+- The user selects the model of the main agent, so the quality of a spec must not depend on it.
+
+A decision of the user has two routes, because there are two writers. `spec-author` puts it in `OPEN`, and the main agent asks the user. The answer goes into `interview.md` and replaces that part of the intent. No agent writes it into the approved `intent.md`, because a change opens the intake gate again. Before, the templates named only `OPEN`. In a fold run, the main agent then wrote an "Open" heading into the file and asked nothing. Quick Spec used the same rule.
+
 Each agent returns this report and nothing else. The gate already shows the details, so prose in the report only costs context.
 
 ```
@@ -281,7 +292,7 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 
 - **Style**: brief text. The Introduction has two or three sentences with the confirmed intent. Extra headings are optional. `LONG` limits the length of each item to the maximums of seven Kiro specs.
 - **Layout**: an empty line after each heading. `---` between requirements and between the `##` parts of the design. A part starts with one sentence, then a table, code or a diagram.
-- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal states what stays unchanged.
+- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal is its own requirement, and it states what stays unchanged. An existing rule that stays and that the change can touch, such as a limit, gets a criterion. If two refusals can apply at the same time, a criterion says which one comes first.
 - **Design**: the Kiro parts stay at the `##` level. Architecture gets `### Systems Touched` and `### Alternatives Considered` (two shapes with signatures, and the reason). Testing Strategy gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`).
 - **Design principles**: `next` puts a `PRINCIPLES` line with the `skills/` folder in the brief of the phases `design` and `quick`. See Design principles below.
 - **Components**: the heading is the signature. Then one sentence and `**Raises:**`. Code only for a calculation.
@@ -381,8 +392,10 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT` |
 | error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, or a required step in the e2e task), `TASK_FIELD` (also an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
-| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE`, `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `START_MISSING` (a task makes a compose file, and no task or intake gives the start command) |
+| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL`, `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged) (a criterion states something not to build), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE`, `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `START_MISSING` (a task makes a compose file, and no task or intake gives the start command) |
 | info | `OPTIONAL` |
+
+A refusal is an `IF` criterion whose result has a word such as "raise", "reject" or "refuse". Two criteria with the same quoted message are one refusal, for example the two sides of a limit. A refusal that says in its own text what it keeps is complete. The two rules are warnings, because they read words and not the meaning.
 
 "One result in each case" is a review rule, not a lint rule. As a lint check, it reported lists of values in a good spec.
 
