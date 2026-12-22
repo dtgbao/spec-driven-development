@@ -41,6 +41,7 @@ Level 4 is usually one small script. It imports the same library that the app us
 - A criterion that the code does not satisfy, or satisfies only in part. A proved miss is P1 or higher.
 - A criterion that looks satisfied, but the code is wrong for an input that the tests do not have. Try that input.
 - A test whose expected value comes from the code, not from the criterion. A test that passes with wrong code.
+- A test that does not give the code the input that its criterion names, for example a time zone that the function does not take. Compare each criterion with the signature and with its test.
 - A line of Blast Radius whose reader breaks. Follow the changed state to each reader.
 - Code that differs from the selected shape of the design: the owner of each state, the signatures, the errors.
 - A mock of the repository's own code, or a test that checks calls and not results.

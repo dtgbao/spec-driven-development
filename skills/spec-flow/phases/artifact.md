@@ -3,7 +3,7 @@
 This file is for the phases `requirements`, `bugfix`, `design` and `tasks`. `quick.md` uses its steps from step 3.
 
 1. Start `spec-author` with the `BRIEF` line.
-2. If the report has `OPEN` decisions, ask the user one at a time, with your recommended answer. For a difference between the intent and the code, show both values and the `file:line`. Record each answer with `TOOL log`. Do not write the answer into `intent.md`: the file is approved, and a change opens its gate again. Then start `spec-author` again with the `BRIEF` line and "Read the new answers".
+2. If the report has `OPEN` decisions, ask the user one at a time, with your recommended answer. For a difference between the intent and the code, show both values and the `file:line`. Record each answer with `TOOL log`. Do not write the answer into `intent.md`: the file is approved, and a change opens its gate again. Then start `spec-author` again with the `BRIEF` line and "Read the new answers". If an answer changes a criterion of an approved artifact, change that artifact first: read `sync.md`.
 3. Run `TOOL gate <name>`.
    - `GATE closed`: start `spec-author` again with the `BRIEF` line and "The gate is closed. Run `LINT`". After three closed gates, show the findings to the user and stop.
    - `NO CHANGE`: run `TOOL next <name>` and continue.

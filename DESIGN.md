@@ -127,7 +127,7 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
    Before the first question, it lists each decision of the history in `exploration.md` that the request conflicts with. For each one, it shows the decision, its reason and its commit, and asks which one applies. It asks each one before the gate.
    It does not ask about a case that the code already decides, such as the error for an unknown id. It uses the rule of the code. It does not decide how to build the change, for example a new field. The design phase decides that.
 4. `spec.py log` writes each answer to `interview.md`. A new session can then continue the interview.
-5. The main agent restates outcome, user, why now, success, constraint and out of scope. It asks for each field that it does not know. A field never holds an assumption. A choice that the user gives to the agent, or a rule that the agent takes from the code, goes into the field as a plain fact. The gate message lists each one with its source, so that the user can change it.
+5. The main agent restates outcome, user, why now, success, constraint and out of scope. It asks for each field that it does not know. A field never holds an assumption. A choice that the user gives to the agent, or a rule that the agent takes from the code, goes into the field as a plain fact. The gate message lists each one under its source, so that the user can change it. The agent asks about a guess that it infers from an answer: a list of its guesses under "you told me to decide" is false.
 6. Only an explicit yes passes. "Sounds good" and "whatever you think" cause one more question.
 7. The gate reads the test commands from `exploration.md` and runs them. The user then sees a suite that fails before any change.
 8. `spec.py approve` stores the exact words. The intent goes into the Introduction of the first artifact.
@@ -206,7 +206,7 @@ flowchart TD
 
 | Axis | Reads | Looks for |
 |---|---|---|
-| Spec | intent, answers, requirements or bugfix, design, tasks | Missed or partial criteria, wrong behavior for an input that no test has, tests that prove nothing, broken readers in Blast Radius, scope creep |
+| Spec | intent, answers, requirements or bugfix, design, tasks | Missed or partial criteria, wrong behavior for an input that no test has, tests that prove nothing or do not give the input of the criterion, broken readers in Blast Radius, scope creep |
 | Standards | `coding-standards` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, the Key conventions of `README.md`, other docs, `templates/smells.md` | Breaks of a documented rule. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
 
 - `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point and writes the briefs again.
@@ -305,6 +305,7 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - **Components**: the heading is the signature. Then one sentence and `**Raises:**`. Code only for a calculation.
 - **Topic parts**: optional `##` parts for a process, a queue or a state that changes with time. A process is a trigger line and numbered steps.
 - **Testing Strategy**: seams with a size, for example `S1` (small): what it catches, what it misses. Small has no I/O, medium uses localhost, large uses a browser or an external service. A large seam names its framework.
+- **Inputs of a criterion**: the interface takes each input that a criterion names, and the test case gives it. To remove such an input is a decision of the user, because the criterion can then never fail. The requirements then change first, with a sync. This rule needs judgment, so the author and the Spec reviewer apply it, not the lint.
 - **Test groups**: Unit Tests, Integration Tests, Edge Cases and, for a user flow, End-to-End Tests. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. Cases at a large seam go only in End-to-End Tests. The lint also reads the old case table.
 - **Correctness Properties**: properties, or `**No property:** <reason>`. Kiro accepts no reason, so its agent invented a property to clear the warning.
 - **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties.

@@ -181,6 +181,8 @@ For any <inputs>, <result that is always true>.
 - Put each test case in the group that fits: Unit Tests, Integration Tests or Edge Cases. Leave out an empty group. The line above the list names the seam.
 - A test case has one behavior. If its input needs many steps, divide it.
 - Each criterion has a test case or a property.
+- A test case gives the code each input that its criterion names, for example a time zone. So the interface must take that input. If it does not, the case passes with any value and proves nothing.
+- Do not remove an input that a criterion names. If the design is better without it, that is a decision of the user: give the criterion IDs, and recommend to keep the input or to change those criteria.
 - Get each expected value from the criterion or by hand. Do not calculate it as the code does.
 - Property tests are optional, so each criterion also has a test case.
 - Each seam has a size. Small: one process, no I/O. Medium: localhost only, for example a test database. Large: a browser or an external service.

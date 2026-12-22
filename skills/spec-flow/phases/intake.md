@@ -29,6 +29,7 @@ GUESS: <your answer and the reason>
 - If an answer conflicts with the code or with an earlier answer, show the conflict and ask.
 - For each decision on your conflict list, show the decision, its reason and its commit, and ask which one applies. Ask one conflict in each turn, as soon as you know why the user wants the change. Do this also when the user did not ask about it. An answer to one conflict does not close another: ask each one before the gate.
 - If the code already gives a rule for a case, such as the error for an unknown id, do not ask. Use the rule of the code, and list it at the gate.
+- What you infer from an answer is a guess, not an answer. Ask it if another choice changes what the caller gives or gets, who decides, or a limit. Example: "one office works in euros, another in dollars" does not say who selects the currency of an invoice.
 - Do not decide how to build the change, for example a new field or a new table. Do not write it into a field or list it at the gate. The design phase decides it.
 
 Record each answer:
@@ -55,7 +56,12 @@ Write `.specs/<name>/.flow/intent.md`, one list item for each field:
 - **Out of scope:** …
 ```
 
-Use the words of the user. If you do not know a field, go back to step 2 and ask. Do not write a guess, an assumption or a "to confirm" note into a field. If the user tells you to decide, write your choice into the field as a plain fact. Write a rule that you took from the code as a plain fact too. In the gate message, list each of these under the decisions that you made, with its source: the code, with its file, or your choice.
+Use the words of the user. If you do not know a field, go back to step 2 and ask. Do not write a guess, an assumption or a "to confirm" note into a field. If the user tells you to decide, write your choice into the field as a plain fact. Write a rule that you took from the code as a plain fact too. In the gate message, list each of these under its source:
+
+- **From the code:** the rule and its file.
+- **You told me to decide:** only an answer in `interview.md` that gives you that choice.
+
+A choice with neither source is a guess: go back to step 2 and ask.
 
 ## 4. Gate
 
