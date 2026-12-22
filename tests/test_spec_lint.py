@@ -189,7 +189,32 @@ class RuleTests(LintCase):
 
     def test_table_has_each_rule_of_the_script(self):
         rules = set(re.findall(r'"(?:error|warning|info)", "([A-Z_]+)"', SCRIPT.read_text()))
-        self.assertEqual(rules, {b[0] for b in BAD})
+        self.assertEqual(rules, {b[0] for b in BAD} | {"CRIT_NEW_NAME"})  # NewNameTests has this one, because it needs a repository
+
+
+class NewNameTests(LintCase):
+    def names(self, git=True):
+        """The findings of a spec whose criterion 1.2 names `LoanError` and `RenewalError`. The code has only LoanError."""
+        repo = Path(self.tmp.name) / "repo"
+        folder = repo / ".specs" / F
+        shutil.copytree(SPECS / F, folder)
+        r = folder / "requirements.md"
+        text = r.read_text()
+        self.assertIn("raise a LoanError", text)
+        r.write_text(text.replace("raise a LoanError", "raise `RenewalError`, a `LoanError` and not a `ValueError` or `NotImplementedError`,"))
+        (repo / "loans.py").write_text("class LoanError(Exception):\n    pass\n")
+        if git:
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        return repo, lambda: [f.subject for f in spec_lint.lint(folder, "requirements") if f.rule == "CRIT_NEW_NAME"]
+
+    def test_a_class_that_the_code_does_not_have(self):
+        repo, found = self.names()
+        self.assertEqual(found(), ["RenewalError"])
+        (repo / "loans.py").write_text("class LoanError(Exception):\n    pass\nclass RenewalError(LoanError):\n    pass\n")
+        self.assertEqual(found(), [])
+
+    def test_no_repository_gives_no_finding(self):
+        self.assertEqual(self.names(git=False)[1](), [])
 
 
 class RulesFileTests(unittest.TestCase):

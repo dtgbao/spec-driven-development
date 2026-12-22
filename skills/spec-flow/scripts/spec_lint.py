@@ -8,10 +8,12 @@ Exit code: 0 no error, 1 one or more errors, 2 wrong usage.
 from __future__ import annotations
 
 import argparse
+import builtins
 import contextlib
 import json
 import re
 import signal
+import subprocess
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -104,6 +106,7 @@ REFUSES = re.compile(r"\b(raise|reject|refuse|deny|decline)\b", re.IGNORECASE)  
 KEEPS = re.compile(r"\b(unchanged|keep|leave|not (change|store|save|create|add|send|write|record|charge)|"
                    r"(change|store|save|create|add|send|write|record|charge) (no|nothing)|CONTINUE TO)\b", re.IGNORECASE)
 QUOTED = re.compile(r'"([^"]+)"|`([^`]+)`|“([^”]+)”')
+CLASS_NAME = re.compile(r"\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+\b")
 PLACEHOLDER = re.compile(r"\b(TBD|TODO|FIXME|XXX)\b|\?\?\?|<(describe|name|fill|your|insert)[^>]*>", re.IGNORECASE)
 CITE = re.compile(r"[\w./-]+\.\w+:\d+")
 TEST_WORD = re.compile(r"\btests?\b", re.IGNORECASE)
@@ -605,9 +608,23 @@ class Linter:
             if re.search(r"\bSHALL NOT (implement|use|include|support|provide)\b", c.text):
                 self.add(doc, c.line, "warning", "CRIT_NONGOAL", f'criterion {c.id} states something that you do not build. Move it to "Out of scope" or "Constraint".', c.id)
 
+    def new_names(self, doc: Doc) -> None:
+        """A criterion names no class that the change adds. The code of the repository shows which classes exist."""
+        names: dict[str, list[Criterion]] = {}
+        for c in self.spec.criteria:
+            for span in re.findall(r"`([^`\s]+)`", c.text):
+                for name in CLASS_NAME.findall(span):
+                    if c not in names.setdefault(name, []):
+                        names[name].append(c)
+        for name, used in names.items():
+            if not hasattr(builtins, name) and in_code(self.spec.folder, name) is False:
+                ids = ", ".join(c.id for c in used)
+                self.add(doc, used[0].line, "warning", "CRIT_NEW_NAME", f"criteria {ids}: `{name}` is not in the code. Write what the caller sees. For a new error, give its present base class, its code and its message.", name)
+
     def requirements(self, doc: Doc) -> None:
         self.ids(doc)
         self.wording(doc)
+        self.new_names(doc)
         area = doc.find(r"requirements", (2,))
         heads = [s for s in doc.children(area) if s.level == 3] if area else []
         if area and not heads:
@@ -992,6 +1009,19 @@ class Linter:
                     same = sorted(set(a.files) & set(b.files))
                     if same:
                         self.add(doc, b.line, "error", "WAVE_FILE", f"tasks {a.id} and {b.id} are both in wave {wid} and edit {', '.join(same)}. Move one to a later wave.", b.id)
+
+
+def in_code(folder: Path, name: str) -> bool | None:
+    """True if a file of the repository has the word NAME. None if FOLDER is not .specs/<name> of a Git repository."""
+    specs = folder.resolve().parent
+    if specs.name != ".specs":
+        return None
+    try:
+        code = subprocess.run(["git", "grep", "--untracked", "-qwF", "-e", name, "--", ".", ":(exclude).specs"],
+                              cwd=specs.parent, capture_output=True, check=False).returncode
+    except OSError:
+        return None
+    return {0: True, 1: False}.get(code)
 
 
 def overlap(a: str, b: str) -> float:
