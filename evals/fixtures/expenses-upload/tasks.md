@@ -8,9 +8,9 @@ Task 1 stores a receipt in S3 through `Uploads`, and each later task adds one ru
 
 ### 1. Store a receipt in S3
 
-_Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 5.1, 5.2, 5.3, 5.4_
+_Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 5.1, 5.2, 5.3, 5.4, 13.1, 13.2, 13.3_
 
-- [ ] 1.1 Write failing tests in class `StoreTests` (TC-1, TC-2, TC-4, TC-6, TC-7, TC-8, TC-9, TC-10, TC-42)
+- [ ] 1.1 Write failing tests in class `StoreTests` (TC-1, TC-2, TC-4, TC-6, TC-7, TC-8, TC-9, TC-10, TC-42, TC-43, TC-44, TC-45)
 - [ ] 1.2 Add `Store`, `Provider` and `StoreFault(status)` to `storage/base.py`
 - [ ] 1.3 Add `S3Store.put`: `put_object` with `IfNoneMatch="*"` and `ContentType`
 - [ ] 1.4 Map `ClientError` to `StoreFault` with its `HTTPStatusCode`
@@ -39,7 +39,6 @@ _Requirements: 1.3_
 - [ ] 3.3 Map `GoogleAPICallError` to `StoreFault` with its `code`
 - [ ] 3.4 Map `TimeoutError` to `StoreFault(None)`
 - [ ] 3.5 Add `SETTINGS` and `build(values)` to `storage/gcs.py`
-- [ ] 3.6 Add the check in `build`: `GCS_CREDENTIALS` is JSON, else `ConfigError`
 
 **Acceptance:** an upload to GCS stores the bytes with `image/png` or `application/pdf`.
 
@@ -81,15 +80,16 @@ _Requirements: 6.1, 6.2, 6.3, 6.4_
 
 ### 7. Choose the provider by a setting
 
-_Requirements: 6.4, 8.1, 8.2, 9.1, 9.2, 11.1, 11.2, 12.1, 12.2_
+_Requirements: 6.4, 8.1, 8.2, 9.1, 9.2, 11.1, 11.2, 12.1, 12.2, 14.1, 14.2_
 
-- [ ] 7.1 Write failing tests in class `UploadSettingsTests` (TC-30, TC-31, TC-33, TC-34, TC-37, TC-38, TC-39, TC-40, TC-41)
+- [ ] 7.1 Write failing tests in class `UploadSettingsTests` (TC-30, TC-31, TC-33, TC-34, TC-37, TC-38, TC-39, TC-40, TC-41, TC-46)
 - [ ] 7.2 Add the upload settings of S3 to `ENV` in `tests/test_config.py`
 - [ ] 7.3 Add `PROVIDERS = {"s3": s3, "gcs": gcs}` to `storage/__init__.py`
 - [ ] 7.4 Add `upload_provider` and `upload_settings` with defaults to `Settings`
 - [ ] 7.5 Read `UPLOAD_PROVIDER` with `required` in `load_settings`
 - [ ] 7.6 Read each name of `PROVIDERS[name].SETTINGS` with `required`
 - [ ] 7.7 Add `open_uploads(settings)`: build the store from `PROVIDERS`
+- [ ] 7.8 Add to `gcs.build`: `GCS_CREDENTIALS` that is not JSON gives `invalid setting: GCS_CREDENTIALS`
 
 **Acceptance:** the setting chooses S3, GCS or a registered test provider, and a missing setting stops `load_settings`.
 
@@ -158,7 +158,7 @@ _Requirements: 10.1, 10.2, 10.3_
     },
     "7": {
       "design": ["PROVIDERS: dict[str, Provider]", "load_settings(env: Mapping[str, str]) -> Settings", "open_uploads(settings: Settings) -> Uploads", "Data Models"],
-      "files": ["src/expenses/config.py", "src/expenses/storage/__init__.py", "src/expenses/uploads.py", "tests/test_config.py"],
+      "files": ["src/expenses/config.py", "src/expenses/storage/__init__.py", "src/expenses/storage/gcs.py", "src/expenses/uploads.py", "tests/test_config.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_config.UploadSettingsTests tests.test_config.ConfigTests"
     },
     "8": {

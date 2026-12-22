@@ -252,8 +252,12 @@ python3 -B evals/benchmark.py evals/iteration-3
   - Interview: the agent asked which providers the first version supports, and about an empty file. Iteration-27 asked neither. The check of the fallback fails, but the simulated user gave that answer in turn 3, before a question. So this failure says nothing about the plugin.
   - Requirements: the criteria name `UploadError`, a class that the change adds. The new rule did not prevent it. The criterion for a provider that is not built in now gives a result that a test can see.
   - Design: TC-33, TC-35 and TC-39 say only that `load_settings` raises, with no error type. The case before each one has the exact error.
-  - Design took 478 s. Its three questions caused two author restarts and a second requirements gate. Two of the questions come from a gap in `fixtures/expenses-upload/requirements.md`: no criterion covers a file name with no usable part.
+  - Design took 478 s. Its three questions caused two author restarts and a second requirements gate. Two of the questions come from a gap in `fixtures/expenses-upload/requirements.md`: no criterion covered a file name with no usable part.
   - `grade.py` first said that no author opened design-patterns. The author read it through a shell variable (`cat $P/SKILL.md`). The check now expands the variables. In 60 saved runs, this changes only that verdict.
+- After iteration-28, these fixes came. No real run has tested them:
+  - The lint gives `CRIT_NEW_NAME` for a class that the code does not have. It finds the `UploadError` of eval 42.
+  - The lint gives `CASE_VAGUE` for a result that raises with no error. It finds the three cases of eval 43.
+  - The saved spec has criteria for a file name with no usable part, and for wrong GCS credentials.
 - What the checks of iteration-25 do not show, from a manual read:
   - Two of the four interview questions had two parts, for example the failure and the size limit. The check for one question counts only the `Q:` labels.
   - The agent never named a second provider as a fallback. The judge accepted its question about the error, and `requirements.md` has no criterion on a fallback.

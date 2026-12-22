@@ -171,3 +171,26 @@ Staff send receipts by email, and the files stay in an inbox. Finance wants them
 
 1. WHEN the provider setting names a known provider that is not built in, THE Upload Service SHALL store the file with it and return its key.
 2. WHEN a provider that is not built in gives status 503 and the next attempt passes, THE Upload Service SHALL return the key and store one file.
+
+---
+
+### Requirement 13: Refuse a File With No Usable Name
+
+**User Story:** As finance, I want a readable name in each key, so that I can find a receipt.
+
+#### Acceptance Criteria
+
+1. IF the last part of the file name has no ASCII letter, digit or underscore, THEN THE Upload Service SHALL raise a non-retryable `ValidationError` with the message `the file has no usable name`.
+2. IF the Upload Service refuses a file for its name, THEN THE Upload Service SHALL make no call to the provider and keep all stored files unchanged.
+3. IF a file has a refused type and no usable name, THEN THE Upload Service SHALL give the error of 5.1.
+
+---
+
+### Requirement 14: Refuse Wrong GCS Credentials
+
+**User Story:** As finance, I want the app to stop at start when the GCS credentials are damaged, so that no upload fails later.
+
+#### Acceptance Criteria
+
+1. IF the provider setting is `gcs` and `GCS_CREDENTIALS` is not JSON, THEN THE start of the app SHALL raise `ConfigError` with the message `invalid setting: GCS_CREDENTIALS`.
+2. IF `GCS_CREDENTIALS` is not JSON, THEN THE app SHALL not start, and all stored files stay unchanged.

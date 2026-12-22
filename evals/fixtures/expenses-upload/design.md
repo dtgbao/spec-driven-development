@@ -246,6 +246,9 @@ Test one upload through `Uploads` (S1):
 - **TC-8**: Upload `receipt.png` two times with PNG on s3_uploads → objects has 2 entries (2.2)
 - **TC-9**: Upload `receipt.pdf` with bytes `MZ` on s3_uploads → `ValidationError` `the file is not a PNG, JPEG or PDF`, not retryable (5.1, 5.2)
 - **TC-42**: Upload `empty.pdf` with no bytes on s3_uploads → `ValidationError` `the file is not a PNG, JPEG or PDF` (5.4)
+- **TC-43**: Upload `...` with PNG on s3_uploads → `ValidationError` `the file has no usable name`, not retryable (13.1)
+- **TC-44**: Upload `...` with PNG and faults `[503]` on s3_uploads after one stored PNG → objects unchanged, and faults still holds `[503]` (13.2)
+- **TC-45**: Upload `...` with bytes `MZ` on s3_uploads → `ValidationError` `the file is not a PNG, JPEG or PDF` (13.3)
 - **TC-10**: Upload `a.exe` with bytes `MZ` on s3_uploads after one stored PNG → objects is unchanged and holds 1 entry (5.3)
 - **TC-11**: Upload `big.png` with PNG and then zero bytes up to 9,999,999 bytes on s3_uploads → a key, and objects holds the file (3.1)
 - **TC-12**: Upload `big.png` of exactly 10,000,000 bytes on s3_uploads → a key, and objects holds the file (3.2)
@@ -288,8 +291,9 @@ Test the start of the app through `load_settings` and `open_uploads` (S2):
 - **TC-39**: Register memory_provider as `memory`, set `UPLOAD_PROVIDER` `memory`, open, and upload PNG → a key, and its dict holds PNG under it (12.1)
 - **TC-40**: Open with ENV_S3 on both_fakes, faults `[503, 503, 503]` on the S3 fake, upload PNG → `UploadError`, and both fakes hold no object (6.4)
 - **TC-41**: Open memory_provider as in TC-39, with faults `[503]`, and upload PNG → a key, and its dict has 1 entry (12.2)
+- **TC-46**: Load ENV_GCS with `GCS_CREDENTIALS` `{`, and open → `ConfigError` `invalid setting: GCS_CREDENTIALS` (14.1, 14.2)
 
-For 9.2, 10.2 and 11.2, the app has no store when `load_settings` raises, so no file can change.
+For 9.2, 10.2, 11.2 and 14.2, the app has no store when `load_settings` or `open_uploads` raises, so no file can change.
 
 ### Blast Radius
 
