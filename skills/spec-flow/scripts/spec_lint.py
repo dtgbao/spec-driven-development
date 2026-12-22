@@ -1021,7 +1021,7 @@ def in_code(folder: Path, name: str) -> bool | None:
     if specs.name != ".specs":
         return None
     try:
-        code = subprocess.run(["git", "grep", "--untracked", "-qwF", "-e", name, "--", ".", ":(exclude).specs"],
+        code = subprocess.run(["git", "grep", "--untracked", "-qwF", "-e", name, "--", ":/", ":(top,exclude,glob)**/.specs/**"],
                               cwd=specs.parent, capture_output=True, check=False).returncode
     except OSError:
         return None

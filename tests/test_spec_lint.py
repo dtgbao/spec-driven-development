@@ -214,6 +214,14 @@ class NewNameTests(LintCase):
         (repo / "loans.py").write_text("class LoanError(Exception):\n    pass\nclass RenewalError(LoanError):\n    pass\n")
         self.assertEqual(found(), [])
 
+    def test_a_class_of_another_package_of_the_repository(self):
+        """.specs/ can be in a subfolder of a monorepo."""
+        repo, found = self.names(git=False)
+        subprocess.run(["git", "init", "-q"], cwd=repo.parent, check=True)
+        self.assertEqual(found(), ["RenewalError"])  # the spec itself is not the code
+        (repo.parent / "shared.py").write_text("class RenewalError(Exception):\n    pass\n")
+        self.assertEqual(found(), [])
+
     def test_no_repository_gives_no_finding(self):
         self.assertEqual(self.names(git=False)[1](), [])
 
