@@ -102,6 +102,8 @@ VAGUE = re.compile(
     r"\b(fast|quick(ly)?|slow|easy|easily|simple|simply|user[- ]friendly|intuitive|appropriate(ly)?|proper(ly)?|"
     r"reasonabl[ey]|robust|seamless(ly)?|efficient(ly)?|gracefully|as needed|if necessary|etc\.?|and so on)\b", re.IGNORECASE)
 VAGUE_RESULT = re.compile(r"^(it |the )?(result )?(is |are )?(works?|correct(ly)?|right|ok|okay|success(ful)?|pass(es)?|as expected|valid|proper)( (correctly|result|output|value|as expected|fine))?\.?$", re.IGNORECASE)
+RAISES = re.compile(r"\braise[sd]?\b(.*?)(?:,|;|\.\s|$)")  # the words after "raises", up to the end of the clause
+EXACT = re.compile(r"[`\"“\d]|\w(Error|Exception)\b|\b(no|not|nothing)\b")
 REFUSES = re.compile(r"\b(raise|reject|refuse|deny|decline)\b", re.IGNORECASE)  # the result of a refusal
 KEEPS = re.compile(r"\b(unchanged|keep|leave|not (change|store|save|create|add|send|write|record|charge)|"
                    r"(change|store|save|create|add|send|write|record|charge) (no|nothing)|CONTINUE TO)\b", re.IGNORECASE)
@@ -739,6 +741,8 @@ class Linter:
             covered |= set(ids)
             if VAGUE_RESULT.match(expected.strip("`* ")):
                 self.add(doc, line, "warning", "CASE_VAGUE", f'{case}: "{expected}" is not an expected result. Write the exact value or message.', case)
+            elif any(not EXACT.search(m) for m in RAISES.findall(expected)):
+                self.add(doc, line, "warning", "CASE_VAGUE", f"{case} says that the code raises, but not what. Write the error and its message.", case)
         for pid, (s, ids) in spec.properties.items():
             unknown = [i for i in ids if i not in known] if known else []
             if not ids and known:
