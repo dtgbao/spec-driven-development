@@ -189,4 +189,4 @@ python3 -m unittest discover -s tests
 - `spec.py` trusts the agent to give your exact words as the approval.
 - The lease is a local file. It does not stop two computers.
 
-[evals/](evals/README.md) has the real sessions. [DESIGN.md](DESIGN.md) has the decisions. [NOTES.md](NOTES.md) has the study of the reference specs and of each harness, the measurements and the defects of the real sessions.
+[evals/](evals/README.md) has the real sessions. [DESIGN.md](DESIGN.md) has the decisions. [NOTES.md](NOTES.md) has the study of the reference specs and of each harness, and the measurements.

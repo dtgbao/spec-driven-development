@@ -1,6 +1,6 @@
 # NOTES
 
-The evidence for [DESIGN.md](DESIGN.md). Each fact names its source or says "inference". [evals/README.md](evals/README.md) has the real sessions and their transcripts.
+The evidence for [DESIGN.md](DESIGN.md). Each fact names its source or says "inference". [evals/README.md](evals/README.md) has the results of the real sessions.
 
 ## 1. Kiro samples
 
@@ -114,66 +114,55 @@ The intent sections of BH are an example of a style. They are not mandatory sect
 | find-skills (vercel-labs, 4.8M installs) | Search the registry, then judge a skill by installs (1,000 or more), the source and the GitHub stars |
 | software-factory | Task, trigger, run, runner, ticket tracker, ticket source, git host, orchestrator, observability platform. A run never waits for a human. The runner keeps nothing, so state must reach the git host. Brakes: automated checks, automated review, human review |
 
-## 4. kiro-cli 3.10.2 observations
+## 4. kiro-cli 3.10.2 behavior
 
-Method: `kiro-cli chat --v3 --mode spec --trust-workspace` in a throwaway repository, driven through `screen`. The session log is `~/.kiro/sessions/*/sess_*/messages.jsonl`. The 3 uses are spent.
+Source: the session logs of three runs in a throwaway repository: Requirements-First, Quick Spec and Bugfix. The 3 uses are spent.
 
-### Use 1: Requirements-First, `loan-renewal`
+### Workflow
 
 | Moment | What Kiro does |
 |---|---|
 | Start | Question 1: "Build a Feature / Fix a Bug / Quick Spec". Question 2: "Requirements / Technical Design". Each option list accepts a typed answer |
-| Requirements | Reads three code files. Asks no question about the content. It decides alone: an overdue loan cannot renew, and the number of renewals has no limit |
+| Requirements | Reads the code. Asks no question about the content, and decides alone. Example: the number of renewals has no limit |
 | Validation | Calls the tool `validate_spec_format` after each write, and repeats until it is clean |
-| Gate | Prose: summary table, then "Continue to design phase" or "Analyze requirements". The gate does not end the session and writes no state |
-| Analyze Requirements | A service call. The first call failed: the service needs numbered criteria `1. …`. Kiro rewrote the file, and the second call found nothing. It did not report the missing renewal limit |
+| Gate | Prose: summary table, then the next options. The gate does not end the session and writes no state |
+| Analyze Requirements | A service call that needs numbered criteria `1. …`. It did not report the missing renewal limit |
 | Design | A `prework` tool classifies each criterion (property, example, edge case) before Kiro writes the properties |
-| Tasks | Order: 1 code, 2 example tests, 3 property tests. Criteria became `_Requirements: …_` and `_Depends on: Task 1_` |
-| Run all | Tools `task_list` and `task_update`. States: `[ ]`, queued, `[-]` in progress, `[x]` done. One `spec-task-execution` subagent for each task, with a prompt that the main agent writes by hand, plus whole files as context |
+| Tasks | Order: code, example tests, property tests. Links: `_Requirements: …_` and `_Depends on: Task 1_` |
+| Run all | Tools `task_list` and `task_update`. States: `[ ]`, `[~]` queued, `[-]` in progress, `[x]` done. One `spec-task-execution` subagent for each task or subtask, also for a subtask with no work. The main agent writes each prompt by hand and adds whole files |
+| Quick Spec | One pass: requirements, design, tasks. The docs say that it asks first, but it asked nothing and invented the scope. Then three options: run required tasks, run all tasks, analyze |
+| Sync | A new criterion changed `tasks.md` and also `design.md`. No gate showed the design change |
+| Bugfix | Gates after `bugfix.md`, `design.md` and `tasks.md`. A subagent writes `tasks.md`. Task 1 is the failing test, task 2 the fix, task 3 the full suite |
 
-Validator rules that the log shows:
+### Validator rules
 
 | Severity | Rules |
 |---|---|
-| error | `requirements/malformed-requirement-heading`, `design/malformed-property-heading`, `tasks/missing-implementation-plan`, `tasks/invalid-task-heading`, `tasks/missing-dependency-graph`, `tasks/missing-dag-json`, `tasks/invalid-dag-structure` |
-| warning | `requirements/missing-user-story`, `design/missing-property-validates`, `tasks/missing-overview`, "Correctness Properties section has no properties" |
+| error | `requirements/malformed-requirement-heading`, `design/malformed-property-heading`, `design/missing-components`, `tasks/missing-implementation-plan`, `tasks/invalid-task-heading`, `tasks/invalid-task-line`, `tasks/missing-dependency-graph`, `tasks/missing-dag-json`, `tasks/invalid-dag-structure` |
+| warning | `requirements/missing-user-story`, `design/missing-property-validates`, `design/missing-correctness-properties`, `design/empty-correctness-properties`, `tasks/missing-overview`, `tasks/missing-notes`, `tasks/missing-tasks-section` |
 
-Criteria have two formats: `1.1 WHEN …` (samples) and `1. WHEN …` below `### Requirement 1` (after the analysis). The lint reads both.
+- Criteria have two formats: `1.1 WHEN …` (samples) and `1. WHEN …` below `### Requirement 1` (after the analysis). The lint reads both.
+- `empty-correctness-properties` accepts no stated reason. Kiro then invents a property to remove the warning.
+- A bugfix `tasks.md` passes with no `## Tasks` and no graph.
 
-Failures that the plugin prevents:
+### Failures that the plugin prevents
 
 | Failure | Guard in the plugin |
 |---|---|
-| The task 1 subagent could not run tests (`pytest` is not installed). It reported "Task 1 complete" and did not say that no test ran. The main agent marked `[x]` | `spec.py red` and `green` run the command |
-| Each subagent guessed the test command. The README has the correct one | The verify command is in each extract |
-| Two subagents tried to install packages in the system Python. Task 3 then stopped the run with a question, and the monitor view did not respond | The report has `OPEN`, and a gate ends the run |
-| Tasks 2 and 3 ran in one wave. Task 3 could write to the file that task 2 edits | `WAVE_FILE` and `wave-check` |
+| A subagent could not run tests, and reported "Task 1 complete". The main agent marked `[x]` | `spec.py red` and `green` run the command |
+| Each subagent guessed the test command, unless the first prompt gave it | The verify command is in each extract |
+| Two subagents tried to install packages in the system Python. A task then stopped the run with a question | The report has `OPEN`, and a gate ends the run |
+| Two tasks of one wave could write to the same file | `WAVE_FILE` and `wave-check` |
 | The validator checks format only. It passed a plan with all tests after the code | `TEST_SLICE`, `TEST_FIRST` |
-
-### Use 2: Quick Spec, `member-loan-list`
-
-- Kiro asked no question about the content. The docs say that it asks first. It invented the scope, for example "active and historical loans".
-- One pass: requirements, design, tasks. Then three options: run required tasks, run required and optional tasks, analyze.
-- More validator rules. Errors: `design/missing-components`, `tasks/invalid-task-line`. Warnings: `design/missing-correctness-properties`, `design/empty-correctness-properties`, `tasks/missing-notes`, `tasks/missing-tasks-section`.
-- `empty-correctness-properties` accepts no stated reason. Kiro then invented a property to remove the warning.
-- Sync: after a new criterion 2.2, Kiro changed `tasks.md` and also `design.md`. It did not show the design change at a gate.
-- Run: one subagent for each subtask, also for a subtask with no work (1.2). Each test subagent guessed `pytest` first. `[~]` means queued.
-
-### Use 3: Bugfix, `same-day-relend`
-
-- Gates after `bugfix.md`, `design.md` and `tasks.md`. A subagent writes `tasks.md`.
-- Task 1 writes the failing test and expects a failure. Task 2 is the fix. Task 3 is the full suite.
-- The first prompt gave the test command. It reached `tasks.md`, and no subagent guessed. The run finished with 6 tests passed.
-- The title was only `# Implementation Plan`, with no `## Tasks` and no graph. The validator did not stop it for a bugfix.
 
 ## 5. Harness checks
 
-Method: one `pinger` subagent that replies PONG, in a scratch repository. The user configuration files of Codex, Copilot and Devin had the same checksum before and after.
+Source: one `pinger` subagent that replies PONG, in a scratch repository, with the versions of the table.
 
 | Fact | Claude Code 2.1.328 | Codex 0.167.0 | Copilot 1.0.124 | Devin 3000.17.16 |
 |---|---|---|---|---|
 | Agent file | `agents/*.md` in a plugin, `.claude/agents/` | `~/.codex/agents/*.toml` | `.github/agents/*.agent.md`, `~/.copilot/agents/` | `.devin/agents/*.md`, `~/.config/devin/agents/` |
-| Effort | Frontmatter `effort`: low, medium, high, xhigh, max or an integer. An invalid value gives only a debug message | `model_reasoning_effort`. The role ran with `low` | Frontmatter `reasoning-effort`. `effort` and `reasoningEffort` have no effect | Suffix of the model ID |
+| Effort | Frontmatter `effort`: low, medium, high, xhigh, max or an integer. An invalid value gives only a debug message | `model_reasoning_effort`. `low` works | Frontmatter `reasoning-effort`. `effort` and `reasoningEffort` have no effect | Suffix of the model ID |
 | Model list from the CLI | None. Aliases: fable, opus, sonnet, haiku. `claude --help` lists the efforts | `codex debug models` gives JSON with the efforts of each model | `copilot help config` lists models. `copilot --help` lists efforts | `devin models list` |
 | Headless run | `claude -p --output-format stream-json` | `codex exec --json` | `copilot -p --output-format json` | `devin -p`, with `--respect-workspace-trust false` in an untrusted folder |
 
@@ -182,12 +171,12 @@ Method: one `pinger` subagent that replies PONG, in a scratch repository. The us
 - Claude Code: a plugin agent has the name `<plugin>:<agent>`. A skill gets its base folder path when it loads.
 - Claude Code: a subagent cannot write a Markdown report file. A JSON file works.
 - Claude Code: `claude -p` refuses each write into `.claude/skills/`.
-- Codex: the main agent must pass `agent_type`. With a free request, Codex started a generic agent and no error appeared.
-- Codex: a project `.codex/agents/` folder was not found when only `-c projects.…trust_level` gave the trust. `-c agents.<name>.config_file=<path>` works, and it changes no user file.
+- Codex: the main agent must pass `agent_type`. Without it, Codex starts a generic agent and shows no error.
+- Codex: it does not find a project `.codex/agents/` folder when only `-c projects.…trust_level` gives the trust. `-c agents.<name>.config_file=<path>` works, and it changes no user file.
 - Codex copies the plugin to its cache and loads the skills. Devin loads the skills and the agents.
-- Copilot: the key `subagents.agents.<name>.effortLevel` had no effect in `.github/copilot/settings.json`. The frontmatter key makes it unnecessary.
+- Copilot: the key `subagents.agents.<name>.effortLevel` has no effect in `.github/copilot/settings.json`. The frontmatter key makes it unnecessary.
 - Copilot: `--plugin-dir` loads the skills and the agents of a plugin. No plugin root variable is in the shell. The skill base folder is known to the agent.
-- Copilot: a temporary `COPILOT_HOME` gave "Model is not available". Use project files for the tests.
+- Copilot: a temporary `COPILOT_HOME` gives "Model is not available". Use project files for the tests.
 
 ## 6. Steering sources
 
@@ -214,7 +203,8 @@ Source order, from source-driven-development: official docs, official blog or ch
 ### skills.sh search
 
 - The CLI calls `https://skills.sh/api/search?q=<query>&owner=<owner>`, with no token. The answer has `skills[]` with `id`, `source`, `skillId`, `name`, `installs`, in order of relevance.
-- The documented API `https://skills.sh/api/v1/skills/search` answered 401 with no Vercel OIDC token.
+- The documented API `https://skills.sh/api/v1/skills/search` answers 401 with no Vercel OIDC token.
+- The reply has 16 KB, and 3 KB with gzip. A sandbox proxy can cut the long reply. The `limit` parameter changes the order of the index.
 
 Install counts alone are not safe:
 
@@ -226,24 +216,24 @@ Install counts alone are not safe:
 | fastapi | `fastapi/fastapi@fastapi`, the framework team | 18,310 |
 | fastapi testing | many `*.trycloudflare.com` sources with 4 installs | 4 |
 
-A sort of all 100 results by installs put `microsoft/azure-skills@python-appservice-deploy` (488,260) above the FastAPI skills. So the script sorts only the first 20 results.
+A sort of all 100 results by installs puts `microsoft/azure-skills@python-appservice-deploy` (488,260) above the FastAPI skills. So the script sorts only the first 20 results.
 
-Fetched pages can hold text for agents. A Pydantic page asked for agent query parameters. The FastAPI page said to run `uvx library-skills`. `sources.md` has both examples. The fetch tool cut the Vue style guide and the Pinia page at 1.5 to 4.5 thousand characters. The raw GitHub file is complete.
+Fetched pages can hold text for agents. A Pydantic page asks for agent query parameters. The FastAPI page says to run `uvx library-skills`. `sources.md` has both examples. The fetch tool cuts the Vue style guide and the Pinia page at 1.5 to 4.5 thousand characters. The raw GitHub file is complete.
 
 ## 7. Layout of the Kiro specs
 
-Measured on seven Kiro specs and five plugin specs before the layout change. Word counts are medians.
+Measured on seven Kiro specs. Word counts are medians.
 
-| Item | Kiro | Plugin before | Plugin after (holds) |
-|---|---|---|---|
-| Introduction | 51 words | 40, maximum 123 | 3 sentences |
-| Criterion | 19 words | 25, maximum 90 | 26, maximum 33. Real session 27 |
-| Paragraph in the design | 10 words | 22, maximum 105 | 18, maximum 46 |
-| Widest table row | 81 to 183 characters | 457 | 155 |
-| Task title | 4 words | 10 | 5, real session 7 |
-| `##` parts of a design | 7 or 8 | 10 to 13 | 7, and topic parts |
+| Item | Kiro | Plugin |
+|---|---|---|
+| Introduction | 51 words | 3 sentences |
+| Criterion | 19 words | 26, maximum 33 |
+| Paragraph in the design | 10 words | 18, maximum 46 |
+| Widest table row | 81 to 183 characters | 155 |
+| Task title | 4 words | 5 to 7 |
+| `##` parts of a design | 7 or 8 | 7, and topic parts |
 
-The seven Kiro specs have 3 long items in total. The first five plugin specs have 73.
+The seven Kiro specs have 3 long items in total.
 
 Patterns that make Kiro easy to read:
 
@@ -261,7 +251,7 @@ The plugin keeps these differences from Kiro:
 
 ## 8. Lint on the four original samples
 
-Known gaps of §1: all reported.
+The lint reports all the known gaps of §1.
 
 | Sample | Expected findings |
 |---|---|
@@ -319,79 +309,11 @@ The test settings add a sandbox, so the baseline is 33,035 tokens.
 
 22 required tasks, Sonnet 5.5 high. Cost is estimated from the transcripts.
 
-| Mode | Cost | Relative | Time | Main agent calls | Note |
-|---|---|---|---|---|---|
-| single | $2.21 | 66 | 485 s | 12 | One implementer, 57 calls, context up to 101k. No block |
-| serial | $2.55 | 76 | 639 s | 28 | Cache writes 200k, reads 3.2M, output 56k. Blocked once (§10) |
-| parallel | $3.36 | 100 | 468 s | 48 | Cache writes 322k, reads 4.2M, output 60k |
+| Mode | Cost | Relative | Time | Main agent calls | Cache writes | Cache reads | Output |
+|---|---|---|---|---|---|---|---|
+| single | $2.21 | 66 | 485 s | 12 | | | |
+| serial | $2.55 | 76 | 639 s | 28 | 200k | 3.2M | 56k |
+| parallel | $3.36 | 100 | 468 s | 48 | 322k | 4.2M | 60k |
 
-Each behavior task in the single run has a red record before its green record.
-
-Chain batching on the shop spec saves 1 of 23 subagents: 8 → 9. Task 10 does not join, because task 11 also shares a file with task 9. A task-size rule with the 5-file limit merged only 1 pair.
-
-## 10. Defects found in real sessions
-
-Each defect has a guard now. A script change has a unit test.
-
-### spec-flow
-
-| Defect | Guard |
-|---|---|
-| A rejection at the review gate did not give the findings to the implementer | The rework note goes into the extract |
-| After a sync in Quick Spec, one gate let the old design through | Each changed artifact gets a gate |
-| Subagents added up to 400 tokens of prose to their report | Four-line report and nothing else |
-| The main agent copied a prompt of 200 tokens or more for each subagent | `next` writes `brief.md` |
-| The main agent started subagents without the plugin prefix, and the call failed | The naming rule in `SKILL.md` |
-| A subagent reported 25 criteria when the file had 22 | The gate prints the counts |
-| The state held one test command, so the baseline and the extracts left out the frontend suite | `test_commands` list |
-| The gate refused "Test command: none" | `**Test command:** none` |
-| Setup tasks of 11 and 17 files got `TASK_SIZE` | The `setup` kind |
-| Each verify command started Docker. A Docker failure showed as a failing test | `start_command`, `VERIFY_START` |
-| Task 1 made `docker-compose.yml`, but no step set the start command | `start` in the setup task, `START_MISSING` |
-| Task 1 named all of Testing Strategy, so its extract held all 18 cases | `TASK_WIDE` |
-| A test of task 16 broke the `tsc` check of task 2. `REGRESSION` named only task 2, so task 2 was restarted 3 times and blocked | `SUSPECT` lines |
-| The lint read `P4` in `Fix [R1 P4-2]` as design property P4 | The lint removes the review ID before it reads the property IDs |
-| `decide` wrote the decisions into the report before the lint of `tasks.md` refused them | The report comes last |
-| The main agent rewrote the review report in its own words | `REPORT START` and `REPORT END` |
-| After `set base_commit`, the lease of the same run refused `next` | `set` writes the briefs again |
-| A fix diff changed a file that no task declares. The implementer copied a helper into each page | `decide` allows each file of the fix diff |
-| The Spec axis and the Standards axis reported one bug as P1-1 and P2-2 | Overlapping findings merge |
-| A global gitignore rule hid `.claude/`, so the new skill was not in Git | `steering.py folder` prints `IGNORED` |
-
-### spec-steering
-
-A real session on a FastAPI and Vue 3 work repository wrote 16 references with about 76 rules. It merged 4 older skills and one guideline skill.
-
-| Defect | Guard |
-|---|---|
-| "Do you have extra rules for these topics?" got "yes" three times and no rule | Audit first. Numbered items with options and a `GUESS`. One batch of 9 conflicts and 7 new rules got an answer for each item |
-| `detect` printed only the present `coding-standards` skill. Two docs had wrong class and field names | `CONFIG skill` lines, a claim check, `MERGE` or `KEEP` |
-| 8 rules were lint rules, for example Ruff `G004`, `BLE001`, `T201`, `vue/component-api-style`, commitlint | No rule. A lint proposal in the report |
-| 226 lint errors, then two rewrites of all files for STE | Bullets and 20 words in the template. `RULE_BULLET`, `LONG_SENTENCE`, `STACK_VERSION`. Lint the first file before the rest |
-| The 4-column Topics table wrapped in narrow views | `index --write` and the Quick Reference form |
-| `folder copilot` printed `.github/skills/` | `folder shared` |
-| A grep for the Vue block order was wrong. The ESLint config already enforced `block-order` | Read the configs before a count |
-| The kickoff message started the session without the skill text | "Go back to the first section that you did not do" |
-| Markdown joined two label lines into one paragraph | An empty line before `**Incorrect`, `RULE_PARAGRAPH` |
-| In GitHub Copilot, the chat showed `c1. CONFLICT:` and `GUESS: 1`. The question tool showed only the header `C1` and the options `1`, `2` and `3` | No codes or internal kinds for the user. A title of words, a question that stands alone, options that are full answers, a recommended option first |
-| The `## Open` section of a shop skill had 7 items: 1 decided, 4 bugs or debt, 1 gap, 1 real decision | No Open section. `BREAK` questions. Bugs go into the report |
-| In the shop skill, 5 of 13 topic files mixed Python and TypeScript examples | Area files, `TOPIC_MIXED` |
-| 0 of 58 rules of the first shop skill cited a docs URL | Docs check, Docs column, `## Reference` |
-| In the eval sandbox, `skills --standards` stopped with a traceback for each framework. The sandbox proxy cut the 16 KB reply of skills.sh (`IncompleteRead`) | gzip: a 3 KB reply. 3 tries for a cut reply. A `Stop` message, not a traceback. No `limit`, because it changes the order of the index |
-
-On a copy of the output skill of that session, `index --write` gives the same `SKILL.md` byte for byte.
-
-What worked:
-
-- spec-steering judged a library with no manifest, and asked 4 questions. It found the fixture bug where a return on the due date pays a fee.
-- The explorer gave the `**Standards:**` line. The author added a criterion for an unknown loan because of a rule in `error-handling.md`.
-- The spec reviewer proved a change with a script and mutation checks, at level 4. The automatic rework fixed a proven P1, and review 2 started with no human.
-- The second review got `PREVIOUS` and `CHANGED`, and showed the delta since review 1.
-
-## 11. Method notes
-
-- In Kiro use 1, an approval script had a `grep` bug. It approved 13 actions that its filter did not read. The session log shows one `mkdir` and 12 writes, all in the throwaway repository.
-- Three attempts to install Python packages in the system Python were denied, and a fourth was cancelled. A later check found no `pytest`.
-- Kiro changed two UI timestamp files in `~/.kiro/settings/`.
-- The prompts of Kiro came from a search of `~/.kiro/sessions`. That folder is not in the list of sources.
-- The build cost of the first build phase is not in the eval numbers.
+- The single implementer makes 57 calls, with a context up to 101k tokens.
+- Chains save 1 of 23 subagents on this spec. A merge of small tasks up to the 5-file limit joins only 1 pair.

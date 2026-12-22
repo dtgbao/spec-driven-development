@@ -114,7 +114,7 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 | Quick Spec | intake ◆ requirements, design, tasks ◆ execute, review ◆ |
 
 - Quick Spec is for a well-understood change of any size, as in Kiro. The user trusts the output and does not iterate on each artifact.
-- In Quick Spec, the main agent writes the three artifacts with `phases/quick.md`. It already has the intent and the answers, so it needs no cold read. `spec-author` on Opus thought 4 to 5 minutes before each write.
+- In Quick Spec, the main agent writes the three artifacts with `phases/quick.md`. It already has the intent and the answers, so it needs no cold read. This is faster than three `spec-author` runs.
 - Quick Spec keeps one gate before the code, because the user must approve the test seams.
 - Design-First asks for the detail level: high (systems) or low (interfaces, pseudocode).
 - The workflow of a spec cannot change. Kiro has the same rule.
@@ -150,7 +150,7 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 
 1. The analyst lists the affected parts.
 2. The author gets the diff against `approved/` and changes only those parts.
-3. Each changed artifact gets a gate. Kiro changed `design.md` during a sync without a gate.
+3. Each changed artifact gets a gate, also in Quick Spec. One gate for all artifacts can let an old design through.
 4. A completed task stays done if its criteria did not change.
 
 ### Execute
@@ -167,11 +167,11 @@ Each tool call sends the full context again, so one long agent can cost more tha
 
 For each wave:
 
-1. `spec.py extract` writes the criteria, design parts, test cases, files, verify command and standards of one task. It leaves out the optional steps that the user did not select.
+1. `spec.py extract` writes the criteria, design parts, test cases, files, verify command and standards of one task. It leaves out the optional steps that the user did not select. After a rejection or a review fix, it also holds the note to correct.
 2. In parallel mode, one `spec-implementer` runs for each task. Two tasks in one wave share no file.
 3. `spec.py red` runs the verify command and needs a failure. `green` runs it again and needs a pass, with no more skipped tests than before. The script runs the command, so an agent cannot only claim a result.
 4. In a bugfix, the fix part of the design is in a separate file that `red` names. The implementer writes the reproduction test before it sees the fix.
-5. `wave` runs `wave-check` on the wave that ended. A failed command gives `REGRESSION` for the task that owns the command. `SUSPECT` lines name the likely cause. First choice: a task of this wave whose changed file is in the log. Else each task of the wave that changed a file. The main agent restarts the suspects, not the victim.
+5. `wave` runs `wave-check` on the wave that ended. A failed command gives `REGRESSION` for the task that owns the command. `SUSPECT` lines name the likely cause. First choice: a task of this wave whose changed file is in the log. Else each task of the wave that changed a file. The main agent restarts the suspects, not the victim. A restart of the victim cannot repair a fault of another task.
 6. A task that fails three times stops the run with status `blocked`.
 
 A chain saves subagents. It has up to 3 tasks in the next waves, and each task changes files of the task before it.
@@ -212,13 +212,13 @@ flowchart TD
 - `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point and writes the briefs again.
 - Each finding has a severity P0 to P4 and a proof level 1 to 5.
 - Each reviewer writes JSON. `spec.py` numbers the findings, writes `reviews/review-<n>.md` without the proofs, and prints the report with the proofs for the chat.
-- The gate puts `REPORT START` and `REPORT END` around the report. The main agent copies it unchanged.
+- The gate puts `REPORT START` and `REPORT END` around the report. The main agent copies it unchanged, so that the user reads the same form in each review.
 - Two findings of different axes merge when they name the same file and their line ranges overlap. The more severe one leads, and an `Also found by` line names the other axis. Each reviewer has its own context, so both can find one bug. The `AXIS` lines still count each axis alone.
 - In one severity, the Spec findings come first.
 - The verdict comes from the severities: P0 or P1 is Changes Required, P2 is Conditionally Approved, else Approved.
 - Automatic rework runs once, and only for P0 and P1 findings with proof at level 4 or 5. After that, the user decides.
-- `decide` needs one decision for each finding. A fix becomes the step `Fix [R<n> <ID>] <title>` of the task that declares the file. Each file of the fix diff becomes an allowed file of that task. A later item becomes a line in `## Notes`.
-- The lint must pass on the new `tasks.md` before `decide` writes the report. The decision approves the new `tasks.md`.
+- `decide` needs one decision for each finding. A fix becomes the step `Fix [R<n> <ID>] <title>` of the task that declares the file. Each file of the fix diff becomes an allowed file of that task, so that the implementer does not copy a helper to stay in its files. A later item becomes a line in `## Notes`.
+- The lint reads `P4` in `[R1 P4-2]` as a finding, not as design property P4. It must pass on the new `tasks.md` before `decide` writes the report. The decision approves the new `tasks.md`.
 - One implementer fixes all the open tasks. Then the final task runs the full suite.
 - A review after the first one gets `PREVIOUS` and `CHANGED`, and marks each new finding.
 
@@ -233,18 +233,25 @@ flowchart TD
 | `spec-e2e` | The end-to-end tests of the e2e task | tests | haiku, medium |
 | `spec-reviewer` | One review axis, with proof | `reports/review-N-<axis>.json` | opus, high |
 
-`next` writes the prompt of each subagent to `brief.md` and prints its path. The main agent passes only the `BRIEF` or `TASK` line. Each brief names `templates/rules.md` on a `RULES` line.
+`next` writes the prompt of each subagent to `brief.md` and prints its path. The main agent passes only the `BRIEF` or `TASK` line. Each brief names `templates/rules.md` on a `RULES` line. The main agent uses the agent name exactly as its list shows it. In Claude Code, a plugin agent has the prefix `spec-driven-development:`, and a call without it fails.
 
-`spec-author` stays a subagent. An A/B test let the main agent write the requirements and the design (evals 17 and 39, iterations 19 and 20, three runs each, Sonnet as the main agent):
+`spec-author` is a subagent, and the main agent does not write the requirements or the design itself:
 
-- The fold cost 31% to 53% less and was faster.
-- It never asked the user about a false fact in the intent. `spec-author` led to that question in 2 of 3 runs.
-- The peak context of the design went from 41,000 to 65,000 tokens.
-- With a rule to run the code for each stated fact, the fold asked in 3 of 3 runs (iteration-21). On Sonnet, its requirements were still weaker: each run put two refusals in one requirement.
-- With Opus as the main agent, the fold had the quality of `spec-author` (iteration-22). But it cost $0.76, and `spec-author` with a Sonnet main agent cost $0.60.
-- The user selects the model of the main agent, so the quality of a spec must not depend on it.
+- The user selects the model of the main agent. The quality of a spec must not depend on it. `spec-author` has a fixed model.
+- A main agent on Sonnet costs less, but it puts two refusals in one requirement. On Opus, it has the quality of `spec-author` at a higher cost.
+- The main agent keeps a small context.
+- [evals/README.md](evals/README.md) has the measurements (evals 17 and 39).
 
-A decision of the user has two routes, because there are two writers. `spec-author` puts it in `OPEN`, and the main agent asks the user. The answer goes into `interview.md` and replaces that part of the intent. No agent writes it into the approved `intent.md`, because a change opens the intake gate again. Before, the templates named only `OPEN`. In a fold run, the main agent then wrote an "Open" heading into the file and asked nothing. Quick Spec used the same rule.
+Each writer runs the code for each fact that the intent or `exploration.md` states. It asks the user about each difference.
+
+A decision of the user has two routes, because there are two writers:
+
+| Writer | Route |
+|---|---|
+| `spec-author` | It puts the decision in `OPEN`, and the main agent asks the user |
+| Main agent, in Quick Spec | It asks the user directly. A note in the artifact does not replace the question |
+
+The answer goes into `interview.md` and replaces that part of the intent. No agent writes it into the approved `intent.md`, because a change opens the intake gate again.
 
 Each agent returns this report and nothing else. The gate already shows the details, so prose in the report only costs context.
 
@@ -314,7 +321,7 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 
 - The precedence is: confirmed intent and criteria, `STANDARDS`, present code, principles. A principle never adds scope. A gap is an `OPEN` decision.
 - `design-patterns` stays a skill, because it also works alone. `spec-author` has no Skill tool, so it reads the file by its path. If the skill is not installed, the author continues without it.
-- The brief gives the folder, not the files. With a list of four paths, `spec-author` opened all of them (eval 39, iteration-17). With the folder, it left out `design-patterns`, but it still opened the three small principle files (iteration-18). This is permitted: they have about 1,300 tokens, and neither design had an unwanted abstraction. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
+- The brief gives the folder, not the files. With a list of paths, `spec-author` opens all of them. With the folder, it leaves out `design-patterns`. It can open the three small principle files, because they have only about 1,300 tokens. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
 - `spec-author` reads these files, not the main agent. `spec-author` has a fixed model (`opus`), and the user can run the main agent on a smaller one. A quick spec is the exception: the main agent writes it, so the main agent reads them.
 - API style, such as route names and status codes, has one owner: the `coding-standards` skill.
 - The spec gets no new heading, so the lint has no new rule.
@@ -352,7 +359,7 @@ _Requirements: 2.1, 2.2_
 - `details` holds only what the scripts need: `kind`, `design`, `files`, `verify`, and `start` on the setup task that makes a service. Inline fields would make each task longer.
 - The waves give the order, as in Kiro, so there is no `depends_on`.
 - The extract gets each test case and property that a step names. So `design` names only headings, such as a component signature.
-- A task must not name all of Testing Strategy, a test group or Correctness Properties. In one session, such a task got an extract with all 18 cases.
+- A task must not name all of Testing Strategy, a test group or Correctness Properties. Else its extract holds all the test cases.
 - The checkbox layout of the Kiro export spec is also permitted. It has one checkbox for each task, with its steps below. One `_Requirements_` line comes below a step.
 
 | Kind | Rule |
@@ -397,7 +404,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 
 A refusal is an `IF` criterion whose result has a word such as "raise", "reject" or "refuse". Two criteria with the same quoted message are one refusal, for example the two sides of a limit. A refusal that says in its own text what it keeps is complete. The two rules are warnings, because they read words and not the meaning.
 
-"One result in each case" is a review rule, not a lint rule. As a lint check, it reported lists of values in a good spec.
+"One result in each case" is a review rule, not a lint rule. As a lint check, it reports lists of values in a good spec.
 
 ## 10. Steering
 
@@ -435,7 +442,7 @@ coding-standards/
 - `## When to Apply` has one bullet for each task of the repository that the rules cover. A person writes it. `WHEN_LIST` reports a section with no bullet.
 - `## How to Use` names the first 3 references as examples, then the parts of a reference. The Topics table links each reference. SKILL.md has no intro line.
 - `## Topics` has the columns Priority, Topic, Impact, Prefix and Reference. Topics go from the highest impact to the lowest.
-- `## Quick Reference` has one `###` for each topic and one `####` for each area. Each has an `Applies to` line and one bullet for each rule. A 4-column table wrapped in narrow views.
+- `## Quick Reference` has one `###` for each topic and one `####` for each area. Each has an `Applies to` line and one bullet for each rule. A 4-column table wraps in narrow views.
 - `steering.py index --write` makes How to Use, Topics and Quick Reference from the references. `INDEX_STALE` reports a difference.
 - A topic with rules for more than one area splits into one file for each area. A rule for all areas stays in `references/<topic>.md`. An agent reads a whole file, so a backend change must not load frontend rules.
 - The IDs of an area file are `<area>-<prefix>-<words>`, for example `be-err-missing-row`.
@@ -473,9 +480,9 @@ The form comes from the `react-best-practices` skill of vercel-labs.
 3. It checks each claim of another skill on the code, then marks it `MERGE` or `KEEP`. A merged skill gets `DELETE` in the file list.
 4. It checks each code rule that uses a framework API on the official docs of the version in use. Code can hold bugs and tech debt.
 5. Each run reads outside skills, also for a project with many rules in the code. `steering.py skills <framework> --standards` gives the 3 best skills of each framework. A candidate needs an official docs page, else it is dropped. A candidate that agrees with the docs, the code and the guides goes in with no question. A candidate with another form is a `CONFLICT`. The file list of the yes names each rule from an outside skill.
-6. It asks in rounds. Each question names a finding, has 2 or 3 options and a recommended option. Vague questions such as "Do you have extra rules?" got "yes" and no rule.
+6. It asks in rounds. Each question names a finding, has 2 or 3 options and a recommended option. A vague question such as "Do you have extra rules?" gets "yes" and no rule.
 7. Each question stands alone: a title of words, the finding and options that are full answers. A question tool shows only these parts. It uses the question tool of the harness, if there is one. Else it writes numbered questions with lettered options. The user never sees item codes or the internal kinds.
-8. It writes the first reference and lints it before the rest.
+8. It writes the first reference and lints it before the rest. One error of form then does not repeat in each file.
 
 | Internal kind | Asks about |
 |---|---|
@@ -565,9 +572,9 @@ Reasons:
 
 1. A subagent writes the artifacts. A full spec is 2,000 to 7,000 tokens, and each lint correction adds more. The main agent then holds only the report.
 2. The script returns the phase. The router needs no table of phases.
-3. The script runs the verify commands. In a Kiro run, a subagent reported "complete" after no test ran.
-4. The exact test command is in the state and in each extract. Four Kiro subagents guessed it, and each guess was wrong.
-5. The gate prints the facts that the user approves: criteria count, shapes, seams, safety fact, waves. The main agent reads a part of the artifact only to answer a question of the user at the gate. The question is small, and a subagent does not have the conversation with the user. A count from the script is correct, and a count from a subagent was wrong.
+3. The script runs the verify commands. A subagent can report "complete" when no test ran (NOTES.md §4).
+4. The exact test command is in the state and in each extract. Without it, each subagent guesses the command.
+5. The gate prints the facts that the user approves: criteria count, shapes, seams, safety fact, waves. The main agent reads a part of the artifact only to answer a question of the user at the gate. The question is small, and a subagent does not have the conversation with the user. A count from the script is correct. A count from a subagent can be wrong.
 
 Each gate prints the artifact path, counts, warnings with reasons, the open decisions, and `/spec-flow continue <name>`.
 

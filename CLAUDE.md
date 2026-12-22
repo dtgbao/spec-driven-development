@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A plugin for spec-driven development: requirements, design, tasks, then tested code. [DESIGN.md](DESIGN.md) has the decisions. [NOTES.md](NOTES.md) has the evidence and the defects of the real sessions. [FACTORY.md](FACTORY.md) has the plan after version 1. [evals/README.md](evals/README.md) has the real sessions.
+A plugin for spec-driven development: requirements, design, tasks, then tested code. [DESIGN.md](DESIGN.md) has the decisions. [NOTES.md](NOTES.md) has the evidence. [FACTORY.md](FACTORY.md) has the plan after version 1. [evals/README.md](evals/README.md) has the real sessions.
 
 ## Commands
 
