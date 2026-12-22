@@ -311,6 +311,7 @@ python3 -B evals/benchmark.py evals/iteration-3
   - Two failures have one cause. The design finds the providers with `pkgutil.iter_modules`, which is plugin discovery. The author wrote "Adapter" but did not open the design-patterns skill.
     - The design cites 14.1 for "a fourth provider changes no existing file". 14.1 does not say that. The words come from success item 6 of the intent, which the main agent wrote after "Decide it".
     - A dictionary of two providers satisfies 14.1. The spec-reviewer did not report the discovery.
+    - After this run, the intake, the module principle, the design template and the reviewer got rules against it (DESIGN.md, Design principles). The lint gives `PATTERN_COST`. It finds only this design in the 30 saved designs. No real run has tested the rules.
   - The question about who selects the provider fails with 2 of 3 votes. Turn 3 asks "one provider, chosen by configuration, or several". It does not offer the caller as a choice.
   - The check of the named test cases fails with 2 of 3 votes, and the verdict is strict. TC-22 shows 0 calls to `gcs.Client`, so the second provider cannot hold a file. The text asks for "holds no file".
 - What the checks of iteration-25 do not show, from a manual read:

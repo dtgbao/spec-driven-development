@@ -20,12 +20,14 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | A new module, or a changed signature that another module calls | `spec-flow/principles/modules.md` | Alternatives Considered, Components and Interfaces, Seams |
 | A route, an event, a public library or an outside API | `spec-flow/principles/contracts.md` | Components and Interfaces, Error Handling, Blast Radius, Migration and Compatibility |
 | A write that a client, a queue or a job can send again | `spec-flow/principles/retries.md` | Data Models, Error Handling, a test case |
-| Conditionals on a type or a state, a subclass for each variant, or an interface that does not fit | `design-patterns/SKILL.md` | Key Decisions |
+| Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
 - When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `STANDARDS` files, the present code, the principles.
 - A principle changes how you build the change. It never adds a feature, a field or a limit that the criteria do not ask for.
 - If a principle shows a gap that the criteria do not answer, it is a decision of the user.
 - Write the decision, not the name of the principle.
+- If a rationale cites a criterion, the text of that criterion asks for the choice. If it does not, select the simpler structure.
+- Read the file of a pattern before you select it, also if you know the pattern.
 - For a selected pattern, write one row in Key Decisions: the problem, the pattern, and the condition that the facts meet with its cost. Do not write the decision record of that skill. For no pattern, write nothing.
 
 ````markdown

@@ -70,7 +70,7 @@ Write `.specs/<name>/.flow/intent.md`, one list item for each field:
 - **Out of scope:** …
 ```
 
-Use the words of the user. If you do not know a field, go back to step 2 and ask. Do not write a guess, an assumption or a "to confirm" note into a field. If the user tells you to decide, write your choice into the field as a plain fact. Write a rule that you took from the code as a plain fact too. In the gate message, list each of these under its source:
+Use the words of the user. If you do not know a field, go back to step 2 and ask. Do not write a guess, an assumption or a "to confirm" note into a field. If the user tells you to decide, write your choice into the field as a plain fact. For a success measure, select the weakest one that satisfies the words of the user. It says what stays the same for a caller or a user, not which files a later change can touch. Write a rule that you took from the code as a plain fact too. In the gate message, list each of these under its source:
 
 - **From the code:** the rule and its file.
 - **You told me to decide:** only an answer in `interview.md` that gives you that choice.

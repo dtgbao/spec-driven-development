@@ -106,6 +106,8 @@ RAISES = re.compile(r"\braise[sd]?\b(.*?)(?:,|;|\.\s|$)")  # the words after "ra
 EXACT = re.compile(r"[`\"“\d]|\w(Error|Exception)\b|\b(no|not|nothing)\b")
 LAST_TRY = re.compile(r"\b(all|both|after)( the)?( \w+)? (attempts|tries|retries)\b|\blast (attempt|try|retry)\b", re.IGNORECASE)  # each permitted attempt failed
 COUNTED = re.compile(r"\b(calls?|called|attempts?|tries|retries|delays?|sleeps?|slept|waits?|faults?|failures?)\b", re.IGNORECASE)  # a result that shows the number
+PATTERN = re.compile(r"\b(?:structural|creational|behavioral)-[a-z]+|^\W*(?:adapter|bridge|composite|decorator|facade|flyweight|proxy|abstract factory|builder|factory method|prototype|"
+                     r"singleton|chain of responsibility|command|iterator|mediator|memento|observer|state|strategy|template method|visitor)\b(?=\W*:| pattern)", re.IGNORECASE)  # a choice that is a design pattern
 REFUSES = re.compile(r"\b(raise|reject|refuse|deny|decline)\b", re.IGNORECASE)  # the result of a refusal
 KEEPS = re.compile(r"\b(unchanged|keep|leave|not (change|store|save|create|add|send|write|record|charge)|"
                    r"(change|store|save|create|add|send|write|record|charge) (no|nothing)|CONTINUE TO)\b", re.IGNORECASE)
@@ -772,6 +774,12 @@ class Linter:
                     self.add(doc, at, "error", "CRIT_UNTESTED", f"only a property or an end-to-end case covers criterion {c.id}. Those steps are optional, so add a test case at a small or medium seam.", c.id)
                 elif c.id not in covered:
                     self.add(doc, at, "error", "CRIT_UNTESTED", f"no test case and no property covers criterion {c.id}.", c.id)
+        choices = doc.find(r"key (design )?decisions")
+        for n, line in doc.prose(choices.line, choices.end) if choices else ():
+            cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+            if len(cells) == 3 and (m := PATTERN.search(cells[1])) and not re.search(r"\bcosts?\b", cells[2], re.IGNORECASE):
+                name = m.group().strip("*`_ ")
+                self.add(doc, n, "warning", "PATTERN_COST", f'"{name}" has no cost. Read the file of the pattern. Then write the condition that the facts meet, and "Cost: …".', name)
         alt = doc.find(r"alternatives considered")
         if alt:
             shapes = [s for s in doc.children(alt) if re.match(r"Shape\b", s.title, re.IGNORECASE)]

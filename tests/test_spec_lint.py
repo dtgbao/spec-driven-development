@@ -21,6 +21,7 @@ import spec_lint
 F, B, D = "good-feature", "good-bugfix", "good-design-first"
 DUP = "2. IF the loan has one renewal"
 KEPT = "3. IF the Library refuses a second renewal, THEN THE Library SHALL keep the due date unchanged"
+DECISION = "### Key Decisions\n\n| Decision | Choice | Rationale |\n|---|---|---|\n| Shape | %s | %s |\n\n---\n\n## Architecture"
 # rule, severity, good spec, file, text to replace, new text, subject text in the message
 BAD = [
     ("SECTION_MISSING", "error", F, "requirements.md", "## Glossary", "## Words", "Glossary"),
@@ -80,6 +81,8 @@ BAD = [
     ("BUG_OVERLAP", "warning", B, "bugfix.md", "returns a book 3 days late, THEN the system SHALL CONTINUE TO charge 0.75", "returns a book on its due date, THEN the system SHALL CONTINUE TO charge a late fee of 0.00", "2.1 and 3.1"),
     ("CASE_VAGUE", "warning", F, "design.md", "→ fee 0.75", "→ works correctly", "TC-4"),
     ("CASE_VAGUE", "warning", F, "design.md", '→ LoanError "renewal limit reached" (1.2)', "→ `renew` raises, and the due date stays `2026-03-29` (1.2)", "TC-2"),
+    ("PATTERN_COST", "warning", F, "design.md", "---\n\n## Architecture", DECISION % ("Adapter: one class for each vendor", "The vendor classes differ"), "Adapter"),
+    ("PATTERN_COST", "warning", F, "design.md", "---\n\n## Architecture", DECISION % ("One class for each rule (`behavioral-strategy`)", "The rules differ"), "behavioral-strategy"),
     ("CASE_ATTEMPTS", "warning", F, "requirements.md", "2. IF the loan has one renewal", "2. IF all 3 attempts fail and the loan has one renewal", "TC-2"),
     ("BLAST_CITE", "warning", F, "design.md", "| `src/lending/loans.py:70` |", "| The code |", "file:line"),
     ("PLAN_DUPLICATE", "warning", F, "design.md", "## Correctness Properties", "## Implementation Plan\n\n1. Write it.\n\n## Correctness Properties", "tasks.md"),
