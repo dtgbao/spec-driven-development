@@ -80,7 +80,9 @@ The intent sections of BH are an example of a style. They are not mandatory sect
 | FX | Criterion 2.2 (expected) and 3.2 (unchanged) state the same rule |
 | all | No file list, no dependency list and no verify command for a task. No record of the alternatives or of the blast radius |
 
-## 2. Kiro docs (kiro-specs-session.md)
+## 2. Kiro docs
+
+Source: https://kiro.dev/docs/specs/. The transcript `kiro-specs-session.md` is one folder above this repository, and Git does not hold it.
 
 - Requirements-First: requirements, gate, design, gate, tasks. Design-First: design, gate, requirements, tasks. Bugfix: gate after `bugfix.md` and after `design.md`. Quick Spec: questions, then one pass.
 - Quick Spec is for well-understood features and rapid prototypes. The docs set no size limit.
