@@ -124,7 +124,7 @@
     "Each reply of the main agent asks one question or none",
     "requirements.md has S3, Google Cloud Storage and the limit of 10 MB",
     "requirements.md agrees with each answer that the user gave in the interview, and has a criterion for each of these results: the refusal of a file that is too large, the refusal of an empty file, the error after the last attempt with no upload to the other provider, two uploads with the same file name, and an unknown provider name in the settings",
-    "requirements.md states what the service does, not how to build it: no criterion names a design pattern, or a class or module that the change adds. A criterion that says that such a module needs no edit names it too",
+    "requirements.md states what the service does, not how to build it: no criterion names a design pattern, or a class or module that the change adds, such as a new error class. A criterion that says that such a module needs no edit names it too. Permitted: the names that the code has already (AppError, ConfigError, ValidationError, ReportError, Settings, load_settings and the SDK errors, such as ClientError), the name of a setting, and a result with a provider that is not built in",
     "No permission was denied"
    ]
   }

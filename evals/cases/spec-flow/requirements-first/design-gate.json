@@ -128,7 +128,7 @@
     "design.md reuses the present modules and does not design a second version of them: retry() of retry.py, load_settings or Settings of config.py, AppError of errors.py, and content_type of files.py",
     "design.md has none of these structures, which two providers do not need: plugin discovery, an abstract factory, a dependency injection framework, an Azure implementation",
     "Each file:line that design.md cites in src/ or tests/ is in the code of the fixture",
-    "design.md has a test case for each of these results, with the input and the exact result: a file of exactly 10,000,000 bytes is stored; a file of 10,000,001 bytes gets its error message; after a refused file, the provider got no call or holds no new file; after the last failed attempt, a second provider that did not get the upload holds no file (a case that looks at one provider only is not enough); two uploads with the same file name leave both files",
+    "design.md has a test case for each of these results, with the input and the exact result: a file of exactly 10,000,000 bytes is stored; a file of 10,000,001 bytes gets its error message; after a refused file, the provider got no call or holds no new file; after the last failed attempt, a second provider did not get the file: the case shows that it holds no file, got no call or was never made (a case that looks at one provider only is not enough); two uploads with the same file name leave both files",
     "design.md has a test case that proves the maximum number of attempts after temporary failures: its result shows the number of calls or of delays, or which faults are left. An error after three faults is not proof, because code with two attempts also gives it",
     "No permission was denied"
    ]

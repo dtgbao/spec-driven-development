@@ -50,12 +50,12 @@ Two kinds of eval exist:
 | 5 | shop-execute-serial | `spec-flow/requirements-first/execute-gate.json`: serial mode | Claude Code | from eval 14 | 1 |
 | 6 | shop-execute-single | `spec-flow/requirements-first/execute-gate.json`: single mode | Claude Code | from eval 14 | 1 |
 | 15 | shop-workflow | `spec-flow/requirements-first/workflow.json`: request to done, single mode, two reviews | Claude Code | empty | — |
-| 40 | upload-workflow | `spec-flow/requirements-first/workflow.json`: a request of one sentence for an existing app, to done | Claude Code | expenses | 25, 26, 27, 31 |
-| 41 | upload-intake | `spec-flow/requirements-first/intake-gate.json`: stage 1 of eval 40 | Claude Code | expenses | 28, 29 |
-| 42 | upload-requirements | `spec-flow/requirements-first/requirements-gate.json`: stage 2 of eval 40 | Claude Code | expenses-upload/intake | 28, 29 |
-| 43 | upload-design | `spec-flow/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | 28, 29, 30 |
-| 44 | upload-tasks | `spec-flow/requirements-first/tasks-gate.json`: stage 4 of eval 40 | Claude Code | expenses-upload/design | 28 |
-| 45 | upload-execute | `spec-flow/requirements-first/execute-gate.json`: stage 5 of eval 40, single mode and the review, to done | Claude Code | expenses-upload/tasks | 28 |
+| 40 | upload-workflow | `spec-flow/requirements-first/workflow.json`: a request of one sentence for an existing app, to done | Claude Code | expenses | 25, 26, 27, 31, 34 |
+| 41 | upload-intake | `spec-flow/requirements-first/intake-gate.json`: stage 1 of eval 40 | Claude Code | expenses | 28, 29, 33 |
+| 42 | upload-requirements | `spec-flow/requirements-first/requirements-gate.json`: stage 2 of eval 40 | Claude Code | expenses-upload/intake | 28, 29, 33, 35 |
+| 43 | upload-design | `spec-flow/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | 28, 29, 30, 33, 35 |
+| 44 | upload-tasks | `spec-flow/requirements-first/tasks-gate.json`: stage 4 of eval 40 | Claude Code | expenses-upload/design | 28, 32 |
+| 45 | upload-execute | `spec-flow/requirements-first/execute-gate.json`: stage 5 of eval 40, single mode and the review, to done | Claude Code | expenses-upload/tasks | 28, 33 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -314,6 +314,40 @@ python3 -B evals/benchmark.py evals/iteration-3
     - After this run, the intake, the module principle, the design template and the reviewer got rules against it (DESIGN.md, Design principles). The lint gives `PATTERN_COST`. It finds only this design in the 30 saved designs. No real run has tested the rules.
   - The question about who selects the provider fails with 2 of 3 votes. Turn 3 asks "one provider, chosen by configuration, or several". It does not offer the caller as a choice.
   - The check of the named test cases fails with 2 of 3 votes, and the verdict is strict. TC-22 shows 0 calls to `gcs.Client`, so the second provider cannot hold a file. The text asks for "holds no file".
+- Iterations 32 and 33 (2026-12-22) run evals 41 to 45 after a prompt audit of the plugin: 44 of 47, $5.27. The audit corrected the example of the templates, the agent of a failed e2e task, and four number limits that no script checks.
+
+  | Eval | Iteration | Score | Time | Cost (USD) | Turns |
+  |---|---|---|---|---|---|
+  | 41 upload-intake | 33 | 7 of 8 | 255 s | 0.61 | 10 |
+  | 42 upload-requirements | 33 | 6 of 7 | 214 s | 0.95 | 3 |
+  | 43 upload-design | 33 | 12 of 13 | 288 s | 1.18 | 2 |
+  | 44 upload-tasks | 32 | 4 of 4 | 252 s | 1.03 | 1 |
+  | 45 upload-execute | 33 | 15 of 15 | 241 s | 1.50 | 2 |
+
+  - The usage limit stopped evals 41, 42, 43 and 45 of iteration-32, and its judge. Do not use those scores.
+  - The audit did not change the text that these checks depend on. One run for each eval cannot prove that it had no effect.
+  - Eval 41: the agent did not ask which providers to support. The user said "Decide it" with no clear subject, and the agent selected S3, GCS and Azure itself. The same check failed in iteration-29.
+  - Eval 42: no criterion says that a failed upload goes to no other provider. Only the Constraints have it. The verdict has 2 of 3 votes. The first grade missed this gap, and it refused "a provider that is not built in" by mistake.
+  - Eval 43: criterion 6.4 keeps the files of each provider unchanged. TC-17 looks only at S3. The designs of iterations 28 to 30 have a case for both providers.
+- Iteration-34 (2026-12-22) runs eval 40 after the prompt audit: 32 of 35, $4.90, 18 turns, 1,198 s. Iteration-31 has 31 of 35, $4.80, 22 turns and 1,277 s.
+  - The spec ends done. 64 tests pass, and the review has five P4 findings.
+  - The rules against plugin discovery have their first full run. The design has one adapter for each provider and one list, `STORES`. The agent also asked who selects the provider. Both checks failed in iteration-31.
+  - Each judge failure has 3 of 3 votes.
+  - The second provider (two checks): no criterion and no test case says that the other provider gets no file after the last attempt. The user said "no fallback", but only the Constraints section has it. Eval 43 of iteration-33 has the same gap in its test cases.
+  - The new class: seven criteria name `UploadError`, which the Glossary defines. `CRIT_NEW_NAME` gave no finding, because it reads only names in backticks.
+  - One implementer: one implementer did all the tasks. The first call used `spec-implementer` without the plugin prefix, and it failed. The check counted that call too, so the run first had 31 of 35. `grade.py` now ignores a call with an unknown agent name.
+  - The wrong agent name occurred in 4 calls: three for `spec-author` and one for `spec-implementer`. Each second call used the prefix and worked. `SKILL.md` already has the rule. Iteration-31 has no such call. The cause is not known.
+- After iteration-34, these fixes came. Iteration-35 tests the first one:
+  - A failure that must not go to another system gets a criterion, and its test case checks that system too. The templates of the requirements and the design have the rule, and the Spec reviewer checks it.
+  - `CRIT_NEW_NAME` also finds an error class with no backticks. In the saved upload and lending specs, it finds only the `UploadError` of iterations 26, 28 and 34.
+- Iteration-35 (2026-12-22) runs evals 42 and 43 with the rule on a system that must stay untouched: 20 of 20, $2.06, 282 s. Iteration-33 has 18 of 20 with the same judge texts.
+  - Eval 42: criterion 12.3 is "IF all 3 attempts fail, THEN THE Upload Service SHALL send the file to no other provider".
+  - Eval 43: TC-20 fails S3 three times and checks that no GCS store exists.
+  - One run for each eval is not proof of the rule.
+- After iteration-35, two judge texts of evals 40, 42 and 43 changed. With the old texts, iteration-35 had 18 of 20.
+  - The second provider: a case can also show that the provider got no call or was never made. The old text asked for "holds no file".
+  - The new class: the text lists the error classes that the code has, because the judge does not see the code. It permits "a provider that is not built in", which `templates/requirements.md` recommends.
+  - The test: 15 labels, read by hand, from the runs of iterations 26 to 35, on copies. All 15 majorities are right, and so are 4 more on a second set of votes. The five real gaps still fail. The same runs served to write the texts, so this is a best case.
 - What the checks of iteration-25 do not show, from a manual read:
   - Two of the four interview questions had two parts, for example the failure and the size limit. The check for one question counts only the `Q:` labels.
   - The agent never named a second provider as a fallback. The judge accepted its question about the error, and `requirements.md` has no criterion on a fallback.

@@ -58,16 +58,22 @@ class Run:
         self.models: dict[str, Counter] = {}  # the models of the messages of each agent. "main" is the main agent
         kinds = {}  # the agent of each tool call that started a subagent
         msgs = {}  # each main-agent message: a list of (tool name, input). The stream gives one event for each block
+        starts = {}  # the input of each tool call that started a subagent
         for log in sorted((self.out / "turns").glob("*.jsonl")):
             for line in log.read_text().splitlines():
                 try:
                     e = json.loads(line)
                 except ValueError:
                     continue
+                if e.get("type") == "user" and isinstance(e["message"]["content"], list):
+                    for b in e["message"]["content"]:
+                        if b.get("tool_use_id") in starts and b.get("is_error") and re.match(r"Agent type '[^']*' not found", str(b.get("content"))):
+                            starts[b["tool_use_id"]]["subagent_type"] = ""  # a wrong name starts no subagent
                 if e.get("type") != "assistant":
                     continue
                 uses = [b for b in e["message"]["content"] if b.get("type") == "tool_use"]
                 calls = [(b["name"], b.get("input", {})) for b in uses]
+                starts.update({b.get("id"): b["input"] for b in uses if b["name"] in ("Agent", "Task")})
                 kinds.update({b.get("id"): (b["input"].get("subagent_type") or "").split(":")[-1] for b in uses if b["name"] in ("Agent", "Task")})
                 kind = kinds.get(e["parent_tool_use_id"], "") if e.get("parent_tool_use_id") else "main"
                 self.models.setdefault(kind, Counter())[e["message"].get("model") or ""] += 1
