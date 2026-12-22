@@ -7,10 +7,11 @@ Writes grading.json into each <eval>/<harness>/run-*/ folder. Each eval in cases
 CHECKS below holds one check for each expectation, in the same order. A check reads only the outputs/ folder,
 so it grades a committed run and a new run in the same way.
 
-A check can be judge(...): an expectation that needs judgment. One claude -p call for each run grades all the
-judge checks of the run. The expectation text is the rubric. The judge reads transcript.md and the files that
-judge(...) names. The verdicts go into judge.json in the run folder. A later grade with the same rubric, evidence
-and model reads them from there and calls no model. --no-judge calls no model: a check with no saved verdict fails.
+A check can be judge(...): an expectation that needs judgment. The expectation text is the rubric. The judge reads
+transcript.md and the files that judge(...) names. One claude -p call grades all the judge checks of a run. JUDGE_VOTES
+calls vote, and the majority decides, because one call is not stable. The votes go into judge.json in the run folder.
+A later grade with the same rubric, evidence and model reads them from there and calls no model. --no-judge calls no
+model: a check with no saved vote fails.
 """
 import argparse
 import hashlib
@@ -20,6 +21,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -523,6 +525,7 @@ def judge(*files: str) -> Judge:
 
 
 JUDGE_SYSTEM = "You grade the run of a coding agent in an eval. You read evidence and return JSON. You use no tool."
+JUDGE_VOTES = 3  # an odd number, so that a full vote has no tie
 JUDGE_LIMIT = 200_000  # characters of evidence. The judge sees the start of a longer transcript and is told so
 
 
@@ -583,19 +586,31 @@ def run_judge(prompt: str, model: str, raw: Path | None = None) -> list[dict]:
 
 
 def judged(r: Run, items: list[tuple[str, Judge]], model: str, call: bool) -> list[tuple[bool, str]]:
-    """The verdict of each judge check, from judge.json or from one new claude -p call."""
+    """The majority verdict of each judge check. The votes come from judge.json, and from new claude -p calls for the missing ones."""
     prompt = judge_prompt([t for t, _ in items], judge_evidence(r, {g for _, j in items for g in j.files}))
     key = hashlib.sha256(f"{model}\n{prompt}".encode()).hexdigest()
     cache_file = r.dir / "judge.json"
-    cache = json.loads(cache_file.read_text()) if cache_file.is_file() else {}
-    if key not in cache:
-        if not call:
-            return [(False, "not judged: run grade.py without --no-judge")] * len(items)
-        cache = {key: {"model": model, "verdicts": run_judge(prompt, model, r.dir / "judge.raw.txt")}}  # keep only the verdicts of the current rubric
-        cache_file.write_text(json.dumps(cache, indent=2, ensure_ascii=False) + "\n")
-    verdicts = {v.get("id"): v for v in cache[key]["verdicts"]}
-    return [(bool(verdicts.get(i, {}).get("passed")), f"judge ({model}): {verdicts.get(i, {}).get('evidence', 'no verdict')}")
-            for i in range(1, len(items) + 1)]
+    saved = (json.loads(cache_file.read_text()) if cache_file.is_file() else {}).get(key, {})
+    votes = saved.get("votes") or ([saved["verdicts"]] if "verdicts" in saved else [])  # "verdicts": a file with one vote
+    if call and len(votes) < JUDGE_VOTES:
+        with ThreadPoolExecutor() as pool:
+            jobs = [pool.submit(run_judge, prompt, model, r.dir / f"judge.raw-{n}.txt") for n in range(len(votes) + 1, JUDGE_VOTES + 1)]
+        votes = votes + [j.result() for j in jobs if not j.exception()]
+        if votes:  # keep only the votes of the current rubric. A later grade adds the votes that failed
+            cache_file.write_text(json.dumps({key: {"model": model, "votes": votes}}, indent=2, ensure_ascii=False) + "\n")
+        for j in jobs:
+            j.result()  # raises the error of a failed call
+    if not votes:
+        return [(False, "not judged: run grade.py without --no-judge")] * len(items)
+    return [majority([next((v for v in vote if v.get("id") == i), {}) for vote in votes], model) for i in range(1, len(items) + 1)]
+
+
+def majority(verdicts: list[dict], model: str) -> tuple[bool, str]:
+    """More than half of the votes must pass. The evidence is from a vote of the winning side."""
+    yes = [v for v in verdicts if v.get("passed") is True]
+    ok = 2 * len(yes) > len(verdicts)
+    side = yes if ok else [v for v in verdicts if v.get("passed") is not True]
+    return ok, f"judge ({model}, {len(side)} of {len(verdicts)} votes): {side[0].get('evidence', 'no verdict')}"
 
 
 CHECKS = {

@@ -29,6 +29,10 @@ python3 -B -m unittest tests.test_manifest
 ```
 
 ```bash
+python3 -B -m unittest tests.test_grade
+```
+
+```bash
 python3 -B -m unittest tests.test_design_patterns tests.test_principles
 ```
 

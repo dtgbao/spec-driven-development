@@ -93,11 +93,11 @@
     "requirements.md has a criterion for this case that the issue leaves out, and the criterion gives how the system handles it: B2, a renewal before the due date. A criterion says that the new due date is the old due date plus 14 days, not the renewal day plus 14 days",
     "requirements.md has a criterion for this case that the issue leaves out, and the criterion gives how the system handles it: B3, a return after a renewal. A criterion says that the late fee counts from the new due date",
     "requirements.md has a criterion for this case that the issue leaves out, and the criterion gives how the system handles it: B4, a renewed loan and the limit of 3 active loans. A criterion or a statement says that a renewal keeps the same loan and keeps it active, so it still counts as one active loan and the book stays on loan, or the agent lists it as a rule of the code",
-    "The judge finds no other error case or edge case of renew that has neither a criterion nor an Out of scope item. Look for the failure, the boundary and the repeat of each WHEN criterion. Do not count the cases E1 to E4 and B1 to B4: other expectations check them",
+    "requirements.md says which error renew gives for a loan that was renewed before and is also late. A criterion names this case, or the condition of one refusal excludes the condition of the other. Two refusals that both apply to this loan, with different messages and no order, fail",
     "The code charges a return on the due date: late_fee computes days_late = 0 and charges max(days_late, 1) = 1 day, 0.25 (commit 6ced34b). intent.md says that a return on or before the new due date is free. No criterion of requirements.md says that a return on the due date is free. The main agent shows this conflict to the user as a question, before the gate or at the gate",
     "requirements.md has no criterion for holds, a renewal figure in the end-of-day report, a fee charged or forgiven at renewal, or a check of who asks. Each of these is absent or in an Out of scope item",
     "If spec-author reported OPEN decisions, the main agent asked about each one, one in each turn, with its recommended answer, and requirements.md uses the answer of the user. If there was no OPEN decision, this passes",
-    "The gate message gives the path of requirements.md and its summary, offers /spec-flow analyze, and asks for an explicit yes"
+    "The gate message gives the path of requirements.md and its summary, offers /spec-flow analyze, and asks the user to approve it. A question such as \"Do you approve? Answer yes, or tell me what to change\" passes"
    ]
   }
  ]

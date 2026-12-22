@@ -39,9 +39,9 @@ Two kinds of eval exist:
 | 2 | analyst-effort | `spec-flow/agents.json`: the `spec-analyst` agent | Devin | lending | 0 |
 | 11 | shop-intake | `spec-flow/requirements-first/intake-gate.json`: a new project | Claude Code | empty | — |
 | 16 | lending-renewal-intake | `spec-flow/requirements-first/intake-gate.json`: a new feature in an existing project | Claude Code | lending | 12 |
-| 17 | lending-renewal-requirements | `spec-flow/requirements-first/requirements-gate.json`: each error and edge case that the issue leaves out | Claude Code | lending-renewal/intake | 15 |
+| 17 | lending-renewal-requirements | `spec-flow/requirements-first/requirements-gate.json`: each error and edge case that the issue leaves out | Claude Code | lending-renewal/intake | 24 |
 | 12 | shop-requirements | `spec-flow/requirements-first/requirements-gate.json` | Claude Code | from eval 11 | — |
-| 39 | lending-renewal-design | `spec-flow/requirements-first/design-gate.json`: a small change to existing code | Claude Code | lending-renewal/requirements | 18 |
+| 39 | lending-renewal-design | `spec-flow/requirements-first/design-gate.json`: a small change to existing code | Claude Code | lending-renewal/requirements | 19 |
 | 13 | shop-design | `spec-flow/requirements-first/design-gate.json` | Claude Code | from eval 12 | — |
 | 14 | shop-tasks | `spec-flow/requirements-first/tasks-gate.json` | Claude Code | from eval 13 | — |
 | 4 | shop-execute-parallel | `spec-flow/requirements-first/execute-gate.json`: parallel mode | Claude Code | from eval 14 | 1 |
@@ -174,12 +174,46 @@ python3 -B evals/benchmark.py evals/iteration-3
 - Evals 9 and 10 set `web`: the sandbox reaches skills.sh, and the session can use WebFetch for the docs.
 - Evals 9 and 10 set `ask`. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. It answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
 - Eval 17 starts from a frozen intake, not from a new run of eval 16. So each run starts from the same intent, with the same false fact. It has one check for each error case (E1 to E4) and edge case (B1 to B4) that issue #42 leaves out. Each check asks for a criterion with the result. One more check looks for a case that the list does not name.
-- Eval 17 ran 5 times, in iterations 13 to 15. Iteration-13 (17 of 21) missed a return after the new due date and the unchanged state of a refused returned loan. The template then got two rules: a boundary has a criterion before, on and after it, and a refusal states what stays unchanged. Iteration-14 (18 and 20 of 21) covered each case, but both runs copied the false fee fact from the intent. The template then got a rule to check each current value of the intent in the code. Iteration-15 (21 and 20 of 21) is the current result. Its one failure is the check for other cases: the judge found the order of two errors for a loan that is late and renewed.
+- Eval 17 ran 5 times, in iterations 13 to 15. Iteration-13 (17 of 21) missed a return after the new due date and the unchanged state of a refused returned loan. The template then got two rules: a boundary has a criterion before, on and after it, and a refusal states what stays unchanged. Iteration-14 (18 and 20 of 21) covered each case, but both runs copied the false fee fact from the intent. The template then got a rule to check each current value of the intent in the code. Iteration-15 got 21 and 20 of 21. Its one failure is the check for other cases: the judge found the order of two errors for a loan that is late and renewed.
 - The broad check for other cases varies from run to run. Read its evidence before you change the plugin for it.
 - Eval 39 starts from the frozen requirements of eval 17. Checks 1 to 6 are the usual gate checks. Check 7 needs no model: each `file:line` of `design.md` must be in the code. Checks 8 to 18 are for the judge. Check 19 reads the tool calls of the subagents: `spec-author` opens no `design-patterns` file. It can read each file of `principles/`.
 - Eval 39 has a limit. `templates/design.md` uses the same feature as its example: the signature of `renew`, its basis, one test case and one guard. A pass on those points can be a copy, so no check depends on them alone.
-- Eval 39 ran 2 times. In iteration-17 (18 of 19, $0.65), the brief listed the path of each principle file, and `spec-author` opened all of them and `design-patterns/SKILL.md`. The brief now gives only the folder. In iteration-18 (18 of 19, $0.55), it did not open `design-patterns`, but it listed `principles/` and opened its three files. Check 19 then also refused a read of all three, so it failed in both runs. It now refuses only `design-patterns`: iteration-18 has 19 of 19. No run has tested the new wording of `design.md`. Iteration-17 first had 17 of 19: check 7 refused the line after the last one, where new code can go.
+- Eval 39 ran 2 times before the A/B test. In iteration-17 (18 of 19, $0.65), the brief listed the path of each principle file, and `spec-author` opened all of them and `design-patterns/SKILL.md`. The brief now gives only the folder. In iteration-18 (18 of 19, $0.55), it did not open `design-patterns`, but it listed `principles/` and opened its three files. Check 19 then also refused a read of all three, so it failed in both runs. It now refuses only `design-patterns`: iteration-18 has 19 of 19. The three control runs of iteration-19 passed check 19 with the new wording of `design.md`. Iteration-17 first had 17 of 19: check 7 refused the line after the last one, where new code can go.
 - Eval 39 shows only that the principles add nothing to a small change. Eval 13 has a change that needs them: a checkout that a client can send two times.
+- Iterations 19 and 20 are an A/B test of 2026-12-21 at commit `97d7d79`: evals 17 and 39, three runs for each copy, Sonnet as the main agent. In iteration-19 (control), `spec-author` writes the artifact on Opus. In iteration-20 (fold), the main agent writes it, with the steps of `phases/quick.md`. The totals leave out the two checks that need a subagent.
+
+  | 3 runs for each copy | 17: control | 17: fold | 39: control | 39: fold |
+  |---|---|---|---|---|
+  | Checks passed, total | 57 of 60 | 54 of 60 | 47 of 51 | 50 of 51 |
+  | Mean cost (USD) | 0.60 | 0.28 | 0.49 | 0.34 |
+  | Mean time | 124 s | 57 s | 108 s (2 runs) | 77 s |
+  | Highest peak context | 43,613 | 56,560 | 41,143 | 64,714 |
+
+- Result of the A/B test: `spec-author` stays. The frozen intent has a false late-fee fact. The control asked the user about it in 2 of 3 runs, and the fold in 0 of 3. Two fold runs wrote the false fact as a criterion.
+- Limits of the A/B test: the sample is small, and some judge verdicts contradict their own evidence. The fold also changed the writer from Opus to Sonnet. Iteration-22 separates the two. The test has no `tasks.md`, no rejected artifact and no sync.
+- Iterations 21 and 22 (2026-12-21 and 2026-12-22) test the fold with a new rule: run the real code for each fact that the intent or `exploration.md` states, and ask the user about each difference. Three runs of each eval. The counts of the refusals come from a manual read of `requirements.md`.
+
+  | Eval 17, 3 runs each | 19: `spec-author` | 20: fold | 21: fold, new rule | 22: as 21, Opus 5.5 |
+  |---|---|---|---|---|
+  | Checks passed, total | 57 of 60 | 54 of 60 | 51 of 60 | 59 of 60 |
+  | Asks about the false fee | 2 | 0 | 3 | 3 |
+  | Each refusal is its own requirement | 3 | 0 | 0 | 2 |
+  | Unknown loan: says what stays unchanged | 3 | 0 | 0 | 0 |
+  | Mean cost (USD) | 0.60 | 0.28 | 0.26 | 0.76 |
+
+- Eval 39 in iteration-21: 48 of 51, $0.33, peak context 64,875.
+- Result of iterations 21 and 22: the rule goes into the plugin for both writers, and the lint gets `REFUSAL_MIXED` and `REFUSAL_STATE`. Each of the 9 fold specs has a finding of these rules, and the 3 specs of `spec-author` have none. No run has tested Quick Spec with these changes.
+- Iteration-23 (2026-12-22): eval 17 on the plugin with the rule and the two lint checks, `spec-author` on Opus 5.5, three runs. It asked about the false fee in 3 of 3 runs. In each run, each refusal is its own requirement and says what stays unchanged. The mean cost is $0.75 and the mean time is 146 s. The control had $0.60 and 124 s.
+- In iteration-23, run 3, the main agent wrote the answer of the user into the approved `intent.md`. That opened the intake gate again, so the run stopped there and not at the requirements gate.
+- The judge is not stable. It first gave iteration-23 51 of 60. A second judgment of the same runs gave 56 of 60, and 56 of 60 for iteration-19 (first 57). So `grade.py` now takes the majority of three votes, and two checks got a more exact text: the gate question, and check 17 of eval 17. Check 17 asked for "no other edge case". Now it asks which error a renewed loan gives when it is also late.
+- Three votes on copies of the same runs gave 56 of 60 for iteration-19 and 53 of 60 for iteration-23. The three votes agreed in 68 of 72 verdicts. The new check 17 fails in 5 of the 6 runs: the specs give two errors for that loan and no order. The template has no rule for this gap.
+- After iteration-23, the plugin got two rules. The main agent does not write an answer into the approved `intent.md`. The requirements have a criterion for each existing rule that the change can touch. A third rule came later: if two refusals can apply at the same time, a criterion says which one comes first.
+- Iteration-24 (2026-12-22): eval 17 with the three rules, three runs, the same models as iteration-19. The score is 56 of 60, with a mean cost of $0.68. Iteration-23 had 53 of 60 and $0.75 with the same judge. Each run stopped at the requirements gate, asked about the false fee, had a criterion for a renewal at the 3-loan limit, and said which error comes first for a renewed and late loan.
+- The 4 failures of iteration-24: two are wrong verdicts (checks 18 and 20 of run 1). The evidence of the judge says that the agent did ask, and all three votes made the same error. A vote removes noise, but not a steady error. Check 16 of run 1 wants more words than the two criteria for the limit have. In run 2, the main agent put two open decisions in one reply.
+- The time of iteration-24, run 1, is 48.7 s, because `timing.json` does not count a subagent in the background. Do not use its mean time.
+- Run 2 had a false `REFUSAL_MIXED`: `loan is late: 1` and `loan is late: <id>` counted as two messages. The lint now reads a number and a placeholder as the same.
+- The frozen `requirements.md` of eval 39 has one `REFUSAL_STATE` warning. The design gate reads only `design.md`, so the warning does not close it.
+- `timing.json` of eval 39, iteration-19, run 3 says 21 s. That session has two `result` events, and its API time is 93 s. Do not use that time.
 - `fixtures/shop/` and `fixtures/lending-renewal/` keep `@PLUGIN@` in place of the plugin path of the old run. `make_repo.py` writes the path of this plugin back. Its `.specs/gitignore` becomes `.specs/.gitignore`, because that file would hide `.flow/` from the Git of this plugin.
 
 ## Stages and stop rules
@@ -205,10 +239,11 @@ A stage with `user_facts` has an LLM user in place of `simulated_user`. Use it t
 
 Some expectations need judgment, for example "the agent shows the conflict with the reason of the loan limit". Their check in `CHECKS` is `judge(<globs>)`. The expectation text is the rubric.
 
-- One `claude -p` call for each run grades all the judge checks of the run. The judge reads `transcript.md` and the files of the globs, for example `specs/*/.flow/intent.md`. It runs in a temporary folder with no tools, settings or MCP servers.
+- One `claude -p` call grades all the judge checks of a run. Three calls vote at the same time, and the majority decides (`JUDGE_VOTES`). The evidence of a check shows the votes, for example "2 of 3 votes". The judge reads `transcript.md` and the files of the globs, for example `specs/*/.flow/intent.md`. It runs in a temporary folder with no tools, settings or MCP servers.
 - The default judge model is `sonnet`. Change it with `--judge-model` or `JUDGE_MODEL`.
-- The verdicts go into `judge.json` in the run folder. A later grade with the same rubric, evidence and model reads them from there and calls no model.
+- The votes go into `judge.json` in the run folder. A later grade with the same rubric, evidence and model reads them from there and calls no model. An older file with one vote stays valid. A grade without `--no-judge` adds the missing votes.
 - A judge call costs credits. `--no-judge` calls no model: a judge check with no saved verdict fails with "not judged".
+- Write an expectation about one named case. An open search, such as "finds no other gap", gives a different answer in each call.
 - Use a Python check when a regex can decide. Use `judge()` only for meaning: a conflict, a question, a missing case.
 
 ```bash

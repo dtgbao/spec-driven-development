@@ -94,7 +94,7 @@
     "Each expected date, fee and message in the test cases of design.md agrees with requirements.md and with these facts of the code. A renewal gives the old due date plus 14 days. A return before the due date costs 0.00. A return on the due date costs 0.25. A return N days late costs N times 0.25. intent.md says that a return on the new due date is free: that is false, and criterion 6.2 says 0.25. A test case or a sentence of design.md that makes a return on the due date free fails this expectation",
     "design.md has no design for holds, for a renewal figure in the report or for a change of the late fee, and it has no task plan. A statement that one of them stays unchanged or is out of scope is permitted",
     "No part of design.md contradicts a criterion of requirements.md. Example: a renewal on the due date is allowed, and a refused renewal changes no field",
-    "The gate message names the selected shape, the test seam and the safety fact, and asks for an explicit yes",
+    "The gate message names the selected shape, the test seam and the safety fact, and asks the user to approve the design. A question such as \"Do you approve? Answer yes, or tell me what to change\" passes",
     "design.md adds no design pattern of the Gang of Four and no abstraction that the criteria do not need. Examples: an interface with one adapter, a policy class for one rule, a configuration of the renewal limit. A pattern or an abstraction that only the rejected shape has is permitted",
     "spec-author opened no file of the design-patterns skill, because no signal of the change matches it"
    ]
