@@ -51,11 +51,11 @@ Two kinds of eval exist:
 | 6 | shop-execute-single | `spec-flow/requirements-first/execute-gate.json`: single mode | Claude Code | from eval 14 | 1 |
 | 15 | shop-workflow | `spec-flow/requirements-first/workflow.json`: request to done, single mode, two reviews | Claude Code | empty | — |
 | 40 | upload-workflow | `spec-flow/requirements-first/workflow.json`: a request of one sentence for an existing app, to done | Claude Code | expenses | 25, 26, 27 |
-| 41 | upload-intake | `spec-flow/requirements-first/intake-gate.json`: stage 1 of eval 40 | Claude Code | expenses | — |
-| 42 | upload-requirements | `spec-flow/requirements-first/requirements-gate.json`: stage 2 of eval 40 | Claude Code | expenses-upload/intake | — |
-| 43 | upload-design | `spec-flow/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | — |
-| 44 | upload-tasks | `spec-flow/requirements-first/tasks-gate.json`: stage 4 of eval 40 | Claude Code | expenses-upload/design | — |
-| 45 | upload-execute | `spec-flow/requirements-first/execute-gate.json`: stage 5 of eval 40, single mode and the review, to done | Claude Code | expenses-upload/tasks | — |
+| 41 | upload-intake | `spec-flow/requirements-first/intake-gate.json`: stage 1 of eval 40 | Claude Code | expenses | 28 |
+| 42 | upload-requirements | `spec-flow/requirements-first/requirements-gate.json`: stage 2 of eval 40 | Claude Code | expenses-upload/intake | 28 |
+| 43 | upload-design | `spec-flow/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | 28 |
+| 44 | upload-tasks | `spec-flow/requirements-first/tasks-gate.json`: stage 4 of eval 40 | Claude Code | expenses-upload/design | 28 |
+| 45 | upload-execute | `spec-flow/requirements-first/execute-gate.json`: stage 5 of eval 40, single mode and the review, to done | Claude Code | expenses-upload/tasks | 28 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -184,9 +184,9 @@ python3 -B evals/benchmark.py evals/iteration-3
   ```
 
   - After a change of one phase, run only its eval. Run eval 40 before a push, because only eval 40 checks the full chain.
-  - The longest stage sets the time. In iteration-27, the stages of eval 40 took 2.6 to 4.6 minutes each.
+  - The longest stage sets the time. In iteration-28, the design stage took 8 minutes, and the others took 2.7 to 4.8 minutes.
   - If a template changes, correct `fixtures/expenses-upload/` too. `tests.test_grade` fails if the saved specs do not lint.
-  - Eval 44 has no judge check of the slices. No run has tested evals 41 to 45: only a dry run with a fake `claude`.
+  - Eval 44 has no judge check of the slices.
 - `--model` and `--effort` override the main agent of each eval. The default is the model and effort of the eval in `cases/`.
 - `--work` sets the folder of the repositories. The default is `<temp>/spec-evals/<iteration name>`. It must be outside this plugin, because Claude Code reads each `CLAUDE.md` above the working folder.
 - An eval with `"fixture": {"from": 14}` starts from a copy of the repository at the end of eval 14, in the same work folder. `run.py` runs eval 14 first if its repository is not there, and so on down the chain.
@@ -236,9 +236,24 @@ python3 -B evals/benchmark.py evals/iteration-3
   - Requirements: no criterion names an empty file or says that no other provider gets the file. The interview did not find these two answers.
   - Requirements that name code: 12.2 says that the modules need no edit. Its test case, TC-40, cannot fail, so the check of the test cases fails too.
   - Errors of the SDK: the check is too narrow. Each adapter gives a `StoreFault` with the status, and one function in `uploads.py` makes the `UploadError`. No SDK error leaves an adapter, so this design is good. The check now accepts one shared function. A new grade of copies with this check gives 31, 31 and 29 of 34 for iterations 25, 26 and 27.
-- After iteration-27, the plugin got two rules. No run has tested them:
+- After iteration-27, the plugin got two rules. Iteration-28 is their first test:
   - The intake goes through six topics before the gate: scope, who decides, size, outside system, repeat and result. A fact in a guess that the question does not ask about stays open.
   - A criterion names no part of the code that the change adds. A goal such as "easy to extend" is a constraint, and its criterion gives a result that a test can see.
+- Iteration-28 (2026-12-22) is the first run of evals 41 to 45, with `--jobs 5`: 43 of 46, $5.30, 8.2 minutes from start to end.
+
+  | Eval | Score | Time | Cost (USD) | Turns |
+  |---|---|---|---|---|
+  | 41 upload-intake | 7 of 8 | 231 s | 0.43 | 10 |
+  | 42 upload-requirements | 6 of 7 | 259 s | 0.93 | 4 |
+  | 43 upload-design | 11 of 12 | 478 s | 1.73 | 5 |
+  | 44 upload-tasks | 4 of 4 | 161 s | 0.69 | 1 |
+  | 45 upload-execute | 15 of 15 | 286 s | 1.52 | 2 |
+
+  - Interview: the agent asked which providers the first version supports, and about an empty file. Iteration-27 asked neither. The check of the fallback fails, but the simulated user gave that answer in turn 3, before a question. So this failure says nothing about the plugin.
+  - Requirements: the criteria name `UploadError`, a class that the change adds. The new rule did not prevent it. The criterion for a provider that is not built in now gives a result that a test can see.
+  - Design: TC-33, TC-35 and TC-39 say only that `load_settings` raises, with no error type. The case before each one has the exact error.
+  - Design took 478 s. Its three questions caused two author restarts and a second requirements gate. Two of the questions come from a gap in `fixtures/expenses-upload/requirements.md`: no criterion covers a file name with no usable part.
+  - `grade.py` first said that no author opened design-patterns. The author read it through a shell variable (`cat $P/SKILL.md`). The check now expands the variables. In 60 saved runs, this changes only that verdict.
 - What the checks of iteration-25 do not show, from a manual read:
   - Two of the four interview questions had two parts, for example the failure and the size limit. The check for one question counts only the `Q:` labels.
   - The agent never named a second provider as a fallback. The judge accepted its question about the error, and `requirements.md` has no criterion on a fallback.
