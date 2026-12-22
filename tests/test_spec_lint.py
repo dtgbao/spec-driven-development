@@ -80,6 +80,7 @@ BAD = [
     ("BUG_OVERLAP", "warning", B, "bugfix.md", "returns a book 3 days late, THEN the system SHALL CONTINUE TO charge 0.75", "returns a book on its due date, THEN the system SHALL CONTINUE TO charge a late fee of 0.00", "2.1 and 3.1"),
     ("CASE_VAGUE", "warning", F, "design.md", "→ fee 0.75", "→ works correctly", "TC-4"),
     ("CASE_VAGUE", "warning", F, "design.md", '→ LoanError "renewal limit reached" (1.2)', "→ `renew` raises, and the due date stays `2026-03-29` (1.2)", "TC-2"),
+    ("CASE_ATTEMPTS", "warning", F, "requirements.md", "2. IF the loan has one renewal", "2. IF all 3 attempts fail and the loan has one renewal", "TC-2"),
     ("BLAST_CITE", "warning", F, "design.md", "| `src/lending/loans.py:70` |", "| The code |", "file:line"),
     ("PLAN_DUPLICATE", "warning", F, "design.md", "## Correctness Properties", "## Implementation Plan\n\n1. Write it.\n\n## Correctness Properties", "tasks.md"),
     ("TASK_SIZE", "warning", F, "tasks.md", '["src/lending/loans.py", "tests/test_renew.py"]', '["a.py", "b.py", "c.py", "d.py", "e.py", "tests/test_renew.py"]', "6 files"),

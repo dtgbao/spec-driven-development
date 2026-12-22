@@ -41,10 +41,11 @@ Level 4 is usually one small script. It imports the same library that the app us
 - A criterion that the code does not satisfy, or satisfies only in part. A proved miss is P1 or higher.
 - A criterion that looks satisfied, but the code is wrong for an input that the tests do not have. Try that input.
 - A test whose expected value comes from the code, not from the criterion. A test that passes with wrong code.
+- A test of a limit on attempts that checks only the last error. Code with fewer attempts also passes it. The test must check the number of calls, or what is left of the failures.
 - A test that does not give the code the input that its criterion names, for example a time zone that the function does not take. Compare each criterion with the signature and with its test.
 - A line of Blast Radius whose reader breaks. Follow the changed state to each reader.
 - Code that differs from the selected shape of the design: the owner of each state, the signatures, the errors.
-- A mock of the repository's own code, or a test that checks calls and not results.
+- A mock of the repository's own code, or a test that checks calls and not results. The number of attempts is an exception: there, the number is the result.
 - Code that no criterion asks for: scope creep, P3.
 - `optional` in `state.json` holds the choice of the user. A step with `*` that the user did not select did not run. Its missing test is not a finding.
 

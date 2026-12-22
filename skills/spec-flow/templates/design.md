@@ -182,6 +182,7 @@ For any <inputs>, <result that is always true>.
 - A test case has one behavior. If its input needs many steps, divide it.
 - Each criterion has a test case or a property.
 - A test case gives the code each input that its criterion names, for example a time zone. So the interface must take that input. If it does not, the case passes with any value and proves nothing.
+- If a criterion limits the number of attempts, one case proves the number. Give one failure more than the limit, and check what is left: "the mail server fails 6 times → `MailError`, and 1 failure is left" proves a limit of 5. `MailError` alone proves nothing, because code with fewer attempts also gives it.
 - Do not remove an input that a criterion names. If the design is better without it, that is a decision of the user: give the criterion IDs, and recommend to keep the input or to change those criteria.
 - Get each expected value from the criterion or by hand. Do not calculate it as the code does.
 - Property tests are optional, so each criterion also has a test case.
