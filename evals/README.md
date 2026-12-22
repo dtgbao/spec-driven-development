@@ -297,7 +297,9 @@ python3 -B evals/benchmark.py evals/iteration-3
     | Evals 41 to 43, iteration-28 | 24 of 27 | 25 of 28 |
     | Evals 41 to 43, iteration-29 | 24 of 27 | 27 of 28 |
 
-  - The new check finds a gap of the plugin: in iterations 27, 28 and 29, no test case proves the maximum number of attempts. Three faults and then an error is not proof, because code with two attempts gives the same error. The saved design in `fixtures/expenses-upload/` has the same gap.
+  - The new check finds a gap of the plugin: in iterations 27, 28 and 29, no test case proves the maximum number of attempts. Three faults and then an error is not proof, because code with two attempts gives the same error.
+  - The fix: the template of the design has a rule for a limit on attempts, and the lint gives `CASE_ATTEMPTS`. It finds each design with the gap, and it is silent for iterations 25 and 26, which prove the number. No real run has tested the rule.
+  - The saved design has the case too: TC-47. With 2 attempts in the code of iteration-27, TC-20 passes and TC-47 fails.
   - The new form changes the key of `judge.json`. So `--no-judge` finds no verdict for a judge check of a run before this change.
 - What the checks of iteration-25 do not show, from a manual read:
   - Two of the four interview questions had two parts, for example the failure and the size limit. The check for one question counts only the `Q:` labels.

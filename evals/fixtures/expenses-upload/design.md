@@ -265,6 +265,7 @@ Test retries and faults through `Uploads` (S1):
 - **TC-18**: Fake faults `[500]`, upload PNG on s3_uploads → a key, and objects holds 1 entry (6.1)
 - **TC-19**: Fake faults `[503]`, upload PNG on gcs_uploads → a key, and objects holds 1 entry (6.1)
 - **TC-20**: Fake faults `[503, 503, 503]` on s3_uploads → `UploadError` with code `upload` and `retryable` True (6.2)
+- **TC-47**: Fake faults `[503, 503, 503, 503]` on s3_uploads, upload PNG → faults still holds one `503`, so 3 calls occurred (6.2)
 - **TC-21**: Fake faults `[503, 503, 503]` on s3_uploads after one stored PNG → objects unchanged with 1 entry (6.4)
 - **TC-22**: Fake faults `[599]` on gcs_uploads → a key, and the faults list is empty (6.3)
 - **TC-23**: For each of 400, 403, 404 and 428, fake faults `[status, 503]` on a fresh s3_uploads → faults still holds `[503]` (7.1)

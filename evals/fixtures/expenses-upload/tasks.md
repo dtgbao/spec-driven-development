@@ -70,7 +70,7 @@ _Requirements: 2.3, 7.1, 7.2, 7.3, 7.4_
 
 _Requirements: 6.1, 6.2, 6.3, 6.4_
 
-- [ ] 6.1 Write failing tests in class `TransientFaultTests` (TC-16, TC-17, TC-18, TC-19, TC-20, TC-21, TC-22)
+- [ ] 6.1 Write failing tests in class `TransientFaultTests` (TC-16, TC-17, TC-18, TC-19, TC-20, TC-21, TC-22, TC-47)
 - [ ] 6.2 Add to `upload_error`: `None` gives `upload failed: timeout`, retryable
 - [ ] 6.3 Add to `upload_error`: 429 and 500 to 599 are retryable
 - [ ] 6.4 Call `_put` through `retry` with the injected `sleep`
