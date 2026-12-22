@@ -477,9 +477,16 @@ def citations_exist(root: Path):
 PRINCIPLES = sorted(p.stem for p in (EV.parent / "skills/spec-flow/principles").glob("*.md"))
 
 
+def expand(command: str) -> str:
+    """COMMAND with the value of each shell variable that it sets: P=/a/b; cat $P/c.md"""
+    for name, value in re.findall(r"(?:^|[;&\s])(\w+)=([^\s;&]+)", command):
+        command = re.sub(rf"\$(?:{name}\b|\{{{name}\}})", lambda _, v=value: v, command)
+    return command
+
+
 def principles_read(r: Run) -> tuple[list[str], bool]:
     """The files of principles/ that the subagents opened, and if they opened a file of design-patterns."""
-    calls = [i.get("file_path") or i.get("command") or "" for n, i in r.sub_tools if n in ("Read", "Bash")]
+    calls = [i.get("file_path") or expand(i.get("command") or "") for n, i in r.sub_tools if n in ("Read", "Bash")]
     parts = [c for c in calls if "principles/" in c]
     read = [p for p in PRINCIPLES if any(re.search(rf"\b{p}\b|principles/\*", c) for c in parts)]
     return read, any(re.search(r"design-patterns/\S*(?:\.md|\*)", c) for c in calls)

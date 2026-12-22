@@ -214,6 +214,13 @@ class Stages(unittest.TestCase):
                 self.assertEqual(subprocess.run(["git", "cat-file", "-e", commit], cwd=repo, check=False).returncode, 0, commit)
 
 
+class Expand(unittest.TestCase):
+    def test_a_path_in_a_shell_variable(self):
+        self.assertEqual(grade.expand("P=/x/design-patterns; cat $P/SKILL.md; ls ${P}/patterns $PATH"),
+                         "P=/x/design-patterns; cat /x/design-patterns/SKILL.md; ls /x/design-patterns/patterns $PATH")
+        self.assertEqual(grade.expand("ls /x/design-patterns"), "ls /x/design-patterns")
+
+
 class Cases(unittest.TestCase):
     def test_each_expectation_has_one_check(self):
         for ev in cases.load().values():
