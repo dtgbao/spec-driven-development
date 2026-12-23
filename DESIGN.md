@@ -159,7 +159,8 @@ flowchart LR
 
 - The steps go from the cheapest proof to the most expensive one. The first proof that shows the symptom ends the search. So a bug that a test shows never starts the app.
 - `spec-e2e` is too slow to repeat for each probe. Its evidence shows which step the test missed, so `spec-diagnoser` can then write a cheap command.
-- With no proof, the run stops. It names no cause, because a guess that sounds right gets a design.
+- A repository with no tests starts at step 2, because a test framework is a decision of the user.
+- With no proof, the run stops. It names no cause and offers no fix, because a guess that sounds right gets a design.
 - `diagnosed` runs the red command two times. Each run must fail, and the output must have the text of the symptom. So a typing error or a flaky test is not a proof.
 - `next` keeps the hash of each file. `diagnosed` refuses each other file that changed, so no probe stays. The base is the working tree of the user, not the last commit. So the agent removes a probe by hand: `git restore` deletes the work of the user.
 - The red test moves to `.flow/repro/`. The implementer starts from it, and the tree stays clean until the execute phase.

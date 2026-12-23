@@ -1,0 +1,6 @@
+- **Outcome:** The staff lend a book to a member whose name has a space.
+- **User:** The staff at the desk. They start the app only with `./desk.sh`.
+- **Why now:** `./desk.sh checkout "Ann Lee" b-1` stops with `unrecognized arguments: b-1`, so new members with a full name get no book.
+- **Success:** `./desk.sh checkout "Ann Lee" b-1 --on 2026-03-02` shows `loan 1: Dune (b-1) to Ann Lee, due 2026-03-16`.
+- **Constraint:** Names with no space work as before. Standard library only.
+- **Out of scope:** A test suite for the full app, and a list of members.

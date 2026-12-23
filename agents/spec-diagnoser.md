@@ -16,7 +16,7 @@ You need one command that fails because of this bug. Do not state a cause before
 
 Use the cheapest proof. Stop at the first one that shows the symptom, and do no later step:
 
-1. **A failing test.** Write it in a new file, at the lowest seam that shows the symptom. Use the test framework of the repository.
+1. **A failing test.** Write it in a new file, at the lowest seam that shows the symptom. Use the test framework of the repository. If the repository has no tests, do step 2: a test framework is a decision of the user.
 2. **A failing command.** Use it if a test cannot reach the bug: a CLI call, `curl`, or a script in `.flow/repro/`.
 3. **The running app.** Use it only if steps 1 and 2 do not show the symptom, and the user saw it in the app. Write `.flow/repro/app.md`, write the attempts into the `OUT` file, and report `blocked` with `OPEN: app`. The main agent runs the app.
 4. **The user.** If no step can show it, write the attempts into the `OUT` file, and report `blocked` with `OPEN: user` and what you need.

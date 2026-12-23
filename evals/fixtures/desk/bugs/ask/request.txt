@@ -1,0 +1,1 @@
+One evening the day report showed "fees -0.25". Fees cannot be negative. Please fix it.

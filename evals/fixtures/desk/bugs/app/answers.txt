@@ -1,0 +1,5 @@
+Q: What does the desk show for the second renewal?
+A: The loan with a new due date, 14 days later again. There is no error.
+
+Q: How do the staff do the two renewals?
+A: They type "desk renew 1" when the member phones, and the same again some days later.

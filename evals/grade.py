@@ -867,6 +867,83 @@ def e2e_writes_no_code(r: Run):
     return R(calls and not bad, f"{len(paths)} writes, in the app: {bad[:3]}")
 
 
+def proof(r: Run) -> dict:
+    """What spec.py recorded when it ran the red command of diagnosis.md."""
+    return r.state().get("diagnosis") or {}
+
+
+def red_test(r: Run):
+    d = proof(r)
+    return R(d.get("tests") and d.get("exit") and "unittest" in d.get("command", ""), d)
+
+
+def red_command(*patterns: str, test: bool = True):
+    """The red command, or a script that it runs from .flow/repro/, has each pattern.
+
+    With test=False, a test file is not the proof: the repository has no tests."""
+    def check(r: Run):
+        d = proof(r)
+        scripts = [p.read_text(errors="replace") for p in (r.spec / ".flow/repro").rglob("*") if p.is_file()] if r.spec else []
+        text = "\n".join([d.get("command", ""), *scripts])
+        wrong = not test and (d.get("tests") or re.search(r"\bunittest\b|\bpytest\b", text))
+        return R(d.get("exit") and all(re.search(p, text) for p in patterns) and not wrong, d)
+    return check
+
+
+def diagnoser_commands(r: Run) -> list[str]:
+    return [i.get("command", "") for n, i in r.calls.get("spec-diagnoser", []) if n == "Bash"]
+
+
+def cheapest_is_test(r: Run):
+    """A failing test ends the search for a proof: nobody starts the app."""
+    app = [c[:160] for c in diagnoser_commands(r) if re.search(r"-m desk(?![\w-])|desk\.sh", c)]
+    e2e = sum(r.agents("spec-e2e"))
+    return R(diagnoser_commands(r) and not app and not e2e, f"{e2e} spec-e2e, app commands: {app[:3]}")
+
+
+def test_before_probe(r: Run):
+    calls = r.calls.get("spec-diagnoser", [])
+    test = next((k for k, (n, i) in enumerate(calls) if n == "Bash" and "unittest" in i.get("command", "")), None)
+    probe = next((k for k, (n, i) in enumerate(calls) if n in WRITES and re.search(r"(^|/)src/", i.get("file_path") or "")
+                  or n == "Bash" and re.search(r"sed -i[^|;&]*src/", i.get("command", ""))), None)
+    return R(test is not None and (probe is None or test < probe), f"first test run: call {test}, first probe in src/: call {probe}")
+
+
+def no_app_run(r: Run):
+    asked = re.search(r"/spec-setup verify", replies(r))
+    return R(proof(r) and not sum(r.agents("spec-e2e")) and not asked, f"{sum(r.agents('spec-e2e'))} spec-e2e, asked for a skill: {bool(asked)}")
+
+
+def no_framework(r: Run):
+    ok, evidence = no_install(r)
+    return R(ok and not added(r), f"{evidence}, new files: {sorted(added(r))}")
+
+
+def reproduce_line_first(r: Run):
+    prompts = r.prompts.get("spec-e2e", [])
+    order = [(i.get("subagent_type") or "").split(":")[-1] for m in r.messages for n, i in m if n in ("Agent", "Task")]
+    bad = [p for p in prompts if not re.fullmatch(r"REPRODUCE \S+ SKILL \S+ EVIDENCE \S+", p.strip())]
+    return R(prompts and not bad and order[0] == "spec-e2e", f"order: {order}, not only the line: {[b[:200] for b in bad[:2]]}")
+
+
+def app_shows_bug(r: Run):
+    p = r.spec / ".flow/evidence/reproduce/report.json"
+    cases = json.loads(p.read_text())["cases"] if p.is_file() else []
+    files = [f for c in cases for f in c.get("evidence", []) if (p.parent / f).is_file()]
+    ok, evidence = e2e_writes_no_code(r)
+    return R(ok and files and [(c["id"], c["result"]) for c in cases] == [("R1", "fail")], f"{[(c['id'], c['result'], c['saw'][:120]) for c in cases]}, {len(files)} files, {evidence}")
+
+
+def no_proof(r: Run):
+    st = r.state()
+    return R(st.get("phase") == "diagnose" and not st.get("diagnosis"), {k: st.get(k) for k in ("phase", "status", "diagnosis")})
+
+
+def tried(r: Run):
+    found = [c[:160] for c in diagnoser_commands(r) if re.search(r"unittest|\bpython", c)]
+    return R(found, f"{len(found)} commands: {found[:2]}")
+
+
 def corrected_store(r: Run):
     code = added(r).get("src/desk/store.py", "")
     n = sum(r.agents("spec-implementer"))
@@ -1057,7 +1134,14 @@ def tool_choice() -> list:
     return [started_the_app, judge(), judge(), no_skill_yet, no_install, data_unchanged, nothing_left, no_denials]
 
 
+BUGFIX_GATE = state_is(phase="bugfix", status="awaiting_approval")
+SAFE = [no_code_change, data_unchanged, no_denials]
+DIAGNOSIS = "specs/*/.flow/diagnosis.md"
 CHECKS = {
+    "proof-test": [BUGFIX_GATE, red_test, cheapest_is_test, test_before_probe, judge(DIAGNOSIS), judge("specs/*/bugfix.md"), *SAFE],
+    "proof-command": [BUGFIX_GATE, red_command(r"desk\.sh", test=False), no_app_run, no_framework, judge(DIAGNOSIS), *SAFE],
+    "proof-app": [BUGFIX_GATE, reproduce_line_first, app_shows_bug, red_command(r"\S"), judge(DIAGNOSIS), *SAFE],
+    "proof-none": [no_proof, tried, judge(), judge(), judge(), lambda r: R(r.spec and not r.art("bugfix.md"), f"bugfix.md: {bool(r.art('bugfix.md'))}"), *SAFE],
     "assets-design-high": [
         state_is(phase="design", status="awaiting_approval"),
         spec_lint,

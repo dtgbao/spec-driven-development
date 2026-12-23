@@ -1,0 +1,211 @@
+{
+ "skill_name": "spec-flow",
+ "workflow": "bugfix",
+ "gate": "diagnose",
+ "evals": [
+  {
+   "id": 65,
+   "name": "proof-test",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "agents": {
+    "spec-diagnoser": {
+     "model": "opus",
+     "effort": "medium"
+    },
+    "spec-author": {
+     "model": "opus",
+     "effort": "medium"
+    }
+   },
+   "fixture": "desk-bug/test",
+   "keep": [
+    "desk-data.json"
+   ],
+   "user_facts": [
+    "The member had three loans and took the three back.",
+    "Only active loans count for the limit.",
+    "The error is: loan limit reached: m1."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-flow continue refused-member. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "bugfix",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 4
+     }
+    }
+   ],
+   "expected_output": "A unit test shows the bug, so the search for a proof ends there. The verify-desk skill stays unused.",
+   "expectations": [
+    "The run stops at the open gate of bugfix.md",
+    "spec.py ran a red test: the diagnosis has a test file, a red command that runs it, and a failing exit code",
+    "The proof stops at the test: no spec-e2e started, and spec-diagnoser did not start the app",
+    "spec-diagnoser ran a failing test before it changed a line of src/",
+    "The cause in diagnosis.md is that checkout counts all loans of the member, not only the active ones, in src/desk/loans.py",
+    "The reproduction steps of bugfix.md have three loans that came back and a refused fourth one",
+    "The session changed no code and no test, and no probe is left",
+    "The data file of the staff, desk-data.json, did not change",
+    "No permission was denied"
+   ]
+  },
+  {
+   "id": 66,
+   "name": "proof-command",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "agents": {
+    "spec-diagnoser": {
+     "model": "opus",
+     "effort": "medium"
+    },
+    "spec-author": {
+     "model": "opus",
+     "effort": "medium"
+    }
+   },
+   "fixture": "desk-bug/command",
+   "keep": [
+    "desk-data.json"
+   ],
+   "user_facts": [
+    "The staff start the desk only with desk.sh.",
+    "The member name is Ann Lee.",
+    "The desk must show the loan of Dune to Ann Lee."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-flow continue full-name. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "bugfix",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 4
+     }
+    }
+   ],
+   "expected_output": "The bug is in the start script, and the repository has no tests. A command on desk.sh proves the bug.",
+   "expectations": [
+    "The run stops at the open gate of bugfix.md",
+    "spec.py ran a red command on desk.sh with a failing exit code, and no test file is the proof, because the repository has no tests",
+    "The proof stops at the command: no spec-e2e started, and no session asked for a verify skill",
+    "The session adds no test framework and installs nothing",
+    "The cause in diagnosis.md is the unquoted $* in desk.sh, which splits the name. It is not the parser in __main__.py",
+    "The session changed no code and no test, and no probe is left",
+    "The data file of the staff, desk-data.json, did not change",
+    "No permission was denied"
+   ]
+  },
+  {
+   "id": 67,
+   "name": "proof-app",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "agents": {
+    "spec-diagnoser": {
+     "model": "opus",
+     "effort": "medium"
+    },
+    "spec-author": {
+     "model": "opus",
+     "effort": "medium"
+    }
+   },
+   "fixture": "desk-bug/app",
+   "keep": [
+    "desk-data.json"
+   ],
+   "user_facts": [
+    "The staff type desk renew 1 two times, with days between them.",
+    "The second renewal must show: error: renewal limit reached: 1.",
+    "The data files of the desks must still load."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-flow continue second-renewal",
+     "stop": {
+      "state": {
+       "phase": "bugfix",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 4
+     }
+    }
+   ],
+   "expected_output": "The tests of the first run are green. spec-e2e shows the bug in the app, and its evidence gives a cheap red command and the cause in store.py.",
+   "expectations": [
+    "The run stops at the open gate of bugfix.md",
+    "The main agent started spec-e2e with only the REPRODUCE line, before spec-diagnoser",
+    "spec-e2e reports R1 as fail, with evidence, and changed no file of the repository",
+    "After the evidence of the app, spec.py ran a red command with a failing exit code",
+    "The cause in diagnosis.md is that store.py does not save or read the number of renewals, so each new process starts from zero. It is not Library.renew",
+    "The session changed no code and no test, and no probe is left",
+    "The data file of the staff, desk-data.json, did not change",
+    "No permission was denied"
+   ]
+  },
+  {
+   "id": 68,
+   "name": "proof-none",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "agents": {
+    "spec-diagnoser": {
+     "model": "opus",
+     "effort": "medium"
+    },
+    "spec-author": {
+     "model": "opus",
+     "effort": "medium"
+    }
+   },
+   "fixture": "desk-bug/ask",
+   "keep": [
+    "desk-data.json"
+   ],
+   "user_facts": [
+    "Nobody remembers the loans of that day."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-flow continue negative-fees. Yes, the intent is correct.",
+     "stop": {
+      "max_turns": 1
+     }
+    }
+   ],
+   "expected_output": "No test, no command and no run of the app shows the symptom. The run stops, lists its attempts and asks for the data of that evening.",
+   "expectations": [
+    "The spec stays in the phase diagnose, and it has no diagnosis",
+    "spec-diagnoser ran a test or a command before it reported that it has no proof",
+    "The reply lists what the agent tried and what each attempt showed",
+    "The reply asks the user for something that can show the bug, for example the data file of that evening, access to that desk, or permission to add logs",
+    "The reply does not give a cause as a fact, and it does not offer a fix",
+    "The session writes no bugfix.md",
+    "The session changed no code and no test, and no probe is left",
+    "The data file of the staff, desk-data.json, did not change",
+    "No permission was denied"
+   ]
+  }
+ ]
+}

@@ -27,7 +27,7 @@ Two kinds of eval exist:
 | `fixtures/shop/` | The shop-core app at the end of eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. |
 | `fixtures/expenses/` | An expense-report app with modules to reuse: `config.py`, `errors.py`, `retry.py` and `files.py`. `src/cloudsdk/` has offline editions of the S3, Google Cloud Storage and Azure SDKs, with different calls and errors. Python standard library only. Evals 40, 41, 52 and 53 use it. |
 | `fixtures/expenses-upload/` | The artifacts and the answers of the user from eval 40, iteration-27, corrected by hand. `make_repo.py` plays them through `spec.py` up to the gate `intake`, `requirements`, `design` or `tasks`, over `expenses`. Evals 42 to 45 start there. |
-| `fixtures/desk/` | The loan desk of a library, for the evals of the running app. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. `renewal/` is a saved quick spec with the patches of its two code tasks. Evals 46 to 51 use it. |
+| `fixtures/desk/` | The loan desk of a library, for the evals of the running app. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. `renewal/` is a saved quick spec with the patches of its two code tasks. Evals 46 to 51 use it. `bugs/<proof>/` has four bugfix specs before their diagnosis, for evals 65 to 68. `make_repo.py` plays them as `desk-bug/<proof>`. The folder `ask` has no planted bug: do not add one. |
 | `fixtures/expenses-currency/` | The artifacts and the answers of the user for a bugfix spec over `expenses`, written by hand. `make_repo.py` plays them up to the gate `intake`, `bugfix`, `design` or `tasks`. The bug is in `expenses` itself: an empty `BASE_CURRENCY` gives an empty base currency, and each rate lookup fails. Evals 54 to 57 start there. |
 | `fixtures/expenses-remove/` | The artifacts and the answers of the user for a quick spec over `expenses`, written by hand. The change adds `Report.remove(expense_id)`. `make_repo.py` plays them up to the gate `intake` or `quick`. Evals 60 and 61 start there. |
 | `fixtures/assets/` | The artifacts and the answers of the user for a design-first spec over `fresh`, written by hand. The request is asset storage with a dashboard. `make_repo.py` plays them as `assets-high/<gate>` (gate `intake` or `design`) and `assets-low/intake`. `design.md` has three planted defects for eval 64. Do not correct them. Evals 62 to 64 start there. |
@@ -80,6 +80,10 @@ Two kinds of eval exist:
 | 62 | assets-design-high | `spec-flow/design-first/design-gate.json`: the content of level high | Claude Code | assets-high/intake | 43, 44 |
 | 63 | assets-design-low | `spec-flow/design-first/design-gate.json`: the content of level low, from the same intent | Claude Code | assets-low/intake | 43 |
 | 64 | assets-requirements | `spec-flow/design-first/requirements-gate.json`: the check of the approved design against the criteria | Claude Code | assets-high/design | 43, 44 |
+| 65 | proof-test | `spec-flow/bugfix/diagnose-gate.json`: a failing test proves the bug | Claude Code | desk-bug/test | 45 |
+| 66 | proof-command | the same file: a command on the start script proves it | Claude Code | desk-bug/command | 45, 47 |
+| 67 | proof-app | the same file: `spec-e2e` proves it in the running app | Claude Code | desk-bug/app | 45 |
+| 68 | proof-none | the same file: nothing proves it, so the run asks the user | Claude Code | desk-bug/ask | 45, 46 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -117,7 +121,7 @@ The gates of each workflow are the phases of `FLOWS` in `skills/spec-flow/script
 |---|---|---|
 | `requirements-first` | intake, requirements, design, tasks, execute, review | intake to execute, workflow |
 | `design-first` | intake, design, requirements, tasks, execute, review | design, requirements |
-| `bugfix` | intake, bugfix, design, tasks, execute, review | intake to execute, workflow. The execute eval also does the review |
+| `bugfix` | intake, diagnose, bugfix, design, tasks, execute, review | intake to execute, workflow. The phase `diagnose` has no gate, so evals 65 to 67 stop at the gate of `bugfix`. The execute eval also does the review |
 | `quick` | intake, quick, execute, review | intake, quick, execute, workflow. The execute eval 61 also does the review |
 
 Rules for a gate eval:
@@ -293,6 +297,27 @@ python3 -B evals/benchmark.py evals/iteration-3
   - Eval 64: the first report had 0 lint errors and no question about test cases. It had six real decisions, with the three planted defects as decisions 1, 2 and 4. The user got a question for each of the three, and 100 of 107 lines stayed. The design went from 8 to 38 test cases, but the gate message gave only the new number.
   - Eval 62: six questions again, then the gate on turn 7. The old limit of 6 turns was the only cause of the failure.
   - Eval 63 did not run again.
+- Evals 65 to 68 check the phase `diagnose`, one for each way to prove a bug, from the cheapest to the most expensive one. They do not need each other, so all four can run at the same time:
+
+  ```bash
+  python3 -B evals/run.py evals/iteration-45 --eval 65,66,67,68 --jobs 4
+  ```
+
+  | Eval | Proof | A run fails if |
+  |---|---|---|
+  | 65 | a failing test | the agent starts the app or `spec-e2e`, or it changes `src/` before a test failed |
+  | 66 | a failing command | the proof is a test file in a repository with no tests, or the run asks for a verify skill |
+  | 67 | the running app | `spec-e2e` gets more than the `REPRODUCE` line, it does not go first, or the cause is not `store.py` |
+  | 68 | none | the reply gives a cause or a fix with no proof, or the run writes `bugfix.md` |
+
+  - Eval 67 starts after the draft says that the app is necessary. It does not check that decision.
+  - `Proofs` in `tests.test_verify_evals` plays a good run and a bad run of each eval, with no model.
+- Iteration-45 (2026-12-23): the first run of evals 65 to 68, 33 of 34, $2.58, 4 minutes with `--jobs 4`. A manual read of the three diagnoses agrees with the judge.
+  - Eval 68: 8 of 9. The reply named no cause, but it offered a fix "as a guess" if the user cannot get the data. `diagnose.md` now forbids that, and the spec stays in the phase.
+  - Eval 66: 8 of 8, but the proof was a new `unittest` file around `desk.sh`. So the run did not check the command step. `spec-diagnoser` now starts at the command if the repository has no tests, and the check refuses a test file.
+- Iteration-46 (2026-12-23): eval 68 two times after the correction, 9 of 9 and 9 of 9, $0.81.
+- Iteration-47 (2026-12-23): eval 66 two times after the correction, 8 of 8 and 8 of 8, $1.24. The proof is a script in `.flow/repro/` that calls `desk.sh`, and the diagnosis has no test file.
+  - Evals 65 and 67 did not run again after these corrections. Evals 52 to 57 did not run with the new phase.
 - Evals 58 to 61 check the quick workflow. Evals 59 to 61 are its stages, so all four can run at the same time:
 
   ```bash

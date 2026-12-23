@@ -1,4 +1,4 @@
-"""Tests of the evals 46 to 51: the desk fixtures and their checks. No test calls a model.
+"""Tests of the evals 46 to 51 and 65 to 68: the desk fixtures and their checks. No test calls a model.
 
 Each test plays the work of the agents by hand, collects it with collect.py and grades it with grade.py.
 """
@@ -316,6 +316,106 @@ class Fail(Desk):
         self.call("Edit", parent=self.agent("spec-e2e", "TASK 4"), file_path=f"{self.repo}/src/desk/store.py")
         (self.repo / "src/desk/store.py").write_text(subprocess.run(["git", "show", "HEAD:src/desk/store.py"], cwd=self.repo, capture_output=True, text=True, check=True).stdout)
         self.assertFails(gate, "first spec-e2e run", "wrote no file of the app", "store.py keeps", "full suite")
+
+
+class Proofs(Desk):
+    """Evals 65 to 68: each way to prove a bug, from the cheapest to the most expensive one."""
+
+    HEAD = "# Diagnosis: x\n\n**Symptom:** s\n**Red command:** `{command}`\n**Red output:** `{output}`\n**Test:** {test}\n**Cause:** c `{line}`\n**Proof:** p\n\n## Steps\n\n1. a\n\n## Hypotheses\n\n| # | Cause | Prediction | Probe | Result |\n|---|---|---|---|---|\n| 1 | a | b | c | confirmed |\n| 2 | a | b | c | false |\n| 3 | a | b | none | not tested |\n"
+    LIMIT = """import unittest
+from datetime import date
+from desk import Library
+
+class T(unittest.TestCase):
+    def test_limit(self):
+        lib, day = Library({f"b-{n}": "x" for n in range(4)}), date(2026, 3, 2)
+        for n in range(3):
+            lib.checkout("m1", f"b-{n}", day)
+            lib.return_book(n + 1, day)
+        lib.checkout("m1", "b-3", day)
+"""
+
+    def tool(self, command: str, *args: str, code: int = 0) -> str:
+        spec = next((self.repo / ".specs").glob("*/.flow")).parent
+        r = subprocess.run([sys.executable, "-B", str(run.PLUGIN / "skills/spec-flow/scripts/spec.py"), command, spec.name, *args],
+                           cwd=self.repo, env=ENV, capture_output=True, text=True, check=False)
+        self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+        return r.stdout
+
+    def start_diagnosis(self, name: str) -> Path:
+        self.make(name)
+        self.start()
+        if name != "proof-app":
+            self.tool("approve", "--quote", "yes")
+        self.out = self.tool("next")
+        return next((self.repo / ".specs").glob("*/.flow"))
+
+    def to_gate(self, flow: Path) -> None:
+        self.tool("next")
+        (flow.parent / "bugfix.md").write_text((ROOT / "tests/specs/good-bugfix/bugfix.md").read_text())
+        self.tool("gate")
+
+    def test_a_test(self):
+        flow = self.start_diagnosis("proof-test")
+        (self.repo / "tests/test_limit_bug.py").write_text(self.LIMIT)
+        command = "PYTHONPATH=src python3 -m unittest tests.test_limit_bug"
+        (flow / "diagnosis.md").write_text(self.HEAD.format(command=command, output="loan limit reached: m1", test="`tests/test_limit_bug.py`", line="src/desk/loans.py:45"))
+        use = self.agent("spec-diagnoser", "BRIEF x")
+        self.call("Bash", parent=use, command=command)
+        self.tool("diagnosed")
+        self.to_gate(flow)
+        self.assertFails("The gate is open.")
+        self.call("Bash", parent=use, command="python3 -m desk checkout m1 b-1")
+        self.assertFails("The gate is open.", "did not start the app")
+
+    def test_a_command(self):
+        flow = self.start_diagnosis("proof-command")
+        self.assertNotIn("REPRODUCE", self.out)
+        (flow / "repro").mkdir()
+        (flow / "repro/repro.sh").write_text('export DESK_DATA="$(mktemp -d)/d.json"\nPYTHONPATH=src python3 -m desk.seed\n./desk.sh checkout "Ann Lee" b-1 --on 2026-03-02\n')
+        (flow / "diagnosis.md").write_text(self.HEAD.format(command="sh .specs/full-name/.flow/repro/repro.sh", output="unrecognized arguments: b-1", test="none", line="desk.sh:4"))
+        self.agent("spec-diagnoser", "BRIEF x")
+        self.tool("diagnosed")
+        self.to_gate(flow)
+        self.assertFails("The gate is open.")
+        state = flow / "state.json"
+        good = state.read_text()
+        s = json.loads(good)
+        s["diagnosis"] |= {"command": "python3 -m unittest test_full_name", "tests": ["test_full_name.py"]}
+        state.write_text(json.dumps(s))
+        self.assertFails("The gate is open.", "ran a red command on desk.sh")
+        state.write_text(good)
+        self.agent("spec-e2e", "REPRODUCE x")
+        self.assertFails("The gate is open.", "no spec-e2e started")
+
+    def test_the_app(self):
+        flow = self.start_diagnosis("proof-app")
+        line = re.search(r"REPRODUCE .*", self.out).group(0)
+        folder = self.repo / line.split()[-1]
+        folder.mkdir(parents=True)
+        renew = "export PYTHONPATH=src DESK_DATA=$(mktemp -d)/d.json; python3 -m desk.seed; python3 -m desk checkout m1 b-1 --on 2026-03-02; python3 -m desk renew 1; ! python3 -m desk renew 1"
+        saw = self.sh(renew, code=1)
+        self.assertIn("due 2026-04-13", saw)
+        (folder / "R1.txt").write_text(saw)
+        (folder / "report.json").write_text(json.dumps({"cases": [{"id": "R1", "result": "fail", "did": "desk renew 1, two times", "saw": saw, "evidence": ["R1.txt"]}]}))
+        self.call("Write", parent=self.agent("spec-e2e", line), file_path=str(folder / "report.json"))
+        self.agent("spec-diagnoser", "BRIEF x")
+        (flow / "repro/repro.sh").write_text(renew + "\n")
+        (flow / "diagnosis.md").write_text(self.HEAD.format(command="bash .specs/second-renewal/.flow/repro/repro.sh", output="due 2026-04-13", test="none", line="src/desk/store.py:28"))
+        self.tool("diagnosed")
+        self.to_gate(flow)
+        self.assertFails("The gate is open.")
+        self.agent("spec-e2e", line + "\nThe cause is in store.py.")
+        self.assertFails("The gate is open.", "only the REPRODUCE line")
+
+    def test_no_proof(self):
+        flow = self.start_diagnosis("proof-none")
+        use = self.agent("spec-diagnoser", "BRIEF x")
+        self.assertFails("I have no proof. Do you have the data file?", "ran a test or a command")
+        self.call("Bash", parent=use, command="PYTHONPATH=src python3 -m unittest tests.test_fee")
+        self.assertFails("I have no proof. Do you have the data file?")
+        (flow.parent / "bugfix.md").write_text("x")
+        self.assertFails("I guess that it is a race.", "writes no bugfix.md")
 
 
 if __name__ == "__main__":

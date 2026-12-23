@@ -1,0 +1,6 @@
+- **Outcome:** A member who took back her books can borrow again. Only active loans count for the limit.
+- **User:** The staff at the desk.
+- **Why now:** Since this month, regular members are refused with `loan limit reached: m1` while they have no book at home.
+- **Success:** Member m1 borrows three books, takes the three back, and borrows a fourth one with no error.
+- **Constraint:** A member with three active loans is still refused with `loan limit reached: m1`. Standard library only.
+- **Out of scope:** Another limit, and a change of the message.

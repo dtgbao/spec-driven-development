@@ -6,7 +6,7 @@ Use the cheapest proof. Stop at the first one that shows the symptom:
 
 | Step | Proof | Who |
 |---|---|---|
-| 1 | A failing test | `spec-diagnoser` |
+| 1 | A failing test, if the repository has tests | `spec-diagnoser` |
 | 2 | A failing command: the CLI, `curl` or a script | `spec-diagnoser` |
 | 3 | The running app | `spec-e2e`, with a `verify-<app>` skill |
 | 4 | None. Ask the user | You |
@@ -30,14 +30,14 @@ Do not look for the cause yourself, and do not change the code.
 
 ## The user
 
-No proof exists, so do not name a cause and do not go to the next phase.
+No proof exists, so do not name a cause, do not offer a fix, and do not go to the next phase. A fix that you call a guess is also an offer.
 
 1. Show the list `## Attempts` of `.flow/diagnosis.md`: each attempt and what it showed.
 2. Ask for one of these, the one that helps most first:
    - Access to the place where the bug occurs.
    - A captured artifact with no secrets: a log, a request, a data file or a recording.
    - Permission to add temporary logs there.
-3. Stop.
+3. Tell the user that the spec stays in this phase until one of these shows the bug. Stop.
 
 After the answer, record it with `TOOL log`, run `TOOL next <name>`, and start `spec-diagnoser` with the `BRIEF` line and "Read the new answers".
 

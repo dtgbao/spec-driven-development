@@ -1,0 +1,5 @@
+Q: What must the desk show for this command?
+A: The loan of Dune to Ann Lee, as for each other member.
+
+Q: Do the staff also start the desk in another way?
+A: No, only with desk.sh.

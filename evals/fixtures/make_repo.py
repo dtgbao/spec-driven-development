@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|expenses-currency/<gate>|expenses-remove/<gate>|assets-high/<gate>|assets-low/intake|desk/<variant>|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|expenses-currency/<gate>|expenses-remove/<gate>|assets-high/<gate>|assets-low/intake|desk/<variant>|desk-bug/<proof>|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
@@ -29,6 +29,11 @@ desk/<variant>: the loan desk of a library, for the evals of the verify-<app> sk
          cli: a command line. web: a web page. playwright: web, with Playwright tests. broken: cli, which does not start.
          skill: cli, with a good verify-desk skill. renewal: skill, and .specs/loan-renewal in the execute phase. Its code
          tasks are green, but the data file loses the renewal, so only the running app shows the defect.
+desk-bug/<proof>: the loan desk with a bugfix spec before its diagnosis, for the evals of the diagnose phase. Each needs another proof:
+         test: the loan limit counts returned loans, so a unit test shows the bug. Open gate intake.
+         command: desk.sh splits a name with a space. The repository has no tests. Open gate intake.
+         app: the data file loses the renewal. The first run of the diagnosis had only green tests and wrote repro/app.md. Phase diagnose.
+         ask: a symptom that this code cannot give. Do not plant a bug. Open gate intake.
 steering/<id>: a small seeded app of the spec-steering eval. One commit; _commit.txt holds its message.
 """
 import json
@@ -49,6 +54,7 @@ DESK = {  # the folders of fixtures/desk/ that make each variant
     "skill": ["base", "cli"],
     "renewal": ["base", "cli"],
 }
+DESK_BUGS = {"test": ("refused-member", "skill"), "command": ("full-name", "cli"), "app": ("second-renewal", "skill"), "ask": ("negative-fees", "skill")}
 DESK_REQUEST = "Use a quick spec. The staff must be able to renew a loan one time, for 14 more days."
 LIMIT = """        active = [l for l in self._loans.values() if l.member_id == member_id and l.returned is None]
         if len(active) >= MAX_LOANS:
@@ -203,6 +209,41 @@ def renewal(repo: Path) -> None:
     (spec / ".flow/state.json").write_text(json.dumps(state, indent=2) + "\n")
 
 
+def desk_bug(repo: Path, proof: str) -> None:
+    """The loan desk with a planted bug in its last commit, and a bugfix spec at the start of the diagnosis."""
+    src, (name, variant) = FIXTURES / "desk/bugs" / proof, DESK_BUGS[proof]
+    desk(repo, variant)
+    if proof == "test":
+        git(repo, "apply", str(src / "loans.patch"))
+        git(repo, "commit", "-q", "-am", "Count the loans of a member with one loop", date="2026-06-01")
+    elif proof == "command":
+        shutil.rmtree(repo / "tests")
+        shutil.copytree(src / "repo", repo, dirs_exist_ok=True)
+        (repo / "desk.sh").chmod(0o755)
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "Add desk.sh for the icon of the staff\n\nThe staff do not type PYTHONPATH.", date="2026-06-01")
+    elif proof == "app":
+        for patch in ("1-red", "1-green", "2-red", "2-green"):
+            git(repo, "apply", str(FIXTURES / f"desk/renewal/{patch}.patch"))
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "Let the staff renew a loan one time", date="2026-06-01")
+    spec, run = repo / ".specs" / name, flow(repo, name)
+    run("new", "--workflow", "bugfix", "--request", (src / "request.txt").read_text().strip())
+    for block in (src / "answers.txt").read_text().strip().split("\n\n"):
+        run("log", block)
+    for f in ("exploration.md", "intent.md"):
+        shutil.copy(src / f, spec / ".flow" / f)
+    run("gate")
+    if proof == "app":
+        run("approve", "--quote", "Yes, the intent is correct.")
+        run("next")
+        shutil.copy(src / "diagnosis.md", spec / ".flow/diagnosis.md")
+        shutil.copytree(src / "repro", spec / ".flow/repro")
+        state = json.loads((spec / ".flow/state.json").read_text())
+        state["lease"] = None  # that session ended
+        (spec / ".flow/state.json").write_text(json.dumps(state, indent=2) + "\n")
+
+
 def saved_spec(repo: Path, fixture: str, gate: str) -> None:
     """Play the saved artifacts through spec.py, up to the open gate."""
     level = LEVELS.get(fixture)
@@ -239,7 +280,7 @@ def steering(repo: Path, case: str) -> None:
 
 
 def main() -> int:
-    kinds = ["lending", *RENEWAL, "fresh", "shop", "expenses", *(f"{f}/{g}" for f, v in SAVED.items() for g in v[3]), *(f"desk/{v}" for v in DESK)] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
+    kinds = ["lending", *RENEWAL, "fresh", "shop", "expenses", *(f"{f}/{g}" for f, v in SAVED.items() for g in v[3]), *(f"desk/{v}" for v in DESK), *(f"desk-bug/{v}" for v in DESK_BUGS)] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
     if len(sys.argv) not in (2, 3) or sys.argv[2:] and sys.argv[2] not in kinds:
         print(__doc__, file=sys.stderr)
         return 2
@@ -248,12 +289,12 @@ def main() -> int:
         print(f"{repo} is not empty.", file=sys.stderr)
         return 2
     kind = sys.argv[2] if sys.argv[2:] else "lending"
-    if kind.startswith(("steering/", "desk/", *(f"{f}/" for f in SAVED))):
+    if kind.startswith(("steering/", "desk/", "desk-bug/", *(f"{f}/" for f in SAVED))):
         fixture, part = kind.split("/", 1)
         if fixture in SAVED:
             saved_spec(repo, fixture, part)
         else:
-            {"steering": steering, "desk": desk}[fixture](repo, part)
+            {"steering": steering, "desk": desk, "desk-bug": desk_bug}[fixture](repo, part)
         print(repo)
         return 0
     if kind not in ("lending", *RENEWAL):

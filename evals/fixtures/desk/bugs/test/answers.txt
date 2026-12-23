@@ -1,0 +1,5 @@
+Q: How many books did the member borrow and take back before the refusal?
+A: Three. She took all three back, and then she wanted a fourth one.
+
+Q: What must the desk do in this case?
+A: Lend the book. Only the books that a member has at home count for the limit of three.

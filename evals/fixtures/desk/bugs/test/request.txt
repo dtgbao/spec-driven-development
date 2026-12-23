@@ -1,0 +1,1 @@
+A member who took all her books back cannot borrow again. The desk says "loan limit reached: m1", but she has no book at home.
