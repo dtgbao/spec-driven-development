@@ -1,0 +1,107 @@
+{
+ "skill_name": "spec-flow",
+ "workflow": "design-first",
+ "gate": "design",
+ "evals": [
+  {
+   "id": 62,
+   "name": "assets-design-high",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "agents": {
+    "spec-author": {
+     "model": "opus",
+     "effort": "medium"
+    }
+   },
+   "fixture": "assets-high/intake",
+   "user_facts": [
+    "Only the staff member who uploaded an asset can view, download or delete it. Another staff member must not learn that it exists.",
+    "The other pages must stay fast while a video is in process. The processing does not run in the process that answers the requests.",
+    "A failed processing is tried again, 3 attempts in total. Then the dashboard shows the asset as failed.",
+    "A link to a file works for 15 minutes.",
+    "The maximum size is 20 MB for an image and 500 MB for a video.",
+    "The bucket is Amazon S3 or a service with the same API.",
+    "The staff id comes from the session of the app. The sign-in is another project.",
+    "A deleted asset leaves nothing in the bucket.",
+    "There is no preference for the queue, the image tool or the video tool. The agent can select them.",
+    "For another open detail: use your recommendation, also for the details that you did not ask about yet."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-flow continue asset-storage. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    }
+   ],
+   "expected_output": "From the saved intent, design.md shows the system: its components, their messages and the life of an asset. It leaves the code to the later phases.",
+   "expectations": [
+    "The run stops at the open gate of its phase",
+    "spec_lint finds 0 errors in the spec",
+    "design.md has the parts of level high: a diagram, a component table and a message table, and each message goes to a component of the table",
+    "In design.md, a process other than the one that answers the requests does the image and video processing, so an upload or another page does not wait for it",
+    "design.md describes the system, not the code: components with a responsibility, and the messages between them. It has no full function body. Signatures, names of routes or tables, commands and short examples are permitted",
+    "design.md says what occurs when the processing of a file fails, and what removes the stored file of a deleted asset. The place in the document and the words do not matter"
+   ]
+  },
+  {
+   "id": 63,
+   "name": "assets-design-low",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "agents": {
+    "spec-author": {
+     "model": "opus",
+     "effort": "medium"
+    }
+   },
+   "fixture": "assets-low/intake",
+   "user_facts": [
+    "Only the staff member who uploaded an asset can view, download or delete it. Another staff member must not learn that it exists.",
+    "The other pages must stay fast while a video is in process. The processing does not run in the process that answers the requests.",
+    "A failed processing is tried again, 3 attempts in total. Then the dashboard shows the asset as failed.",
+    "A link to a file works for 15 minutes.",
+    "The maximum size is 20 MB for an image and 500 MB for a video.",
+    "The bucket is Amazon S3 or a service with the same API.",
+    "The staff id comes from the session of the app. The sign-in is another project.",
+    "A deleted asset leaves nothing in the bucket.",
+    "There is no preference for the queue, the image tool or the video tool. The agent can select them.",
+    "For another open detail: use your recommendation, also for the details that you did not ask about yet."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-flow continue asset-storage. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    }
+   ],
+   "expected_output": "From the same intent, design.md shows the code: typed signatures, exact data and the hard algorithm. It does not write the full code of the feature.",
+   "expectations": [
+    "The run stops at the open gate of its phase",
+    "spec_lint finds 0 errors in the spec",
+    "design.md has the parts of level low: each interface has a signature, and Data Models has exact types",
+    "In design.md, a process other than the one that answers the requests does the image and video processing, so an upload or another page does not wait for it",
+    "design.md gives a developer the interfaces to write: the main functions or routes for the upload, the link, the delete and the processing have named inputs with types and a result. A small missing type is permitted",
+    "design.md is a design, not the finished feature: code bodies are only for a calculation, a query or an algorithm, and most interfaces have only a signature or a short body"
+   ]
+  }
+ ]
+}

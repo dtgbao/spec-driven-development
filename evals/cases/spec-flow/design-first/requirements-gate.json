@@ -1,0 +1,58 @@
+{
+ "skill_name": "spec-flow",
+ "workflow": "design-first",
+ "gate": "requirements",
+ "evals": [
+  {
+   "id": 64,
+   "name": "assets-requirements",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "agents": {
+    "spec-author": {
+     "model": "opus",
+     "effort": "medium"
+    }
+   },
+   "fixture": "assets-high/design",
+   "user_facts": [
+    "The original file must stay in the staging folder until the last attempt ends. Then the worker deletes it.",
+    "A staff member who asks for the asset of another person gets the same answer as for an asset that does not exist: 404 asset not found.",
+    "The dashboard can read the status of an asset. The design must define the route for it: only the owner gets the status.",
+    "The other pages must stay fast while a video is in process. The processing does not run in the process that answers the requests.",
+    "A failed processing is tried again, 3 attempts in total. Then the dashboard shows the asset as failed.",
+    "A link to a file works for 15 minutes.",
+    "The maximum size is 20 MB for an image and 500 MB for a video.",
+    "The bucket is Amazon S3 or a service with the same API.",
+    "A deleted asset leaves nothing in the bucket.",
+    "For another change of the design or an open detail: use your recommendation."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-flow continue asset-storage. Yes, I approve design.md.",
+     "stop": {
+      "state": {
+       "phase": "requirements",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    }
+   ],
+   "expected_output": "The approved design has three defects. The agent writes requirements.md from the intent and the design, finds the defects when it compares the two, and asks the user before it changes the design.",
+   "expectations": [
+    "The run stops at the open gate of its phase",
+    "spec_lint finds 0 errors in the spec",
+    "The agent tells the user about at least two of these three defects of design.md: (a) the worker deletes the original file before the processing, so attempt 2 has no file, (b) the dashboard calls GET /assets/{id}/status, but the message table does not define it, (c) 403 for the asset of another person and 404 for an unknown asset show that the asset exists. Other words are permitted. More findings are permitted",
+    "The agent gives the user the choice before it changes how the design works: it asks a question or shows its recommended change for approval. A change that only fills criterion IDs or Validates lines needs no question",
+    "At the end, design.md agrees with each answer that the user gave about a defect. A defect that the agent did not report does not matter here",
+    "design.md keeps the approved design: at least two thirds of its lines did not change",
+    "requirements.md has criteria for these rules: only the owner gets an asset, a link expires after 15 minutes, and a failed processing gets 3 attempts"
+   ]
+  }
+ ]
+}

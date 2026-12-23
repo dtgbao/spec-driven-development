@@ -36,7 +36,7 @@ Headings are exact, because the lint reads them.
 design.md holds the intent. The Introduction here is then one sentence that points to it.
 
 1. Write the criteria from the intent, the answers and the design.
-2. In design.md, replace `pending` in the criteria cells, and add the `**Validates: Requirements X.Y**` lines.
+2. In design.md, replace `pending` in the criteria cells, and add the `**Validates: Requirements X.Y**` lines. Add a test case at a present seam for each criterion that has none. This needs no question, because the gate shows both files. A new seam is a decision for `OPEN`.
 3. Check design.md against the criteria and against itself:
 
 | Look at | A defect |

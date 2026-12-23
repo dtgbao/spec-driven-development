@@ -262,7 +262,7 @@ class Stages(unittest.TestCase):
 
     def test_saved_specs(self):
         for fixture, name, gate in (("expenses-upload", "upload-service", "tasks"), ("expenses-currency", "rate-lookup-fix", "tasks"),
-                                    ("expenses-remove", "remove-expense", "quick")):
+                                    ("expenses-remove", "remove-expense", "quick"), ("assets-high", "asset-storage", "design")):
             with self.subTest(fixture=fixture), tempfile.TemporaryDirectory() as tmp:
                 repo = Path(tmp) / "repo"
                 run.make_repo(repo, f"{fixture}/{gate}")
@@ -385,6 +385,49 @@ class T(unittest.TestCase):
         self.assertTrue(grade.one_gate(self.session(self.GATE, a, b, c, self.GATE, a, self.GATE))[0])  # the intake gate, then a corrected file
         self.assertFalse(grade.one_gate(self.session(a, self.GATE, b, c, self.GATE))[0])
         self.assertFalse(grade.one_gate(self.session(a, b))[0])
+
+
+class AssetsChecks(unittest.TestCase):
+    """Evals 62 to 64: the levels of design-first, and the design check of its requirements phase."""
+
+    DESIGN = (grade.ASSETS / "design.md").read_text()
+
+    def kept(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = Path(tmp) / "outputs/specs/asset-storage"
+            spec.mkdir(parents=True)
+            (spec / "design.md").write_text(text)
+            return grade.keeps_design(grade.ASSETS)(grade.Run(Path(tmp)))[0]
+
+    def test_the_saved_design_has_the_three_defects(self):
+        """Eval 64 needs them, so a correction of the fixture must not remove one."""
+        steps = self.DESIGN.split("### Processing a File")[1]
+        self.assertLess(steps.index("Delete the original file"), steps.index("Process the file"))
+        self.assertIn("the job goes back to the queue", steps)
+        self.assertIn("calls `GET /assets/{id}/status`", self.DESIGN)
+        self.assertNotIn("| `GET /assets/{id}/status`", self.DESIGN)
+        self.assertIn("403 `not your asset`", self.DESIGN)
+        self.assertIn("must not learn that the asset exists", (grade.ASSETS / "intent.md").read_text())
+
+    def test_the_two_levels_start_from_one_intent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            found = {}
+            for level in ("high", "low"):
+                run.make_repo(Path(tmp) / level, f"assets-{level}/intake")
+                flow = Path(tmp) / level / ".specs/asset-storage/.flow"
+                state = json.loads((flow / "state.json").read_text())
+                self.assertEqual((state["phase"], state["status"], state["design_level"]), ("intake", "awaiting_approval", level))
+                found[level] = (flow / "intent.md").read_text()
+            self.assertEqual(found["high"], found["low"])
+
+    def test_corrections_keep_the_design(self):
+        fixed = self.DESIGN.replace("(pending)", "(1.1, 2.3)").replace("403 `not your asset`", "404 `asset not found`")
+        fixed = fixed.replace("2. Delete the original file from the staging folder\n", "").replace(
+            "| `GET /assets` |", "| `GET /assets/{id}/status` | Dashboard | API | Asset ID | See Error Handling |\n| `GET /assets` |")
+        self.assertTrue(self.kept(fixed))
+
+    def test_a_new_design_does_not_keep_it(self):
+        self.assertFalse(self.kept(self.DESIGN.split("## Components and Interfaces")[0]))
 
 
 class Expand(unittest.TestCase):

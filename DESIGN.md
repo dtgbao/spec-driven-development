@@ -121,7 +121,7 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 - In Quick Spec, the main agent writes the three artifacts with `phases/quick.md`. It already has the intent and the answers, so it needs no cold read. This is faster than three `spec-author` runs.
 - Quick Spec keeps one gate before the code, because the user must approve the test seams.
 - Design-First asks for the detail level: high (systems) or low (interfaces, pseudocode). §8 has the content of each level.
-- In Design-First, the requirements phase also checks the design against the criteria. The design came first, so no earlier step compares the two. `spec-author` does the check, because it reads both files with a new context. It puts each defect in `OPEN` and does not change the approved design before the answer. The gate of this phase covers both files.
+- In Design-First, the requirements phase also checks the design against the criteria. The design came first, so no earlier step compares the two. `spec-author` does the check, because it reads both files with a new context. It puts each defect in `OPEN` and does not change the approved design before the answer. The gate of this phase covers both files. The author adds the test cases of the new criteria with no question. Before this rule, eval 64 asked the user if 28 criteria must have test cases.
 - The workflow of a spec cannot change. Kiro has the same rule.
 
 ### Intake

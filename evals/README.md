@@ -30,6 +30,7 @@ Two kinds of eval exist:
 | `fixtures/desk/` | The loan desk of a library, for the evals of the running app. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. `renewal/` is a saved quick spec with the patches of its two code tasks. Evals 46 to 51 use it. |
 | `fixtures/expenses-currency/` | The artifacts and the answers of the user for a bugfix spec over `expenses`, written by hand. `make_repo.py` plays them up to the gate `intake`, `bugfix`, `design` or `tasks`. The bug is in `expenses` itself: an empty `BASE_CURRENCY` gives an empty base currency, and each rate lookup fails. Evals 54 to 57 start there. |
 | `fixtures/expenses-remove/` | The artifacts and the answers of the user for a quick spec over `expenses`, written by hand. The change adds `Report.remove(expense_id)`. `make_repo.py` plays them up to the gate `intake` or `quick`. Evals 60 and 61 start there. |
+| `fixtures/assets/` | The artifacts and the answers of the user for a design-first spec over `fresh`, written by hand. The request is asset storage with a dashboard. `make_repo.py` plays them as `assets-high/<gate>` (gate `intake` or `design`) and `assets-low/intake`. `design.md` has three planted defects for eval 64. Do not correct them. Evals 62 to 64 start there. |
 | `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` gets a history with the reasons of the rules. `lending-renewal/<gate>` adds the `.specs` folder of that gate with no commit. `expenses` gets five commits with the reason of each module. `fresh` gets one commit. `shop` gets no commit, as in the eval-6 run. |
 | `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. `--jobs N` runs N evals at the same time. |
 | `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. `--ask` turns on `AskUserQuestion`. |
@@ -76,6 +77,9 @@ Two kinds of eval exist:
 | 59 | remove-intake | `spec-flow/quick/intake-gate.json`: stage 1 of eval 58 | Claude Code | expenses | 41, 42 |
 | 60 | remove-quick | `spec-flow/quick/quick-gate.json`: stage 2 of eval 58, the three files and one gate | Claude Code | expenses-remove/intake | 41 |
 | 61 | remove-execute | `spec-flow/quick/execute-gate.json`: stage 3 of eval 58, single mode and the review, to done | Claude Code | expenses-remove/quick | 41 |
+| 62 | assets-design-high | `spec-flow/design-first/design-gate.json`: the content of level high | Claude Code | assets-high/intake | 43, 44 |
+| 63 | assets-design-low | `spec-flow/design-first/design-gate.json`: the content of level low, from the same intent | Claude Code | assets-low/intake | 43 |
+| 64 | assets-requirements | `spec-flow/design-first/requirements-gate.json`: the check of the approved design against the criteria | Claude Code | assets-high/design | 43, 44 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -112,7 +116,7 @@ The gates of each workflow are the phases of `FLOWS` in `skills/spec-flow/script
 | Workflow | Gates, in order | Files now |
 |---|---|---|
 | `requirements-first` | intake, requirements, design, tasks, execute, review | intake to execute, workflow |
-| `design-first` | intake, design, requirements, tasks, execute, review | none |
+| `design-first` | intake, design, requirements, tasks, execute, review | design, requirements |
 | `bugfix` | intake, bugfix, design, tasks, execute, review | intake to execute, workflow. The execute eval also does the review |
 | `quick` | intake, quick, execute, review | intake, quick, execute, workflow. The execute eval 61 also does the review |
 
@@ -263,6 +267,32 @@ python3 -B evals/benchmark.py evals/iteration-3
   - Eval 57: the first call used `spec-implementer` without the plugin prefix, and it failed. The second call worked. Eval 52 has the same with `spec-author`.
 - Iteration-40 (2026-12-23): evals 54 to 56 again on version 0.7.0, 20 of 20, $1.07, 80 seconds. The saved spec now says that `" GBP "` stays as it is. Each eval took one turn, and none asked about it.
   - Evals 52, 53 and 57 did not run again. The new fact is also in the user facts of evals 52 and 53, and the start spec of eval 57 has the new rule.
+- Evals 62 to 64 check the design-first workflow. They do not need each other, so they can run at the same time:
+
+  ```bash
+  python3 -B evals/run.py evals/iteration-43 --eval 62,63,64 --jobs 3
+  ```
+
+  | Eval | A run fails if |
+  |---|---|
+  | 62 | the design has no diagram, component table or message table, or it is code and not a system |
+  | 63 | the design has no typed signatures or exact types, or it is the full code of the feature |
+  | 64 | the agent finds fewer than two of the three planted defects, or it changes the design before the user decides |
+
+  - The planted defects are real defects of two reference designs: a retry whose input is gone, a route with no definition, and an error that shows a hidden asset.
+  - The checks are about the core idea only. Two of three defects are sufficient, and more findings are permitted. Eval 64 keeps the design if two thirds of its lines stay.
+  - No eval checks a design with no defect, so a false finding is not measured.
+  - `tests.test_grade` checks the fixture and the checks that need no model.
+- Iteration-43 (2026-12-23): the first run of evals 62 to 64, 18 of 19, $3.10, 5 minutes with `--jobs 3`. A manual read of the transcripts and the designs agrees with the judge.
+  - Eval 64: `spec-author` found the three planted defects in its first report. It also found a defect that nobody planted: a delete during the processing leaves the object in the bucket. The design changed only after the answers, and 98 of 107 lines stayed.
+  - Eval 64 asked first if 28 criteria must have test cases. `templates/requirements.md` said to change nothing else in `design.md`, but the lint needs a case for each criterion. The author now adds these cases with no question. Iteration-44 tests this correction.
+  - The user answered the first two questions of eval 64 and gave the others to the agent. So the run does not show a separate question for each defect.
+  - Eval 62: 5 of 6. The design was complete with 0 lint findings, but the author had six open decisions and the run had six turns. So it stopped before the gate. The limit is now 10 turns in evals 62 and 63, and the user lets the agent decide the other details.
+  - Evals 62 and 63: the same intent gave two different designs. High has a component table, 11 messages and no code. Low has typed signatures, the SQLAlchemy model and the claim algorithm.
+- Iteration-44 (2026-12-23): evals 62 and 64 again after these corrections, 13 of 13, $1.99, 5.5 minutes with `--jobs 2`.
+  - Eval 64: the first report had 0 lint errors and no question about test cases. It had six real decisions, with the three planted defects as decisions 1, 2 and 4. The user got a question for each of the three, and 100 of 107 lines stayed. The design went from 8 to 38 test cases, but the gate message gave only the new number.
+  - Eval 62: six questions again, then the gate on turn 7. The old limit of 6 turns was the only cause of the failure.
+  - Eval 63 did not run again.
 - Evals 58 to 61 check the quick workflow. Evals 59 to 61 are its stages, so all four can run at the same time:
 
   ```bash

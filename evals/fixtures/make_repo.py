@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|expenses-currency/<gate>|expenses-remove/<gate>|desk/<variant>|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|expenses-currency/<gate>|expenses-remove/<gate>|assets-high/<gate>|assets-low/intake|desk/<variant>|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
@@ -17,6 +17,10 @@ expenses-currency/<gate>: expenses, and the bugfix spec .specs/rate-lookup-fix a
          The artifacts were written by hand, and each statement about the code was run.
 expenses-remove/<gate>: expenses, and the quick spec .specs/remove-expense at the open gate intake or quick. The gate quick has
          the three artifacts. They were written by hand, and the design was run on the code.
+assets-high/<gate>: fresh, and the design-first spec .specs/asset-storage of level high at the open gate intake or design.
+         The design has three planted defects, for the eval of the requirements gate. Do not correct them:
+         a retry has no input, a route has no definition, and an error tells that the asset of another person exists.
+assets-low/intake: the same intent with the level low. The two fixtures share the folder assets/.
 lending-renewal/<gate>: lending, and .specs/loan-renewal at a gate of an old run. The .specs folder has no commit, as in
          that run. Its intent.md has a false fact: a return on the due date is free.
          intake: the eval 16 run in iteration-12, run 1. requirements: the eval 17 run in iteration-15, run 1.
@@ -76,6 +80,14 @@ SAVED = {  # fixture folder: the spec, its workflow, the request, and for each g
                         {"intake": "Yes, the intent is correct.",
                          "quick": "I approve the three files."}),
 }
+ASSETS = ("asset-storage", "design-first",
+          "Build an assets storage system that has a dashboard that allow user to upload assets like images or videos. "
+          "The system should include a image/video processor before uploading to cloud bucket. The image/video process should not block "
+          "user experience to other features. The system shall allow user to view, delete and download the asset. Only the asset owner can "
+          "view/delete/download it. The asset's url should not be permanent.")
+SAVED["assets-high"] = (*ASSETS, {"intake": "Yes, the intent is correct.", "design": "Yes, I approve design.md."})
+SAVED["assets-low"] = (*ASSETS, {"intake": "Yes, the intent is correct."})
+LEVELS = {"assets-high": "high", "assets-low": "low"}  # the design-first fixtures. They start from fresh and share assets/
 ARTIFACTS = {"intake": [".flow/intent.md"], "quick": ["requirements.md", "design.md", "tasks.md"]}  # each other gate has <gate>.md
 
 HISTORY = [
@@ -193,11 +205,12 @@ def renewal(repo: Path) -> None:
 
 def saved_spec(repo: Path, fixture: str, gate: str) -> None:
     """Play the saved artifacts through spec.py, up to the open gate."""
-    expenses(repo)
+    level = LEVELS.get(fixture)
+    (fresh if level else expenses)(repo)
     name, workflow, request, gates = SAVED[fixture]
-    src, spec, run = FIXTURES / fixture, repo / ".specs" / name, flow(repo, name)
+    src, spec, run = FIXTURES / ("assets" if level else fixture), repo / ".specs" / name, flow(repo, name)
     answers = dict(part.split("\n", 1) for part in (src / "answers.txt").read_text().split("== ")[1:])
-    run("new", "--workflow", workflow, "--request", request)
+    run("new", "--workflow", workflow, "--request", request, *(["--design-level", level] if level else []))
     shutil.copy(src / "exploration.md", spec / ".flow/exploration.md")
     for phase, quote in gates.items():
         for block in answers.get(phase, "").strip().split("\n\n"):

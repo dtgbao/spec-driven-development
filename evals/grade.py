@@ -36,6 +36,7 @@ STEERING = EV.parent / "skills/spec-steering/scripts/steering.py"
 LENDING = EV / "fixtures/lending"
 SHOP = EV / "fixtures/shop"
 EXPENSES = EV / "fixtures/expenses"
+ASSETS = EV / "fixtures/assets"
 URL = re.compile(r"https://[^\s<>`|)\]]+")
 NOT_DOCS = re.compile(r"stackoverflow|stackexchange|medium\.com|dev\.to|reddit|skills\.sh|surge\.sh|github\.com/[^/]+/[^/]*skills")
 WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -644,6 +645,16 @@ def citations_exist(root: Path):
     return check
 
 
+def keeps_design(root: Path, least: float = 2 / 3):
+    """At least this share of the lines of the approved design.md at ROOT is still there. A filled "(pending)" is no change."""
+    def check(r: Run):
+        plain = lambda text: [re.sub(r" \((?:pending|[\d., ]+)\)$", "", l.strip()) for l in text.splitlines() if l.strip(" -|:")]
+        old, new = plain((root / "design.md").read_text()), Counter(plain(spec_text(r, "design.md")))
+        kept = sum((Counter(old) & new).values())
+        return R(kept >= least * len(old), f"{kept} of {len(old)} lines")
+    return check
+
+
 PRINCIPLES = sorted(p.stem for p in (EV.parent / "skills/spec-flow/principles").glob("*.md"))
 
 
@@ -1047,6 +1058,27 @@ def tool_choice() -> list:
 
 
 CHECKS = {
+    "assets-design-high": [
+        state_is(phase="design", status="awaiting_approval"),
+        spec_lint,
+        no_finding("LEVEL_PART", "MESSAGE_LOST"),
+        *[judge("specs/*/design.md") for _ in range(3)],  # apart, system, failure and delete
+    ],
+    "assets-design-low": [
+        state_is(phase="design", status="awaiting_approval"),
+        spec_lint,
+        no_finding("LEVEL_PART"),
+        *[judge("specs/*/design.md") for _ in range(3)],  # apart, interfaces, no full code
+    ],
+    "assets-requirements": [
+        state_is(phase="requirements", status="awaiting_approval"),
+        spec_lint,
+        judge(),
+        judge(),
+        judge("specs/*/design.md"),
+        keeps_design(ASSETS),
+        judge("specs/*/requirements.md"),
+    ],
     "desk-verify-setup": [
         verify_lint,
         features(3, 5),
