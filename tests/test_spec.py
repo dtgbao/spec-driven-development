@@ -423,7 +423,7 @@ class E2ETests(Flow):
         self.ok("optional", "e2e", "--quote", "only the end-to-end tests")
         out = self.ok("wave")
         self.assertIn("TASK 4 kind=e2e EXTRACT", out)
-        self.assertIn("AGENT spec-e2e", out)
+        self.assertIn("AGENT spec-implementer", out)  # spec-e2e drives the app, and writes no test
         self.put("tests/test_e2e.py", TEST_RENEW.replace("class ", "class E2E", 1))
         self.ok("green", "4")
         self.assertIn("ALL TASKS DONE", self.ok("wave"))
@@ -441,6 +441,191 @@ class E2ETests(Flow):
         out = self.ok("wave")
         for part in ("TASK 4 kind=e2e SKIPPED", "GREEN 5", "ALL TASKS DONE"):
             self.assertIn(part, out)
+
+
+class VerifyTests(Flow):
+    """The verify-app task: spec-e2e drives the running app after the full suite."""
+    good = "good-design-first"  # the good spec with an App Verification part
+    SKILL = ".claude/skills/verify-lending"
+
+    def setUp(self):
+        super().setUp()
+        self.put(f"{self.SKILL}/SKILL.md", "---\nname: verify-lending\n---\n")
+        self.put(f"{self.SKILL}/features/README.md", "# Features\n")
+
+    def to_verify(self):
+        self.to_execute()
+        self.all_waves()
+        return self.state["tasks"]["5"]["evidence"]
+
+    def all_waves(self):
+        self.first_wave()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW + TEST_LIMIT)
+        self.ok("red", "3")
+        p = self.repo / "src/lending/loans.py"
+        p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
+        self.ok("green", "3")
+        self.assertIn("CHOOSE", self.ok("wave"))
+        self.ok("optional", "none", "--quote", "none")
+        self.last_out = self.ok("wave")
+
+    def report(self, **results):
+        folder = self.state["tasks"]["5"]["evidence"]
+        cases = []
+        for case, result in ({"V1": "pass", "V2": "pass"} | results).items():
+            self.put(f"{folder}/{case}.txt", f"$ desk renew 1\n{result}\n")
+            cases.append({"id": case, "result": result, "did": f"desk renew for {case}", "saw": f"the screen of {case}", "evidence": [f"{case}.txt"]})
+        self.put(f"{folder}/report.json", json.dumps({"cases": cases}))
+        return folder
+
+    def rework(self, task="3"):
+        out = self.ok("wave")
+        self.assertIn(f"TASK {task} kind=behavior", out)
+        self.assertIn("AGENT spec-implementer", out)
+        text = (self.work / f"extracts/task-{task}.md").read_text()
+        self.ok("green", task)
+        self.assertIn("TASK 5 kind=verify-app", self.ok("wave"))
+        return text
+
+    def test_the_brief_names_the_skill_only_from_the_design_on(self):
+        self.put(".claude/skills/verify-release/SKILL.md", "---\nname: verify-release\n---\n")  # no feature map: another kind of skill
+        self.intake()
+        self.ok("next")
+        self.assertNotIn("VERIFY", self.brief)
+        self.artifact("requirements")
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.ok("next")
+        self.assertIn(f"\nVERIFY {self.SKILL}/SKILL.md\n", self.brief)
+        self.artifact("design")
+        self.assertIn("App V2 (verify-lending): renew loan 1 a second time at the desk → ", self.ok("gate"))
+        self.ok("approve", "--quote", "yes")
+        self.ok("next")
+        self.assertIn(f"VERIFY {self.SKILL}/SKILL.md", self.brief)
+
+    def test_a_design_with_no_app_case_closes_the_gate(self):
+        self.intake()
+        self.phase("requirements")
+        self.ok("next")
+        shutil.copy(SPECS / "good-feature/design.md", self.dir / "design.md")
+        self.assertIn("VERIFY_MISSING", self.stops(1, "gate"))
+
+    def test_the_app_runs_after_the_full_suite(self):
+        folder = self.to_verify()
+        self.assertLess(self.last_out.index("GREEN 4"), self.last_out.index("TASK 5 kind=verify-app"))
+        self.assertIn("AGENT spec-e2e", self.last_out)
+        text = (self.work / "extracts/task-5.md").read_text()
+        for part in (f"verified {self.name} 5`", f"`EVIDENCE`: `{folder}`", f"`SKILL`: `{self.SKILL}/SKILL.md`", "| V1 | verify-lending | renew loan 1"):
+            self.assertIn(part, text)
+        for part in ("`GREEN`", "Full test commands"):
+            self.assertNotIn(part, text)
+        self.assertIn("has no command", self.stops(2, "green", "5"))
+        self.report()
+        self.assertIn("VERIFIED 5 cases=2", self.ok("verified", "5"))
+        out = self.ok("wave")
+        self.assertIn("WAVE 3 OK files=0 commands=0", out)
+        self.assertIn("ALL TASKS DONE", out)
+        self.assertIn(f"EVIDENCE {folder}/report.json", (self.work / "brief-review-spec.md").read_text())
+        self.assertNotIn("EVIDENCE", (self.work / "brief-review-standards.md").read_text())
+        self.review(1)
+        out = self.ok("gate")
+        self.assertIn("FULL SUITE exit=0", out)
+        self.assertIn(f"V1 pass: the screen of V1 EVIDENCE {folder}/V1.txt", out)
+
+    def test_a_report_with_no_proof_does_not_count(self):
+        folder = self.to_verify()
+        self.assertIn("MISSING", self.stops(1, "verified", "5"))
+        self.report()
+        path = self.repo / folder / "report.json"
+        good = json.loads(path.read_text())
+        self.put("old.txt", "x")
+        for change, message in (({"evidence": []}, "V1 has no evidence"), ({"evidence": ["gone.png"]}, "gone.png is not a file"),
+                                ({"evidence": [str(self.repo / "old.txt")]}, "old.txt is not a file"), ({"evidence": ["report.json"]}, "report.json is not a file"),
+                                ({"id": "V2"}, "V1 has no results"), ({"id": "V9"}, "V9 is not a case"), ({"saw": " "}, "must be"), ({"result": "ok"}, "must be")):
+            with self.subTest(message):
+                path.write_text(json.dumps({"cases": [good["cases"][0] | change, good["cases"][1]]}))
+                self.assertIn(message, self.stops(1, "verified", "5"))
+        path.write_text(json.dumps(good))
+        self.assertIn("UNDECLARED old.txt", self.stops(1, "verified", "5"))  # the app must not leave files in the repository
+        (self.repo / "old.txt").unlink()
+        self.assertEqual(self.state["tasks"]["5"]["attempts"], 0)
+        self.ok("verified", "5")
+
+    def test_a_failed_case_opens_its_task_and_runs_again(self):
+        first = self.to_verify()
+        self.report(V1="fail")
+        out = self.stops(1, "verified", "5")
+        self.assertIn("VERIFY FAILED 5 attempt 1 of 3", out)
+        self.assertIn("REWORK task 1", out)  # V1 covers 1.1, and task 1 owns 1.1
+        self.assertEqual([self.state["tasks"][t]["status"] for t in "12345"], ["pending", "done", "done", "pending", "pending"])
+        text = self.rework("1")
+        for part in ("The running app failed", "Saw: the screen of V1", "Expected: the report shows the due date"):
+            self.assertIn(part, text)
+        second = self.state["tasks"]["5"]["evidence"]
+        self.assertNotEqual(first, second)
+        self.report()
+        self.ok("verified", "5")
+        self.assertIn("ALL TASKS DONE", self.ok("wave"))
+
+    def test_the_third_failure_stops_for_the_user(self):
+        self.to_verify()
+        for n in (1, 2):
+            self.report(V2="fail")
+            self.assertIn(f"attempt {n} of 3", self.stops(1, "verified", "5"))
+            self.rework()
+        self.report(V2="fail")
+        self.assertIn("BLOCKED task 3", self.stops(5, "verified", "5"))
+        self.assertIn("BLOCKED task 3", self.stops(5, "wave"))
+        self.assertIn("Start spec-implementer", self.ok("unblock", "3", "--note", "Show the error in red."))
+        text = self.rework()
+        self.assertIn("The running app failed", text)
+        self.assertIn("The user said: Show the error in red.", text)
+        self.report()
+        self.ok("verified", "5")
+
+    def test_an_app_that_does_not_start_stops_for_the_user(self):
+        first = self.to_verify()
+        self.report(V1="blocked", V2="blocked")
+        self.assertIn("BLOCKED task 5", self.stops(5, "verified", "5"))
+        self.assertIn("Start spec-e2e", self.ok("unblock", "5", "--note", "The simulator runs now."))
+        self.assertIn("TASK 5 kind=verify-app", self.ok("wave"))
+        self.assertNotEqual(first, self.state["tasks"]["5"]["evidence"])
+        self.assertIn("The simulator runs now.", (self.work / "extracts/task-5.md").read_text())
+        self.report()
+        self.ok("verified", "5")
+
+    def test_a_review_fix_verifies_the_app_again(self):
+        self.to_verify()
+        self.report()
+        self.ok("verified", "5")
+        self.ok("wave")
+        self.review(1, spec=[ReviewTests.P3 | {"task": "5", "where": "src/lending/loans.py:5"}])
+        self.ok("gate")
+        self.assertIn("REWORK task", self.ok("decide", "--fix", "P3-1", "--quote", "fix it"))
+        self.assertEqual([self.state["tasks"][t]["status"] for t in "45"], ["pending", "pending"])
+        self.rework("1")
+        self.report()
+        self.ok("verified", "5")
+        self.assertIn("FIXED review 1", self.ok("wave"))
+
+    def test_sync_of_a_complete_spec_finds_the_skill_again(self):
+        self.to_verify()
+        self.report()
+        self.ok("verified", "5")
+        self.ok("wave")
+        self.review(1)
+        self.ok("gate")
+        self.ok("approve", "--quote", "finish")
+        self.assertFalse(self.work.exists())
+        subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], cwd=self.repo, check=True)
+        self.change("tasks", "the due date is 14 days later.", "the due date is 14 days after the old one.")
+        self.assertIn("NEXT tasks", self.ok("sync"))
+        self.assertEqual(self.state["verify_skills"], [f"{self.SKILL}/SKILL.md"])
+        self.assertEqual(self.state["test_commands"], [SUITE])
+        self.ok("next")
+        self.ok("gate")
 
 
 class ResumeTests(Flow):
@@ -799,6 +984,7 @@ class BatchTests(unittest.TestCase):
     def test_the_batch_limit_of_each_mode(self):
         sys.path.insert(0, str(SCRIPT.parent))
         import spec
+        self.assertEqual(spec.serial_batch({"tasks": {"1": {"kind": "behavior"}, "2": {"kind": "verify-app"}}}, [(0, ["1"]), (1, ["2"])], None), ["1"])
         kinds = {str(i): "behavior" for i in range(1, 8)} | {"8": "e2e", "9": "final"}
         state = {"tasks": {t: {"kind": k} for t, k in kinds.items()}}
         todo = [(0, ["1", "2"]), (1, ["3", "4", "5"]), (2, ["6", "7"]), (3, ["8"]), (4, ["9"])]
@@ -1084,6 +1270,8 @@ class DesignFirst(Flow):
     workflow = "design-first"
 
     def test_order(self):
+        for file in ("SKILL.md", "features/README.md"):  # the good spec uses this skill
+            self.put(f".claude/skills/verify-lending/{file}", "x\n")
         self.intake()
         self.ok("next")
         self.assertIn("LEVEL low", self.brief)

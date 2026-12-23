@@ -87,6 +87,13 @@ Test the late fee after a renewal through `Library` (S1):
 - **TC-3**: renewed loan due 2026-03-29, return on 2026-03-31 → fee 0.50 (2.1)
 - **TC-4**: loan with no renewal, return on 2026-03-18 → fee 0.75 (2.1)
 
+### App Verification
+
+Drive the running app with `verify-lending`:
+
+- **V1**: renew loan 1 at the desk, then print the day report → the report shows the due date 2026-03-29 (1.1)
+- **V2**: renew loan 1 a second time at the desk → the desk shows "renewal limit reached" (1.2)
+
 ### Blast Radius
 
 **Safety fact:** the fee of a loan that has no renewal does not change.

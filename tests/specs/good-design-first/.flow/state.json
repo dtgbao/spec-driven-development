@@ -1,1 +1,1 @@
-{"workflow": "design-first", "test_command": "PYTHONPATH=src python3 -m unittest discover -s tests"}
+{"workflow": "design-first", "verify_skills": [".claude/skills/verify-lending/SKILL.md"], "test_command": "PYTHONPATH=src python3 -m unittest discover -s tests"}

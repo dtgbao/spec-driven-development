@@ -81,8 +81,10 @@ MANDATORY = {
     ],
 }
 # A bugfix design has none of these. A small fix changes no signature and no data.
-KINDS = ("behavior", "guard", "setup", "e2e", "final")
+KINDS = ("behavior", "guard", "setup", "e2e", "final", "verify-app")
 E2E_GROUP = "End-to-End Tests"
+VERIFY_GROUP = "App Verification"  # the V cases that spec-e2e does in the running app
+VERIFY_SKILL = re.compile(r"\bverify-[a-z0-9][a-z0-9-]*")
 # A task that names one of these parts gets each test case of the spec in its extract.
 WIDE_PARTS = {"testing strategy", "test cases", "unit tests", "integration tests", "edge cases",
               "exploration tests", "preservation tests", "correctness properties"}
@@ -354,7 +356,8 @@ def add_details(doc: Doc, tasks: list[Task]) -> None:
         info = info if isinstance(info, dict) else {}  # the case IDs still come from the steps
         join = lambda v: ", ".join(map(str, v)) if isinstance(v, list) else str(v)
         text = re.sub(r"\[R\d+ P\d-\d+\]", "", t.text)  # a review finding, for example [R1 P4-2], is not property P4
-        ids = dict.fromkeys(re.findall(r"\b(?:TC-\d+|P\d+)\b", text))
+        checks = r"|V\d+" if info.get("kind") == "verify-app" else ""  # in another task, "V2" can be a version
+        ids = dict.fromkeys(re.findall(rf"\b(?:TC-\d+|P\d+{checks})\b", text))
         parts = info.get("design") or []
         info = dict(info, design="; ".join([*(parts if isinstance(parts, list) else [str(parts)]), *ids]))
         for key in ("verify", "start"):
@@ -390,6 +393,24 @@ def parse_cases(doc: Doc) -> dict[str, tuple[int, list[str]]]:
         cells = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
         if cells and re.fullmatch(r"[`*]*(TC-\d+)[`*]*", cells[0]):
             out.setdefault(cells[0].strip("`*"), (n, cells[1:]))
+    return out
+
+
+def parse_checks(doc: Doc) -> dict[str, tuple[int, list[str]]]:
+    """The cases of App Verification: V id -> (line, [skill, flow, expected, criteria]).
+    A case gets its skill from the line that introduces the list."""
+    out: dict[str, tuple[int, list[str]]] = {}
+    area, skill = doc.find(VERIFY_GROUP.lower()), ""
+    for n, line in doc.prose(area.line + 1, area.end) if area else ():
+        item = re.match(r"\s*[-*]\s+\**(V\d+)\**:?\**:?\s+(.*)", line)
+        if item:
+            text, _, crits = item.group(2).strip().rpartition(" (")
+            if not text or not crits.endswith(")"):
+                text, crits = item.group(2).strip(), ""
+            flow, _, expected = (p.strip() for p in re.sub(r"\s->\s", " → ", text, count=1).partition(" → "))
+            out.setdefault(item.group(1), (n, [skill, flow, expected, crits.rstrip(")")]))
+        elif not re.match(r"\s*[-*|]", line) and (m := VERIFY_SKILL.search(line)):
+            skill = m.group()
     return out
 
 
@@ -467,6 +488,7 @@ class Spec:
         self.tasks = parse_tasks(self.docs["tasks"]) if "tasks" in self.docs else []
         design = self.docs.get("design")
         self.cases = parse_cases(design) if design else {}
+        self.checks = parse_checks(design) if design else {}
         self.seams = parse_seams(design) if design else {}
         sizes = seam_sizes(design) if design else {}
         self.seam_sizes = sizes
@@ -492,6 +514,12 @@ class Spec:
             return json.loads(p.read_text(encoding="utf-8")).get(key) if p.is_file() else None
         except ValueError:
             return None
+
+
+def final_task(tasks: list[Task]) -> Task | None:
+    """The task that runs the full suite. Only the verify-app task can come after it."""
+    rest = [t for t in tasks if t.fields.get("kind", "").lower() != "verify-app"]
+    return rest[-1] if rest else None
 
 
 class Linter:
@@ -748,6 +776,7 @@ class Linter:
                 self.add(doc, line, "warning", "CASE_VAGUE", f'{case}: "{expected}" is not an expected result. Write the exact value or message.', case)
             elif any(not EXACT.search(m) for m in RAISES.findall(expected)):
                 self.add(doc, line, "warning", "CASE_VAGUE", f"{case} says that the code raises, but not what. Write the error and its message.", case)
+        self.app_checks(doc, at, known)
         limit = {c.id for c in spec.criteria if LAST_TRY.search(c.text)}
         tries = [(case, line, cells[2]) for case, (line, cells) in spec.cases.items() if len(cells) == 4 and limit & set(re.findall(ID, cells[3]))]
         if tries and not any(COUNTED.search(result) for _, _, result in tries):
@@ -811,6 +840,25 @@ class Linter:
         if plan:
             self.add(doc, plan.line, "warning", "PLAN_DUPLICATE", f'"{plan.title}" repeats tasks.md. Remove it, so that the plan has one place.', "plan")
 
+    def app_checks(self, doc: Doc, at: int, known: set[str]) -> None:
+        """The cases that spec-e2e does in the running app. They do not replace a test case."""
+        spec = self.spec
+        skills = spec.state_value("verify_skills")  # None: a complete spec, or one from before this rule
+        names = [Path(s).parent.name for s in skills or []]
+        if names and not spec.checks:
+            self.add(doc, at, "error", "VERIFY_MISSING", f'the repository has {", ".join(names)}, and the design has no case for the running app. Add "### {VERIFY_GROUP}" with "- **V1**: <user flow> → <what the user sees> (1.1)".', "checks")
+        for case, (line, (skill, flow, expected, crits)) in spec.checks.items():
+            ids = re.findall(ID, crits)
+            unknown = [i for i in ids if i not in known]
+            if not flow or not expected:
+                self.add(doc, line, "error", "VERIFY_CASE", f'{case} is not complete. Write "- **{case}**: <user flow> → <what the user sees> (<criteria>)".', case)
+            elif known and (unknown or not ids):
+                self.add(doc, line, "error", "VERIFY_CASE", f"{case} covers {', '.join(unknown) or 'no criterion'}. Name criteria that exist.", case)
+            elif not skill or skills is not None and skill not in names:
+                self.add(doc, line, "error", "VERIFY_CASE", f"{case} uses {skill or 'no skill'}. Name a skill of the repository in the line above the list: {', '.join(names) or 'there is none'}.", case)
+            elif VAGUE_RESULT.match(expected.strip("`* ")):
+                self.add(doc, line, "warning", "CASE_VAGUE", f'{case}: "{expected}" is not an expected result. Write what the user sees.', case)
+
     # --- tasks
     def tasks(self, doc: Doc) -> None:
         spec = self.spec
@@ -849,6 +897,8 @@ class Linter:
             if t.optional or wrong:
                 self.add(doc, t.line, "error", "TASK_FORMAT", f'{"task " + t.id if t.optional else "step " + wrong[0]} is optional. Only a step of property tests or end-to-end tests can be optional: "- [ ] {t.id}.3* Write property tests (P1)".', f"optional {t.id}")
             e2e = self.kind(t, None) == "e2e"
+            if self.kind(t, None) != "verify-app" and (early := [i for i in re.findall(r"\bV\d+\b", " ".join(steps.values())) if i in spec.checks]):
+                self.add(doc, t.line, "error", "TASK_FORMAT", f"task {t.id} names {', '.join(early)}. Put the cases of {VERIFY_GROUP} in the verify-app task after the final task.", f"checks {t.id}")
             for sid, title, n in t.subtasks:
                 large = [i for i in re.findall(r"\bTC-\d+\b", title) if i in spec.large_cases]
                 if large and not e2e:
@@ -860,7 +910,7 @@ class Linter:
             for a in t.acceptance:
                 if len(re.findall(r"[.!?](?:\s+(?=[A-Z])|$)", a.strip())) > 1:
                     self.add(doc, t.line, "warning", "LAYOUT", f"the acceptance of task {t.id} has more than one sentence. Write one sentence.", f"acceptance {t.id}")
-        last = tasks[-1] if tasks else None
+        last = final_task(tasks)
         code_ids = [int(t.id) for t in tasks if not self.only_tests(t) and self.kind(t, last) == "behavior"]
         starters = [t for t in tasks if t.start]
         for t in starters[1:]:
@@ -878,7 +928,7 @@ class Linter:
             unknown = [i for i in t.requirements if i not in known]
             if unknown and known:
                 self.add(doc, t.line, "error", "TASK_REF", f"task {t.id} cites criteria that do not exist: {', '.join(dict.fromkeys(unknown))}.", t.id)
-            if kind not in ("setup", "e2e"):  # a setup task has no behavior, and the e2e steps are optional
+            if kind not in ("setup", "e2e", "verify-app"):  # a setup task has no behavior, the e2e steps are optional, and verify-app has no code
                 covered |= set(t.requirements)
             self.task_slice(doc, t, kind, code_ids)
             if t.start and kind != "setup":
@@ -898,6 +948,7 @@ class Linter:
         if json_error and any(t.heading for t in tasks):
             return  # GRAPH_JSON reports the cause. The other checks need the details.
         self.design_links(doc, tasks, at)
+        self.verify_task(doc, tasks, last)
         if last and (self.kind(last, None) != "final" or last.fields.get("kind", "").lower() != "final"):
             self.add(doc, last.line, "error", "LAST_TASK", f'the last task ({last.id}) must have the kind final. It runs the full test suite and the blast-radius checks.', last.id)
         elif last:
@@ -909,6 +960,19 @@ class Linter:
                 self.add(doc, last.line, "error", "LAST_TASK", f"task {last.id} must verify with each full test command: {', '.join(f'`{f}`' for f in absent)}.", last.id)
             if spec.proof and not set(spec.proof) & set(re.findall(r"TC-\d+", last.fields.get("design", ""))):
                 self.add(doc, last.line, "error", "LAST_TASK", f"task {last.id} must name the blast-radius proof in _Design_: {', '.join(spec.proof)}.", last.id)
+
+    def verify_task(self, doc: Doc, tasks: list[Task], last: Task | None) -> None:
+        """One verify-app task comes directly after the final task, in the last wave."""
+        spec = self.spec
+        own = [t for t in tasks if self.kind(t, None) == "verify-app"]
+        if not own:
+            if last and (spec.checks or spec.state_value("verify_skills")):
+                self.add(doc, last.line, "error", "VERIFY_MISSING", f'no task drives the running app. Add a task with the kind verify-app after task {last.id}, for the cases of {VERIFY_GROUP}.', "verify-app")
+            return
+        t = own[0]
+        waves = [ids for _, ids in parse_graph(doc)[2] or []]
+        if len(own) > 1 or t is not tasks[-1] or waves and t.id in {i for ids in waves[:-1] for i in ids} or waves and len(waves[-1]) > 1:
+            self.add(doc, t.line, "error", "LAST_TASK", f"task {t.id} is a verify-app task. Write one such task, directly after the final task and alone in the last wave.", t.id)
 
     @staticmethod
     def kind(t: Task, last: Task | None) -> str:
@@ -931,6 +995,16 @@ class Linter:
         if kind == "final":
             need.remove("requirements")
             need.remove("files")
+        if kind == "verify-app":
+            need = ["requirements"]
+            cases = re.findall(r"\b(?:TC-\d+|P\d+)\b", " ".join(title for _, title, _ in t.subtasks))
+            outside = [f for f in t.files if not re.search(r"(^|/)verify-[^/]+/features/", f)]
+            problem = ("has a verify command. spec-e2e drives the app, and spec.py checks its report. Remove the command" if t.verify
+                       else f"names {', '.join(cases)}. Those cases are tests. Name the cases of {VERIFY_GROUP}, such as V1" if cases
+                       else f"names no case of {VERIFY_GROUP}. Name each one in its step, such as (V1)" if not re.search(r"\bV\d+\b", t.fields.get("design", ""))
+                       else f"declares {', '.join(outside)}. It can change only feature files of the verify skill" if outside else "")
+            if problem:
+                self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} is a verify-app task, but it {problem}.", t.id)
         if kind == "setup":
             need.remove("requirements")
             cases = re.findall(r"\b(?:TC-\d+|P\d+)\b", t.text + " " + t.fields.get("design", ""))
@@ -943,7 +1017,7 @@ class Linter:
         if missing:
             self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} does not have: {', '.join(missing)}.", t.id)
         if t.fields.get("kind") and t.fields["kind"].lower() not in KINDS:
-            self.add(doc, t.line, "error", "TASK_FIELD", f'task {t.id}: kind "{t.fields["kind"]}" is not behavior, guard, setup, e2e or final.', t.id)
+            self.add(doc, t.line, "error", "TASK_FIELD", f'task {t.id}: kind "{t.fields["kind"]}" is not behavior, guard, setup, e2e, final or verify-app.', t.id)
 
     def task_slice(self, doc: Doc, t: Task, kind: str, code_ids: list[int]) -> None:
         if kind != "behavior":
@@ -967,9 +1041,10 @@ class Linter:
         for t in tasks:
             refs = t.fields.get("design", "")
             for ref in filter(None, (r.strip(" `") for r in re.split(r"[;,]", refs))):
-                if re.fullmatch(r"TC-\d+|P\d+|S\d+", ref):
+                check = r"|V\d+" if self.kind(t, None) == "verify-app" else ""
+                if re.fullmatch(rf"TC-\d+|P\d+|S\d+{check}", ref):
                     used.add(ref)
-                    if ref not in spec.cases and ref not in spec.properties and ref not in spec.seams:
+                    if not any(ref in x for x in (spec.cases, spec.properties, spec.seams, spec.checks)):
                         self.add(doc, t.line, "error", "TASK_REF", f"task {t.id} names {ref}, which design.md does not have.", t.id)
                 elif not (section := match_section(design, ref)):
                     self.add(doc, t.line, "error", "TASK_REF", f'task {t.id} names the design part "{ref}", which is not a heading in design.md.', t.id)
@@ -979,10 +1054,13 @@ class Linter:
         for case in spec.cases:
             if case not in used:
                 self.add(doc, at, "error", "CASE_UNUSED", f"no task implements the test case {case}.", case)
+        for case in spec.checks if any(self.kind(t, None) == "verify-app" for t in tasks) else ():  # with no such task, VERIFY_MISSING reports it
+            if case not in used:
+                self.add(doc, at, "error", "CASE_UNUSED", f"the verify-app task does not name the case {case}.", case)
         for pid in spec.properties:
             if pid not in used:
                 self.add(doc, at, "error", "CASE_UNUSED", f"no task implements the property {pid}.", pid)
-        owners = [t for t in tasks if t is not tasks[-1] and set(spec.proof) & set(re.findall(r"TC-\d+", t.fields.get("design", "")))]
+        owners = [t for t in tasks if t is not final_task(tasks) and set(spec.proof) & set(re.findall(r"TC-\d+", t.fields.get("design", "")))]
         if design.find(r"blast radius") and not owners:
             self.add(doc, at, "error", "FACT_TASK", "no task before the last one implements the blast-radius proof. Add a task that proves the safety fact with code that runs.", "fact")
 

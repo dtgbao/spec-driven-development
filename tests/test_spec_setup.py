@@ -117,6 +117,16 @@ class SetupTests(unittest.TestCase):
         text = (spec_setup.folder("codex", "user") / spec_setup.file_name("codex", "spec-e2e")).read_text()
         self.assertIn('model_reasoning_effort = "low"', text)
 
+    def test_the_e2e_agent_keeps_the_tools_of_the_harness(self):
+        """A "tools" list hides each MCP tool, such as the simulator control of the harness."""
+        for harness in LISTS:
+            self.assertEqual(self.write(harness)[0], 0)
+        read = lambda agent: (spec_setup.folder("claude", "user") / spec_setup.file_name("claude", agent)).read_text()
+        self.assertIn("\ndisallowedTools: NotebookEdit\n", read("spec-e2e"))
+        self.assertNotIn("\ntools:", read("spec-e2e"))
+        self.assertIn("\ntools: Read,", read("spec-author"))
+        self.assertNotIn("disallowedTools", read("spec-author"))
+
     def test_dry_run_writes_nothing(self):
         self.assertEqual(self.write("copilot", "--dry-run")[0], 0)
         self.assertFalse(self.path("copilot").parent.exists())

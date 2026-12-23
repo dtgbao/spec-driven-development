@@ -319,3 +319,33 @@ The test settings add a sandbox, so the baseline is 33,035 tokens.
 
 - The single implementer makes 57 calls, with a context up to 101k tokens.
 - Chains save 1 of 23 subagents on this spec. A merge of small tasks up to the 5-file limit joins only 1 pair.
+
+## 10. Verification of the running app
+
+The method comes from the skill [create-verification-skill](https://www.skills.sh/cursor/plugins/create-verification-skill) of Cursor, read on 2026-12-23. The plugin uses its parts (launch, doctor, drive, evidence, cleanup, feature map, one proof run), in its own words. It changes three things: the user selects the tool, a lint checks the skill, and spec-flow makes the run a mandatory task.
+
+Facts from the READMEs of the tools and the Claude Code docs, on the same day:
+
+| Fact | Effect |
+|---|---|
+| A subagent with a `tools` list gets no MCP tool that the list does not name. `disallowedTools` keeps the others | `spec-e2e` has no `tools` list |
+| `agent-browser` has `state`, `auth` and `profiles` commands, and `playwright-cli` has `state-save` and `--persistent` | The login does not decide between the two |
+| `agent-browser` drives Chrome through CDP. `playwright-cli` also drives WebKit, and generates Playwright code | Playwright in the repository, WebKit or test generation select `playwright-cli` |
+| `e2e` drives iOS and Android through its MCP server. Its desktop and Electron engines are experimental | It is the option for mobile, not for desktop |
+| `agent-desktop` reads the accessibility tree on macOS, Windows and Linux | It is the option for a native desktop app |
+
+One run on a copy of `evals/fixtures/shop`, with agent-browser 0.38.2:
+
+- Launch takes 14 seconds with Postgres, migrations, seed data, backend and frontend.
+- Three features pass from the code blocks of the skill, and the database shows each side effect. The cleanup leaves no process and no container.
+- A wait for a text of the old list passes before the new list is there. So `verify.md` tells the author to wait for something new, such as the URL.
+- A global `.gitignore` can hide `.claude/`. So `verify.md` checks this before the commit.
+- The main agent did this run.
+
+One real session on the same day started `spec-e2e` cold on that copy, with `PROVE … place-order` (Sonnet 5.5, auto permission mode):
+
+- It passed in 37 seconds for $0.28, with 3 shell calls and no denied permission. It had no text except the prompt line, the skill and the agent file.
+- The screenshot and the database agree with its report. The cleanup left no process, no container and no changed file.
+- It also did the sub-feature with empty fields, which has no commands in the skill.
+- It reported one gap: the skill read the stock only after the order, so the change from 2 to 1 was not seen. The agent, the template and the example now read a value before and after the action.
+- No real session ran a full spec with a verify-app task yet.

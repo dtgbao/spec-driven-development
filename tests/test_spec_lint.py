@@ -123,6 +123,23 @@ BAD = [
     ("LONG", "warning", F, "tasks.md", "the due date is 14 days later", "the due date is 14 days later" + " word" * 20, "acceptance point"),
     ("LONG", "warning", F, "tasks.md", "1.1 Write failing tests", "1.1 Write failing tests" + " word" * 20, "subtask"),
     ("OPTIONAL", "info", F, "tasks.md", "## Notes", "## Other", "Notes"),
+    ("VERIFY_MISSING", "error", D, "design.md", "### App Verification", "### Manual Checks", "no case for the running app"),
+    ("VERIFY_MISSING", "error", D, "tasks.md", '"kind": "verify-app"', '"kind": "guard"', "no task drives the running app"),
+    ("VERIFY_CASE", "error", D, "design.md", "→ the report shows the due date 2026-03-29", "", "V1 is not complete"),
+    ("VERIFY_CASE", "error", D, "design.md", '"renewal limit reached" (1.2)\n\n### Blast', '"renewal limit reached" (9.9)\n\n### Blast', "V2 covers 9.9"),
+    ("VERIFY_CASE", "error", D, "design.md", '"renewal limit reached" (1.2)\n\n### Blast', '"renewal limit reached"\n\n### Blast', "V2 covers no criterion"),
+    ("VERIFY_CASE", "error", D, "design.md", "with `verify-lending`", "with `verify-shop`", "V1 uses verify-shop"),
+    ("CASE_VAGUE", "warning", D, "design.md", "the report shows the due date 2026-03-29", "it works", "V1"),
+    ("CASE_UNUSED", "error", D, "tasks.md", "(V1, V2)", "(V1)", "case V2"),
+    ("TASK_REF", "error", D, "tasks.md", "(V1, V2)", "(V1, V2, V7)", "V7"),
+    ("TASK_FORMAT", "error", D, "tasks.md", "- [ ] 4.1 Run all tests", "- [ ] 4.1 Run all tests (V1)", "task 4 names V1"),
+    ("TASK_FORMAT", "error", D, "tasks.md", "- [ ] 5.1 Drive", "- [ ] 5.1* Drive", "step 5.1 is optional"),
+    ("TASK_FIELD", "error", D, "tasks.md", '"kind": "verify-app"', '"kind": "verify-app",\n      "verify": "true"', "has a verify command"),
+    ("TASK_FIELD", "error", D, "tasks.md", '"kind": "verify-app"', '"kind": "verify-app",\n      "files": ["src/lending/loans.py"]', "only feature files"),
+    ("TASK_FIELD", "error", D, "tasks.md", "(V1, V2)", "(TC-1)", "Those cases are tests"),
+    ("TASK_FIELD", "error", D, "tasks.md", " (V1, V2)", "", "names no case"),
+    ("TASK_FIELD", "error", D, "tasks.md", "_Requirements: 1.1, 1.2_\n", "", "task 5 does not have"),
+    ("LAST_TASK", "error", D, "tasks.md", '"tasks": ["4"] },\n    { "id": 3, "tasks": ["5"] }', '"tasks": ["4", "5"] }', "alone in the last wave"),
 ]
 
 
@@ -358,6 +375,30 @@ class FormatTests(LintCase):
         folder = self.copy(F)
         add_e2e(folder, group="Integration Tests")
         self.assertTrue([f for f in spec_lint.lint(folder) if f.rule == "LAYOUT" and "goes in End-to-End Tests" in f.message])
+
+    def test_a_verify_skill_makes_the_verify_task_necessary(self):
+        skills = {"workflow": "requirements-first", "verify_skills": [".claude/skills/verify-lending/SKILL.md"]}
+        folder = self.copy(F)
+        (folder / ".flow" / "state.json").write_text(json.dumps(skills))
+        self.assertEqual([(f.rule, f.file) for f in spec_lint.lint(folder) if f.severity == "error"], [("VERIFY_MISSING", "design.md"), ("VERIFY_MISSING", "tasks.md")])
+
+    def test_a_complete_spec_with_a_verify_task_needs_no_state(self):
+        """The approval of the review deletes .flow/, so the lint does not know the skills."""
+        folder = self.copy(D)
+        shutil.rmtree(folder / ".flow")
+        self.assertEqual([str(f) for f in spec_lint.lint(folder) if "VERIFY" in f.rule or f.rule in ("LAST_TASK", "TASK_FIELD")], [])
+
+    def test_the_verify_task_can_change_feature_files(self):
+        folder = self.copy(D)
+        p = folder / "tasks.md"
+        p.write_text(p.read_text().replace('"kind": "verify-app"', '"kind": "verify-app",\n      "files": [".claude/skills/verify-lending/features/renew.md"]'))
+        self.assertEqual([str(f) for f in spec_lint.lint(folder) if f.severity != "info"], [])
+
+    def test_a_version_in_another_task_is_not_a_verify_case(self):
+        folder = self.copy(F)
+        p = folder / "tasks.md"
+        p.write_text(p.read_text().replace("- [ ] 3.2 Add the smallest code that passes", "- [ ] 3.2 Add the smallest code to the V2 route"))
+        self.assertEqual([str(f) for f in spec_lint.lint(folder) if f.severity != "info"], [])
 
     def test_details_are_fields_of_the_task(self):
         t = spec_lint.Spec(SPECS / F).tasks[2]

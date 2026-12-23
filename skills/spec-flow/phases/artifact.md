@@ -20,7 +20,7 @@ This file is for the phases `requirements`, `bugfix`, `design` and `tasks`. `qui
 | Phase | A yes means |
 |---|---|
 | requirements, bugfix | Each criterion is correct, and none is absent. Offer `/spec-flow analyze <name>`: it finds conflicts and gaps. |
-| design | The selected shape, the test seams and the safety fact are correct. The tests will use only these seams. |
+| design | The selected shape, the test seams and the safety fact are correct. The tests will use only these seams. The V cases, if there are any, are the flows that prove the feature in the running app. |
 | tasks | The slices and their order are correct. Code starts after this gate. |
 | quick | All of the above. Code starts after this gate. |
 

@@ -21,7 +21,8 @@ flowchart TD
   T[tasks] --> G5{{gate}} --> W
   G0 -->|quick| A[requirements + design + tasks] --> G5
   W["wave: one implementer for each task<br/>red → code → green → wave check"] -->|next wave| W
-  W --> V["review: Spec and Standards axes, in parallel"] -->|proven P0/P1, once| W
+  W --> E["verify the running app<br/>(with a verify-app skill)"] -->|a flow fails| W
+  E --> V["review: Spec and Standards axes, in parallel"] -->|proven P0/P1, once| W
   V --> G6{{"gate: you decide each finding"}} -->|fix| W2[one implementer] --> G7{{another review?}}
   G7 -->|yes| V
   G7 -->|no| F[done, no commit]
@@ -40,7 +41,8 @@ Each gate ends the run. You answer in the same session, or later in a new one wi
 | `/spec-flow sync <name>` | Updates the later artifacts after an edit. Only the affected tasks run again |
 | `/spec-flow run <name>` | Runs the tasks of an approved plan |
 | `/spec-flow status` | Lists the specs |
-| `/spec-setup [harness]` | Sets the model and the effort of each subagent |
+| `/spec-setup [harness]` | Sets the model and the effort of each subagent. Then offers the `verify-<app>` skill |
+| `/spec-setup verify` | Creates or updates the `verify-<app>` skill, which drives your running app |
 | `/spec-steering [new\|update]` | Writes the coding standards of your repository as a skill |
 | `/spec-steering readme` | Writes the project overview in `README.md`, with a pointer in `AGENTS.md` |
 
@@ -77,7 +79,7 @@ claude plugin marketplace add dtgbao/spec-driven-development
 claude plugin install spec-driven-development@spec-driven-development
 ```
 
-No setup is necessary. To prevent permission prompts, allow the state script in the settings: `Bash(python3 <plugin>/skills/spec-flow/scripts/spec.py:*)`. For an installed plugin, use the path that the first prompt shows.
+No setup is necessary. Run `/spec-setup verify` once in each repository with an app, so that each spec ends with a check of the [running app](#verify-the-running-app). To prevent permission prompts, allow the state script in the settings: `Bash(python3 <plugin>/skills/spec-flow/scripts/spec.py:*)`. For an installed plugin, use the path that the first prompt shows.
 
 ### Codex
 
@@ -141,6 +143,33 @@ It proposes topics for each project type: backend, frontend, web, desktop, mobil
 
 `/spec-steering readme` writes the product, the structure, the stack and the commands into `README.md`. These are the three Kiro files `product.md`, `structure.md` and `tech.md` in one file. It keeps the sections that a person wrote. Then it adds the line `Project overview: README.md` to `AGENTS.md`. `steering.py readme` checks the sections, the tree paths, the command paths, the versions and the pointer.
 
+## Verify the running app
+
+Tests do not show that a user can do the flow. `/spec-setup verify` writes a skill that starts your app and uses it as you do by hand:
+
+```
+.claude/skills/verify-<app>/      .agents/skills/ for Codex and Devin, .github/skills/ for Copilot
+  SKILL.md                        Launch, Doctor, Drive, Evidence, Cleanup
+  features/<feature>.md           how a user gets to the feature, the commands and the result
+```
+
+It reads the start command, the seed data and the test account from your repository. It recommends one tool and gives the reason:
+
+| App | Tool |
+|---|---|
+| Web | [agent-browser](https://github.com/vercel-labs/agent-browser), or [playwright-cli](https://github.com/microsoft/playwright-cli) if the repository uses Playwright |
+| Mobile | The simulator control of your harness, or [e2e](https://github.com/e2e-inc/e2e) |
+| Desktop | [agent-desktop](https://github.com/vercel-labs/agent-desktop) |
+| CLI, API | The shell, `tmux` or `curl` |
+
+Then it runs the skill one time to prove it. From that point, each design has cases for the running app:
+
+```markdown
+- **V1**: renew loan 1 at the desk, then print the day report → the report shows the due date 2026-03-29 (1.1)
+```
+
+The last task of each plan starts `spec-e2e`, which does these flows and keeps screenshots or output as evidence. A failed flow goes back to an implementer. You see the evidence at the review gate. Your approval deletes it.
+
 ## Subagents
 
 | Subagent | Work | Default in Claude Code |
@@ -148,8 +177,8 @@ It proposes topics for each project type: backend, frontend, web, desktop, mobil
 | `spec-explorer` | Finds how the code works and why | sonnet, medium |
 | `spec-author` | Writes one artifact and corrects it until the lint passes | opus, high |
 | `spec-analyst` | Analyzes requirements | opus, high |
-| `spec-implementer` | Implements one task, test first | sonnet, medium |
-| `spec-e2e` | Writes the end-to-end tests of the optional e2e task | haiku, medium |
+| `spec-implementer` | Implements one task, test first. Also writes the optional end-to-end tests | sonnet, medium |
+| `spec-e2e` | Drives the running app and proves each flow with evidence | sonnet, medium |
 | `spec-reviewer` | Reviews the change on one axis: Spec or Standards | opus, high |
 
 ## Files in your repository
@@ -162,7 +191,7 @@ It proposes topics for each project type: backend, frontend, web, desktop, mobil
     request.md  exploration.md  interview.md  intent.md
     state.json                  only spec.py writes it
     approved/                   the version that you approved
-    reports/  logs/  extracts/  brief.md
+    reports/  logs/  extracts/  evidence/  brief.md
 ```
 
 The review gate deletes `.flow/`. Only the three artifacts and the review reports stay. To change a finished spec, edit an artifact and run `/spec-flow sync <name>`: the committed version is the approved one.

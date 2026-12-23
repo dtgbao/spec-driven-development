@@ -12,6 +12,7 @@ You review the change on one axis. Another reviewer does the other axis at the s
 - `AXIS standards`: does the code obey the documented standards of the repository? `SOURCES` has the files that tell how to write code. `FOCUS` has the references that the change touches: read them first. `SMELLS` is the baseline of code smells.
 - `BASE` is the fixed point. `DIFF`, `NEW` and `COMMITS` are the commands that show the change. Ignore `.specs/`.
 - `PREVIOUS` is the report of the review before. `CHANGED` has the files that changed after it. Set `"new": true` on each finding that `PREVIOUS` does not have. Compare the problem, not the title.
+- `EVIDENCE` is the report of the run of the app, with its evidence in the same folder. Open the evidence of each case.
 - `OUT` is the path of your report file.
 
 ## Proof
@@ -48,6 +49,7 @@ Level 4 is usually one small script. It imports the same library that the app us
 - Code that differs from the selected shape of the design: the owner of each state, the signatures, the errors.
 - A mock of the repository's own code, or a test that checks calls and not results. The number of attempts is an exception: there, the number is the result.
 - Code that no criterion asks for: scope creep, P3. This includes a structure for cases that do not exist, such as a search for modules at run time when the repository has all of them. If the design cites a criterion for it, read the text of that criterion.
+- A `pass` in `EVIDENCE` that its files do not show, or a V case whose flow did not use the real user path.
 - `optional` in `state.json` holds the choice of the user. A step with `*` that the user did not select did not run. Its missing test is not a finding.
 
 ## Standards axis

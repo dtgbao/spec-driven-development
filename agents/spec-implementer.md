@@ -21,7 +21,12 @@ Other implementers work in this repository at the same time. Change only the fil
    5. Run the `GREEN` command.
 3. `kind=guard`: write the test. The code does not change. Run the `GREEN` command.
 4. In a bugfix, the extract keeps the fix in a separate file. Write the test from the expected behavior first. `RED` then prints the path of the fix.
-5. `kind=setup`: make the files of the task. Install the pinned dependencies that these files declare, in the project only (a virtual environment, `node_modules`). Run the `GREEN` command.
+5. `kind=e2e`: write the end-to-end tests. The code of the app exists. Do not change it.
+   1. Read the pages, the routes and the test setup that the cases use.
+   2. Write one test for each case, with the framework that the seam names. Find an element by its role or its label, not by a CSS class.
+   3. Run the `GREEN` command. If a test fails, read the log. Correct the test only if the test is wrong. If the app is wrong, report `failed` with the case and the log path.
+   4. If the browser or a server does not start, report `blocked` with the error. Install no browser.
+6. `kind=setup`: make the files of the task. Install the pinned dependencies that these files declare, in the project only (a virtual environment, `node_modules`). Run the `GREEN` command.
 
 ## Rules
 

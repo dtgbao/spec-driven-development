@@ -49,6 +49,14 @@ _Requirements: 1.1, 2.1_
 
 **Acceptance:** all tests pass.
 
+### 6. Verify the renewal in the running app
+
+_Requirements: 1.1, 2.1_
+
+- [ ] 6.1 Drive the app with `verify-<app>` (V1, V2)
+
+**Acceptance:** each flow shows its result in the running app.
+
 ## Task Dependency Graph
 
 ```json
@@ -57,7 +65,8 @@ _Requirements: 1.1, 2.1_
     { "id": 0, "tasks": ["1", "3"] },
     { "id": 1, "tasks": ["2"] },
     { "id": 2, "tasks": ["4"] },
-    { "id": 3, "tasks": ["5"] }
+    { "id": 3, "tasks": ["5"] },
+    { "id": 4, "tasks": ["6"] }
   ],
   "details": {
     "1": {
@@ -80,6 +89,10 @@ _Requirements: 1.1, 2.1_
       "kind": "final",
       "design": ["Blast Radius"],
       "verify": "<full test command from state.json>"
+    },
+    "6": {
+      "kind": "verify-app",
+      "files": [".claude/skills/verify-<app>/features/renew.md"]
     }
   }
 }
@@ -96,18 +109,19 @@ _Requirements: 1.1, 2.1_
 - The title is a verb and an object in user words, eight words or less: "Place a hold on a loaned book". Do not use "and". Do not start with the verb of a code step: implement, create, add, write, set up, define, extend, update, refactor, build or modify.
 - Task 1 is the thinnest path that gives the user a result. Each later task adds one behavior.
 - A checkbox is one short action, as a line on a list: "Add validation: the book must be on loan". Use one checkbox for each rule.
-- The first checkbox writes the failing tests. It names each test case and property in parentheses. Each ID is in one task, with one exception: the last task names the proof again.
+- The first checkbox writes the failing tests. It names each test case and property in parentheses. Each ID is in one task, with one exception: the final task names the proof again.
 - `Acceptance` is one sentence: what is true when the task is complete.
 - Property tests are an optional step at the end of their task, with `*` after the number. They run only if the user selects them after the required tasks. Another test case or code is never in an optional step.
-- End-to-end tests (the cases of End-to-End Tests) go in one `e2e` task just before the last task. Each of its steps is optional. The user chooses the optional steps after the required tasks. If the user does not select them, the task does not run. `spec-e2e`, a light model, writes them. The last task does not run the end-to-end command. Leave out the task if the design has no End-to-End Tests.
+- End-to-end tests (the cases of End-to-End Tests) go in one `e2e` task just before the final task. Each of its steps is optional. The user chooses the optional steps after the required tasks. If the user does not select them, the task does not run. The final task does not run the end-to-end command. Leave out the task if the design has no End-to-End Tests.
+- The cases of App Verification go in one `verify-app` task after the final task, alone in the last wave. It is necessary if the design has V cases, and none of its steps is optional. `spec-e2e` drives the running app. Leave out the task if the design has no App Verification.
 - You can also use another short layout: a checkbox for each task, its steps below it, and one `_Requirements_` line below a step. Use one layout in one file.
 - The text has only what a person reads. What the scripts need goes into `details`, with one entry for each task:
   - `design`: the headings of design.md that the implementer needs, such as a component signature. Leave it out if there is none. The extract also gets each test case and property that a step names, such as `(TC-3)`. Case and backticks do not matter. Do not name `Testing Strategy`, one of its test groups or `Correctness Properties`. The extract has the test setup already.
   - `files`: each file that the task changes or makes, tests included. The scripts reject other changes.
   - `verify`: one command that runs only the tests of this task. Run the command form in the repository before you use it. Do not start a service in it: `spec.py` runs the `START` command of the brief first.
   - `start`: only in the setup task that makes a service, such as a database in Docker. The command starts the service and waits until it is ready: `docker compose up -d --wait db`. After the task passes, `spec.py` runs it, then before each verify command. One task at most has it. Leave it out if the repository starts the service already.
-  - `kind`: leave it out for a behavior, where the test fails before the code. Use `guard` for a test that passes before the change, for unchanged behavior or the safety fact. Use `setup` for files with no behavior: a project scaffold, configuration, a migration tool. A setup task has no file limit and names no test case. Its `verify` must pass, for example a build or a test collection. Use `e2e` for the task of end-to-end tests. Use `final` for the last task.
-- One task before the last one implements the `**Proof:**` test case. In most specs, this is a `guard` in wave 0. No other task has only tests.
+  - `kind`: leave it out for a behavior, where the test fails before the code. Use `guard` for a test that passes before the change, for unchanged behavior or the safety fact. Use `setup` for files with no behavior: a project scaffold, configuration, a migration tool. A setup task has no file limit and names no test case. Its `verify` must pass, for example a build or a test collection. Use `e2e` for the task of end-to-end tests. Use `final` for the task of the full suite: the last task, or the one before `verify-app`. Use `verify-app` for the task that drives the running app. It has no `verify` command. Its `files` can name only feature files of the verify skill: name one if the change adds or changes a feature of the feature map.
+- One task before the final one implements the `**Proof:**` test case. In most specs, this is a `guard` in wave 0. No other task has only tests.
 - `_Requirements_` names each criterion. "All" is not permitted. In the bugfix workflow, use `_Bugfix: 1.1, 2.1_`.
 - The waves give the order. A task is in a later wave than each task whose code it uses. Two tasks in one wave have no file in common.
 - The graph has only top-level IDs: `"1"`, not `"1.1"` and not a title.

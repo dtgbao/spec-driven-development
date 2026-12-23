@@ -47,6 +47,7 @@ MODES = ("parallel", "serial", "single")
 BATCH = {"serial": SERIAL_MAX, "single": None}  # tasks in one implementer. None: no limit
 WORK = ".flow"
 ARTIFACTS = ("requirements", "bugfix", "design", "tasks")  # the only files that stay
+AFTER_TESTS = ("final", "verify-app")  # these tasks have no code, and they run again after each change
 MARK = {"pending": " ", "queued": "~", "red": "-", "failed": "-", "blocked": "-", "done": "x"}
 NO_TESTS = re.compile(r"^(NO TESTS RAN|Ran 0 tests|no tests ran|collected 0 items)", re.MULTILINE)
 
@@ -210,9 +211,20 @@ def chosen(state: dict) -> tuple[bool, bool]:
 
 def optional_work(spec: spec_lint.Spec) -> tuple[list[str], list[str]]:
     """(tasks with optional property steps, e2e tasks)."""
-    last = spec.tasks[-1] if spec.tasks else None
+    last = spec_lint.final_task(spec.tasks)
     kinds = {t.id: spec_lint.Linter.kind(t, last) for t in spec.tasks}
     return [t.id for t in spec.tasks if kinds[t.id] != "e2e" and t.optional_steps], [t for t, k in kinds.items() if k == "e2e"]
+
+
+def agent_for(kind: str) -> str:
+    """spec-e2e drives the running app. spec-implementer writes all code and all tests."""
+    return "spec-e2e" if kind == "verify-app" else "spec-implementer"
+
+
+def find_verify_skills(store: Store) -> list[str]:
+    """Each verify-<app> skill of the repository. The feature map shows that spec-setup wrote it, or a compatible tool."""
+    return [store.rel(p) for folder in SKILL_FOLDERS for p in sorted((store.root / folder).glob("verify-*/SKILL.md"))
+            if (p.parent / "features" / "README.md").is_file()]
 
 
 def test_commands(state: dict) -> list[str]:
@@ -343,6 +355,10 @@ def write_brief(store: Store, state: dict) -> Path:
         lines.append(f"LINT python3 {SKILL / 'scripts' / 'spec_lint.py'} {store.rel(store.dir)}")
     lines.append(f"IN {' '.join(store.rel(f) for f in files if f.is_file())}")
     lines.append(f"OUT {' '.join(store.rel(f) for f in out)}")
+    if phase in ("design", "quick"):  # a skill that comes after the design does not change an approved plan
+        state["verify_skills"] = find_verify_skills(store)
+    if state.get("verify_skills") and phase in ("design", "tasks", "quick"):
+        lines.append(f"VERIFY {' '.join(state['verify_skills'])}")
     lines += [f"TEST {c}" for c in test_commands(state)]
     if state.get("start_command"):
         lines.append(f"START {state['start_command']} (spec.py runs it before each verify command)")
@@ -445,6 +461,7 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
                     out.append(f"  {label}: {m.group(1)}")
             out += [f"  Seam {doc.lines[n - 1].strip().lstrip('-*| ').replace('**', '')}" for n in spec.seams.values()]
             out.append(f"  {len(spec.cases)} test cases, {len(spec.properties)} properties")
+            out += [f"  App {c} ({skill}): {flow} → {expected}" for c, (_, (skill, flow, expected, _)) in spec.checks.items()]
         elif kind == "tasks":
             titles = {t.id: t.title for t in spec.tasks}
             for wid, ids in spec_lint.parse_graph(doc)[2] or []:
@@ -637,7 +654,7 @@ def rebuild_state(store: Store) -> None:
         head = subprocess.run(["git", "show", f"HEAD:./{store.rel(store.artifact(k))}"], cwd=store.root, capture_output=True, text=True, check=False)
         (old / f"{k}.md").write_text(head.stdout if head.returncode == 0 else store.artifact(k).read_text(encoding="utf-8"), encoding="utf-8")
     spec = spec_lint.Spec(old)
-    last = spec.tasks[-1]
+    last = spec_lint.final_task(spec.tasks)
     verify = (last.fields.get("verify") or "").strip(" `")
     start = next((t.start for t in spec.tasks if t.start), None)
     state = {
@@ -648,6 +665,7 @@ def rebuild_state(store: Store) -> None:
         "tasks": {t.id: {"status": "done", "attempts": 0, "kind": spec_lint.Linter.kind(t, last), "fingerprint": fingerprint(store, spec, t)}
                   for t in spec.tasks},
         "optional": None, "created": stamp(now()),
+        **({"verify_skills": find_verify_skills(store)} if spec.checks else {}),
     }
     store.path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     print(f"REOPENED {store.name}. The committed artifacts are the approved ones.")
@@ -688,25 +706,28 @@ def fingerprint(store: Store, spec: spec_lint.Spec, task: spec_lint.Task) -> str
     """A task must run again if its text changes, or a criterion or a case that it cites changes."""
     crits = {c.id: c.text for c in spec.criteria}
     cases = re.findall(r"TC-\d+|P\d+", task.fields.get("design", ""))
+    checks = re.findall(r"V\d+", task.fields.get("design", "")) if task.fields.get("kind", "").lower() == "verify-app" else []
     props = {p: spec.docs["design"].body(s) for p, (s, _) in spec.properties.items()} if "design" in spec.docs else {}
     text = re.sub(r"^(\s*- )\[.\]", r"\1[ ]", task.text, flags=re.MULTILINE)
     return sha(json.dumps([text, [crits.get(i) for i in task.requirements],
-                           [spec.cases.get(c, (0, None))[1] if c.startswith("TC") else props.get(c) for c in cases]]))
+                           [spec.cases.get(c, (0, None))[1] if c.startswith("TC") else props.get(c) for c in cases]
+                           + [spec.checks.get(c, (0, None))[1] for c in checks]]))
 
 
 def load_tasks(store: Store, state: dict) -> None:
     spec, old = store.spec(), state["tasks"]
     state["tasks"] = {}
-    last = spec.tasks[-1]
+    last = spec_lint.final_task(spec.tasks)
     for t in spec.tasks:
+        kind = spec_lint.Linter.kind(t, last)
         mark = fingerprint(store, spec, t)
         before = old.get(t.id)
-        if before and before["fingerprint"] == mark and before["status"] == "done" and t is not last:
+        if before and before["fingerprint"] == mark and before["status"] == "done" and kind not in AFTER_TESTS:
             state["tasks"][t.id] = before
         else:
             # a task that ran before has code already, so its new test can pass at once. An open task keeps the note to correct
             keep = {"again": True} if before and before["status"] == "done" else {k: before[k] for k in ("again", "rework") if before and k in before}
-            state["tasks"][t.id] = {"status": "pending", "attempts": 0, "kind": spec_lint.Linter.kind(t, last), "fingerprint": mark, **keep}
+            state["tasks"][t.id] = {"status": "pending", "attempts": 0, "kind": kind, "fingerprint": mark, **keep}
     show_marks(store, state)
 
 
@@ -733,8 +754,9 @@ def reopen(store: Store, state: dict, task: str, note: str) -> None:
         raise Stop(f"there is no task {task}.", 2)
     t = state["tasks"][task]
     t.update(status="pending", attempts=0, rework=note)
-    last = list(state["tasks"])[-1]
-    state["tasks"][last].update(status="pending", attempts=0)
+    for v in state["tasks"].values():
+        if v["kind"] in AFTER_TESTS:
+            v.update(status="pending", attempts=0)
 
 
 def snapshot(store: Store) -> dict[str, str]:
@@ -799,11 +821,11 @@ def find_chain(spec: spec_lint.Spec, state: dict, todo: list, first: str) -> lis
 
 
 def serial_batch(state: dict, todo: list, limit: int | None = SERIAL_MAX) -> list[str]:
-    """The next tasks in wave order, up to the limit. An e2e or final task ends the batch: it runs alone."""
+    """The next tasks in wave order, up to the limit. An e2e, final or verify-app task ends the batch: it runs alone."""
     batch = []
     for _, ids in todo:
         for t in ids:
-            if state["tasks"][t]["kind"] in ("e2e", "final") or len(batch) == limit:
+            if state["tasks"][t]["kind"] in ("e2e", *AFTER_TESTS) or len(batch) == limit:
                 return batch
             batch.append(t)
     return batch
@@ -840,7 +862,7 @@ def start_wave(store: Store) -> list[str]:
             todo = [(w, [t for t in ids if state["tasks"][t]["status"] != "done"]) for w, ids in waves]
             todo = [(w, ids) for w, ids in todo if ids]
             props, e2e = optional_work(store.spec())
-            required = [t for _, ids in todo for t in ids if state["tasks"][t]["kind"] not in ("e2e", "final")]
+            required = [t for _, ids in todo for t in ids if state["tasks"][t]["kind"] not in ("e2e", *AFTER_TESTS)]
             if todo and not required and (props or e2e) and state.get("optional") is None:
                 state["status"] = "awaiting_choice"
                 print_choice(store, props, e2e)
@@ -896,10 +918,11 @@ def start_wave(store: Store) -> list[str]:
                 continue
             if state["tasks"][t]["status"] == "pending":
                 state["tasks"][t]["status"] = "queued"
+                if state["tasks"][t]["kind"] == "verify-app":
+                    new_evidence(store, state, t)
             path, size = write_extract(store, state, t)
             kind = state["tasks"][t]["kind"]
-            agent = "spec-e2e" if kind == "e2e" else "spec-implementer"
-            print(f"TASK {t} kind={kind} EXTRACT {path} AGENT {agent}" + (f" (long: {size} characters)" if size > EXTRACT_CHARS else ""))
+            print(f"TASK {t} kind={kind} EXTRACT {path} AGENT {agent_for(kind)}" + (f" (long: {size} characters)" if size > EXTRACT_CHARS else ""))
         show_marks(store, state)
         return ready
 
@@ -975,6 +998,8 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
         out += ["", "This run adds only the optional property tests. The code exists. Do not change it."]
     elif skipped:
         out += ["", f"This run leaves out the optional step {', '.join(s[0] for s in skipped)}. The user chooses it after the required tasks."]
+    if info.get("kind") == "verify-app":
+        return save_extract(store, task_id, out + verify_part(store, state, spec, task))
     out += ["", "## Commands", ""]
     if info.get("kind") == "behavior" and not info.get("pass"):
         out.append(f"- `RED`: `{TOOL} red {store.name} {task_id}`")
@@ -1028,8 +1053,38 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
         out += ["", "## Start command", "", f"After `GREEN` passes, `spec.py` runs `{task.start}`. It must exit 0. Then `spec.py` runs it before each later verify command."]
     elif state.get("start_command"):
         out += ["", f"`spec.py` runs `{state['start_command']}` before each verify command. Do not run it in the verify command."]
-    out.append("")
-    text = "\n".join(out)
+    return save_extract(store, task_id, out)
+
+
+def verify_part(store: Store, state: dict, spec: spec_lint.Spec, task: spec_lint.Task) -> list[str]:
+    """What spec-e2e needs: the skill, the cases and the place of the evidence. No test and no code."""
+    info = state["tasks"][task.id]
+    cases = {c: spec.checks[c][1] for c in case_ids(task) if c in spec.checks}
+    names = dict.fromkeys(c[0] for c in cases.values())
+    skills = [p for p in state.get("verify_skills") or find_verify_skills(store) if Path(p).parent.name in names]
+    out = ["", "## Commands", "", f"- `VERIFIED`: `{TOOL} verified {store.name} {task.id}`", f"- `EVIDENCE`: `{info.get('evidence')}`"]
+    out += [f"- `SKILL`: `{p}`" for p in skills]
+    if info.get("rework"):
+        out += ["", "## Correct this", "", info["rework"]]
+    out += ["", "## Criteria", ""] + [f"- {c.id} {c.text}" for c in spec.criteria if c.id in task.requirements]
+    out += ["", "## Cases for the running app", "", "| ID | Skill | Flow | Expected | Criteria |", "|---|---|---|---|---|"]
+    return out + ["| " + " | ".join([c, *row]) + " |" for c, row in cases.items()]
+
+
+def case_ids(task: spec_lint.Task) -> list[str]:
+    return re.findall(r"\bV\d+\b", task.fields.get("design", ""))
+
+
+def new_evidence(store: Store, state: dict, task: str) -> None:
+    """Each run gets an empty folder, so that the evidence of an earlier run cannot prove this one."""
+    root = store.work / "evidence"
+    folder = root / f"task-{task}-run-{len(list(root.glob(f'task-{task}-run-*'))) + 1}"
+    folder.mkdir(parents=True)
+    state["tasks"][task]["evidence"] = store.rel(folder)
+
+
+def save_extract(store: Store, task_id: str, out: list[str]) -> tuple[str, int]:
+    text = "\n".join([*out, ""])
     path = store.work / "extracts" / f"task-{task_id}.md"
     path.parent.mkdir(exist_ok=True)
     path.write_text(text, encoding="utf-8")
@@ -1132,6 +1187,8 @@ def cmd_green(store: Store, a) -> None:
     need_execute(state)
     task = task_of(store, state, a.task)
     info = state["tasks"][a.task]
+    if info["kind"] == "verify-app":
+        raise Stop(f"task {a.task} has no command. Drive the app, then run: spec.py verified {store.name} {a.task}", 2)
     if info["kind"] == "behavior" and not info.get("red") and not info.get("rework") and not info.get("again") and not info.get("pass"):
         raise Stop(f"task {a.task} has no red result. Run: spec.py red {store.name} {a.task}", 2)
     absent = [f for f in task.files if not (store.root / f).exists()]
@@ -1184,6 +1241,99 @@ def cmd_green(store: Store, a) -> None:
                + ("\nBLOCKED. Stop and report." if info["status"] == "blocked" else ""), 5 if info["status"] == "blocked" else 1)
 
 
+def app_report(store: Store, info: dict, wanted: list[str]) -> dict[str, dict]:
+    """The report of spec-e2e. Each case needs one result, and a pass or a fail needs evidence of this run."""
+    folder = store.root / info["evidence"]
+    path = folder / "report.json"
+    form = '{"cases": [{"id": "V1", "result": "pass|fail|blocked", "did": "<the actions>", "saw": "<the result>", "evidence": ["<file in the evidence folder>"]}]}'
+    if not path.is_file():
+        raise Stop(f"MISSING {store.rel(path)}. Its form is {form}")
+    try:
+        cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
+        for c in cases:
+            assert c["result"] in ("pass", "fail", "blocked") and isinstance(c["evidence"], list)
+            assert all(isinstance(c[k], str) and c[k].strip() for k in ("id", "did", "saw"))
+    except (ValueError, KeyError, TypeError, AssertionError):
+        raise Stop(f"{store.rel(path)} must be {form}. No text can be empty.")
+    ids = [c["id"] for c in cases]
+    problems = [f"{i} has {ids.count(i) or 'no'} results. Give one" for i in wanted if ids.count(i) != 1]
+    problems += [f"{i} is not a case of this task" for i in dict.fromkeys(ids) if i not in wanted]
+    for c in cases:
+        if c["result"] != "blocked" and not c["evidence"]:
+            problems.append(f"{c['id']} has no evidence")
+        for e in c["evidence"]:
+            f = (folder / str(e)).resolve()
+            if not f.is_relative_to(folder.resolve()) or f == path.resolve() or not f.is_file() or not f.stat().st_size:
+                problems.append(f"{c['id']}: {e} is not a file with content in {info['evidence']}")
+    if problems:
+        raise Stop("NOT VERIFIED. The report is not complete. This attempt does not count.\n" + "\n".join(problems))
+    return {c["id"]: c for c in cases}
+
+
+def task_of_case(store: Store, state: dict, spec: spec_lint.Spec, case: str) -> str | None:
+    """The last behavior task that covers a criterion of the case. Its code made the flow complete."""
+    crits = set(re.findall(spec_lint.ID, spec.checks[case][1][3]))
+    waves = spec_lint.parse_graph(spec.docs["tasks"])[2] or []
+    code = [t for _, ids in waves for t in ids if state["tasks"].get(t, {}).get("kind") == "behavior"]
+    cover = {t.id for t in spec.tasks if crits & set(t.requirements)}
+    return next((t for t in reversed(code) if t in cover), code[-1] if code else None)
+
+
+def cmd_verified(store: Store, a) -> None:
+    """Check the report of spec-e2e. A failed case opens the task that owns its criterion."""
+    state = store.load()
+    need_execute(state)
+    task = task_of(store, state, a.task)
+    if state["tasks"][a.task]["kind"] != "verify-app":
+        raise Stop(f"task {a.task} is a {state['tasks'][a.task]['kind']} task. Use: spec.py green {store.name} {a.task}", 2)
+    if state["tasks"][a.task]["status"] == "done":
+        raise Stop(f"task {a.task} is done already.", 2)
+    report = app_report(store, state["tasks"][a.task], case_ids(task))
+    path = f"{state['tasks'][a.task]['evidence']}/report.json"
+    failed, stopped = ([c for c in report.values() if c["result"] == r] for r in ("fail", "blocked"))
+    absent = [f for f in task.files if not (store.root / f).exists()]
+    if not failed and not stopped and absent:
+        raise Stop(f"NOT VERIFIED. Declared files are absent: {', '.join(absent)}. This attempt does not count.")
+    before = json.loads((store.work / "logs" / "snapshot.json").read_text(encoding="utf-8"))
+    after = snapshot(store)
+    allowed = {*task.files, *(d["file"] for d in state["deviations"])}
+    dirty = sorted(f for f in before.keys() | after.keys() if before.get(f) != after.get(f) and f not in allowed)
+    if dirty:  # a failure starts a new wave, so its check would not see these files
+        raise Stop(f"UNDECLARED {', '.join(dirty)} changed while the app ran. Restore each file, then run this command again. This attempt does not count.")
+    lines = [f"  {c['id']} {c['result']}: {c['did']} → {c['saw']}" for c in failed + stopped]
+    with store.edit() as state:
+        info, spec = state["tasks"][a.task], store.spec()
+        info["log"] = path
+        if not failed and not stopped:
+            info.update(status="done", green={"exit": 0, "log": path})
+            info.pop("rework", None)
+            info.pop("again", None)
+        owners: dict[str, list[dict]] = {}
+        for c in failed:
+            owners.setdefault(task_of_case(store, state, spec, c["id"]) or "", []).append(c)
+        attempts = info["attempts"] + bool(failed)
+        if stopped and not failed or "" in owners:  # only the user can start the app, or no task has code to correct
+            info["status"] = state["status"] = "blocked"
+        elif failed:
+            for t, cases in owners.items():
+                notes = [f"- {c['id']}: {spec.checks[c['id']][1][1]}\n  Expected: {spec.checks[c['id']][1][2]}\n  Did: {c['did']}\n  Saw: {c['saw']}" for c in cases]
+                reopen(store, state, t, "\n".join([f"The running app failed. Evidence: {path}. Write a test that shows the defect first, then correct the code.", *notes]))
+                if attempts >= MAX_ATTEMPTS:
+                    state["tasks"][t].update(status="blocked", attempts=attempts, log=path)
+                    state["status"] = "blocked"
+            info["attempts"] = attempts  # reopen starts the count again
+            state["wave"], state["rework_mode"] = None, "single"  # one implementer corrects the app
+        show_marks(store, state)
+    if not failed and not stopped:
+        print(f"VERIFIED {a.task} cases={len(report)} EVIDENCE {path}")
+        return
+    if state["status"] == "blocked":
+        where = a.task if stopped and not failed or "" in owners else ", ".join(owners)
+        raise Stop("\n".join([f"BLOCKED task {where}. REPORT {path}", *lines, "Stop and report."]), 5)
+    raise Stop("\n".join([f"VERIFY FAILED {a.task} attempt {attempts} of {MAX_ATTEMPTS}. REPORT {path}", *lines,
+                          f"REWORK task {', '.join(owners)}. Then the full suite and this task run again. Stop and report."]))
+
+
 def next_in_chain(store: Store, chain: list[str], task: str) -> None:
     """Give the next extract only after GREEN, so that the agent does not write the code of a later task."""
     save_chain_base(store, store.spec(), chain)
@@ -1223,8 +1373,8 @@ def suspects(store: Store, state: dict, by_id: dict, wave_tasks: list[str], chan
     out = []
     for t, why in named.items():
         path, _ = write_extract(store, state, t)
-        agent = "spec-e2e" if state["tasks"][t]["kind"] == "e2e" else "spec-implementer"
-        out.append(f"SUSPECT TASK {t} kind={state['tasks'][t]['kind']} EXTRACT {path} AGENT {agent} ({'; '.join(why[:3])})")
+        kind = state["tasks"][t]["kind"]
+        out.append(f"SUSPECT TASK {t} kind={kind} EXTRACT {path} AGENT {agent_for(kind)} ({'; '.join(why[:3])})")
     return out
 
 
@@ -1243,11 +1393,13 @@ def cmd_wave_check(store: Store, a) -> None:
     problems = []
     commands: dict[str, list[str]] = {}
     for t, v in state["tasks"].items():
-        if v["status"] == "done" and t in by_id and not v.get("skipped"):
+        if v["status"] == "done" and t in by_id and by_id[t].verify and not v.get("skipped"):
             commands.setdefault(by_id[t].verify, []).append(t)
     before = json.loads((store.work / "logs" / "snapshot.json").read_text(encoding="utf-8"))
     after = snapshot(store)
     changed = {f for f in before.keys() | after.keys() if before.get(f) != after.get(f)}
+    if all(state["tasks"][t]["kind"] == "verify-app" for t in wave["tasks"]) and not changed - {f for t in wave["tasks"] for f in by_id[t].files}:
+        commands = {}  # the full suite passed just before, and the code is the same
     if commands:
         start_services(store, state)
     for command, ids in commands.items():
@@ -1277,12 +1429,20 @@ def cmd_unblock(store: Store, a) -> None:
     with store.edit() as state:
         if state["tasks"].get(a.task, {}).get("status") != "blocked":
             raise Stop(f"task {a.task} is not blocked.", 2)
-        state["tasks"][a.task].update(status="queued", attempts=0, **({"rework": a.note} if a.note else {}))
+        info = state["tasks"][a.task]
+        info.update(status="queued", attempts=0)
+        if a.note:  # the failure of the running app stays, because the note of the user can be only "try again"
+            info["rework"] = f"{info['rework']}\n\nThe user said: {a.note}" if info.get("rework", "").startswith("The running app failed") else a.note
+        for v in state["tasks"].values():
+            if v["kind"] == "verify-app":
+                v["attempts"] = 0
+        if info["kind"] == "verify-app":
+            new_evidence(store, state, a.task)
         if not any(t["status"] == "blocked" for t in state["tasks"].values()):
             state["status"] = "running"
         show_marks(store, state)
         write_extract(store, state, a.task)
-    print(f"UNBLOCKED {a.task}. Start spec-implementer again.")
+    print(f"UNBLOCKED {a.task}. Start {agent_for(info['kind'])} again.")
 
 
 # --- commands: review
@@ -1358,6 +1518,7 @@ def write_review_briefs(store: Store, state: dict) -> list[Path]:
         if axis == "spec":
             files = [store.artifact(k) for k in ["intent", "interview"] + order(state)]
             lines.append(f"IN {' '.join(store.rel(f) for f in files if f.is_file())}")
+            lines += [f"EVIDENCE {p}" for p in app_reports(state)]
         else:
             lines.append(f"SOURCES {' '.join(standards_sources(store)) or 'none'}")
             if state.get("standards"):
@@ -1375,6 +1536,10 @@ def write_review_briefs(store: Store, state: dict) -> list[Path]:
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         paths.append(path)
     return paths
+
+
+def app_reports(state: dict) -> list[str]:
+    return [v["green"]["log"] for v in state["tasks"].values() if v["kind"] == "verify-app" and v["status"] == "done" and v.get("green")]
 
 
 def print_review_briefs(store: Store, state: dict) -> None:
@@ -1478,12 +1643,12 @@ def write_report(store: Store, state: dict) -> None:
 def owner_task(store: Store, state: dict, f: dict, given: str | None) -> str:
     """The task that gets the fix. A finding in the final task goes to the task that declares its file."""
     task = given or f["task"]
-    if task in state["tasks"] and state["tasks"][task]["kind"] not in ("final", "e2e") or given:
+    if task in state["tasks"] and state["tasks"][task]["kind"] not in ("e2e", *AFTER_TESTS) or given:
         if task not in state["tasks"]:
             raise Stop(f"there is no task {task}.", 2)
         return task
     file = f["where"].split(":")[0]
-    owner = next((t.id for t in store.spec().tasks if file in t.files and state["tasks"].get(t.id, {}).get("kind") not in ("final", "e2e")), None)
+    owner = next((t.id for t in store.spec().tasks if file in t.files and state["tasks"].get(t.id, {}).get("kind") not in ("e2e", *AFTER_TESTS)), None)
     if not owner:
         raise Stop(f"{f['id']}: no task declares {file}. Name the task: --fix {f['id']}=<task>", 2)
     return owner
@@ -1580,9 +1745,14 @@ def review_gate(store: Store, state: dict) -> None:
     changed = [f"{t} (test changed after red)" for t, v in state["tasks"].items() if v.get("test_changed_after_red")]
     open_gate(store, state, review=store.rel(review_path(store, n)), findings=len(found))
     done = sum(t["status"] == "done" for t in state["tasks"].values())
-    final = list(state["tasks"].values())[-1]
+    final = next((v for v in reversed(state["tasks"].values()) if v["kind"] == "final"), {})
     print(f"GATE review {store.rel(review_path(store, n))}\nBASE {state['base_commit'] or 'none'}\n"
           f"TASKS {done}/{len(state['tasks'])} FULL SUITE exit={final.get('green', {}).get('exit')} LOG {final.get('log')}")
+    for path in app_reports(state):
+        cases = json.loads((store.root / path).read_text(encoding="utf-8"))["cases"]
+        print(f"APP VERIFIED {path}. Tell the user that finish deletes this evidence.")
+        for c in cases:
+            print(f"  {c['id']} {c['result']}: {c['saw']} EVIDENCE {' '.join(str(Path(path).parent / e) for e in c['evidence'])}")
     for axis in AXES:
         counts = " ".join(f"{s}={sum(f['severity'] == s for f in reports[axis]['findings'])}" for s in SEVERITY)
         worst = next((f for f in found if axis in [f["axis"], *(x["axis"] for x in f.get("also", []))]), None)
@@ -1708,6 +1878,7 @@ def parser() -> argparse.ArgumentParser:
     add("extract", cmd_extract, task)
     add("red", cmd_red, task)
     add("green", cmd_green, task)
+    add("verified", cmd_verified, task)
     add("wave-check", cmd_wave_check)
     add("allow", cmd_allow, task, (["file"], {}), (["reason"], {}))
     add("unblock", cmd_unblock, task, (["--note"], {}))

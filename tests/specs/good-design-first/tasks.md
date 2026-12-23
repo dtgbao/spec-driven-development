@@ -40,6 +40,14 @@ _Requirements: 1.2, 1.3, 2.1_
 
 **Acceptance:** all tests pass.
 
+### 5. Verify the renewal in the running app
+
+_Requirements: 1.1, 1.2_
+
+- [ ] 5.1 Drive the app with `verify-lending` (V1, V2)
+
+**Acceptance:** each flow shows its result in the running app.
+
 ## Task Dependency Graph
 
 ```json
@@ -47,7 +55,8 @@ _Requirements: 1.2, 1.3, 2.1_
   "waves": [
     { "id": 0, "tasks": ["1", "2"] },
     { "id": 1, "tasks": ["3"] },
-    { "id": 2, "tasks": ["4"] }
+    { "id": 2, "tasks": ["4"] },
+    { "id": 3, "tasks": ["5"] }
   ],
   "details": {
     "1": {
@@ -70,6 +79,9 @@ _Requirements: 1.2, 1.3, 2.1_
       "kind": "final",
       "design": ["Blast Radius"],
       "verify": "PYTHONPATH=src python3 -m unittest discover -s tests"
+    },
+    "5": {
+      "kind": "verify-app"
     }
   }
 }

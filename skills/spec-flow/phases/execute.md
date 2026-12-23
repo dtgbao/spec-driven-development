@@ -3,7 +3,7 @@
 Repeat until `TOOL wave` prints `ALL TASKS DONE`:
 
 1. Run `TOOL wave <name>`. It checks the wave that ended and prints the next one. It runs the final task itself.
-2. Start one subagent for each `TASK` line, all in one message. Use the agent that its `AGENT` part names: `spec-implementer`, or `spec-e2e` for an e2e task. The prompt is the `TASK` line only. A `CHAIN` line is one `spec-implementer` too, with the `CHAIN` line as its prompt. In serial and single mode, `wave` prints one `CHAIN` line for each batch. Wait for all of them.
+2. Start one subagent for each `TASK` line, all in one message. Use the agent that its `AGENT` part names: `spec-implementer` writes code and tests, and `spec-e2e` drives the running app in a `verify-app` task. The prompt is the `TASK` line only. A `CHAIN` line is one `spec-implementer` too, with the `CHAIN` line as its prompt. In serial and single mode, `wave` prints one `CHAIN` line for each batch. Wait for all of them.
 
 If `TOOL wave` prints a problem, correct it and run it again:
 
@@ -12,7 +12,9 @@ If `TOOL wave` prints a problem, correct it and run it again:
 - `UNDECLARED`: look at the difference of that file. If the task needs the file, run `TOOL allow <name> <task> <file> "<reason>"`. Else restore the file.
 - `REGRESSION` with `SUSPECT` lines: a task of this wave broke the test of an older task. Start the agent of each `SUSPECT` line, with that line and the log path, and "Your change broke this test. Correct your files." Do not start the task of the `REGRESSION` line.
 - `REGRESSION` with no `SUSPECT` line, or `NOT GREEN`: start the agent that the `TASK` line of that task names, with that line and the log path.
+- `VERIFY FAILED` in the report of `spec-e2e`: `TOOL` opened the task that owns the failed case. Run `TOOL wave <name>`. It prints that task, then the full suite and the `verify-app` task run again.
+- `UNDECLARED` in the report of `spec-e2e`: the app changed files of the repository. Restore them. Then start `spec-e2e` again with its `TASK` line.
 - `CHOOSE`: all required tasks passed. Ask the user the one question that the lines give, with its options and your recommendation. Stop. After the answer, run `TOOL optional <name> <choice> --quote "<exact words>"`, then `TOOL wave <name>`.
-- `BLOCKED`: show the user the task, the failure lines and the log path. Give two options and a recommendation. Stop. After the answer, run `TOOL unblock <name> <task> --note "<exact words>"`.
+- `BLOCKED`: show the user the task, the failure lines and the log path. For a `verify-app` task, say what the user must do, for example start a simulator or log in. Give two options and a recommendation. Stop. After the answer, run `TOOL unblock <name> <task> --note "<exact words>"`.
 
 After `ALL TASKS DONE`, read the file on the `READ` line. Do not stop for the user between the waves, except at `CHOOSE` and `BLOCKED`.

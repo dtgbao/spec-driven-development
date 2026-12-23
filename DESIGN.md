@@ -40,10 +40,10 @@ spec-driven-development/
   skills/spec-flow/templates/  one template for each artifact, rules.md, smells.md
   skills/spec-flow/principles/ modules, contracts, retries: design principles, applied only on a signal
   skills/spec-flow/scripts/    spec.py, spec_lint.py
-  skills/spec-setup/           SKILL.md, scripts/spec_setup.py
+  skills/spec-setup/           SKILL.md, verify.md (creates verify-<app>), templates/, scripts/spec_setup.py, scripts/verify_lint.py
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
   skills/design-patterns/      SKILL.md, patterns/ (one file for each of the 22 GoF patterns)
-  tests/                       unit tests, good specs in tests/specs/, a good coding standard in tests/standards/
+  tests/                       unit tests, good specs in tests/specs/, a good coding standard in tests/standards/, a good verify skill in tests/verify/
   evals/                       cases/ (spec-flow: one file for each workflow gate), run, grade and benchmark scripts, fixtures, runs in iteration-N/ (not in Git)
   CLAUDE.md                    commands, and the steps for a change of the format
 ```
@@ -61,6 +61,7 @@ In the repository of the user:
     approved/<artifact>.md      the approved version, for the drift check and the sync diff
     reports/<run>.json          result of each run
     extracts/<task>.md  logs/
+    evidence/task-<id>-run-<n>/ what spec-e2e saw in the running app
 ```
 
 The approval of the review gate deletes `.flow/`. Then only the artifacts and the reports stay, as in Kiro.
@@ -72,7 +73,7 @@ The approval of the review gate deletes `.flow/`. Then only the artifacts and th
 | Skill | Commands | Invocation |
 |---|---|---|
 | `spec-flow` | `new <name>`, `continue <name>`, `analyze <name>`, `sync <name>`, `run <name>`, `status` | Model and user |
-| `spec-setup` | `<harness>` | User only |
+| `spec-setup` | `<harness>`, `verify` | User only |
 | `spec-steering` | `new`, `update`, `readme` | User only |
 | `design-patterns` | None. `spec-author` also reads it by its path | Model and user |
 
@@ -96,6 +97,7 @@ The name `spec-flow` does not conflict with skills named `spec-driven-developmen
 | `extract` | Writes the extract of one task |
 | `red` | Runs the verify command and needs a failure |
 | `green` | Runs the verify command and needs a pass |
+| `verified` | Checks the report and the evidence of `spec-e2e`. A failed case opens the task of its criterion |
 | `wave` | Checks the wave that ended, then prints the next wave. Runs the final task |
 | `wave-check` | Runs each done verify command again, and compares the changed files with the declared files |
 | `allow` | Records a file that the plan did not declare. The last gate shows it |
@@ -169,7 +171,7 @@ The tasks gate shows three modes. If the approval names no mode, the main agent 
 | `serial` | One for each batch of up to 5 tasks in wave order | 76 | 639 s |
 | `parallel` | One for each task of a wave | 100 | 468 s |
 
-Each tool call sends the full context again, so one long agent can cost more than many short ones. The batch limit of 5 keeps each context small. An e2e or final task ends a batch.
+Each tool call sends the full context again, so one long agent can cost more than many short ones. The batch limit of 5 keeps each context small. An e2e, final or verify-app task ends a batch.
 
 For each wave:
 
@@ -188,7 +190,28 @@ A chain saves subagents. It has up to 3 tasks in the next waves, and each task c
 - A chain member must not share a top folder with the other tasks of these waves.
 - A stopped chain starts again at its first open task.
 
-Then only the e2e and final tasks remain. If the spec has optional steps, `wave` prints `CHOOSE` and the run ends. The user selects property tests, end-to-end tests, both or none. `spec.py optional` records the exact words. Property steps then run as a second pass of their tasks, with no `red`, because the code exists. `spec-e2e` runs the e2e task.
+Then only the e2e, final and verify-app tasks remain. If the spec has optional steps, `wave` prints `CHOOSE` and the run ends. The user selects property tests, end-to-end tests, both or none. `spec.py optional` records the exact words. Property steps then run as a second pass of their tasks, with no `red`, because the code exists. `spec-implementer` writes the tests of the e2e task.
+
+### Verify the running app
+
+A test proves a part. It does not prove that a user can do the flow in the real app. If the repository has a `verify-<app>` skill, the last task drives the app after the full suite.
+
+```mermaid
+flowchart LR
+  F["final: full suite"] --> V["verify-app: spec-e2e<br/>launch, drive, evidence, clean up"] --> C{spec.py verified}
+  C -->|pass| R[review]
+  C -->|fail| T["the task of the criterion opens:<br/>one spec-implementer"] --> F
+  C -->|"blocked, or the third fail"| U([user])
+```
+
+- `spec.py` finds the skills when it writes the brief of the design. A skill that comes later does not change an approved plan. Only a folder `verify-*` with a feature map counts, so a skill such as `verify-release` does not.
+- The task has no command and no exit code. So `spec.py verified` checks a report: one result for each V case, and evidence files with content. Each run gets its own empty evidence folder, so old evidence proves nothing.
+- A failed case opens the last behavior task that covers its criterion. The note has the expected result and what the agent saw. The full suite and the app then run again.
+- After the third failure, that task is `blocked`. The note of the user goes to the implementer together with the failure.
+- An app, a tool or a login that does not work is `blocked` at once. Only the user can repair it.
+- `verified` refuses a run that changed files of the repository. The next wave takes a new snapshot, so its check would not find them.
+- Each review fix also opens the final task and the verify-app task.
+- The evidence is in `.flow/evidence/`. The review gate shows its paths, and the approval deletes it.
 
 The plugin makes no commit in version 1. The last gate prints the files to commit.
 
@@ -235,11 +258,13 @@ flowchart TD
 | `spec-explorer` | How and why | `exploration.md` | sonnet, medium |
 | `spec-author` | One artifact, lint until no error. Not in Quick Spec | the artifact | opus, high |
 | `spec-analyst` | Analyze | `analysis.json` | opus, high |
-| `spec-implementer` | One task, one chain or one batch, test first | code, tests | sonnet, medium |
-| `spec-e2e` | The end-to-end tests of the e2e task | tests | haiku, medium |
+| `spec-implementer` | One task, one chain or one batch, test first. Also the end-to-end tests of the e2e task | code, tests | sonnet, medium |
+| `spec-e2e` | The verify-app task: it drives the running app. It writes no test | evidence, `report.json`, feature files of the skill | sonnet, medium |
 | `spec-reviewer` | One review axis, with proof | `reports/review-N-<axis>.json` | opus, high |
 
 `next` writes the prompt of each subagent to `brief.md` and prints its path. The main agent passes the `BRIEF`, `TASK` or `CHAIN` line, and adds only the text that the phase file gives. The brief of each artifact phase names `templates/rules.md` on a `RULES` line. The main agent uses the agent name exactly as its list shows it. In Claude Code, a plugin agent has the prefix `spec-driven-development:`, and a call without it fails.
+
+`spec-e2e` has no `tools` list. In Claude Code, such a list hides each MCP tool, and the simulator control of the harness is one. It decides if a result is correct, so it has a medium model: a light one can report a false pass.
 
 `spec-author` is a subagent, and the main agent does not write the requirements or the design itself:
 
@@ -297,6 +322,7 @@ OPEN: <decisions for the user, or none>
 - `lease`: stops two runs on the same spec.
 - `mode`: `parallel`, `serial` or `single`, with the exact words in `mode_choice`. A missing value means `parallel`.
 - `optional`: the choice after the required tasks, `{"property": true, "e2e": false, "quote": "…"}`. `null` until then.
+- `verify_skills`: the `verify-<app>` skills at the time of the design. A verify-app task has its evidence folder in `evidence`.
 - The checkboxes in `tasks.md` are a view. `spec.py` writes them, and the artifact hash ignores them.
 
 ## 8. Spec format
@@ -383,10 +409,13 @@ _Requirements: 2.1, 2.2_
 | `behavior` | The default. Needs a red result before green |
 | `guard` | A test that passes before the change, for example unchanged behavior or the safety fact. No red result |
 | `setup` | Files with no behavior: a scaffold, configuration, a migration tool. No red result, no file limit, no test case, no criterion. Configuration files have no behavior to test |
-| `e2e` | The end-to-end tests, just before `final`. Each step is optional. An end-to-end flow crosses many slices, so it can run only after the last behavior task |
-| `final` | The last task: the full suite and the blast-radius checks |
+| `e2e` | The end-to-end tests, just before `final`. `spec-implementer` writes them. Each step is optional. An end-to-end flow crosses many slices, so it can run only after the last behavior task |
+| `final` | The full suite and the blast-radius checks. The last task, or the one before `verify-app` |
+| `verify-app` | `spec-e2e` drives the running app through the V cases. Necessary if the repository has a `verify-<app>` skill. After `final`, alone in the last wave. No `verify` command. `files` names only feature files of the skill |
 
 Optional steps: a property test is a step with `*`, such as `- [ ] 2.3* Write property tests (P1)`. Property tests are usually optional. The extract leaves them out until the user selects them at `CHOOSE`. Each criterion needs a test case, because a property can stay unrun.
+
+V cases: `### App Verification` in Testing Strategy has the flows for the running app, such as `- **V1**: <flow> → <what the user sees> (1.1)`. The line above the list names the skill. They have their own ID, because they are not tests: they have no seam, and they do not cover a criterion for `CRIT_UNTESTED` or `CRIT_UNCOVERED`. There is no waiver. A change with no visible effect has a case for the flow that it can break.
 
 ## 9. Lint
 
@@ -413,8 +442,8 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 | error, all | `SECTION_MISSING`, `SECTION_EMPTY` |
 | error, requirements | `REQ_HEADING`, `REQ_STORY`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
-| error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT` |
-| error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, or a required step in the e2e task), `TASK_FIELD` (also an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` |
+| error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT`, `VERIFY_MISSING` (a verify skill exists, and the design has no V case or the plan has no verify-app task), `VERIFY_CASE` (a V case with no result, an unknown criterion or an unknown skill) |
+| error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, a required step in the e2e task, or a V case outside the verify-app task), `TASK_FIELD` (also a verify-app task with a command, a test case, no V case or a file outside the feature map, an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` (also a verify-app task that is not directly after `final` and alone in the last wave) |
 | warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NEW_NAME` (a criterion names a class that the code of the repository does not have. An error class counts also with no backticks), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `START_MISSING` (a task makes a compose file, and no task or intake gives the start command) |
 | info | `OPTIONAL` |
 
@@ -573,6 +602,16 @@ each framework ─────────→ skills --standards ──→ SKILL
 - For Codex, the phase files tell the main agent to pass `agent_type`. Without it, Codex starts a generic agent.
 - Claude Code does not check the `effort` value, so setup checks it.
 
+### The `verify-<app>` skill
+
+`/spec-setup verify` creates it, and a normal setup offers it at its end. `verify.md` has the steps and the table of the tools.
+
+- The skill is in the repository, because the start command, the seed data and the names of the elements belong to the app.
+- The agent reads the repository first. It asks only for the tool, and for what the code does not show.
+- The recommendation follows the surface and the repository. A tool of the harness, such as a simulator control, needs no install, but it works only in that harness.
+- `spec-e2e` does the first run with a fresh context. This proves that a cold reader can use the skill, and that the subagent has the tool. A skill that never ran is a draft.
+- `verify_lint.py` checks the name, the parts, the commands, the feature map, the links, the scripts, placeholders and a stop by process name.
+
 ## 12. Context plan
 
 | Rule | Limit |
@@ -598,7 +637,7 @@ Start a new session after each gate. The files hold all that the next session ne
 
 ## 13. Tests
 
-1. Unit tests: one good and one bad case for each lint rule, plus tests for `spec.py`, `spec_setup.py` and `steering.py`.
+1. Unit tests: one good and one bad case for each lint rule, plus tests for `spec.py`, `spec_setup.py`, `verify_lint.py` and `steering.py`.
 2. `tests/specs/` must lint with 0 errors and 0 warnings.
 3. `tests/standards/coding-standards/` must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
 4. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
@@ -613,3 +652,4 @@ Start a new session after each gate. The files hold all that the next session ne
 - A sync does not change `intent.md`. The agent tells the user.
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
+- One real session with `spec-e2e` ran: a `PROVE` run for a web app in Claude Code. No real session ran a full spec with a verify-app task. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.

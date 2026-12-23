@@ -26,7 +26,9 @@ flowchart LR
   I -->|next wave| I
   I -->|CHOOSE| H4((human))
   H4 -->|optional steps| I
-  I -->|all tasks done| R[review]
+  I -->|full suite passed| V[verify the running app]
+  V -->|a flow fails| I
+  V -->|each flow passed| R[review]
   R -->|proven P0 or P1, 1 round| I
   R -->|code PR and review report| H3((human))
   H3 -->|decide fixes| I
@@ -73,9 +75,9 @@ An interview with one question in each run is slow. Post up to three independent
 ### 3. Implement one wave (phase `execute`)
 
 1. **Trigger:** approval of `tasks.md`, or the end of the wave before it. Also a review with proven findings, or a `decide` comment.
-2. **Work:** the implementers of the recorded mode. The runner needs each service of the start command, for example Docker for a database. `spec.py red`, `green` and `wave-check` are the automated checks. Reads the spec branch, and pushes code to it.
+2. **Work:** the implementers of the recorded mode. The runner needs each service of the start command, for example Docker for a database. For the `verify-app` task, it also needs the tool of the `verify-<app>` skill. A mobile or desktop app needs a macOS or Windows runner. Keep the evidence as an artifact of the run, because the approval deletes it. `spec.py red`, `green` and `wave-check` are the automated checks. Reads the spec branch, and pushes code to it.
 3. **Next:** the orchestrator starts this task for the next wave. After the last wave, it starts `review`.
-4. **Human:** at `CHOOSE`, the choice of the optional steps, as a ticket comment. The run then calls `spec.py optional`. Also if a task is `blocked` after 3 attempts: the run writes the failure lines in the ticket and ends.
+4. **Human:** at `CHOOSE`, the choice of the optional steps, as a ticket comment. The run then calls `spec.py optional`. Also if a task is `blocked` after 3 attempts, or if the app does not start: the run writes the failure lines in the ticket and ends.
 5. **No double work:** one concurrency group for each spec. The wave and the status of each task are in `state.json`.
 
 In parallel mode, a wave can run on many machines, one runner for each task. Two tasks of one wave have no file in common, so their branches merge with no conflict. `state.json` is the exception. The orchestrator must then write it, not the runners.

@@ -152,6 +152,12 @@ Test a critical user flow in the browser (S2):
 
 - **TC-5**: <A user flow in plain words> → <what the user sees> (1.1, 2.1)
 
+### App Verification
+
+Drive the running app with `verify-<app>`:
+
+- **V1**: <A user flow in plain words> → <what the user sees, and the side effect> (1.1, 2.1)
+
 ### Blast Radius
 
 **Safety fact:** <one sentence that a test can prove>
@@ -193,8 +199,12 @@ For any <inputs>, <result that is always true>.
 - Use the smallest size that catches the defect. A large seam is only for a critical user flow. Its cases go in End-to-End Tests, and only its cases go there. They run in the optional e2e task, so each criterion also has a case at a small or medium seam. Leave out End-to-End Tests if the change has no user flow.
 - The large seam names its framework. If the request does not name one, it is a decision of the user, with these options:
   - Playwright (recommended): a test runner with exit codes. It runs headless.
-  - e2e (`e2e-inc/e2e`): TypeScript tests on Playwright. Its natural-language steps need a model key.
-  - agent-browser: a browser CLI for agents, not a test runner. Each test is a shell script that exits with 1 on a failure.
+  - e2e (`e2e-inc/e2e`): TypeScript tests for web and mobile. Its natural-language steps need a model login or key.
+- App Verification is necessary if the brief has a `VERIFY` line. Else leave it out. `spec-e2e` does these cases in the running app after the full suite, as a developer who tests their own work.
+  - Read each `VERIFY` skill and its `features/README.md`. Name the skill of the app that the change touches in the line above the list.
+  - Write one V case for each user flow that the change adds or changes. Give the steps that a user can do, the exact data, and the result that a user can see. Name the side effect too, such as a saved row or a sent mail.
+  - If the change has no visible effect, write one V case for the flow that it can break.
+  - A V case has no seam and does not replace a test case.
 - At a seam, use the real implementation. Then a fake (in memory), then a stub. Use a mock only for a slow or uncontrolled boundary, such as an external API. Test a rollback on the real database.
 - One test case checks one result. Two results are two cases.
 - Each case names its own inputs. The shared setup holds only data that all cases use.

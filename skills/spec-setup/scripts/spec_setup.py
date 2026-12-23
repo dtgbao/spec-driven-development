@@ -132,7 +132,7 @@ def render(harness: str, agent: dict, model: str, effort: str | None) -> str:
         if effort:
             head.append(f"{'effort' if harness == 'claude' else 'reasoning-effort'}: {effort}")
     if harness == "claude":
-        head.append(f"tools: {agent['tools']}")
+        head += [f"{key}: {agent[key]}" for key in ("tools", "disallowedTools") if key in agent]
     return sign("\n".join(head + ["---", ""]) + "\n" + agent["body"])
 
 

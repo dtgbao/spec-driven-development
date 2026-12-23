@@ -25,6 +25,10 @@ python3 -B -m unittest tests.test_steering
 ```
 
 ```bash
+python3 -B -m unittest tests.test_verify_lint
+```
+
+```bash
 python3 -B -m unittest tests.test_manifest
 ```
 
@@ -54,6 +58,7 @@ claude plugin validate --strict .
 - `evals/fixtures/` has 8 kinds of fixtures for `make_repo.py`: `lending`, `lending-renewal/intake` and `lending-renewal/requirements` (`lending` with the spec at that gate, for evals 17 and 39), `fresh`, `shop` (the shop-core app at the end of eval 6), `expenses` (modules to reuse and three offline cloud SDKs, for eval 40) and `expenses-upload` (`expenses` with the saved spec of eval 40 at a gate, for evals 42 to 45). `steering/<id>` has the small apps for the evals of spec-steering.
 - `tests/specs/` has good specs. They must lint with 0 errors and 0 warnings.
 - `skills/spec-steering/scripts/steering.py` finds the project types and versions, searches skills.sh (`skills`), writes the How to Use, Topics and Quick Reference of a `coding-standards` skill (`index`), and lints the skill. `topics.md` is its topic list. `sources.md` has the docs rules and the rules for outside skills. `tests/standards/coding-standards/` is the good example: it must lint with 0 errors and 0 warnings against `evals/fixtures/lending`. `steering.py readme` lints a project overview of `templates/README.md`. `tests/readme/` is its good example over a copy of `evals/fixtures/lending`.
+- `skills/spec-setup/verify.md` has the steps that create a `verify-<app>` skill in the repository of the user. `scripts/verify_lint.py` lints that skill. `tests/verify/verify-shop/` is the good example for `evals/fixtures/shop`: each of its commands ran on that app. `spec-e2e` drives the running app with such a skill, and `spec-implementer` writes all tests, also the end-to-end tests.
 - `skills/design-patterns/` selects one of the 22 GoF patterns. `patterns/` has one file for each pattern. Its frontmatter `impact` comes from the refactoring.guru popularity and complexity ratings, with the rule in the Impact Levels table of `SKILL.md`. `tests.test_design_patterns` checks the files against the tables of `SKILL.md`.
 
 ## Change of the spec format
