@@ -25,7 +25,7 @@ Find each answer in the code, the README, the scripts and the config. Ask the us
 
 If the repository has more than one app, show the list and ask which one to start with. Make one skill for each app.
 
-Then start the app. If it does not start, stop and report the command and the error. A skill for a broken app teaches wrong steps.
+Then start the app, before you ask for the tool. Use a data folder and a port of its own, and stop it after the check. If it does not start, stop and report the command and the error. A skill for a broken app teaches wrong steps.
 
 ## 2. Select the tool
 
@@ -74,6 +74,7 @@ Rules for the content:
 - After an action, wait for something that the old screen does not have, such as the new URL. A text of the old screen makes the wait pass too early.
 - Mock an outside service only where the app has an interface for it already.
 - If the seed data cannot reach a flow, write this into `Gotchas`. Do not make the flow easier.
+- Write each `rm` with its full path, for example `rm -r "${TMPDIR:-/tmp}/verify-shop"`. A harness can refuse `rm` with `$(…)`, a bare variable or a `*`, and the run then stops. Obey this in your own commands too.
 - Write no password and no key into the skill. Name the variable or the seed file that holds it.
 
 ## 4. Lint

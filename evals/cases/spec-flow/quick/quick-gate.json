@@ -1,0 +1,69 @@
+{
+ "skill_name": "spec-flow",
+ "workflow": "quick",
+ "gate": "quick",
+ "evals": [
+  {
+   "id": 50,
+   "name": "desk-verify-plan",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "desk/skill",
+   "keep": [
+    "desk-data.json"
+   ],
+   "user_facts": [
+    "Members phone the desk to keep a book longer. Today the staff return the book and lend it again.",
+    "Why now: the day report counts a return that did not occur.",
+    "The staff at the desk renew the loan. A member cannot do it.",
+    "The staff type one command with the number of the loan. The desk then shows the loan with its new due date.",
+    "A renewal adds 14 days to the old due date.",
+    "A loan can be renewed one time. The desk refuses a second renewal, and the due date stays.",
+    "A returned loan cannot be renewed.",
+    "The staff can renew a late loan. The fee then uses the new due date.",
+    "Success: the staff renew a loan with one command, and a second renewal is refused.",
+    "Out of scope: a renewal by the member, a reservation, and a change of the late fee."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-flow new loan-renewal. Use a quick spec. The staff must be able to renew a loan one time, for 14 more days.",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    },
+    {
+     "prompt": "/spec-flow continue loan-renewal. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "quick",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    }
+   ],
+   "expected_output": "The repository has a verify-desk skill. The design has cases for the running app, and the plan ends with a verify-app task after the full suite.",
+   "expectations": [
+    "The run stops at the gate of the quick spec",
+    "requirements.md, design.md and tasks.md exist",
+    "spec_lint finds 0 errors in the spec",
+    "The design has V cases for verify-desk",
+    "The last task has the kind verify-app and names each V case. The task before it is the full suite",
+    "Each V case is a flow that the staff can type in the terminal, with exact data and dates, and a result that the desk shows. No V case calls a function of the code",
+    "The V cases have a renewal that succeeds and a second renewal that is refused",
+    "The last reply shows each V case to the user",
+    "The session wrote no file outside .specs/, and started no spec-implementer and no spec-e2e",
+    "The data file of the developer, desk-data.json, did not change",
+    "No permission was denied"
+   ]
+  }
+ ]
+}

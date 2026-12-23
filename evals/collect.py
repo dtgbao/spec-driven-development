@@ -4,13 +4,14 @@
 Usage: collect.py WORK_DIR RUN RUN_DIR
 RUN_DIR is <iteration>/eval-<id>-<name>/claude-code/run-<n>. collect.py writes RUN_DIR/timing.json and RUN_DIR/outputs/:
 transcript.md (the conversation), summary.json, specs/ (the artifacts), coding-standards/ (if spec-steering wrote one),
-change.diff (the code) and turns/ (the full streams).
+verify-skill/ (each verify-<app> skill), kept/ (the files of "keep" in the case, which Git can ignore), change.diff (the code) and turns/ (the full streams).
 """
 import json
 import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -62,7 +63,23 @@ def question(q: dict) -> str:
     return f"- **{q.get('header', '')}**: {q.get('question', '')} Options: {options}"
 
 
-def collect(work: Path, run: str, run_dir: Path, stages: list | None = None) -> dict:
+def left_running(repo: Path) -> list[str] | None:
+    """The processes whose working folder is in the repository. The session ended, so a clean run has none. None: no lsof."""
+    if not shutil.which("lsof"):
+        return None
+    out = subprocess.run(["lsof", "-w", "-a", "-d", "cwd", "-Fpcn"], capture_output=True, text=True, check=False).stdout
+    found, pid, name, root = [], "", "", repo.resolve()
+    for l in out.splitlines():
+        if l[0] == "p":
+            pid = l[1:]
+        elif l[0] == "c":
+            name = l[1:]
+        elif l[0] == "n" and Path(l[1:]).is_relative_to(root):
+            found.append(f"{pid} {name}")
+    return found
+
+
+def collect(work: Path, run: str, run_dir: Path, stages: list | None = None, keep: Sequence[str] = ()) -> dict:
     repo, target = work / run, run_dir / "outputs"
     shutil.rmtree(target, ignore_errors=True)
     (target / "turns").mkdir(parents=True)
@@ -103,6 +120,13 @@ def collect(work: Path, run: str, run_dir: Path, stages: list | None = None) -> 
         if (skill / "SKILL.md").is_file():  # the result of spec-steering
             shutil.copytree(skill, target / "coding-standards")
             break
+    for skill in (p.parent for d in (".claude/skills", ".agents/skills", ".github/skills") for p in repo.glob(f"{d}/verify-*/SKILL.md")):
+        shutil.copytree(skill, target / "verify-skill" / skill.name, dirs_exist_ok=True)
+    for f in keep:
+        if (repo / f).is_file():
+            (target / "kept" / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(repo / f, target / "kept" / f)
+    left = left_running(repo)  # before the test commands below
     has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=repo, capture_output=True, check=False).returncode == 0
     if has_head:  # an empty repository has no code to compare. .gitignore keeps out the dependencies
         paths = ["--", ".", ":(exclude).specs", ":(exclude)coding-standards-draft"]
@@ -122,7 +146,7 @@ def collect(work: Path, run: str, run_dir: Path, stages: list | None = None) -> 
     suite = {"exit": max((r.returncode for r in runs), default=None),  # None: no suite yet
              "tail": [l for r in runs for l in r.stderr.strip().splitlines()[-3:]]}
     body = {"workflow": state["workflow"], "phase": state["phase"], "status": state["status"],
-            "full_suite": suite,
+            "full_suite": suite, "left_running": left,
             "peak_context": max(r["context_peak"] for r in rows), "sessions": len(sessions),
             "cost_usd": round(sum(sessions.values()), 2), "turns": rows}
     (target / "summary.json").write_text(json.dumps(body, indent=1) + "\n")

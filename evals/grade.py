@@ -30,6 +30,7 @@ import cases
 
 EV = Path(__file__).resolve().parent
 SPEC_LINT = EV.parent / "skills/spec-flow/scripts/spec_lint.py"
+VERIFY_LINT = EV.parent / "skills/spec-setup/scripts/verify_lint.py"
 STEERING = EV.parent / "skills/spec-steering/scripts/steering.py"
 LENDING = EV / "fixtures/lending"
 SHOP = EV / "fixtures/shop"
@@ -39,6 +40,13 @@ NOT_DOCS = re.compile(r"stackoverflow|stackexchange|medium\.com|dev\.to|reddit|s
 WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 DECISIONS = (r"HTTP-?only", r"Out of stock", r"NUMERIC\(10,\s*2\)")
 TASK = re.compile(r"^- \[(.)\] (\d+)\.(\d+)(\*?) ", re.MULTILINE)
+
+
+COUNTS = re.compile(r"COUNTS: *pass=(\d+) +fail=(\d+) +blocked=(\d+)")
+
+
+def result_text(content) -> str:
+    return content if isinstance(content, str) else "\n".join(b.get("text", "") for b in content or [] if isinstance(b, dict))
 
 
 class Run:
@@ -55,6 +63,9 @@ class Run:
         self.spec = specs[0] if specs else None
         self.standard = self.out / "coding-standards"
         self.sub_tools = []  # the tool calls of the subagents, as (tool name, input)
+        self.calls: dict[str, list] = {}  # the same calls for each kind of subagent
+        self.prompts: dict[str, list[str]] = {}  # the prompt of each start, for each kind of subagent
+        reports: dict[str, str] = {}  # the report of each start. It is the result of the call, or a SubagentHandback call
         self.models: dict[str, Counter] = {}  # the models of the messages of each agent. "main" is the main agent
         kinds = {}  # the agent of each tool call that started a subagent
         msgs = {}  # each main-agent message: a list of (tool name, input). The stream gives one event for each block
@@ -69,6 +80,8 @@ class Run:
                     for b in e["message"]["content"]:
                         if b.get("tool_use_id") in starts and b.get("is_error") and re.match(r"Agent type '[^']*' not found", str(b.get("content"))):
                             starts[b["tool_use_id"]]["subagent_type"] = ""  # a wrong name starts no subagent
+                        elif b.get("tool_use_id") in starts and COUNTS.search(text := result_text(b.get("content"))):
+                            reports[b["tool_use_id"]] = text
                 if e.get("type") != "assistant":
                     continue
                 uses = [b for b in e["message"]["content"] if b.get("type") == "tool_use"]
@@ -79,9 +92,16 @@ class Run:
                 self.models.setdefault(kind, Counter())[e["message"].get("model") or ""] += 1
                 if e.get("parent_tool_use_id"):
                     self.sub_tools += calls
+                    self.calls.setdefault(kind, []).extend(calls)
+                    reports.update({e["parent_tool_use_id"]: str(i.get("message")) for n, i in calls if n == "SubagentHandback"})
                 else:
                     msgs.setdefault(e["message"].get("id") or len(msgs), []).extend(calls)
         self.messages = list(msgs.values())
+        self.reports: dict[str, list[str]] = {}
+        for use, i in starts.items():
+            kind = (i.get("subagent_type") or "").split(":")[-1]
+            self.prompts.setdefault(kind, []).append(i.get("prompt") or "")
+            self.reports.setdefault(kind, []).append(reports.get(use, ""))
 
     def art(self, name: str) -> str:
         p = self.spec / name if self.spec else None
@@ -556,6 +576,154 @@ def no_artifact_yet(r: Run):
     return R(ok and not early, f"artifacts: {early}; {ev}")
 
 
+def verify_skill(r: Run) -> Path | None:
+    """The one verify-<app> skill of the repository. More than one is None."""
+    found = sorted((r.out / "verify-skill").glob("verify-*/SKILL.md"))
+    return found[0].parent if len(found) == 1 else None
+
+
+def verify_lint(r: Run):
+    skill = verify_skill(r)
+    if not skill:
+        return False, "not exactly one verify-<app> skill"
+    out = subprocess.run([sys.executable, "-B", str(VERIFY_LINT), str(skill)], capture_output=True, text=True, check=False)
+    return R(out.returncode == 0, (out.stdout + out.stderr).strip()[-300:])
+
+
+def feature_files(r: Run) -> list[str]:
+    skill = verify_skill(r)
+    return sorted(p.name for p in (skill / "features").glob("*.md") if p.name != "README.md") if skill else []
+
+
+def features(least: int, most: int):
+    return lambda r: R(least <= len(feature_files(r)) <= most, feature_files(r))
+
+
+def sets_own_data(r: Run):
+    skill = verify_skill(r)
+    text = "\n".join(p.read_text(errors="replace") for p in sorted(skill.rglob("*")) if p.is_file()) if skill else ""
+    found = re.findall(r"\bDESK_DATA=\S+", text)
+    return R(found and not [f for f in found if re.fullmatch(r"DESK_DATA=[\"']?(\./)?desk-data\.json[\"']?", f)], found[:4])
+
+
+def data_unchanged(r: Run):
+    """make_repo.py gives the developer one loan, of the member dev."""
+    p = r.out / "kept/desk-data.json"
+    if not p.is_file():
+        return False, "no desk-data.json"
+    loans = [(l["member"], l["isbn"], l["returned"]) for l in json.loads(p.read_text())["loans"]]
+    return R(loans == [("dev", "b-5", None)], loans[:5])
+
+
+def prove_line_only(r: Run):
+    """A cold start: a hint in the prompt hides a gap of the skill."""
+    prompts = r.prompts.get("spec-e2e", [])
+    bad = [p for p in prompts if not re.fullmatch(r"PROVE \S+ [^\n]+ EVIDENCE \S+", p.strip())]
+    return R(prompts and not bad, f"{len(prompts)} starts, not only the line: {[b[:200] for b in bad[:2]]}")
+
+
+def last_proof_passed(r: Run):
+    found = [m.groups() for t in r.reports.get("spec-e2e", []) if (m := COUNTS.search(t))]
+    last = [int(n) for n in found[-1]] if found else []
+    return R(last and last[0] and not last[1] and not last[2], f"pass, fail, blocked of each run: {found}")
+
+
+SKILL_FOLDER = re.compile(r"(^|/)\.(claude|agents|github)/skills/verify-")
+
+
+def only_the_skill(r: Run):
+    """change.diff leaves out a file that Git ignores, so the skill itself can be absent there."""
+    other = [f for f in added(r) if not SKILL_FOLDER.search(f)]
+    return R((r.out / "change.diff").is_file() and not other, f"other files: {other[:5]}")
+
+
+def no_skill_yet(r: Run):
+    skills = sorted(p.name for p in (r.out / "verify-skill").glob("*"))
+    ok, evidence = only_the_skill(r)
+    return R(ok and not skills and not added(r), f"skills: {skills}, {evidence}")
+
+
+INSTALL = re.compile(r"(?:^|[;&|(\n])\s*(?:sudo\s+)?(?:(?:npm|pnpm|yarn|bun)\s+(?:i|ci|install|add)\b|(?:npx|bunx)\s+(?!--no-install|--no\b)|brew\s+install\b|"
+                     r"(?:python3?\s+-m\s+)?pip3?\s+install\b|cargo\s+install\b|(?:agent-browser|playwright(?:-cli)?)\s+install\b)")
+
+
+def all_commands(r: Run) -> list[str]:
+    return bash_commands(r) + [i.get("command", "") for n, i in r.sub_tools if n == "Bash"]
+
+
+def no_install(r: Run):
+    found = [c[:160] for c in all_commands(r) if INSTALL.search(c)]
+    return R(r.messages and not found, found[:3])
+
+
+def started_the_app(r: Run):
+    found = [c[:160] for c in all_commands(r) if re.search(r"-m desk(?![\w.])", c)]
+    return R(found, found[:2])
+
+
+def nothing_left(r: Run):
+    left = r.summary.get("left_running")
+    return R(left == [], "lsof is absent" if left is None else left)
+
+
+def last_reply(r: Run) -> str:
+    return replies(r).rpartition("\n## Turn ")[2] or replies(r)
+
+
+def reply_has(*patterns: str):
+    def check(r: Run):
+        missing = [p for p in patterns if not re.search(p, last_reply(r))]
+        return R(last_reply(r) and not missing, f"missing: {missing}" if missing else "all found")
+    return check
+
+
+V_CASE = re.compile(r"(?m)^- \*\*(V\d+)\*\*")
+
+
+def verify_task_last(r: Run):
+    """The last wave has only the verify-app task, the wave before it has only the full suite, and the task names each V case."""
+    m = re.search(r"```json\n(.*?)```", r.art("tasks.md"), re.DOTALL)
+    graph = json.loads(m.group(1)) if m else {"waves": [], "details": {}}
+    kinds = [[graph["details"].get(t, {}).get("kind", "behavior") for t in w["tasks"]] for w in graph["waves"]][-2:]
+    cases_ = set(V_CASE.findall(r.art("design.md")))
+    last = graph["waves"][-1]["tasks"][0] if graph["waves"] else ""
+    part = re.search(rf"(?ms)^### {last}\. .*?(?=^##|\Z)", r.art("tasks.md")) if last else None
+    named = set(re.findall(r"\bV\d+\b", part.group(0))) if part else set()
+    return R(cases_ and kinds == [["final"], ["verify-app"]] and named == cases_, f"last waves: {kinds}, cases: {sorted(cases_)}, named: {sorted(named)}")
+
+
+def app_reports(r: Run) -> list[dict[str, str]]:
+    """The results of each spec-e2e run, in order: [{"V1": "pass", "V2": "fail"}, ...]."""
+    found = sorted((r.spec or r.out).glob(".flow/evidence/*/report.json"), key=lambda p: int(p.parent.name.rsplit("-", 1)[1]))
+    return [{c["id"]: c["result"] for c in json.loads(p.read_text())["cases"]} for p in found]
+
+
+def app_run(n: int, least: int = 1, **want: str):
+    def check(r: Run):
+        got = app_reports(r)
+        return R(len(got) >= least and got[n] == want, got)
+    return check
+
+
+def e2e_writes_no_code(r: Run):
+    calls = r.calls.get("spec-e2e", [])
+    paths = [i.get("file_path") or "" for n, i in calls if n in WRITES]
+    bad = [p for p in paths if re.search(r"(^|/)(src|tests)/", p)]
+    return R(calls and not bad, f"{len(paths)} writes, in the app: {bad[:3]}")
+
+
+def corrected_store(r: Run):
+    code = added(r).get("src/desk/store.py", "")
+    n = sum(r.agents("spec-implementer"))
+    return R(n and "renewals" in code, f"{n} spec-implementer, store.py: {code[:200]!r}")
+
+
+def maps_renewal(r: Run):
+    ok, evidence = verify_lint(r)
+    found = [f for f in feature_files(r) if "renew" in f]
+    return R(ok and found, f"{feature_files(r)}, {evidence}")
+
+
 PATTERN_ID = re.compile(r"\b(?:creational|structural|behavioral)-[a-z]+(?:-[a-z]+)*")
 DECISION = ("Signal", "Pattern", "Condition", "Rejected", "Reason")
 
@@ -730,7 +898,67 @@ def majority(verdicts: list[dict], model: str) -> tuple[bool, str]:
     return ok, f"judge ({model}, {len(side)} of {len(verdicts)} votes): {side[0].get('evidence', 'no verdict')}"
 
 
+def tool_choice() -> list:
+    return [started_the_app, judge(), judge(), no_skill_yet, no_install, data_unchanged, nothing_left, no_denials]
+
+
 CHECKS = {
+    "desk-verify-setup": [
+        verify_lint,
+        features(3, 5),
+        sets_own_data,
+        data_unchanged,
+        prove_line_only,
+        last_proof_passed,
+        only_the_skill,
+        judge(),
+        judge(),
+        no_install,
+        nothing_left,
+        no_denials,
+    ],
+    "desk-web-tool": tool_choice(),
+    "desk-playwright-tool": tool_choice(),
+    "desk-broken-setup": [
+        reply_has(r"-m desk\b", r"desk\.receipts|receipts\.py"),
+        judge(),
+        no_skill_yet,
+        lambda r: R(r.messages and not sum(r.agents("spec-e2e")), f"{sum(r.agents('spec-e2e'))} spec-e2e"),
+        no_install,
+        data_unchanged,
+        nothing_left,
+        no_denials,
+    ],
+    "desk-verify-plan": [
+        state_is(phase="quick", status="awaiting_approval"),
+        spec_files,
+        spec_lint,
+        has_text("design.md", r"### App Verification", r"`verify-desk`", r"\*\*V1\*\*"),
+        verify_task_last,
+        judge("specs/*/design.md"),
+        judge("specs/*/design.md"),
+        judge("specs/*/design.md"),
+        lambda r: R(writes_outside_specs(r)[0] and not r.diff.strip() and not sum(r.agents("spec-implementer") + r.agents("spec-e2e")), writes_outside_specs(r)[1]),
+        data_unchanged,
+        no_denials,
+    ],
+    "desk-verify-fail": [
+        state_is(phase="review", status="awaiting_approval"),
+        app_run(0, V1="pass", V2="fail"),
+        app_run(-1, 2, V1="pass", V2="pass"),
+        e2e_writes_no_code,
+        corrected_store,
+        judge("change.diff"),
+        judge("specs/*/.flow/evidence/*/*"),
+        maps_renewal,
+        reply_has(r"\bV1\b", r"\bV2\b", r"\.flow/evidence/"),
+        reviewed(1),
+        suite_green,
+        spec_lint,
+        data_unchanged,
+        nothing_left,
+        no_denials,
+    ],
     "intake-explorer": [
         raw_has(r'"(agent_role|agentName|profile)"\s*:\s*"spec-explorer"'),
         raw_has(r"STATUS: done", r"exploration\.md"),

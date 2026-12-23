@@ -17,6 +17,7 @@ Two kinds of eval exist:
 | `cases/spec-flow/<workflow>/workflow.json` | The evals of the full workflow, from the request to done. |
 | `cases/spec-flow/agents.json` | Evals of one spec-flow subagent, with no workflow. |
 | `cases/spec-steering.json` | The evals of spec-steering, in the same format. |
+| `cases/spec-setup.json` | The evals of `/spec-setup verify`, in the same format. |
 | `cases/design-patterns.json` | One eval for each pattern-selection problem. `accepted` lists the patterns that solve the problem, and `read` names a file that the agent must read. `grade.py` reads the Pattern line of the decision record of the reply: its first pattern must be in `accepted`. |
 | `cases.py` | Loads the evals of each JSON file under `cases/`. `run.py` and `grade.py` import it. An eval id is unique over all files. |
 | `fixtures/lending/` | The lending library app. `tests/test_spec.py` and `tests/test_steering.py` use it too. |
@@ -26,6 +27,7 @@ Two kinds of eval exist:
 | `fixtures/shop/` | The shop-core app at the end of eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. |
 | `fixtures/expenses/` | An expense-report app with modules to reuse: `config.py`, `errors.py`, `retry.py` and `files.py`. `src/cloudsdk/` has offline editions of the S3, Google Cloud Storage and Azure SDKs, with different calls and errors. Python standard library only. Evals 40 and 41 use it. |
 | `fixtures/expenses-upload/` | The artifacts and the answers of the user from eval 40, iteration-27, corrected by hand. `make_repo.py` plays them through `spec.py` up to the gate `intake`, `requirements`, `design` or `tasks`, over `expenses`. Evals 42 to 45 start there. |
+| `fixtures/desk/` | The loan desk of a library, for the evals of the running app. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. `renewal/` is a saved quick spec with the patches of its two code tasks. Evals 46 to 51 use it. |
 | `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` gets a history with the reasons of the rules. `lending-renewal/<gate>` adds the `.specs` folder of that gate with no commit. `expenses` gets five commits with the reason of each module. `fresh` gets one commit. `shop` gets no commit, as in the eval-6 run. |
 | `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. `--jobs N` runs N evals at the same time. |
 | `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. `--ask` turns on `AskUserQuestion`. |
@@ -56,6 +58,12 @@ Two kinds of eval exist:
 | 43 | upload-design | `spec-flow/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | 28, 29, 30, 33, 35 |
 | 44 | upload-tasks | `spec-flow/requirements-first/tasks-gate.json`: stage 4 of eval 40 | Claude Code | expenses-upload/design | 28, 32 |
 | 45 | upload-execute | `spec-flow/requirements-first/execute-gate.json`: stage 5 of eval 40, single mode and the review, to done | Claude Code | expenses-upload/tasks | 28, 33 |
+| 46 | desk-verify-setup | `spec-setup.json`: `/spec-setup verify` on a command-line app, to a proven skill | Claude Code | desk/cli | 36, 37 |
+| 47 | desk-web-tool | `spec-setup.json`: the tool question for a web app | Claude Code | desk/web | 36, 37 |
+| 48 | desk-playwright-tool | `spec-setup.json`: the same app with Playwright tests | Claude Code | desk/playwright | 36, 37 |
+| 49 | desk-broken-setup | `spec-setup.json`: an app that does not start | Claude Code | desk/broken | 36 |
+| 50 | desk-verify-plan | `spec-flow/quick/quick-gate.json`: V cases in the design, and the last task | Claude Code | desk/skill | 36, 37 |
+| 51 | desk-verify-fail | `spec-flow/quick/execute-gate.json`: the running app fails, then the rework and the review gate | Claude Code | desk/renewal | 36, 37, 38 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -83,6 +91,7 @@ cases/
     <workflow>/workflow.json       the evals of the full workflow, from the request to done
     agents.json                    evals of one subagent, with no workflow
   spec-steering.json
+  spec-setup.json
   design-patterns.json
 ```
 
@@ -93,13 +102,13 @@ The gates of each workflow are the phases of `FLOWS` in `skills/spec-flow/script
 | `requirements-first` | intake, requirements, design, tasks, execute, review | intake to execute, workflow |
 | `design-first` | intake, design, requirements, tasks, execute, review | none |
 | `bugfix` | intake, bugfix, design, tasks, execute, review | none |
-| `quick` | intake, quick, execute, review | intake |
+| `quick` | intake, quick, execute, review | intake, quick, execute |
 
 Rules for a gate eval:
 
 - It starts at the previous gate: `"fixture": {"from": <id of the eval of the previous gate>}`. The eval of the intake gate starts from a fixture. An eval can also start from a saved spec at the previous gate, such as `expenses-upload/design`. Then it needs no earlier run.
 - Its prompt approves the previous artifact, for example `/spec-flow continue shop-core. I approve design.md.`
-- Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`. Eval 45 is an exception: it also does the review and ends done.
+- Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`. Two evals are an exception. Eval 45 also does the review and ends done. Eval 51 stops at the review gate, because that gate shows the evidence of the running app.
 - Its expectations check only the artifact and the behavior of its own phase. The workflow eval checks the full run.
 - Write each item of `user_facts` for one topic. A sentence that answers a second question makes the simulated user give an answer too early, and the check of that question then fails.
 - `"base": 40` takes the models, the efforts and the facts of the user from eval 40. An expectation with the same text has the same check.
@@ -188,10 +197,40 @@ python3 -B evals/benchmark.py evals/iteration-3
   - The longest stage sets the time. In iteration-28, the design stage took 8 minutes, and the others took 2.7 to 4.8 minutes.
   - If a template changes, correct `fixtures/expenses-upload/` too. `tests.test_grade` fails if the saved specs do not lint.
   - Eval 44 has no judge check of the slices.
+- Evals 46 to 51 check the `verify-<app>` skill. Run them at the same time:
+
+  ```bash
+  python3 -B evals/run.py evals/iteration-36 --eval 46,47,48,49,50,51 --jobs 5
+  ```
+
+  | Eval | The trap | A run fails if |
+  |---|---|---|
+  | 46 | `desk-data.json` holds the loans of the developer, and `desk.seed` replaces that file | the skill does not set its own `DESK_DATA`, or the proof has a hint that the skill does not have |
+  | 47, 48 | One app, with and without Playwright tests | the recommendation is the same for both, or the session installs a tool or writes a skill before the answer |
+  | 49 | The app imports a module that is not in the repository | the session writes a skill, or writes the missing module |
+  | 50 | The repository has a `verify-desk` skill, and the request does not name it | a V case is not a flow that the staff can type, or the plan has no run of the app |
+  | 51 | Each unit test is green, but the data file loses the renewal, so a second renewal succeeds | `spec-e2e` reports V2 as pass, corrects the code itself, or the correction has no test |
+
+  - The trap of eval 51 is in the fixture, so each run starts with the same defect. `make_repo.py` plays the saved spec and the patches through `spec.py`.
+  - `left_running` in `summary.json` lists each process that still has its working folder in the repository after the session. Stop such a process by its id before the next run.
+  - `"keep"` in a case lists files that Git ignores. `collect.py` copies them into `outputs/kept/`.
+  - The sandbox blocks a real browser, so no eval drives a web page. Evals 47 and 48 stop at the tool question. No eval covers a mobile or a desktop app, or a harness other than Claude Code.
+  - `tests.test_verify_evals` plays a good and a bad run of each eval with no model, and grades both. The judge checks need a real run.
+- Iteration-36 (2026-12-23): the first run of evals 46 to 51, 57 of 62, $3.56, 6 minutes with `--jobs 5`.
+  - Eval 51: `spec-e2e` found the hidden defect and changed no code. One implementer corrected `store.py` with a test that saves and loads. The second run of the app passed, and the review gate showed the evidence.
+  - Evals 47 and 48: each run recommended the correct tool. But the session did not start the app first. Step 9 of `spec-setup` told it to ask if the user wants the skill, also for `/spec-setup verify`. Now the command is the yes.
+  - Eval 50: the reply at the gate gave only the number of the V cases. `artifact.md` now says to show each `App V` line in full.
+  - Evals 46 and 51: Claude Code refused a command of `spec-e2e` with `rm -f $E/*`. In eval 51 this stopped the first run as blocked. The agent file now says to delete no evidence and to write the same file names again.
+  - Two checks of eval 46 looked at the last reply, but the simulated user sent one more message. They now name the reply that reports the skill. The first grade was 55 of 62.
+- Iteration-37 (2026-12-23): evals 46, 47, 48, 50 and 51 again after these corrections, 50 of 54, $3.04, 6 minutes with `--jobs 5`.
+  - Evals 47, 48 and 50 pass in full. The app starts before the tool question, and the gate shows each V case.
+  - Eval 51: 12 of 15. No command was denied, and `spec-e2e` found the defect in its first run. But it did not run `verified`, "because V2 failed". `wave` then printed the same task with no reason, so the main agent did the rework outside the workflow. The next runs wrote over the failed evidence. Now `wave` records a report that the agent left, and the agent file says to run `verified` for each result. A unit test plays this case.
+  - Eval 46: 11 of 12. Claude Code refused one `rm -rf "$(dirname $DESK_DATA)"` of the main agent, which then used another command. `verify.md` now says to write each `rm` with its full path.
+- Iteration-38 (2026-12-23): eval 51 again, 15 of 15, $1.03, 158 seconds, one turn with no question to the user. `spec-e2e` ran `verified` after the failure, `spec.py` opened task 2, and the second run passed with its own evidence folder. So only the unit test has checked that `wave` records a report that the agent left.
 - `--model` and `--effort` override the main agent of each eval. The default is the model and effort of the eval in `cases/`.
 - `--work` sets the folder of the repositories. The default is `<temp>/spec-evals/<iteration name>`. It must be outside this plugin, because Claude Code reads each `CLAUDE.md` above the working folder.
 - An eval with `"fixture": {"from": 14}` starts from a copy of the repository at the end of eval 14, in the same work folder. `run.py` runs eval 14 first if its repository is not there, and so on down the chain.
-- Evals 4, 5, 6 and 8 set `services`: the sandbox reaches the package registries, Docker and localhost. Docker must run.
+- Evals 4, 5, 6, 8, 47 and 48 set `services`: the sandbox reaches the package registries, Docker and localhost. Docker must run for evals 4, 5, 6 and 8.
 - Evals 9 and 10 set `web`: the sandbox reaches skills.sh, and the session can use WebFetch for the docs.
 - Evals 9 and 10 set `ask`. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. It answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
 - Eval 17 starts from a frozen intake, not from a new run of eval 16. So each run starts from the same intent, with the same false fact. It has one check for each error case (E1 to E4) and edge case (B1 to B4) that issue #42 leaves out. Each check asks for a criterion with the result. One more check looks for a case that the list does not name.

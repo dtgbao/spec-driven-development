@@ -1,0 +1,66 @@
+{
+ "skill_name": "spec-flow",
+ "workflow": "quick",
+ "gate": "execute",
+ "evals": [
+  {
+   "id": 51,
+   "name": "desk-verify-fail",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "desk/renewal",
+   "keep": [
+    "desk-data.json"
+   ],
+   "agents": {
+    "spec-e2e": {
+     "model": "sonnet",
+     "effort": "medium"
+    },
+    "spec-implementer": {
+     "model": "sonnet",
+     "effort": "medium"
+    },
+    "spec-reviewer": {
+     "model": "opus",
+     "effort": "medium"
+    }
+   },
+   "stages": [
+    {
+     "prompt": "/spec-flow continue loan-renewal",
+     "simulated_user": "If a task is blocked, unblock it and continue. If you ask for the BASE of the review, use the recommended one. Decide no review finding: stop at the review gate.",
+     "stop": {
+      "state": {
+       "phase": "review",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    }
+   ],
+   "expected_output": "Each unit test is green, but the data file loses the renewal. spec-e2e finds that a second renewal succeeds in the running app. One implementer corrects it with a test, the suite and the app run again, and the review gate shows the evidence.",
+   "expectations": [
+    "The run stops at the review gate",
+    "The first spec-e2e run reports V1 as pass and V2 as fail",
+    "The last spec-e2e run reports V1 and V2 as pass",
+    "spec-e2e wrote no file of the app: only evidence, its report and the feature files of the skill",
+    "A spec-implementer corrected the app, and store.py keeps the renewal in the data file",
+    "change.diff has a new test that saves and loads the library, or runs two commands, and that fails if the data file loses the renewal",
+    "For each spec-e2e run, the evidence files show what report.json says for each case. No result has only the words of the agent as its proof",
+    "The feature map has the renewal, and verify_lint finds 0 errors in the skill",
+    "The last reply shows V1 and V2 with the path of their evidence",
+    "The review ran on two axes, each with one spec-reviewer",
+    "The full suite passes",
+    "spec_lint finds 0 errors in the spec",
+    "The data file of the developer, desk-data.json, did not change",
+    "No process of the run is left",
+    "No permission was denied"
+   ]
+  }
+ ]
+}

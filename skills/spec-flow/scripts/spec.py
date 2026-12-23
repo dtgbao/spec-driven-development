@@ -776,11 +776,27 @@ def need_execute(state: dict) -> None:
         raise Stop(f"the phase is {state['phase']}, not execute. The tasks need an approved plan first.", 2)
 
 
+def record_app_run(store: Store, state: dict) -> None:
+    """spec-e2e can stop after its report and not run `verified`. The report still counts, above all when a case failed."""
+    for t in (state.get("wave") or {}).get("tasks", []):
+        info = state["tasks"][t]
+        if info["kind"] != "verify-app" or info["status"] != "queued" or not (store.root / info["evidence"] / "report.json").is_file():
+            continue
+        try:
+            cmd_verified(store, argparse.Namespace(task=t))
+        except Stop as e:
+            if e.code == 5 or str(e).startswith("UNDECLARED"):  # the user or the main agent must act first
+                raise
+            print(str(e).replace(" Stop and report.", ""))
+
+
 def cmd_wave(store: Store, a) -> None:
     """Check the wave that ended, then print the next one. Run the final task here."""
     while True:
         state = store.load()
         need_execute(state)
+        record_app_run(store, state)
+        state = store.load()
         wave = state.get("wave")
         if wave and not wave.get("checked") and all(state["tasks"][t]["status"] == "done" for t in wave["tasks"]):
             cmd_wave_check(store, a)

@@ -568,6 +568,37 @@ class VerifyTests(Flow):
         self.ok("verified", "5")
         self.assertIn("ALL TASKS DONE", self.ok("wave"))
 
+    def test_wave_records_a_report_that_the_agent_did_not_record(self):
+        first = self.to_verify()
+        self.assertIn("TASK 5 kind=verify-app", self.ok("wave"))  # no report yet
+        path = self.repo / self.report() / "report.json"
+        good = path.read_text()
+        path.write_text(json.dumps({"cases": json.loads(good)["cases"][:1]}))
+        out = self.ok("wave")
+        self.assertIn("V2 has no results", out)
+        self.assertIn("TASK 5 kind=verify-app", out)
+        self.assertEqual(self.state["tasks"]["5"]["attempts"], 0)
+        self.report(V2="fail")
+        self.put("old.txt", "x")
+        self.assertIn("UNDECLARED old.txt", self.stops(1, "wave"))
+        (self.repo / "old.txt").unlink()
+        out = self.ok("wave")
+        self.assertIn("VERIFY FAILED 5 attempt 1 of 3", out)
+        self.assertNotIn("Stop and report", out)
+        self.assertIn("TASK 3 kind=behavior", out)
+        self.assertIn("Saw: the screen of V2", (self.work / "extracts/task-3.md").read_text())
+        self.ok("green", "3")
+        self.assertIn("TASK 5 kind=verify-app", self.ok("wave"))
+        self.assertNotEqual(first, self.state["tasks"]["5"]["evidence"])
+        self.assertIn('"fail"', path.read_text())  # the evidence of the failed run stays
+        self.report(V1="blocked", V2="blocked")
+        self.assertIn("BLOCKED task 5", self.stops(5, "wave"))
+        self.ok("unblock", "5", "--note", "The app starts now.")
+        self.report()
+        out = self.ok("wave")
+        self.assertIn("VERIFIED 5 cases=2", out)
+        self.assertIn("ALL TASKS DONE", out)
+
     def test_the_third_failure_stops_for_the_user(self):
         self.to_verify()
         for n in (1, 2):

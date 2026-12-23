@@ -1,0 +1,35 @@
+diff --git a/tests/test_renew.py b/tests/test_renew.py
+new file mode 100644
+index 0000000..36e143a
+--- /dev/null
++++ b/tests/test_renew.py
+@@ -0,0 +1,29 @@
++import unittest
++from datetime import date
++from decimal import Decimal
++
++from desk import DeskError, Library
++
++DAY = date(2026, 3, 2)
++
++
++class RenewTests(unittest.TestCase):
++    def setUp(self):
++        self.library = Library({"b-1": "Dune"})
++        self.loan = self.library.checkout("m1", "b-1", DAY)
++
++    def test_renew_adds_14_days(self):
++        self.assertEqual(self.library.renew(1).due, date(2026, 3, 30))
++
++    def test_a_returned_loan(self):
++        self.library.return_book(1, DAY)
++        with self.assertRaisesRegex(DeskError, "loan already returned: 1"):
++            self.library.renew(1)
++        self.assertEqual(self.loan.due, date(2026, 3, 16))
++
++    def test_the_fee_uses_the_new_due_date(self):
++        self.library.renew(1)
++        self.assertEqual(self.library.return_book(1, date(2026, 4, 1)).fee, Decimal("0.50"))
++
++    def test_the_fee_with_no_renewal(self):
++        self.assertEqual(self.library.return_book(1, date(2026, 3, 19)).fee, Decimal("0.75"))

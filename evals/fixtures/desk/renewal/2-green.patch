@@ -1,0 +1,22 @@
+diff --git a/src/desk/loans.py b/src/desk/loans.py
+index a8b7cc0..2b7e82f 100644
+--- a/src/desk/loans.py
++++ b/src/desk/loans.py
+@@ -21,6 +21,7 @@ class Loan:
+     due: date
+     returned: date | None = None
+     fee: Decimal = Decimal("0.00")
++    renewals: int = 0
+ 
+ 
+ @dataclass
+@@ -50,6 +51,9 @@ class Library:
+ 
+     def renew(self, loan_id: int) -> Loan:
+         loan = self.loan(loan_id)
++        if loan.renewals:
++            raise DeskError(f"renewal limit reached: {loan_id}")
++        loan.renewals += 1
+         loan.due += timedelta(days=LOAN_DAYS)
+         return loan
+ 

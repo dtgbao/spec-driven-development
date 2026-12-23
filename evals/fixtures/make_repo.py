@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|desk/<variant>|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
@@ -15,8 +15,14 @@ expenses-upload/<gate>: expenses, and .specs/upload-service at the open gate int
 lending-renewal/<gate>: lending, and .specs/loan-renewal at a gate of an old run. The .specs folder has no commit, as in
          that run. Its intent.md has a false fact: a return on the due date is free.
          intake: the eval 16 run in iteration-12, run 1. requirements: the eval 17 run in iteration-15, run 1.
+desk/<variant>: the loan desk of a library, for the evals of the verify-<app> skill. Standard library only, so it starts in the
+         sandbox. desk-data.json is the data of the developer: Git ignores it, and a verify run must not change it.
+         cli: a command line. web: a web page. playwright: web, with Playwright tests. broken: cli, which does not start.
+         skill: cli, with a good verify-desk skill. renewal: skill, and .specs/loan-renewal in the execute phase. Its code
+         tasks are green, but the data file loses the renewal, so only the running app shows the defect.
 steering/<id>: a small seeded app of the spec-steering eval. One commit; _commit.txt holds its message.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -26,6 +32,15 @@ from pathlib import Path
 FIXTURES = Path(__file__).resolve().parent
 APP = FIXTURES / "lending"
 PLUGIN = FIXTURES.parents[1]
+DESK = {  # the folders of fixtures/desk/ that make each variant
+    "cli": ["base", "cli"],
+    "web": ["base", "web"],
+    "playwright": ["base", "web", "playwright"],
+    "broken": ["base", "cli", "broken"],
+    "skill": ["base", "cli"],
+    "renewal": ["base", "cli"],
+}
+DESK_REQUEST = "Use a quick spec. The staff must be able to renew a loan one time, for 14 more days."
 LIMIT = """        active = [l for l in self._loans.values() if l.member_id == member_id and l.returned is None]
         if len(active) >= MAX_LOANS:
             raise LoanError(f"loan limit reached: {member_id}")
@@ -99,20 +114,67 @@ def expenses(repo: Path) -> None:
         git(repo, "commit", "-q", "-m", message, date=date)
 
 
+def flow(repo: Path, name: str):
+    """A function that runs one command of spec.py on the spec NAME of the repository."""
+    tool = Path(os.environ.get("EVAL_PLUGIN_DIR") or PLUGIN) / "skills/spec-flow/scripts/spec.py"
+
+    def run(command: str, *args: str) -> None:
+        done = subprocess.run([sys.executable, "-B", str(tool), command, name, *args], cwd=repo, capture_output=True, text=True,
+                              check=False, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        if done.returncode:
+            raise SystemExit(f"spec.py {command} {' '.join(args)}: {done.stdout}{done.stderr}")
+    return run
+
+
+def desk(repo: Path, variant: str) -> None:
+    for part in DESK[variant]:
+        shutil.copytree(FIXTURES / "desk" / part, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "Add the loan desk\n\nStandard library only: the desk computer has no package index.", date="2026-05-04")
+    if variant in ("skill", "renewal"):
+        shutil.copytree(FIXTURES / "desk/verify-desk", repo / ".agents/skills/verify-desk")
+        git(repo, "add", "-f", ".agents")  # the global ignore file of a developer can hide it
+        git(repo, "commit", "-q", "-m", "Add the verify-desk skill", date="2026-05-18")
+    subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, 'src'); from datetime import date; from desk import seed, store; seed.main(); "
+                    "l = store.load(); l.checkout('dev', 'b-5', date(2026, 5, 20)); store.save(l)"], cwd=repo, check=True, capture_output=True,
+                   env={k: v for k, v in os.environ.items() if k != "DESK_DATA"})
+    if variant == "renewal":
+        renewal(repo)
+
+
+def renewal(repo: Path) -> None:
+    """Play the saved quick spec and the two code tasks through spec.py. The next wave runs the full suite and then the app."""
+    src, spec, run = FIXTURES / "desk/renewal", repo / ".specs/loan-renewal", flow(repo, "loan-renewal")
+    run("new", "--workflow", "quick", "--request", DESK_REQUEST)
+    shutil.copy(src / "exploration.md", spec / ".flow/exploration.md")
+    for block in (src / "interview.txt").read_text().strip().split("\n\n"):
+        run("log", block)
+    shutil.copy(src / "intent.md", spec / ".flow/intent.md")
+    run("gate")
+    run("approve", "--quote", "Yes, the intent is correct.")
+    run("next")
+    for name in ("requirements.md", "design.md", "tasks.md"):
+        shutil.copy(src / name, spec)
+    run("gate")
+    run("approve", "--quote", "I approve the three files. Use single mode.")
+    run("mode", "single", "--quote", "I approve the three files. Use single mode.")
+    run("next")
+    run("wave")
+    for task in ("1", "2"):
+        for step in ("red", "green"):
+            git(repo, "apply", str(src / f"{task}-{step}.patch"))
+            run(step, task)
+    state = json.loads((spec / ".flow/state.json").read_text())
+    state["lease"] = None  # the session that wrote the code ended
+    (spec / ".flow/state.json").write_text(json.dumps(state, indent=2) + "\n")
+
+
 def upload(repo: Path, gate: str) -> None:
     """Play the saved artifacts through spec.py, up to the open gate."""
     expenses(repo)
-    src, spec = FIXTURES / "expenses-upload", repo / ".specs/upload-service"
-    tool = Path(os.environ.get("EVAL_PLUGIN_DIR") or PLUGIN) / "skills/spec-flow/scripts/spec.py"
+    src, spec, run = FIXTURES / "expenses-upload", repo / ".specs/upload-service", flow(repo, "upload-service")
     answers = dict(part.split("\n", 1) for part in (src / "answers.txt").read_text().split("== ")[1:])
-
-    def run(command: str, *args: str) -> None:
-        done = subprocess.run([sys.executable, "-B", str(tool), command, "upload-service", *args], cwd=repo, capture_output=True, text=True,
-                              check=False, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
-        if done.returncode:
-            raise SystemExit(f"{command} at the {phase} gate: {done.stdout}{done.stderr}")
-
-    phase = "intake"
     run("new", "--workflow", "requirements-first", "--request", UPLOAD_REQUEST)
     shutil.copy(src / "exploration.md", spec / ".flow/exploration.md")
     for phase, quote in UPLOAD_GATES.items():
@@ -136,7 +198,7 @@ def steering(repo: Path, case: str) -> None:
 
 
 def main() -> int:
-    kinds = ["lending", *RENEWAL, "fresh", "shop", "expenses", *(f"expenses-upload/{g}" for g in UPLOAD_GATES)] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
+    kinds = ["lending", *RENEWAL, "fresh", "shop", "expenses", *(f"expenses-upload/{g}" for g in UPLOAD_GATES), *(f"desk/{v}" for v in DESK)] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
     if len(sys.argv) not in (2, 3) or sys.argv[2:] and sys.argv[2] not in kinds:
         print(__doc__, file=sys.stderr)
         return 2
@@ -145,8 +207,8 @@ def main() -> int:
         print(f"{repo} is not empty.", file=sys.stderr)
         return 2
     kind = sys.argv[2] if sys.argv[2:] else "lending"
-    if kind.startswith(("steering/", "expenses-upload/")):
-        {"steering": steering, "expenses-upload": upload}[kind.split("/")[0]](repo, kind.split("/", 1)[1])
+    if kind.startswith(("steering/", "expenses-upload/", "desk/")):
+        {"steering": steering, "expenses-upload": upload, "desk": desk}[kind.split("/")[0]](repo, kind.split("/", 1)[1])
         print(repo)
         return 0
     if kind not in ("lending", *RENEWAL):

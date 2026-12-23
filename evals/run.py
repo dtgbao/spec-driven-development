@@ -20,6 +20,7 @@ and the facts, and answers only the questions of the reply, only from the facts.
 it. The model is "user_model" of the stage, or SIM_USER_MODEL, or haiku.
 
 "user_facts" of the eval hold for each stage that has no "simulated_user" and no facts of its own.
+"keep" lists files that Git ignores, such as a data file. collect.py copies them into outputs/kept/ for the grader.
 "agents" sets the model and the effort of subagents, for example {"spec-author": {"model": "opus", "effort": "medium"}}.
 The runs then use a copy of the plugin in the work folder, with these values in the frontmatter of the agents.
 
@@ -188,7 +189,7 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
             reply = play(work, name(ev), answer(stage, reply), **kw)["reply"]
             n += 1
         ran.append({"prompt": prompt[:200], "first_turn": first + 1, "turns": n - first})
-    collect(work, name(ev), run_dir, stages=ran)
+    collect(work, name(ev), run_dir, stages=ran, keep=ev.get("keep", ()))
 
 
 def groups(ids: list[int], evals: dict) -> list[list[int]]:

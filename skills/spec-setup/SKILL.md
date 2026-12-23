@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 `SETUP` is `python3 <folder of this file>/scripts/spec_setup.py`. Run it from the repository of the user.
 
-For `verify`, do only step 9.
+For `verify`, read `verify.md` in this folder and do its steps, for a new skill or for an update. Do none of the steps below. Do not ask if the user wants the skill: the command is the yes.
 
 Claude Code needs no setup of the subagents. The plugin supplies them with default models. Use this skill there to change a model or an effort, and for `verify`.
 
@@ -28,6 +28,6 @@ Claude Code needs no setup of the subagents. The plugin supplies them with defau
 8. Look for `coding-standards/SKILL.md`, or the old `coding-standard/SKILL.md`, in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it does not exist, recommend `/spec-steering`: it writes the standards of the repository, and the spec-flow subagents then obey them. If it exists, tell the user that `/spec-steering update` refreshes it. Do not start it.
 9. Look for `verify-*/SKILL.md` in the same three folders.
    - If there is none, ask the user: "Do you want a `verify-<app>` skill? An agent then starts your app and uses it as you do, and each spec ends with that check." Name the app and its surface in the question. Ask also which tool they want, if they have one in mind. On a yes, read `verify.md` in this folder and do its steps. On a no, tell the user that `/spec-setup verify` creates it later.
-   - If it exists, tell the user that `/spec-setup verify` updates it. If the argument is `verify`, read `verify.md` and update it.
+   - If it exists, tell the user that `/spec-setup verify` updates it.
 
 To remove the files: `SETUP remove <harness> --scope <scope>`. It deletes only files that setup wrote and that nobody changed.

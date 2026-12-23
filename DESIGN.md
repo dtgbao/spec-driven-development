@@ -209,6 +209,7 @@ flowchart LR
 - A failed case opens the last behavior task that covers its criterion. The note has the expected result and what the agent saw. The full suite and the app then run again.
 - After the third failure, that task is `blocked`. The note of the user goes to the implementer together with the failure.
 - An app, a tool or a login that does not work is `blocked` at once. Only the user can repair it.
+- `spec-e2e` runs `verified`. If it stops before that, `wave` records the report that it left. In iteration-37 the agent did not record a failed case, and the main agent did the rework outside the workflow.
 - `verified` refuses a run that changed files of the repository. The next wave takes a new snapshot, so its check would not find them.
 - Each review fix also opens the final task and the verify-app task.
 - The evidence is in `.flow/evidence/`. The review gate shows its paths, and the approval deletes it.
@@ -652,4 +653,4 @@ Start a new session after each gate. The files hold all that the next session ne
 - A sync does not change `intent.md`. The agent tells the user.
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
-- One real session with `spec-e2e` ran: a `PROVE` run for a web app in Claude Code. No real session ran a full spec with a verify-app task. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.
+- The real sessions with `spec-e2e` ran only in Claude Code: a `PROVE` run for a web app, and evals 46 to 51 for a command line. No real session drove a mobile or a desktop app. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.

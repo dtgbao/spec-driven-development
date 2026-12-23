@@ -1,0 +1,6 @@
+- **Outcome:** The staff renew an active loan with one command. The due date moves to 14 days after the old due date.
+- **User:** The staff at the desk.
+- **Why now:** Members phone the desk to keep a book longer. The staff return the book and lend it again, so the day report counts a return that did not occur.
+- **Success:** `desk renew 1` shows the loan with its new due date. A second renewal of the same loan is refused, and the due date stays.
+- **Constraint:** Standard library only. The late fee uses the new due date.
+- **Out of scope:** A renewal by the member, a reservation, and a change of the late fee.

@@ -8,7 +8,7 @@ This file is for the phases `requirements`, `bugfix`, `design` and `tasks`. `qui
    - `GATE closed`: start `spec-author` again with the `BRIEF` line and "The gate is closed. Run `LINT`". After three closed gates, show the findings to the user and stop.
    - `NO CHANGE`: run `TOOL next <name>` and continue.
 4. Show the gate to the user:
-   - The path of each artifact, and the summary lines.
+   - The path of each artifact, and the summary lines. Show each `App V` line in full: the flow and its result. The user approves these flows.
    - Each warning with its reason. Each `INFO` line as one short item.
    - What a yes means (see the table).
    - The `OPTIONAL` line, if the gate has one. Tell the user that they choose these steps after the required tasks.

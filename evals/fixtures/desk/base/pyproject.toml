@@ -1,0 +1,6 @@
+[project]
+name = "desk"
+version = "1.4.0"
+description = "The loan desk of a library branch"
+requires-python = ">=3.11"
+dependencies = []
