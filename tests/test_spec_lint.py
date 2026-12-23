@@ -18,12 +18,19 @@ SPECS = ROOT / "tests/specs"
 sys.path.insert(0, str(SCRIPT.parent))
 import spec_lint
 
-F, B, D = "good-feature", "good-bugfix", "good-design-first"
+F, B, D, H = "good-feature", "good-bugfix", "good-design-first", "good-design-high"
 DUP = "2. IF the loan has one renewal"
 KEPT = "3. IF the Library refuses a second renewal, THEN THE Library SHALL keep the due date unchanged"
 DECISION = "### Key Decisions\n\n| Decision | Choice | Rationale |\n|---|---|---|\n| Shape | %s | %s |\n\n---\n\n## Architecture"
 # rule, severity, good spec, file, text to replace, new text, subject text in the message
 BAD = [
+    ("LEVEL_PART", "warning", H, "design.md", "```mermaid\nflowchart LR", "```text\nflowchart LR", "no diagram"),
+    ("LEVEL_PART", "warning", H, "design.md", "| Component | Responsibility |", "| Name | Text |", "component table"),
+    ("LEVEL_PART", "warning", H, "design.md", "| Message | From | To |", "| Message | From | Target |", "message table"),
+    ("LEVEL_PART", "warning", D, "design.md", "### `Library.renew(loan_id: int, today: date) -> Loan`\n\n```python\ndef renew(self, loan_id: int, today: date) -> Loan: ...\n```", "### Library\n\nIt renews a loan.", '"Library" has no signature'),
+    ("LEVEL_PART", "warning", D, "design.md", "`Loan.renewals: int = 0`. `Library` is the only writer.", "The loan counts its renewals.", "no exact type"),
+    ("MESSAGE_LOST", "warning", H, "design.md", "| `mail.sent` | Mail Worker | Library |", "| `mail.sent` | Mail Worker | Audit Log |", "Audit Log"),
+    ("MESSAGE_LOST", "warning", H, "design.md", "| `mail.sent` | Mail Worker | Library |", "| `mail.sent` | Mail Worker | |", "no receiver"),
     ("SECTION_MISSING", "error", F, "requirements.md", "## Glossary", "## Words", "Glossary"),
     ("SECTION_MISSING", "error", F, "design.md", "### Blast Radius", "### Danger", "Blast Radius"),
     ("SECTION_MISSING", "error", B, "design.md", "## Root Cause", "## Reason", "Root Cause"),
@@ -189,7 +196,7 @@ class LintCase(unittest.TestCase):
 
 class RuleTests(LintCase):
     def test_good_specs_have_no_error_and_no_warning(self):
-        for name in (F, B, D):
+        for name in (F, B, D, H):
             with self.subTest(name):
                 bad = [str(f) for f in spec_lint.lint(SPECS / name) if f.severity != "info"]
                 self.assertEqual(bad, [])
@@ -426,6 +433,27 @@ class FormatTests(LintCase):
 class CommandTests(LintCase):
     def run_script(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, check=False)
+
+    def test_the_level_checks_need_a_level(self):
+        """Only a design-first spec has a level. A complete spec has no state, so it gets no finding."""
+        for name in (F, B):
+            self.assertFalse([f for f in spec_lint.lint(SPECS / name) if f.rule in ("LEVEL_PART", "MESSAGE_LOST")], name)
+        folder = self.copy(H)
+        shutil.rmtree(folder / ".flow")
+        (folder / "design.md").write_text((folder / "design.md").read_text().replace("```mermaid", "```text"))
+        self.assertFalse([f for f in spec_lint.lint(folder) if f.rule == "LEVEL_PART"])
+
+    def test_one_message_can_name_more_receivers(self):
+        folder = self.copy(H)
+        p = folder / "design.md"
+        p.write_text(p.read_text().replace("| Mail Worker | Library | Loan ID, result", "| Mail Worker | `Library`, Daily Job | Loan ID, result"))
+        self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "MESSAGE_LOST"])
+
+    def test_a_low_design_with_no_new_data_needs_no_type(self):
+        folder = self.copy(D)
+        p = folder / "design.md"
+        p.write_text(p.read_text().replace("`Loan.renewals: int = 0`. `Library` is the only writer.", "No stored data changes."))
+        self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "LEVEL_PART"])
 
     def test_exit_codes(self):
         self.assertEqual(self.run_script(SPECS / F).returncode, 0)

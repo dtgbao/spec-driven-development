@@ -31,7 +31,26 @@ Headings are exact, because the lint reads them.
 ### Requirement 2: <Next Rule, such as "Reject Renewal of an Overdue Loan">
 ```
 
-In the design-first workflow, design.md holds the intent. The Introduction here is then one sentence that points to it. Also replace `pending` in the criteria cells of design.md, and add the `**Validates: Requirements X.Y**` lines. Change nothing else in design.md.
+## Design-first workflow
+
+design.md holds the intent. The Introduction here is then one sentence that points to it.
+
+1. Write the criteria from the intent, the answers and the design.
+2. In design.md, replace `pending` in the criteria cells, and add the `**Validates: Requirements X.Y**` lines.
+3. Check design.md against the criteria and against itself:
+
+| Look at | A defect |
+|---|---|
+| Each criterion | No part of the design gives its result, or a part gives a different result |
+| Each route, call and message that a part uses | No part defines it, or its data does not have what the receiver needs |
+| Each message and job | No component handles it, or nothing says what occurs after the last attempt |
+| Each retry | Its input can be gone before the retry, for example a deleted temporary file |
+| Each stored item: row, file, link | Nothing deletes it, and no sentence says that it stays |
+| Each pair of rules | One input gives two results, or one rule shows what another rule hides |
+| Each limit and time | Two parts give different values, or the design cannot satisfy the limit |
+
+4. Put each defect in `OPEN`: the heading in design.md, an input that shows the defect, your recommended change and the other option. A design with no defect is a good result. Do not report style.
+5. Change nothing else in design.md, because the user approved it. After the user answers, change only the parts that the answer names.
 
 ## Rules
 

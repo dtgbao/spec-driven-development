@@ -226,4 +226,33 @@ Group the test cases as `### Exploration Tests` (they fail before the fix) and `
 
 The design is the first artifact. Put `## Introduction` before Overview: two or three sentences with the confirmed intent of intent.md. Add a short list of limits only if the reader needs it. Write `pending` in the criteria cells, and leave out the `**Validates:**` lines. The requirements phase fills them.
 
-`LEVEL high`: Architecture has a diagram, and Components names modules and messages. `LEVEL low`: Components has full signatures and the algorithm.
+The `LEVEL` line of the brief selects the content. The headings stay the same.
+
+| Part | `LEVEL high`: the systems | `LEVEL low`: the code |
+|---|---|---|
+| Architecture | A diagram of all systems and the data flow between them | A diagram only for a flow with branches |
+| Alternatives Considered | A code block with the components and messages of each shape | A code block with the typed signatures of each shape |
+| Components and Interfaces | A component table and a message table | One `###` part for each interface, with its typed signature. The algorithm of a hard part |
+| Data Models | The owner of each entity, a state diagram, and what deletes each stored item | The exact type or schema: fields, types, defaults, constraints |
+| Error Handling | Each system that fails or is slow, and what the user sees | Each error: its condition, its type and its message |
+| Leave out | Function bodies, private names, field types | Hosting, deployment and library code that a signature makes clear |
+
+At level high, Components and Interfaces has these two tables:
+
+```markdown
+| Component | Responsibility |
+|---|---|
+| Mail Worker | Sends one mail for each message |
+
+### Messages
+
+| Message | From | To | Data | On failure |
+|---|---|---|---|---|
+| `mail.due` | Daily Job | Mail Worker | Loan ID, due date | 3 attempts, then the mail is `failed` |
+```
+
+- A message is a route, a call to an outside system, an event or a job.
+- `To` names a component of the component table. Put each outside system in that table too.
+- `On failure` says what occurs after the last attempt.
+
+At level low, write a body only for a calculation or an algorithm that a developer can get wrong. Do not write the full code of the feature: the tests come first.

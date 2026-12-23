@@ -414,6 +414,24 @@ def parse_checks(doc: Doc) -> dict[str, tuple[int, list[str]]]:
     return out
 
 
+def parse_table(doc: Doc, area: Section, *columns: str) -> list[tuple[int, dict[str, str]]] | None:
+    """The rows of the first table of a section that has these columns: [(line, {column: cell})]. None: no such table."""
+    rows, head = None, []
+    for n, line in doc.prose(area.line + 1, area.end):
+        if not line.lstrip().startswith("|"):
+            if rows is not None:
+                break
+            head = []
+            continue
+        cells = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+        if not head:
+            head = [c.strip("*` ").lower() for c in cells]
+            rows = [] if set(columns) <= set(head) else None
+        elif rows is not None and not re.match(r"[|\s:-]+$", line):
+            rows.append((n, dict(zip(head, cells))))
+    return rows
+
+
 def parse_seams(doc: Doc) -> dict[str, int]:
     out: dict[str, int] = {}
     for n, line in doc.prose():
@@ -777,6 +795,8 @@ class Linter:
             elif any(not EXACT.search(m) for m in RAISES.findall(expected)):
                 self.add(doc, line, "warning", "CASE_VAGUE", f"{case} says that the code raises, but not what. Write the error and its message.", case)
         self.app_checks(doc, at, known)
+        if spec.first == "design":
+            self.level(doc, spec.state_value("design_level"))
         limit = {c.id for c in spec.criteria if LAST_TRY.search(c.text)}
         tries = [(case, line, cells[2]) for case, (line, cells) in spec.cases.items() if len(cells) == 4 and limit & set(re.findall(ID, cells[3]))]
         if tries and not any(COUNTED.search(result) for _, _, result in tries):
@@ -839,6 +859,39 @@ class Linter:
         plan = doc.find(r"implementation (plan|approach|phases)", (2,))
         if plan:
             self.add(doc, plan.line, "warning", "PLAN_DUPLICATE", f'"{plan.title}" repeats tasks.md. Remove it, so that the plan has one place.', "plan")
+
+    def level(self, doc: Doc, level: str | None) -> None:
+        """The parts that a design-first design needs at its level. A complete spec has no state, so it has no level."""
+        parts = doc.find(r"components and interfaces", (2,))
+        if not parts:
+            return
+        has_code = lambda s: any(n in doc.code for n in range(s.line, s.end + 1))
+        if level == "high":
+            area, alt = doc.find(r"architecture", (2,)), doc.find(r"alternatives considered")
+            lines = range(area.line + 1, area.end + 1) if area else ()
+            if area and not any(re.match(r"\s*```+\s*mermaid|!\[", doc.lines[n - 1]) for n in lines if not (alt and alt.line <= n <= alt.end)):
+                self.add(doc, area.line, "warning", "LEVEL_PART", "level high: the Architecture has no diagram. Add a ```mermaid block with the systems and the data flow.", "diagram")
+            known = parse_table(doc, parts, "component", "responsibility")
+            messages = parse_table(doc, parts, "message", "from", "to")
+            if known is None:
+                self.add(doc, parts.line, "warning", "LEVEL_PART", 'level high: there is no component table. Add "| Component | Responsibility |".', "component table")
+            if messages is None:
+                self.add(doc, parts.line, "warning", "LEVEL_PART", 'level high: there is no message table. Add "| Message | From | To | Data | On failure |".', "message table")
+            plain = lambda text: text.strip("*` ").lower()
+            names = {plain(row["component"]) for _, row in known or []}
+            for n, row in messages or []:
+                receivers = [r for r in re.split(r"\s*,\s*", row.get("to", "")) if plain(r)]
+                lost = [r for r in receivers if known is not None and plain(r) not in names]
+                if lost or not receivers:
+                    what = f"goes to {', '.join(lost)}, which the component table does not have" if lost else "has no receiver"
+                    self.add(doc, n, "warning", "MESSAGE_LOST", f"the message {row['message']} {what}. Name the component that handles it.", plain(row["message"]))
+        elif level == "low":
+            for s in [c for c in doc.children(parts) if c.level == 3]:
+                if "(" not in "".join(re.findall(r"`([^`]*)`", s.title)) and not has_code(s):
+                    self.add(doc, s.line, "warning", "LEVEL_PART", f'level low: "{s.title}" has no signature. Write it in the heading or in a code block, with types.', s.title)
+            data = doc.find(r"data models?", (2,))
+            if data and not has_code(data) and not re.search(r"^\s*\||`[^`]+:[^`]+`|\b(no|none)\b", doc.body(data), re.IGNORECASE | re.MULTILINE):
+                self.add(doc, data.line, "warning", "LEVEL_PART", "level low: Data Models has no exact type. Write the type or the schema in a code block, with each constraint.", "data")
 
     def app_checks(self, doc: Doc, at: int, known: set[str]) -> None:
         """The cases that spec-e2e does in the running app. They do not replace a test case."""
