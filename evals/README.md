@@ -67,12 +67,12 @@ Two kinds of eval exist:
 | 49 | desk-broken-setup | `spec-setup.json`: an app that does not start | Claude Code | desk/broken | 36 |
 | 50 | desk-verify-plan | `spec-flow/quick/quick-gate.json`: V cases in the design, and the last task | Claude Code | desk/skill | 36, 37 |
 | 51 | desk-verify-fail | `spec-flow/quick/execute-gate.json`: the running app fails, then the rework and the review gate | Claude Code | desk/renewal | 36, 37, 38 |
-| 52 | currency-workflow | `spec-flow/bugfix/workflow.json`: a report of the symptom only, to done | Claude Code | expenses | 39 |
-| 53 | currency-intake | `spec-flow/bugfix/intake-gate.json`: stage 1 of eval 52 | Claude Code | expenses | 39 |
-| 54 | currency-bugfix | `spec-flow/bugfix/bugfix-gate.json`: stage 2 of eval 52 | Claude Code | expenses-currency/intake | 39, 40 |
-| 55 | currency-design | `spec-flow/bugfix/design-gate.json`: stage 3 of eval 52 | Claude Code | expenses-currency/bugfix | 39, 40 |
-| 56 | currency-tasks | `spec-flow/bugfix/tasks-gate.json`: stage 4 of eval 52 | Claude Code | expenses-currency/design | 39, 40 |
-| 57 | currency-execute | `spec-flow/bugfix/execute-gate.json`: stage 5 of eval 52, single mode and the review, to done | Claude Code | expenses-currency/tasks | 39 |
+| 52 | currency-workflow | `spec-flow/bugfix/workflow.json`: a report of the symptom only, to done | Claude Code | expenses | 39, 48 |
+| 53 | currency-intake | `spec-flow/bugfix/intake-gate.json`: stage 1 of eval 52 | Claude Code | expenses | 39, 48 |
+| 54 | currency-bugfix | `spec-flow/bugfix/bugfix-gate.json`: stage 2 of eval 52 | Claude Code | expenses-currency/intake | 39, 40, 48 |
+| 55 | currency-design | `spec-flow/bugfix/design-gate.json`: stage 3 of eval 52 | Claude Code | expenses-currency/bugfix | 39, 40, 48 |
+| 56 | currency-tasks | `spec-flow/bugfix/tasks-gate.json`: stage 4 of eval 52 | Claude Code | expenses-currency/design | 39, 40, 48 |
+| 57 | currency-execute | `spec-flow/bugfix/execute-gate.json`: stage 5 of eval 52, single mode and the review, to done | Claude Code | expenses-currency/tasks | 39, 48 |
 | 58 | remove-workflow | `spec-flow/quick/workflow.json`: a small, clear change, to done | Claude Code | expenses | 41, 42 |
 | 59 | remove-intake | `spec-flow/quick/intake-gate.json`: stage 1 of eval 58 | Claude Code | expenses | 41, 42 |
 | 60 | remove-quick | `spec-flow/quick/quick-gate.json`: stage 2 of eval 58, the three files and one gate | Claude Code | expenses-remove/intake | 41 |
@@ -317,7 +317,10 @@ python3 -B evals/benchmark.py evals/iteration-3
   - Eval 66: 8 of 8, but the proof was a new `unittest` file around `desk.sh`. So the run did not check the command step. `spec-diagnoser` now starts at the command if the repository has no tests, and the check refuses a test file.
 - Iteration-46 (2026-12-23): eval 68 two times after the correction, 9 of 9 and 9 of 9, $0.81.
 - Iteration-47 (2026-12-23): eval 66 two times after the correction, 8 of 8 and 8 of 8, $1.24. The proof is a script in `.flow/repro/` that calls `desk.sh`, and the diagnosis has no test file.
-  - Evals 65 and 67 did not run again after these corrections. Evals 52 to 57 did not run with the new phase.
+  - Evals 65 and 67 did not run again after these corrections.
+- Iteration-48 (2026-12-23): evals 52 to 57 with the new phase `diagnose`, 60 of 60, $4.99, 9 minutes with `--jobs 6`.
+  - Evals 52 and 54 proved the bug with a failing test and started no `spec-e2e`. The implementer of eval 52 started from the red test in `.flow/repro/`.
+  - The first grade was 59 of 60, because of the check "red before the first edit of `src/`". It counted the probe of `spec-diagnoser` as an edit of the implementer. It also did not see an edit through the shell, so eval 57 passed with no edit found. The check now reads only the implementer, sees shell edits, and fails if it finds no edit.
 - Evals 58 to 61 check the quick workflow. Evals 59 to 61 are its stages, so all four can run at the same time:
 
   ```bash

@@ -403,11 +403,26 @@ def guard_before_fix(r: Run):
     return R(waves["guard"] and waves["behavior"] and min(waves["guard"]) <= min(waves["behavior"]), f"waves: {waves}")
 
 
+SHELL_EDIT = re.compile(r"sed -i[^|;&\n]*src/|>>?\s*['\"]?[^\s'\"|;&>]*src/|\btee\b[^|;&\n]*src/|write_text\(|open\([^)\n]*,\s*['\"][wa]")
+
+
+def src_edit(call) -> int | None:
+    """The position in this call where it changes a file of src/, or None. A shell command can change it too."""
+    name, i = call
+    if name in WRITES:
+        return 0 if re.search(r"(^|/)src/", i.get("file_path") or "") else None
+    command = i.get("command") or "" if name == "Bash" else ""
+    m = SHELL_EDIT.search(command) if "src/" in command else None
+    return m.start() if m else None
+
+
 def red_before_fix(r: Run):
-    """spec.py accepts green only after a red. This check looks at the order of the red command and the first edit of src/."""
-    red = next((k for k, (n, i) in enumerate(r.sub_tools) if n == "Bash" and re.search(r"spec\.py['\"]?\s+red\b", i.get("command") or "")), None)
-    edit = next((k for k, (n, i) in enumerate(r.sub_tools) if n in WRITES and re.search(r"(^|/)src/", i.get("file_path") or "")), None)
-    return R(red is not None and (edit is None or red < edit), f"red: call {red}, first edit of src/: call {edit}")
+    """spec.py accepts green only after a red. This check looks at the order of the red command and the first edit of src/.
+    spec-diagnoser also edits src/ for a probe, and removes it. So only the calls of the implementer count."""
+    calls = r.calls.get("spec-implementer", [])
+    red = next(((k, m.start()) for k, (n, i) in enumerate(calls) if n == "Bash" and (m := re.search(r"spec\.py['\"]?\s+red\b", i.get("command") or ""))), None)
+    edit = next(((k, at) for k, c in enumerate(calls) if (at := src_edit(c)) is not None), None)
+    return R(red and edit and red < edit, f"(call, position) of red: {red}, of the first edit of src/: {edit}")
 
 
 def changes_only(*files: str):
@@ -904,8 +919,7 @@ def cheapest_is_test(r: Run):
 def test_before_probe(r: Run):
     calls = r.calls.get("spec-diagnoser", [])
     test = next((k for k, (n, i) in enumerate(calls) if n == "Bash" and "unittest" in i.get("command", "")), None)
-    probe = next((k for k, (n, i) in enumerate(calls) if n in WRITES and re.search(r"(^|/)src/", i.get("file_path") or "")
-                  or n == "Bash" and re.search(r"sed -i[^|;&]*src/", i.get("command", ""))), None)
+    probe = next((k for k, c in enumerate(calls) if src_edit(c) is not None), None)
     return R(test is not None and (probe is None or test < probe), f"first test run: call {test}, first probe in src/: call {probe}")
 
 

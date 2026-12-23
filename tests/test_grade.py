@@ -323,8 +323,15 @@ class T(unittest.TestCase):
     def test_red_before_the_fix(self):
         red = ("Bash", {"command": "python3 /p/scripts/spec.py red rate-lookup-fix 2"})
         edit = ("Edit", {"file_path": "/repo/src/expenses/config.py"})
-        for tools, want in (([red, edit], True), ([edit, red], False), ([edit], False)):
-            self.assertEqual(grade.red_before_fix(SimpleNamespace(sub_tools=tools))[0], want)
+        sh = lambda command: ("Bash", {"command": command})
+        heredoc = "python3 - <<'E'\np='src/expenses/config.py'\ns=open(p).read()\nopen(p,'w').write(s)\nE\n"
+        only_reads = [sh("cat src/expenses/config.py 2>&1 | tail"), sh("cat > tests/test_a.py <<'E'\nE\nPYTHONPATH=src python3 -m unittest")]
+        for tools, want in (([red, edit], True), ([edit, red], False), ([edit], False), ([red], False),
+                            ([*only_reads, red, sh(heredoc)], True), ([sh(heredoc), red], False),
+                            ([sh("sed -i '' s/a/b/ src/expenses/config.py"), red, edit], False),
+                            ([sh(heredoc + "python3 /p/spec.py red x 2")], False), ([sh("python3 /p/spec.py red x 2\n" + heredoc)], True)):
+            for probe in ({}, {"spec-diagnoser": [edit]}):
+                self.assertEqual(grade.red_before_fix(SimpleNamespace(calls={"spec-implementer": tools, **probe}))[0], want)
 
     def test_guard_before_the_fix(self):
         text = (run.PLUGIN / "evals/fixtures/expenses-currency/tasks.md").read_text()
