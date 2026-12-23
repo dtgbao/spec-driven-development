@@ -76,16 +76,17 @@ A rule that needs judgment goes into `agents/spec-author.md` and `agents/spec-re
 
 ## Push to main
 
-Each push to `main` needs a new version. The version is in `plugin.json` and `.claude-plugin/plugin.json`. The two values must be the same.
+A push to `main` needs a new version only if it changes `skills/` or `agents/`. A push of only evals, tests or docs keeps the version. The version is in `plugin.json` and `.claude-plugin/plugin.json`. The two values must be the same.
 
-1. Run `git fetch origin`. Then list the commits that are not on the remote and that changed the version:
+1. Run `git fetch origin`. Then run `git diff --stat origin/main...HEAD -- skills agents`. If it lists no file, do not bump the version, and stop here.
+2. List the commits that are not on the remote and that changed the version:
 
    ```bash
    git log --oneline -G '"version"' origin/main..HEAD -- plugin.json .claude-plugin/plugin.json
    ```
 
-2. If the command lists a commit, keep that version. One push gets one bump.
-3. If the command lists no commit, bump the version in a new commit before the push. Use a minor bump for a new feature or a change of the spec format. Use a patch bump for all other changes.
+3. If the command lists a commit, keep that version. One push gets one bump.
+4. If the command lists no commit, bump the version in a new commit before the push. Use a minor bump for a new feature or a change of the spec format. Use a patch bump for all other changes.
 
 ## Constraints
 

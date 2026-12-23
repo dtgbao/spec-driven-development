@@ -120,7 +120,7 @@ The form files no ticket twice, because a person submits it one time. If an erro
 
 ## Checks for a change of the plugin
 
-The plugin is in Git. Each push to `main` gets one version bump, as [CLAUDE.md](CLAUDE.md) says. It has no CI yet. Before the factory:
+The plugin is in Git. Each push to `main` that changes `skills/` or `agents/` gets one version bump, as [CLAUDE.md](CLAUDE.md) says. It has no CI yet. Before the factory:
 
 1. Add one required check: the unit tests, `claude plugin validate --strict .`, and the same version in both plugin manifests. A template change then fails the check if the lint and the good specs stay the same.
 2. A real session costs credits. Start it by hand only. Give it a stop point and a cost limit.
