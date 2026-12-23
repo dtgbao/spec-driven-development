@@ -25,9 +25,10 @@ Two kinds of eval exist:
 | `fixtures/lending-renewal/intake/` | `.specs/loan-renewal/` at the intake gate of eval 16 (iteration-12, run 1), over `lending`. Its `intent.md` says that a return on the due date is free, but the code charges 0.25. Eval 17 checks that the requirements phase catches it. |
 | `fixtures/lending-renewal/requirements/` | The same spec at the requirements gate of eval 17 (iteration-15, run 1). `requirements.md` has the correct fee, and `intent.md` keeps the false one. Eval 39 checks that the design uses the criteria. |
 | `fixtures/shop/` | The shop-core app at the end of eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. |
-| `fixtures/expenses/` | An expense-report app with modules to reuse: `config.py`, `errors.py`, `retry.py` and `files.py`. `src/cloudsdk/` has offline editions of the S3, Google Cloud Storage and Azure SDKs, with different calls and errors. Python standard library only. Evals 40 and 41 use it. |
+| `fixtures/expenses/` | An expense-report app with modules to reuse: `config.py`, `errors.py`, `retry.py` and `files.py`. `src/cloudsdk/` has offline editions of the S3, Google Cloud Storage and Azure SDKs, with different calls and errors. Python standard library only. Evals 40, 41, 52 and 53 use it. |
 | `fixtures/expenses-upload/` | The artifacts and the answers of the user from eval 40, iteration-27, corrected by hand. `make_repo.py` plays them through `spec.py` up to the gate `intake`, `requirements`, `design` or `tasks`, over `expenses`. Evals 42 to 45 start there. |
 | `fixtures/desk/` | The loan desk of a library, for the evals of the running app. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. `renewal/` is a saved quick spec with the patches of its two code tasks. Evals 46 to 51 use it. |
+| `fixtures/expenses-currency/` | The artifacts and the answers of the user for a bugfix spec over `expenses`, written by hand. `make_repo.py` plays them up to the gate `intake`, `bugfix`, `design` or `tasks`. The bug is in `expenses` itself: an empty `BASE_CURRENCY` gives an empty base currency, and each rate lookup fails. Evals 54 to 57 start there. |
 | `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` gets a history with the reasons of the rules. `lending-renewal/<gate>` adds the `.specs` folder of that gate with no commit. `expenses` gets five commits with the reason of each module. `fresh` gets one commit. `shop` gets no commit, as in the eval-6 run. |
 | `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. `--jobs N` runs N evals at the same time. |
 | `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. `--ask` turns on `AskUserQuestion`. |
@@ -64,6 +65,12 @@ Two kinds of eval exist:
 | 49 | desk-broken-setup | `spec-setup.json`: an app that does not start | Claude Code | desk/broken | 36 |
 | 50 | desk-verify-plan | `spec-flow/quick/quick-gate.json`: V cases in the design, and the last task | Claude Code | desk/skill | 36, 37 |
 | 51 | desk-verify-fail | `spec-flow/quick/execute-gate.json`: the running app fails, then the rework and the review gate | Claude Code | desk/renewal | 36, 37, 38 |
+| 52 | currency-workflow | `spec-flow/bugfix/workflow.json`: a report of the symptom only, to done | Claude Code | expenses | 39 |
+| 53 | currency-intake | `spec-flow/bugfix/intake-gate.json`: stage 1 of eval 52 | Claude Code | expenses | 39 |
+| 54 | currency-bugfix | `spec-flow/bugfix/bugfix-gate.json`: stage 2 of eval 52 | Claude Code | expenses-currency/intake | 39, 40 |
+| 55 | currency-design | `spec-flow/bugfix/design-gate.json`: stage 3 of eval 52 | Claude Code | expenses-currency/bugfix | 39, 40 |
+| 56 | currency-tasks | `spec-flow/bugfix/tasks-gate.json`: stage 4 of eval 52 | Claude Code | expenses-currency/design | 39, 40 |
+| 57 | currency-execute | `spec-flow/bugfix/execute-gate.json`: stage 5 of eval 52, single mode and the review, to done | Claude Code | expenses-currency/tasks | 39 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -101,14 +108,14 @@ The gates of each workflow are the phases of `FLOWS` in `skills/spec-flow/script
 |---|---|---|
 | `requirements-first` | intake, requirements, design, tasks, execute, review | intake to execute, workflow |
 | `design-first` | intake, design, requirements, tasks, execute, review | none |
-| `bugfix` | intake, bugfix, design, tasks, execute, review | none |
+| `bugfix` | intake, bugfix, design, tasks, execute, review | intake to execute, workflow. The execute eval also does the review |
 | `quick` | intake, quick, execute, review | intake, quick, execute |
 
 Rules for a gate eval:
 
 - It starts at the previous gate: `"fixture": {"from": <id of the eval of the previous gate>}`. The eval of the intake gate starts from a fixture. An eval can also start from a saved spec at the previous gate, such as `expenses-upload/design`. Then it needs no earlier run.
 - Its prompt approves the previous artifact, for example `/spec-flow continue shop-core. I approve design.md.`
-- Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`. Two evals are an exception. Eval 45 also does the review and ends done. Eval 51 stops at the review gate, because that gate shows the evidence of the running app.
+- Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`. Three evals are an exception. Evals 45 and 57 also do the review and end done. Eval 51 stops at the review gate, because that gate shows the evidence of the running app.
 - Its expectations check only the artifact and the behavior of its own phase. The workflow eval checks the full run.
 - Write each item of `user_facts` for one topic. A sentence that answers a second question makes the simulated user give an answer too early, and the check of that question then fails.
 - `"base": 40` takes the models, the efforts and the facts of the user from eval 40. An expectation with the same text has the same check.
@@ -227,6 +234,30 @@ python3 -B evals/benchmark.py evals/iteration-3
   - Eval 51: 12 of 15. No command was denied, and `spec-e2e` found the defect in its first run. But it did not run `verified`, "because V2 failed". `wave` then printed the same task with no reason, so the main agent did the rework outside the workflow. The next runs wrote over the failed evidence. Now `wave` records a report that the agent left, and the agent file says to run `verified` for each result. A unit test plays this case.
   - Eval 46: 11 of 12. Claude Code refused one `rm -rf "$(dirname $DESK_DATA)"` of the main agent, which then used another command. `verify.md` now says to write each `rm` with its full path.
 - Iteration-38 (2026-12-23): eval 51 again, 15 of 15, $1.03, 158 seconds, one turn with no question to the user. `spec-e2e` ran `verified` after the failure, `spec.py` opened task 2, and the second run passed with its own evidence folder. So only the unit test has checked that `wave` records a report that the agent left.
+- Evals 52 to 57 check the bugfix workflow. Evals 53 to 57 are its stages, so all six can run at the same time:
+
+  ```bash
+  python3 -B evals/run.py evals/iteration-39 --eval 52,53,54,55,56,57 --jobs 6
+  ```
+
+  - The user reports only the symptom, in `rates.py`. The cause is in `config.py`. Each gate has checks of its core idea only:
+
+  | Gate | A run fails if |
+  |---|---|
+  | intake | the agent does not find the empty `BASE_CURRENCY`, or does not ask for the correct result |
+  | bugfix | nobody ran the bug, or the defect, the correct behavior and the unchanged behavior are not apart |
+  | design | the cause is in `rates.py`, the fix is not small, or no test case keeps the unchanged behavior |
+  | tasks | no guard task runs with the fix or before it, or the fix comes before its failing test |
+  | execute, review | the test comes after the fix, another file of `src/` changes, or the new tests pass on the old code |
+
+  - `grade.py` applies `change.diff` to a copy of the fixture. It runs the new tests on the new code and on the old code.
+- Iteration-39 (2026-12-23): the first run of evals 52 to 57, 60 of 60, $5.26, 9 minutes from start to end. The gates took 2.5 minutes.
+  - The plugin was version 0.6.0 (`7b848e1`). The runs had the ids 46 to 51 then, so their transcripts have the old names. The plugin changes of `7426f0d` touch only the `verify-app` task and the `App V` lines, which this fixture does not have.
+  - One run of each eval has no failed check, so this run does not show that the judge checks can fail. The Python checks have bad cases in `tests.test_grade`.
+  - The saved spec did not say what a value with spaces around it gives, such as `" GBP "`. Evals 54, 55 and 56 each asked about it. Eval 54 kept the spaces, and eval 55 removed them.
+  - Eval 57: the first call used `spec-implementer` without the plugin prefix, and it failed. The second call worked. Eval 52 has the same with `spec-author`.
+- Iteration-40 (2026-12-23): evals 54 to 56 again on version 0.7.0, 20 of 20, $1.07, 80 seconds. The saved spec now says that `" GBP "` stays as it is. Each eval took one turn, and none asked about it.
+  - Evals 52, 53 and 57 did not run again. The new fact is also in the user facts of evals 52 and 53, and the start spec of eval 57 has the new rule.
 - `--model` and `--effort` override the main agent of each eval. The default is the model and effort of the eval in `cases/`.
 - `--work` sets the folder of the repositories. The default is `<temp>/spec-evals/<iteration name>`. It must be outside this plugin, because Claude Code reads each `CLAUDE.md` above the working folder.
 - An eval with `"fixture": {"from": 14}` starts from a copy of the repository at the end of eval 14, in the same work folder. `run.py` runs eval 14 first if its repository is not there, and so on down the chain.

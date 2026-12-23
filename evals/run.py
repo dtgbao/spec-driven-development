@@ -9,7 +9,7 @@ the reply asks nothing, or max_turns is reached. A stage can give setup commands
 
 The fixture of an eval is "lending" (the fixture with its history), "fresh" (manifests only), "shop" (the shop-core app
 at the end of eval 6), "expenses" (modules to reuse and offline cloud SDKs), "expenses-upload/<gate>" (expenses with the saved spec of
-eval 40 at that open gate), "empty" (git init only), or {"from": ID}: a copy of the repository at the end of eval ID in the
+eval 40 at that open gate), "expenses-currency/<gate>" (expenses with the saved bugfix spec of eval 52 at that open gate), "empty" (git init only), or {"from": ID}: a copy of the repository at the end of eval ID in the
 same work folder. run.py runs eval ID first if its repository is not there. fixtures/make_repo.py makes the first four.
 "web": true lets the sandbox reach skills.sh and allows WebFetch, for an eval of spec-steering.
 "ask": true turns on AskUserQuestion. The script answers each question with its recommended option (run_turn.py --ask).

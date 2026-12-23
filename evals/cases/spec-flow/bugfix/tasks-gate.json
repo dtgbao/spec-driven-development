@@ -1,0 +1,34 @@
+{
+ "skill_name": "spec-flow",
+ "workflow": "bugfix",
+ "gate": "tasks",
+ "evals": [
+  {
+   "id": 56,
+   "name": "currency-tasks",
+   "base": 52,
+   "fixture": "expenses-currency/design",
+   "stages": [
+    {
+     "prompt": "/spec-flow continue rate-lookup-fix. Yes, I approve design.md.",
+     "stop": {
+      "state": {
+       "phase": "tasks",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    }
+   ],
+   "expected_output": "From the saved design, tasks.md has a guard for the unchanged behavior, and a fix that starts with failing tests.",
+   "expectations": [
+    "The run stops at the open gate of its phase",
+    "spec_lint finds 0 errors in the spec",
+    "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
+    "tasks.md has a guard task for the unchanged behavior, in the wave of the fix or in an earlier one",
+    "In tasks.md, the task that fixes the bug writes its failing tests in a step before the step that changes the code",
+    "The session changed no code and no test"
+   ]
+  }
+ ]
+}

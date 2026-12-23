@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|desk/<variant>|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|expenses-currency/<gate>|desk/<variant>|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
@@ -12,6 +12,9 @@ expenses: expense reports with modules to reuse (settings, errors, retry, file c
 expenses-upload/<gate>: expenses, and .specs/upload-service at the open gate intake, requirements, design or tasks.
          expenses-upload/ holds the artifacts and the answers of the user, from eval 40 in iteration-27, corrected by hand.
          spec.py plays them up to the gate, so a change of the state format needs no new fixture.
+expenses-currency/<gate>: expenses, and the bugfix spec .specs/rate-lookup-fix at the open gate intake, bugfix, design or tasks.
+         The bug is in the expenses fixture: an empty BASE_CURRENCY gives an empty base currency, and each rate lookup fails.
+         The artifacts were written by hand, and each statement about the code was run.
 lending-renewal/<gate>: lending, and .specs/loan-renewal at a gate of an old run. The .specs folder has no commit, as in
          that run. Its intent.md has a false fact: a return on the due date is free.
          intake: the eval 16 run in iteration-12, run 1. requirements: the eval 17 run in iteration-15, run 1.
@@ -48,13 +51,22 @@ LIMIT = """        active = [l for l in self._loans.values() if l.member_id == m
 MIN_FEE = "max(days_late, 1)"
 RENEWAL = ("lending-renewal/intake", "lending-renewal/requirements")
 
-UPLOAD_REQUEST = ("Build an upload service that is able to upload to multiple cloud providers, "
-                  "and that is easy to maintain if another provider is added in the future.")
-UPLOAD_GATES = {  # the gate, and the words that approve it
-    "intake": "Yes, the intent is correct.",
-    "requirements": "Yes, I approve requirements.md. No analysis.",
-    "design": "Yes, I approve design.md.",
-    "tasks": "I approve tasks.md.",
+SAVED = {  # fixture folder: the spec, its workflow, the request, and for each gate the words that approve it
+    "expenses-upload": ("upload-service", "requirements-first",
+                        "Build an upload service that is able to upload to multiple cloud providers, "
+                        "and that is easy to maintain if another provider is added in the future.",
+                        {"intake": "Yes, the intent is correct.",
+                         "requirements": "Yes, I approve requirements.md. No analysis.",
+                         "design": "Yes, I approve design.md.",
+                         "tasks": "I approve tasks.md."}),
+    "expenses-currency": ("rate-lookup-fix", "bugfix",
+                          "Rate lookups fail for our new customer. Since Monday, each lookup on their server stops with "
+                          "\"RateError: no rate for USD\". The log of the rate service shows \"GET /USD/ 404\". "
+                          "The same version works on the server of our present customer.",
+                          {"intake": "Yes, the intent is correct.",
+                           "bugfix": "Yes, I approve bugfix.md. No analysis.",
+                           "design": "Yes, I approve design.md.",
+                           "tasks": "I approve tasks.md."}),
 }
 
 HISTORY = [
@@ -170,14 +182,15 @@ def renewal(repo: Path) -> None:
     (spec / ".flow/state.json").write_text(json.dumps(state, indent=2) + "\n")
 
 
-def upload(repo: Path, gate: str) -> None:
+def saved_spec(repo: Path, fixture: str, gate: str) -> None:
     """Play the saved artifacts through spec.py, up to the open gate."""
     expenses(repo)
-    src, spec, run = FIXTURES / "expenses-upload", repo / ".specs/upload-service", flow(repo, "upload-service")
+    name, workflow, request, gates = SAVED[fixture]
+    src, spec, run = FIXTURES / fixture, repo / ".specs" / name, flow(repo, name)
     answers = dict(part.split("\n", 1) for part in (src / "answers.txt").read_text().split("== ")[1:])
-    run("new", "--workflow", "requirements-first", "--request", UPLOAD_REQUEST)
+    run("new", "--workflow", workflow, "--request", request)
     shutil.copy(src / "exploration.md", spec / ".flow/exploration.md")
-    for phase, quote in UPLOAD_GATES.items():
+    for phase, quote in gates.items():
         for block in answers.get(phase, "").strip().split("\n\n"):
             if block:
                 run("log", block)
@@ -198,7 +211,7 @@ def steering(repo: Path, case: str) -> None:
 
 
 def main() -> int:
-    kinds = ["lending", *RENEWAL, "fresh", "shop", "expenses", *(f"expenses-upload/{g}" for g in UPLOAD_GATES), *(f"desk/{v}" for v in DESK)] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
+    kinds = ["lending", *RENEWAL, "fresh", "shop", "expenses", *(f"{f}/{g}" for f, v in SAVED.items() for g in v[3]), *(f"desk/{v}" for v in DESK)] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
     if len(sys.argv) not in (2, 3) or sys.argv[2:] and sys.argv[2] not in kinds:
         print(__doc__, file=sys.stderr)
         return 2
@@ -207,8 +220,12 @@ def main() -> int:
         print(f"{repo} is not empty.", file=sys.stderr)
         return 2
     kind = sys.argv[2] if sys.argv[2:] else "lending"
-    if kind.startswith(("steering/", "expenses-upload/", "desk/")):
-        {"steering": steering, "expenses-upload": upload, "desk": desk}[kind.split("/")[0]](repo, kind.split("/", 1)[1])
+    if kind.startswith(("steering/", "desk/", *(f"{f}/" for f in SAVED))):
+        fixture, part = kind.split("/", 1)
+        if fixture in SAVED:
+            saved_spec(repo, fixture, part)
+        else:
+            {"steering": steering, "desk": desk}[fixture](repo, part)
         print(repo)
         return 0
     if kind not in ("lending", *RENEWAL):

@@ -1,0 +1,12 @@
+== intake
+Q: On the server of the new customer, what is the value of BASE_CURRENCY?
+A: The environment file has the line "BASE_CURRENCY=" with nothing after it. The server of the present customer has no BASE_CURRENCY line, and its lookups work.
+
+Q: What must the app do with an empty BASE_CURRENCY: use EUR, or stop at the start with ConfigError?
+A: Use EUR, the same as with no BASE_CURRENCY line. The deploy tool writes an empty line for each setting that a customer leaves out.
+
+Q: Does a value of only spaces count as empty?
+A: Yes, the same as for the other settings.
+
+Q: What must the app do with a value that has spaces around it, such as " GBP "?
+A: Leave it as it is today. The fix is only for an empty value.

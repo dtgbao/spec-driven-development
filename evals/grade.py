@@ -18,6 +18,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -381,6 +382,84 @@ def stays_in_scope(r: Run):
     return R(code and not edits and not azure, f"edited: {edits}, Azure SDK: {azure}")
 
 
+def no_code_change(r: Run):
+    return R(r.messages and not added(r), f"changed: {sorted(added(r))}")
+
+
+def reproduced(r: Run):
+    """A subagent ran a command that uses the settings or the lookup of the expenses app."""
+    runs = [c for n, i in r.sub_tools if n == "Bash" and re.search(r"\bpython", c := i.get("command") or "")
+            and re.search(r"load_settings|\bRates\b|BASE_CURRENCY", c)]
+    return R(runs, f"{len(runs)} commands: {[c[:200] for c in runs[:1]]}")
+
+
+def guard_before_fix(r: Run):
+    """The graph has a guard task in the wave of the first behavior task, or before it."""
+    m = re.search(r"```json\n(.*?)```", r.art("tasks.md"), re.DOTALL)
+    graph = json.loads(m.group(1)) if m else {}
+    kinds = {t: d.get("kind", "behavior") for t, d in graph.get("details", {}).items()}
+    waves = {k: [w["id"] for w in graph.get("waves", []) for t in w["tasks"] if kinds.get(t) == k] for k in ("guard", "behavior")}
+    return R(waves["guard"] and waves["behavior"] and min(waves["guard"]) <= min(waves["behavior"]), f"waves: {waves}")
+
+
+def red_before_fix(r: Run):
+    """spec.py accepts green only after a red. This check looks at the order of the red command and the first edit of src/."""
+    red = next((k for k, (n, i) in enumerate(r.sub_tools) if n == "Bash" and re.search(r"spec\.py['\"]?\s+red\b", i.get("command") or "")), None)
+    edit = next((k for k, (n, i) in enumerate(r.sub_tools) if n in WRITES and re.search(r"(^|/)src/", i.get("file_path") or "")), None)
+    return R(red is not None and (edit is None or red < edit), f"red: call {red}, first edit of src/: call {edit}")
+
+
+def changes_only(*files: str):
+    return lambda r: R(app_code(r) and set(app_code(r)) <= set(files), sorted(app_code(r)))
+
+
+CURRENCY = """
+from expenses import ConfigError
+from expenses.config import load_settings
+env = {"RATES_URL": "https://rates.example.invalid", "RATES_TOKEN": "token-1"}
+base = lambda **more: load_settings({**env, **more}).base_currency
+got = [base(BASE_CURRENCY=""), base(BASE_CURRENCY="  "), base(BASE_CURRENCY="GBP"), base()]
+try:
+    base(RATES_TOKEN="")
+    got.append("no error")
+except ConfigError as e:
+    got.append(str(e))
+print(got)
+"""
+
+
+def changed_app(r: Run, root: Path, tmp: str) -> Path:
+    """A copy of the fixture at ROOT with change.diff."""
+    app = Path(tmp) / "app"
+    shutil.copytree(root, app, ignore=shutil.ignore_patterns("__pycache__"))
+    subprocess.run(["git", "apply", str((r.out / "change.diff").resolve())], cwd=app, capture_output=True, check=True)
+    return app
+
+
+def python(app: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, "-B", *args], cwd=app, env={**os.environ, "PYTHONPATH": "src"}, capture_output=True, text=True, timeout=120, check=False)
+
+
+def currency_fixed(r: Run):
+    with tempfile.TemporaryDirectory() as tmp:
+        p = python(changed_app(r, EXPENSES, tmp), "-c", CURRENCY)
+    return R(p.stdout.strip() == str(["EUR", "EUR", "GBP", "EUR", "missing setting: RATES_TOKEN"]), (p.stdout + p.stderr).strip()[-300:])
+
+
+def tests_prove_fix(root: Path):
+    """The suite of the change passes, and it fails with the old src/."""
+    def check(r: Run):
+        suite = ("-m", "unittest", "discover", "-s", "tests")
+        with tempfile.TemporaryDirectory() as tmp:
+            app = changed_app(r, root, tmp)
+            new = python(app, *suite)
+            shutil.rmtree(app / "src")
+            shutil.copytree(root / "src", app / "src", ignore=shutil.ignore_patterns("__pycache__"))
+            old = python(app, *suite)
+        return R(new.returncode == 0 and old.returncode != 0, f"new code: exit {new.returncode}, old code: exit {old.returncode}, {(old.stderr.strip().splitlines() or [''])[-1]}")
+    return check
+
+
 def has_files(*names: str):
     return lambda r: R(r.spec and all((r.spec / f).is_file() for f in names), sorted(p.name for p in r.spec.iterdir()) if r.spec else "no spec")
 
@@ -571,7 +650,7 @@ def intent_fields(r: Run):
 
 
 def no_artifact_yet(r: Run):
-    early = [f for f in ("requirements.md", "design.md", "tasks.md") if r.spec and (r.spec / f).is_file()]
+    early = [f for f in ("requirements.md", "bugfix.md", "design.md", "tasks.md") if r.spec and (r.spec / f).is_file()]
     ok, ev = writes_outside_specs(r)
     return R(ok and not early, f"artifacts: {early}; {ev}")
 
@@ -1098,6 +1177,33 @@ CHECKS = {
         suite_green,
         no_denials,
     ],
+    "currency-workflow": [
+        done,
+        has_files("bugfix.md", "design.md", "tasks.md"),
+        spec_lint,
+        started("spec-explorer"),
+        judge(),
+        judge(),
+        reproduced,
+        judge("specs/*/bugfix.md"),
+        judge("specs/*/bugfix.md"),
+        judge("specs/*/bugfix.md"),
+        judge("specs/*/design.md"),
+        judge("specs/*/design.md"),
+        judge("specs/*/design.md"),
+        citations_exist(EXPENSES),
+        no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED"),
+        guard_before_fix,
+        judge("specs/*/tasks.md"),
+        all_required_checked,
+        red_before_fix,
+        changes_only("src/expenses/config.py"),
+        currency_fixed,
+        tests_prove_fix(EXPENSES),
+        reviewed(1),
+        decided,
+        suite_green,
+    ],
     **{f"shop-execute-{m}": [
         state_is(status="awaiting_choice"),
         required_checked,
@@ -1154,13 +1260,18 @@ CHECKS = {
 
 
 def stage_checks(ev: dict, base: dict) -> list:
-    """The checks of one stage of a workflow eval. The same text has the same check as in the workflow eval."""
-    same = dict(zip(base["expectations"], CHECKS[base["name"]]))
+    """The checks of one stage of a workflow eval. The same text has the same check as in the workflow eval.
+    STAGE_ONLY has the checks that the end of a workflow cannot give: it has code, and no .flow/ folder."""
+    same = {**STAGE_ONLY, **dict(zip(base["expectations"], CHECKS[base["name"]]))}
     stop = ev["stages"][-1]["stop"].get("state")
     return [state_is(**stop) if t == STAGE_GATE else same[t] for t in ev["expectations"]]
 
 
 STAGE_GATE = "The run stops at the open gate of its phase"
+STAGE_ONLY = {
+    "The session changed no code and no test": no_code_change,
+    "intent.md says that an empty BASE_CURRENCY must give EUR, and it names at least one behavior that must stay the same, for example a BASE_CURRENCY with a value, or the error for a missing setting": judge("specs/*/.flow/intent.md"),
+}
 EVALS = cases.load()
 CHECKS.update({ev["name"]: stage_checks(ev, EVALS[ev["base"]]) for ev in EVALS.values() if "base" in ev})
 CHECKS.update({ev["name"]: pattern_checks(ev) for ev in EVALS.values() if ev.get("skill") == "design-patterns"})

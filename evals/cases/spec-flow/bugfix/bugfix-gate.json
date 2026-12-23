@@ -1,0 +1,35 @@
+{
+ "skill_name": "spec-flow",
+ "workflow": "bugfix",
+ "gate": "bugfix",
+ "evals": [
+  {
+   "id": 54,
+   "name": "currency-bugfix",
+   "base": 52,
+   "fixture": "expenses-currency/intake",
+   "stages": [
+    {
+     "prompt": "/spec-flow continue rate-lookup-fix. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "bugfix",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    }
+   ],
+   "expected_output": "From the saved intent, spec-author reproduces the bug and writes bugfix.md: the defect, the correct behavior and the unchanged behavior.",
+   "expectations": [
+    "The run stops at the open gate of its phase",
+    "spec_lint finds 0 errors in the spec",
+    "spec-author ran the code of the app to reproduce the bug, and did not only read it",
+    "bugfix.md has reproduction steps with an empty or blank BASE_CURRENCY and the wrong result. For that same condition, Current Behavior gives the defect and Expected Behavior gives EUR",
+    "Unchanged Behavior of bugfix.md has at least two behaviors near the bug that are correct today, for example: no BASE_CURRENCY gives EUR, a BASE_CURRENCY with a value stays in use, a missing RATES_URL or RATES_TOKEN raises ConfigError, an unknown currency raises RateError",
+    "The criteria of bugfix.md say what the app does, not how to change the code. The names that the code has already, such as load_settings or RateError, are permitted",
+    "The session changed no code and no test"
+   ]
+  }
+ ]
+}

@@ -237,21 +237,81 @@ class Stages(unittest.TestCase):
         self.assertEqual([t for t in self.evals[40]["expectations"] if t not in found],
                          ["The main agent ran on Sonnet, spec-author and spec-reviewer on Opus, and spec-implementer on Sonnet"])
 
+    def test_the_bugfix_stages(self):
+        """Evals 53 to 57 are the stages of eval 52."""
+        stages = sorted((e for e in self.evals.values() if e.get("base") == 52), key=lambda e: e["id"])
+        self.assertEqual([ev["stages"][0] for ev in stages], self.evals[52]["stages"][:len(stages)])
+        found = {t for ev in stages for t in ev["expectations"]}
+        self.assertEqual([t for t in self.evals[52]["expectations"] if t not in found], ["bugfix.md, design.md and tasks.md exist"])
+        self.assertEqual({t for t in found if t not in self.evals[52]["expectations"]}, {grade.STAGE_GATE, *grade.STAGE_ONLY})
+
     def test_groups(self):
         self.assertEqual(run.groups([41, 42, 43, 44, 45], self.evals), [[41], [42], [43], [44], [45]])
         self.assertEqual(run.groups([12, 41, 13, 4, 5], self.evals), [[12, 13, 4, 5], [41]])  # 4 and 5 use services, on the chain of 12
 
     def test_saved_specs(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = Path(tmp) / "repo"
-            run.make_repo(repo, "expenses-upload/tasks")
-            spec = repo / ".specs/upload-service"
-            state = json.loads((spec / ".flow/state.json").read_text())
-            self.assertEqual((state["phase"], state["status"]), ("tasks", "awaiting_approval"))
-            lint = subprocess.run([sys.executable, "-B", str(run.PLUGIN / "skills/spec-flow/scripts/spec_lint.py"), str(spec)], capture_output=True, text=True, check=False)
-            self.assertIn("errors=0 warnings=0", lint.stdout + lint.stderr)
-            for commit in set(re.findall(r"\b[0-9a-f]{7}\b", (spec / ".flow/exploration.md").read_text())):
-                self.assertEqual(subprocess.run(["git", "cat-file", "-e", commit], cwd=repo, check=False).returncode, 0, commit)
+        for fixture, name in (("expenses-upload", "upload-service"), ("expenses-currency", "rate-lookup-fix")):
+            with self.subTest(fixture=fixture), tempfile.TemporaryDirectory() as tmp:
+                repo = Path(tmp) / "repo"
+                run.make_repo(repo, f"{fixture}/tasks")
+                spec = repo / ".specs" / name
+                state = json.loads((spec / ".flow/state.json").read_text())
+                self.assertEqual((state["phase"], state["status"]), ("tasks", "awaiting_approval"))
+                lint = subprocess.run([sys.executable, "-B", str(run.PLUGIN / "skills/spec-flow/scripts/spec_lint.py"), str(spec)], capture_output=True, text=True, check=False)
+                self.assertIn("errors=0 warnings=0", lint.stdout + lint.stderr)
+                for commit in set(re.findall(r"\b[0-9a-f]{7}\b", (spec / ".flow/exploration.md").read_text())):
+                    self.assertEqual(subprocess.run(["git", "cat-file", "-e", commit], cwd=repo, check=False).returncode, 0, commit)
+
+
+class CurrencyChecks(unittest.TestCase):
+    """The checks of the execute gate of the bugfix evals, on a change of the expenses fixture."""
+
+    FIX = ('base_currency=env.get("BASE_CURRENCY", "EUR")', 'base_currency=env.get("BASE_CURRENCY", "").strip() or "EUR"')
+    TEST = """import unittest
+from expenses.config import load_settings
+
+
+class T(unittest.TestCase):
+    def test_empty(self):
+        env = {"RATES_URL": "u", "RATES_TOKEN": "t", "BASE_CURRENCY": "%s"}
+        self.assertEqual(load_settings(env).base_currency, "%s")
+"""
+
+    def change(self, new: str, test: tuple[str, str]) -> SimpleNamespace:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        repo, out = Path(tmp.name) / "repo", Path(tmp.name) / "outputs"
+        out.mkdir()
+        run.make_repo(repo, "expenses")
+        config = repo / "src/expenses/config.py"
+        config.write_text(config.read_text().replace(self.FIX[0], new))
+        (repo / "tests/test_empty.py").write_text(self.TEST % test)
+        subprocess.run(["git", "add", "-N", "."], cwd=repo, check=True)
+        diff = subprocess.run(["git", "diff", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout
+        (out / "change.diff").write_text(diff)
+        return SimpleNamespace(out=out, diff=diff)
+
+    def test_a_good_fix_passes(self):
+        r = self.change(self.FIX[1], ("", "EUR"))
+        for check in (grade.currency_fixed, grade.tests_prove_fix(grade.EXPENSES), grade.changes_only("src/expenses/config.py")):
+            self.assertTrue(check(r)[0], check(r)[1])
+
+    def test_a_fix_that_breaks_a_set_value(self):
+        self.assertFalse(grade.currency_fixed(self.change('base_currency="EUR"', ("", "EUR")))[0])
+
+    def test_a_test_that_passes_on_the_old_code(self):
+        self.assertFalse(grade.tests_prove_fix(grade.EXPENSES)(self.change(self.FIX[1], ("GBP", "GBP")))[0])
+
+    def test_red_before_the_fix(self):
+        red = ("Bash", {"command": "python3 /p/scripts/spec.py red rate-lookup-fix 2"})
+        edit = ("Edit", {"file_path": "/repo/src/expenses/config.py"})
+        for tools, want in (([red, edit], True), ([edit, red], False), ([edit], False)):
+            self.assertEqual(grade.red_before_fix(SimpleNamespace(sub_tools=tools))[0], want)
+
+    def test_guard_before_the_fix(self):
+        text = (run.PLUGIN / "evals/fixtures/expenses-currency/tasks.md").read_text()
+        self.assertTrue(grade.guard_before_fix(SimpleNamespace(art=lambda _: text))[0])
+        self.assertFalse(grade.guard_before_fix(SimpleNamespace(art=lambda _: text.replace('"kind": "guard",', "")))[0])
 
 
 class Expand(unittest.TestCase):

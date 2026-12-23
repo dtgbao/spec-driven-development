@@ -1,0 +1,6 @@
+- **Outcome:** The app uses EUR as the base currency when `BASE_CURRENCY` is empty, the same as when it is not set. The rate lookups on the server of the new customer work.
+- **User:** The staff of the new customer, who add expenses in another currency.
+- **Why now:** Since Monday, each rate lookup on that server fails with `RateError: no rate for USD`. The deploy tool writes `BASE_CURRENCY=` with no value.
+- **Success:** With `BASE_CURRENCY` empty or only spaces, the base currency is `EUR`, and a lookup of USD asks the rate service for `/USD/EUR`.
+- **Constraint:** A `BASE_CURRENCY` with a value stays in use with no change, also with spaces around it. A missing `RATES_URL` or `RATES_TOKEN` still stops the start with `ConfigError`. Standard library only.
+- **Out of scope:** A check that `BASE_CURRENCY` is a real currency code. A change of the deploy tool. A change of the retries.
