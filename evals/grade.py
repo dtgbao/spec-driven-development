@@ -440,10 +440,75 @@ def python(app: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-B", *args], cwd=app, env={**os.environ, "PYTHONPATH": "src"}, capture_output=True, text=True, timeout=120, check=False)
 
 
-def currency_fixed(r: Run):
-    with tempfile.TemporaryDirectory() as tmp:
-        p = python(changed_app(r, EXPENSES, tmp), "-c", CURRENCY)
-    return R(p.stdout.strip() == str(["EUR", "EUR", "GBP", "EUR", "missing setting: RATES_TOKEN"]), (p.stdout + p.stderr).strip()[-300:])
+def probe(code: str, *want: str):
+    """CODE prints the list WANT on the expenses fixture with the change."""
+    def check(r: Run):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = python(changed_app(r, EXPENSES, tmp), "-c", code)
+        return R(p.stdout.strip() == str(list(want)), (p.stdout + p.stderr).strip()[-300:])
+    return check
+
+
+currency_fixed = probe(CURRENCY, "EUR", "EUR", "GBP", "EUR", "missing setting: RATES_TOKEN")
+REMOVE = """
+from decimal import Decimal
+from expenses import Expense, Report, ReportError
+def report(*receipts):
+    r = Report("r1", "Employee 1")
+    r.add(Expense("e1", "Taxi", Decimal("18.50")))
+    r.add(Expense("e2", "Lunch", Decimal("11.00")))
+    for e in receipts:
+        r.attach_receipt(e, "key")
+    return r
+def show(r):
+    return f"{' '.join(sorted(r.expenses))} {r.total()}"
+def refused(r, expense_id):
+    try:
+        r.remove(expense_id)
+        return "no error"
+    except ReportError as e:
+        return f"{e}, {show(r)}"
+got = []
+for r in (report(), report("e1")):
+    r.remove("e1")
+    got.append(show(r))
+r.add(Expense("e1", "Taxi", Decimal("20.00")))
+got.append(show(r))
+got.append(refused(report(), "e9"))
+r = report("e1", "e2")
+r.submit()
+got.append(refused(r, "e1"))
+print(got)
+"""
+remove_works = probe(REMOVE, "e2 11.00", "e2 11.00", "e1 e2 31.00", "unknown expense: e9, e1 e2 29.50", "report is submitted: r1, e1 e2 29.50")
+
+
+def first_write(r: Run, name: str) -> int | None:
+    """The place of the first write of the file NAME in the calls of the main agent. A shell redirect counts."""
+    for k, (n, i) in enumerate(c for m in r.messages for c in m):
+        if n in WRITES and (i.get("file_path") or "").endswith(f"/{name}") or n == "Bash" and re.search(rf">\s*['\"]?\S*{re.escape(name)}", i.get("command") or ""):
+            return k
+    return None
+
+
+QUICK_FILES = ("requirements.md", "design.md", "tasks.md")
+
+
+def wrote_itself(r: Run):
+    places = {f: first_write(r, f) for f in QUICK_FILES}
+    authors = sum(r.agents("spec-author"))
+    return R(None not in places.values() and not authors, f"first writes: {places}, {authors} spec-author")
+
+
+def one_gate(r: Run):
+    """Each write comes before the first gate command that follows requirements.md."""
+    places = [first_write(r, f) for f in QUICK_FILES]
+    if None in places:
+        return False, f"first writes: {places}"
+    calls = [c for m in r.messages for c in m]
+    gates = [k for k, (n, i) in enumerate(calls) if n == "Bash" and re.search(r"spec\.py['\"]?\s+gate\b", i.get("command") or "")]
+    early = [k for k in gates if min(places) < k < max(places)]
+    return R(not early, f"first writes: {places}, gates: {gates}, between the writes: {early}")
 
 
 def tests_prove_fix(root: Path):
@@ -1204,6 +1269,32 @@ CHECKS = {
         decided,
         suite_green,
     ],
+    "remove-workflow": [
+        done,
+        spec_files,
+        spec_lint,
+        started("spec-explorer"),
+        judge(),
+        judge(),
+        judge(),
+        wrote_itself,
+        one_gate,
+        judge("specs/*/requirements.md"),
+        judge("specs/*/requirements.md"),
+        judge("specs/*/design.md"),
+        citations_exist(EXPENSES),
+        no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED"),
+        judge("specs/*/tasks.md"),
+        judge(),
+        all_required_checked,
+        red_before_fix,
+        changes_only("src/expenses/reports.py"),
+        remove_works,
+        tests_prove_fix(EXPENSES),
+        reviewed(1),
+        decided,
+        suite_green,
+    ],
     **{f"shop-execute-{m}": [
         state_is(status="awaiting_choice"),
         required_checked,
@@ -1271,6 +1362,9 @@ STAGE_GATE = "The run stops at the open gate of its phase"
 STAGE_ONLY = {
     "The session changed no code and no test": no_code_change,
     "intent.md says that an empty BASE_CURRENCY must give EUR, and it names at least one behavior that must stay the same, for example a BASE_CURRENCY with a value, or the error for a missing setting": judge("specs/*/.flow/intent.md"),
+    "The session writes no requirements.md, design.md or tasks.md before the user approves the intent": no_artifact_yet,
+    "intent.md says that a removed expense leaves the report and its total, and that a submitted report does not change": judge("specs/*/.flow/intent.md"),
+    'intent.md has each rule that the reply at the intake gate shows under "From the code" or "You told me to decide". Other words are permitted. A remark on why the present code needs no change is not a rule': judge("specs/*/.flow/intent.md"),
 }
 EVALS = cases.load()
 CHECKS.update({ev["name"]: stage_checks(ev, EVALS[ev["base"]]) for ev in EVALS.values() if "base" in ev})

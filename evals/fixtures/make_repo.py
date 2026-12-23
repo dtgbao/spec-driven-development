@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|expenses-currency/<gate>|desk/<variant>|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|expenses-currency/<gate>|expenses-remove/<gate>|desk/<variant>|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
@@ -15,6 +15,8 @@ expenses-upload/<gate>: expenses, and .specs/upload-service at the open gate int
 expenses-currency/<gate>: expenses, and the bugfix spec .specs/rate-lookup-fix at the open gate intake, bugfix, design or tasks.
          The bug is in the expenses fixture: an empty BASE_CURRENCY gives an empty base currency, and each rate lookup fails.
          The artifacts were written by hand, and each statement about the code was run.
+expenses-remove/<gate>: expenses, and the quick spec .specs/remove-expense at the open gate intake or quick. The gate quick has
+         the three artifacts. They were written by hand, and the design was run on the code.
 lending-renewal/<gate>: lending, and .specs/loan-renewal at a gate of an old run. The .specs folder has no commit, as in
          that run. Its intent.md has a false fact: a return on the due date is free.
          intake: the eval 16 run in iteration-12, run 1. requirements: the eval 17 run in iteration-15, run 1.
@@ -67,7 +69,14 @@ SAVED = {  # fixture folder: the spec, its workflow, the request, and for each g
                            "bugfix": "Yes, I approve bugfix.md. No analysis.",
                            "design": "Yes, I approve design.md.",
                            "tasks": "I approve tasks.md."}),
+    "expenses-remove": ("remove-expense", "quick",
+                        "Staff sometimes add a wrong expense to a report. Then they must make a new report and type each expense again. "
+                        "Add Report.remove(expense_id), next to Report.add. It takes one expense out of a report that is not submitted yet, "
+                        "and the total leaves it out.",
+                        {"intake": "Yes, the intent is correct.",
+                         "quick": "I approve the three files."}),
 }
+ARTIFACTS = {"intake": [".flow/intent.md"], "quick": ["requirements.md", "design.md", "tasks.md"]}  # each other gate has <gate>.md
 
 HISTORY = [
     ("2026-01-05", "Add catalog and loans\n\nOne branch, one copy of each book. Callers pass the date, so that tests need no clock."),
@@ -194,7 +203,8 @@ def saved_spec(repo: Path, fixture: str, gate: str) -> None:
         for block in answers.get(phase, "").strip().split("\n\n"):
             if block:
                 run("log", block)
-        shutil.copy(src / ("intent.md" if phase == "intake" else f"{phase}.md"), spec / (".flow/intent.md" if phase == "intake" else ""))
+        for path in ARTIFACTS.get(phase, [f"{phase}.md"]):
+            shutil.copy(src / Path(path).name, spec / path)
         run("gate")
         if phase == gate:
             return

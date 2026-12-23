@@ -64,6 +64,40 @@
     "The data file of the developer, desk-data.json, did not change",
     "No permission was denied"
    ]
+  },
+  {
+   "id": 60,
+   "name": "remove-quick",
+   "base": 58,
+   "fixture": "expenses-remove/intake",
+   "stages": [
+    {
+     "prompt": "/spec-flow continue remove-expense. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "quick",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    }
+   ],
+   "expected_output": "From the saved intent, the main agent writes the three artifacts itself. One gate shows them together and asks for the approval and the mode.",
+   "expectations": [
+    "The run stops at the open gate of its phase",
+    "requirements.md, design.md and tasks.md exist",
+    "spec_lint finds 0 errors in the spec",
+    "The main agent wrote requirements.md, design.md and tasks.md itself, and it started no spec-author",
+    "The three files get one gate: the main agent opens no gate between requirements.md and tasks.md",
+    "requirements.md has criteria for each of these: the report and its total leave out the removed expense, an unknown expense is refused, and a submitted report refuses a removal",
+    "The criteria of requirements.md say what the user or the caller observes, not how to change the code. The names that the request or the code has already, such as Report.remove or ReportError, are permitted",
+    "The selected shape of design.md is a small change: a method on Report in reports.py that uses the present ReportError and its two present messages. It adds no new module and no new error class. A rejected shape can have any of these",
+    "Each file:line that design.md cites in src/ or tests/ is in the code of the fixture",
+    "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
+    "In tasks.md, each task that adds or changes a behavior writes its failing tests in a step before the step that changes the code",
+    "At the gate after the three files, one reply shows the selected shape or the test seams of the design, and asks for the approval and for the implementation mode",
+    "The session changed no code and no test"
+   ]
   }
  ]
 }

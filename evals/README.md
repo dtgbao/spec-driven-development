@@ -29,6 +29,7 @@ Two kinds of eval exist:
 | `fixtures/expenses-upload/` | The artifacts and the answers of the user from eval 40, iteration-27, corrected by hand. `make_repo.py` plays them through `spec.py` up to the gate `intake`, `requirements`, `design` or `tasks`, over `expenses`. Evals 42 to 45 start there. |
 | `fixtures/desk/` | The loan desk of a library, for the evals of the running app. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. `renewal/` is a saved quick spec with the patches of its two code tasks. Evals 46 to 51 use it. |
 | `fixtures/expenses-currency/` | The artifacts and the answers of the user for a bugfix spec over `expenses`, written by hand. `make_repo.py` plays them up to the gate `intake`, `bugfix`, `design` or `tasks`. The bug is in `expenses` itself: an empty `BASE_CURRENCY` gives an empty base currency, and each rate lookup fails. Evals 54 to 57 start there. |
+| `fixtures/expenses-remove/` | The artifacts and the answers of the user for a quick spec over `expenses`, written by hand. The change adds `Report.remove(expense_id)`. `make_repo.py` plays them up to the gate `intake` or `quick`. Evals 60 and 61 start there. |
 | `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` gets a history with the reasons of the rules. `lending-renewal/<gate>` adds the `.specs` folder of that gate with no commit. `expenses` gets five commits with the reason of each module. `fresh` gets one commit. `shop` gets no commit, as in the eval-6 run. |
 | `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. `--jobs N` runs N evals at the same time. |
 | `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. `--ask` turns on `AskUserQuestion`. |
@@ -71,6 +72,10 @@ Two kinds of eval exist:
 | 55 | currency-design | `spec-flow/bugfix/design-gate.json`: stage 3 of eval 52 | Claude Code | expenses-currency/bugfix | 39, 40 |
 | 56 | currency-tasks | `spec-flow/bugfix/tasks-gate.json`: stage 4 of eval 52 | Claude Code | expenses-currency/design | 39, 40 |
 | 57 | currency-execute | `spec-flow/bugfix/execute-gate.json`: stage 5 of eval 52, single mode and the review, to done | Claude Code | expenses-currency/tasks | 39 |
+| 58 | remove-workflow | `spec-flow/quick/workflow.json`: a small, clear change, to done | Claude Code | expenses | 41, 42 |
+| 59 | remove-intake | `spec-flow/quick/intake-gate.json`: stage 1 of eval 58 | Claude Code | expenses | 41, 42 |
+| 60 | remove-quick | `spec-flow/quick/quick-gate.json`: stage 2 of eval 58, the three files and one gate | Claude Code | expenses-remove/intake | 41 |
+| 61 | remove-execute | `spec-flow/quick/execute-gate.json`: stage 3 of eval 58, single mode and the review, to done | Claude Code | expenses-remove/quick | 41 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -109,13 +114,13 @@ The gates of each workflow are the phases of `FLOWS` in `skills/spec-flow/script
 | `requirements-first` | intake, requirements, design, tasks, execute, review | intake to execute, workflow |
 | `design-first` | intake, design, requirements, tasks, execute, review | none |
 | `bugfix` | intake, bugfix, design, tasks, execute, review | intake to execute, workflow. The execute eval also does the review |
-| `quick` | intake, quick, execute, review | intake, quick, execute |
+| `quick` | intake, quick, execute, review | intake, quick, execute, workflow. The execute eval 61 also does the review |
 
 Rules for a gate eval:
 
 - It starts at the previous gate: `"fixture": {"from": <id of the eval of the previous gate>}`. The eval of the intake gate starts from a fixture. An eval can also start from a saved spec at the previous gate, such as `expenses-upload/design`. Then it needs no earlier run.
 - Its prompt approves the previous artifact, for example `/spec-flow continue shop-core. I approve design.md.`
-- Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`. Three evals are an exception. Evals 45 and 57 also do the review and end done. Eval 51 stops at the review gate, because that gate shows the evidence of the running app.
+- Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`. Four evals are an exception. Evals 45, 57 and 61 also do the review and end done. Eval 51 stops at the review gate, because that gate shows the evidence of the running app.
 - Its expectations check only the artifact and the behavior of its own phase. The workflow eval checks the full run.
 - Write each item of `user_facts` for one topic. A sentence that answers a second question makes the simulated user give an answer too early, and the check of that question then fails.
 - `"base": 40` takes the models, the efforts and the facts of the user from eval 40. An expectation with the same text has the same check.
@@ -258,6 +263,29 @@ python3 -B evals/benchmark.py evals/iteration-3
   - Eval 57: the first call used `spec-implementer` without the plugin prefix, and it failed. The second call worked. Eval 52 has the same with `spec-author`.
 - Iteration-40 (2026-12-23): evals 54 to 56 again on version 0.7.0, 20 of 20, $1.07, 80 seconds. The saved spec now says that `" GBP "` stays as it is. Each eval took one turn, and none asked about it.
   - Evals 52, 53 and 57 did not run again. The new fact is also in the user facts of evals 52 and 53, and the start spec of eval 57 has the new rule.
+- Evals 58 to 61 check the quick workflow. Evals 59 to 61 are its stages, so all four can run at the same time:
+
+  ```bash
+  python3 -B evals/run.py evals/iteration-41 --eval 58,59,60,61 --jobs 4
+  ```
+
+  - The request names the call and the rule: `Report.remove(expense_id)`, only before the submission. The code has the two refusals. Only the receipt of a removed expense is open. Each gate has checks of its core idea only:
+
+  | Gate | A run fails if |
+  |---|---|
+  | intake | the agent asks for a rule that the code has, the user does not learn what happens to a receipt, a rule at the gate is not in `intent.md`, or an artifact exists too early |
+  | quick | `spec-author` writes a file, a gate comes between the three files, the design is not small, or the gate does not ask for the approval and the mode |
+  | execute, review | the test comes after the code, another file of `src/` changes, or the new tests pass on the old code |
+
+  - The checks of the writer and of the one gate also pass on the two real quick specs of eval 50 (iterations 36 and 37). They fail on a session with `spec-author`.
+- Iteration-41 (2026-12-23): the first run of evals 58 to 61 on version 0.7.0, 53 of 54, $2.84, 6 minutes. The full workflow took 345 seconds and $1.42.
+  - Eval 58 asked the user two points again after the approval of the intent: what `remove` returns, and which refusal comes first. The intake gate had shown both under "From the code", but `intent.md` did not have them. The next session has only the files, so it asked. This was the one failure.
+  - The first grade was 52 of 52, because no check looked at this. Evals 58 and 59 then got one check each, and the same runs were graded again. `phases/intake.md` now tells the agent to compare the gate message with the fields. Iteration-42 tests the new text.
+  - One run of each eval does not show how often a failure occurs. The Python checks have bad cases in `tests.test_grade`.
+- Iteration-42 (2026-12-23): evals 58 and 59 again with the new text of `phases/intake.md`, 32 of 32, $1.61, 5 minutes.
+  - Both `intent.md` files have the return value and the order of the refusals. Eval 58 asked nothing between the approval of the intent and the gate of the three files.
+  - The questions moved to the intake. Eval 58 asked 2 there, and 1 in iteration-41. Eval 59 asked 3, and 1 in iteration-41. Eval 58 had 6 turns in total, and 7 in iteration-41.
+  - The third question of eval 59 was not necessary: the code already gives a total of 0.00 for an empty report.
 - `--model` and `--effort` override the main agent of each eval. The default is the model and effort of the eval in `cases/`.
 - `--work` sets the folder of the repositories. The default is `<temp>/spec-evals/<iteration name>`. It must be outside this plugin, because Claude Code reads each `CLAUDE.md` above the working folder.
 - An eval with `"fixture": {"from": 14}` starts from a copy of the repository at the end of eval 14, in the same work folder. `run.py` runs eval 14 first if its repository is not there, and so on down the chain.

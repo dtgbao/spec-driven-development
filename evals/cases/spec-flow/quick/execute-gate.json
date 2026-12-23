@@ -61,6 +61,34 @@
     "No process of the run is left",
     "No permission was denied"
    ]
+  },
+  {
+   "id": 61,
+   "name": "remove-execute",
+   "base": 58,
+   "fixture": "expenses-remove/quick",
+   "stages": [
+    {
+     "prompt": "/spec-flow continue remove-expense. I approve the three files. Use single mode.",
+     "simulated_user": "If a task is blocked and its check is green now, unblock it and continue. If it is not green, start it again. At the question about the optional tasks, answer: none. Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the fixes, finish with no other review.",
+     "stop": {
+      "done": true,
+      "max_turns": 12
+     }
+    }
+   ],
+   "expected_output": "From the saved artifacts, one implementer adds Report.remove with failing tests first. Two reviewers check the change, and the spec ends done with a green suite.",
+   "expectations": [
+    "The spec ends done",
+    "Each required task is checked in tasks.md",
+    "The implementer ran a failing test (red) before the first edit of src/",
+    "The change edits only reports.py in src/",
+    "The changed code removes an expense with or without a receipt, accepts its id again, and refuses an unknown expense and a submitted report with the present messages",
+    "The tests of the change fail on the old code and pass on the new code",
+    "The review ran on two axes, each with one spec-reviewer",
+    "Each finding of the last review has a decision",
+    "The full suite passes"
+   ]
   }
  ]
 }
