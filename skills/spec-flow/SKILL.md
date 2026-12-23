@@ -24,7 +24,7 @@ You talk to the user and keep the gates. Subagents explore, write, implement and
 ## Start a new spec
 
 1. Select the workflow. If the user did not name one, recommend one and ask.
-   - `bugfix`: the behavior is wrong today.
+   - `bugfix`: the behavior is wrong today. It proves the bug and finds the cause before the first artifact.
    - `design-first`: the user brings a technical design. Ask for the level: `high` (systems) or `low` (signatures).
    - `quick`: a well-understood change of any size. The user trusts the output and does not need to iterate on the requirements or the design. You write the three artifacts, then one gate comes before the code.
    - `requirements-first`: all other features.
@@ -45,7 +45,7 @@ REQUEST
 - `.specs/<name>/` holds only the artifacts and the review reports in `reviews/`. The working files are in `.specs/<name>/.flow/`. `TOOL` deletes that folder after the user approves the review.
 - The prompt of a subagent is the line that `TOOL` printed for it, for example `BRIEF`, `TASK` or `CHAIN`. Add only the text that the phase file gives, and nothing else.
 - Write each command in full. A shell variable for `TOOL` makes the harness ask for permission.
-- Start each subagent by its name: `spec-explorer`, `spec-author`, `spec-analyst`, `spec-implementer`, `spec-e2e`, `spec-reviewer`. Use the name exactly as your list of agents shows it. If the list shows `spec-driven-development:spec-author`, a name without the prefix fails. In Codex, set `agent_type` to the name.
+- Start each subagent by its name: `spec-explorer`, `spec-diagnoser`, `spec-author`, `spec-analyst`, `spec-implementer`, `spec-e2e`, `spec-reviewer`. Use the name exactly as your list of agents shows it. If the list shows `spec-driven-development:spec-author`, a name without the prefix fails. In Codex, set `agent_type` to the name.
 - If a name exists with and without the prefix, use the name without it. `spec-setup` wrote that one.
 - If the harness does not have the named subagent, stop. Tell the user to run the `spec-setup` skill.
 - A gate ends your turn. Show the output of `TOOL gate`, with its `CONTINUE` line, and wait.

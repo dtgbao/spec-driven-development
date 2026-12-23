@@ -223,6 +223,11 @@ def saved_spec(repo: Path, fixture: str, gate: str) -> None:
             return
         run("approve", "--quote", quote)
         run("next")
+        if (src / "diagnosis.md").is_file() and phase == "intake":  # a bugfix proves the bug before bugfix.md
+            shutil.copytree(src / "repro", repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copy(src / "diagnosis.md", spec / ".flow/diagnosis.md")
+            run("diagnosed")
+            run("next")
 
 
 def steering(repo: Path, case: str) -> None:

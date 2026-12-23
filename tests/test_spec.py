@@ -46,6 +46,41 @@ class Guard(unittest.TestCase):
     def test_fee(self):
         self.assertEqual(late_fee(date(2026, 3, 15), date(2026, 3, 18)), Decimal("0.75"))
 '''
+TEST_BUG = '''import unittest
+from datetime import date
+from decimal import Decimal
+from lending import Book, Catalog, Library
+
+class DueDate(unittest.TestCase):
+    def test_no_fee(self):
+        c = Catalog(); c.add(Book("i", "t", "a")); lib = Library(c)
+        loan = lib.checkout("m", "i", date(2026, 3, 1))
+        self.assertEqual(lib.return_book(loan.id, date(2026, 3, 15)), Decimal("0.00"))
+'''
+BUG_FILE = "tests/test_due_date.py"
+DIAGNOSIS = """# Diagnosis: late-fee
+
+**Symptom:** a return on the due date costs 0.25.
+**Red command:** `PYTHONPATH=src python3 -m unittest tests.test_due_date`
+**Red output:** `Decimal('0.25') != Decimal('0.00')`
+**Test:** `tests/test_due_date.py`
+**Cause:** the guard lets day 0 through. `src/lending/loans.py:32`
+**Proof:** with `<= 0` in the guard, the red command passes.
+
+## Steps
+
+1. Check out a book on 2026-03-01.
+2. Return it on 2026-03-15.
+3. The fee is 0.25.
+
+## Hypotheses
+
+| # | Cause | Prediction | Probe | Result |
+|---|---|---|---|---|
+| 1 | The guard lets day 0 through | `<= 0` gives 0.00 | Change the guard | confirmed |
+| 2 | The due date is one day early | The due date is 2026-03-14 | Print `loan.due` | false |
+| 3 | The caller adds a fee | `late_fee` alone gives 0.00 | Call `late_fee` | false |
+"""
 RENEW = '''
     def renew(self, loan_id, today):
         loan = self._loans[loan_id]
@@ -114,6 +149,12 @@ class Flow(unittest.TestCase):
         (self.work / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
         self.ok("gate")
         self.ok("approve", "--quote", "yes")
+
+    def diagnose(self):
+        self.ok("next")
+        self.put(BUG_FILE, TEST_BUG)
+        (self.work / "diagnosis.md").write_text(DIAGNOSIS)
+        return self.ok("diagnosed")
 
     def phase(self, kind):
         self.ok("next")
@@ -379,6 +420,7 @@ class BugfixFix(Flow):
 
     def test_the_fix_waits_until_red(self):
         self.intake()
+        self.diagnose()
         for kind in ("bugfix", "design", "tasks"):
             self.phase(kind)
         self.ok("next")
@@ -387,6 +429,8 @@ class BugfixFix(Flow):
         self.assertNotIn("## Design: Fix Implementation", text)
         self.assertIn("task-2-fix.md", text)
         self.assertIn("Fix Implementation", (self.work / "extracts/task-2-fix.md").read_text())
+        self.assertIn(f"`.specs/late-fee/.flow/repro/{BUG_FILE}`", text)  # the test of the diagnosis
+        self.assertNotIn("diagnosis.md", text)  # it names the cause
 
 
 class E2ETests(Flow):
@@ -1379,11 +1423,150 @@ class Bugfix(Flow):
 
     def test_order(self):
         self.intake()
-        self.assertIn("Expected Behavior (Correct) (1 criteria)", self.phase("bugfix"))
+        self.assertEqual(self.state["phase"], "diagnose")
+        self.diagnose()
+        out = self.phase("bugfix")
+        self.assertIn("Expected Behavior (Correct) (1 criteria)", out)
+        self.assertIn("CAUSE the guard lets day 0 through. `src/lending/loans.py:32`", out)
         self.phase("design")
         self.phase("tasks")
         self.ok("next")
         self.assertIn("kind=guard", self.ok("wave"))
+
+
+class DiagnoseDirtyTree(Flow):
+    name, good, workflow = "late-fee", "good-bugfix", "bugfix"
+
+    def test_the_work_of_the_user_is_not_a_probe(self):
+        """The base is the tree at the start of the phase, not the last commit."""
+        loans = self.repo / "src/lending/loans.py"
+        loans.write_text(loans.read_text() + "# a note of the user\n")
+        self.intake()
+        self.diagnose()
+        self.assertIn("a note of the user", loans.read_text())
+
+
+class Diagnose(Flow):
+    name, good, workflow = "late-fee", "good-bugfix", "bugfix"
+
+    def setUp(self):
+        super().setUp()
+        self.intake()
+        self.out = self.ok("next")
+
+    def diagnosis(self, old="", new="", test=TEST_BUG):
+        self.assertIn(old, DIAGNOSIS)
+        (self.work / "diagnosis.md").write_text(DIAGNOSIS.replace(old, new) if old else DIAGNOSIS)
+        self.put(BUG_FILE, test)
+
+    def verify_skill(self):
+        self.put(".claude/skills/verify-desk/SKILL.md", "x")
+        self.put(".claude/skills/verify-desk/features/README.md", "x")
+
+    def test_next_gives_the_brief(self):
+        self.assertIn("phases/diagnose.md", self.out)
+        self.assertNotIn("REPRODUCE", self.out)  # the repository has no verify skill
+        for part in ("templates/diagnosis.md", "request.md", "intent.md", "exploration.md", "OUT .specs/late-fee/.flow/diagnosis.md", "CHECK python3", "diagnosed late-fee"):
+            self.assertIn(part, self.brief)
+        self.assertNotIn("LINT", self.brief)
+
+    def test_no_gate(self):
+        self.diagnosis()
+        self.assertIn("spec.py diagnosed", self.stops(2, "gate"))
+        self.stops(2, "approve", "--quote", "yes")
+
+    def test_a_red_command_ends_the_phase(self):
+        self.diagnosis()
+        out = self.ok("diagnosed")
+        self.assertIn("DIAGNOSED late-fee exit=1", out)
+        self.assertIn("NEXT bugfix", out)
+        self.assertFalse((self.repo / BUG_FILE).exists())  # the next phases start from a clean tree
+        self.assertEqual((self.work / "repro" / BUG_FILE).read_text(), TEST_BUG)
+        self.ok("next")
+        self.assertIn(".flow/diagnosis.md", self.brief)
+        self.assertIn("phase", self.stops(2, "diagnosed"))
+
+    def test_a_green_command_proves_nothing(self):
+        self.diagnosis(test=TEST_BUG.replace("0.00", "0.25"))
+        self.assertIn("passes", self.stops(1, "diagnosed"))
+        self.assertTrue((self.repo / BUG_FILE).exists())
+
+    def test_the_failure_must_be_the_symptom(self):
+        self.diagnosis(test=TEST_BUG.replace("import unittest", "import unittest, absent_module"))
+        self.assertIn("does not have the text", self.stops(1, "diagnosed"))
+
+    def test_a_flaky_command(self):
+        flaky = "import pathlib\nmark = pathlib.Path('.specs/late-fee/.flow/mark')\nfirst = not mark.exists()\nmark.touch()\n"
+        self.diagnosis(test=flaky + TEST_BUG.replace('Decimal("0.00")', 'Decimal("0.00" if first else "0.25")'))
+        self.assertIn("run 2", self.stops(1, "diagnosed"))
+
+    def test_a_probe_that_stays(self):
+        self.diagnosis()
+        loans = self.repo / "src/lending/loans.py"
+        before = loans.read_text()
+        loans.write_text(before + "# [DEBUG-a4f2]\n")
+        self.assertIn("LEFT src/lending/loans.py", self.stops(1, "diagnosed"))
+        self.ok("diagnosed", "--allow", "src/lending/loans.py")  # the user changed it
+
+    def test_a_second_run_keeps_the_first_base(self):
+        self.diagnosis()
+        loans = self.repo / "src/lending/loans.py"
+        loans.write_text(loans.read_text() + "# [DEBUG-a4f2]\n")
+        self.ok("next", "--take")
+        self.assertIn("LEFT src/lending/loans.py", self.stops(1, "diagnosed"))
+
+    def test_an_existing_test_file_is_not_moved(self):
+        self.diagnosis("tests/test_due_date.py", "tests/test_loans.py")
+        self.assertIn("is not a new file", self.stops(1, "diagnosed"))
+
+    def test_the_form(self):
+        for old, new, message in (
+            ("**Symptom:** a return on the due date costs 0.25.", "", "Symptom"),
+            ("**Proof:** with `<= 0` in the guard, the red command passes.", "**Proof:**", "Proof"),
+            ("**Red output:** `Decimal('0.25') != Decimal('0.00')`", "", "Red output"),
+            ("1. Check out", "Check out", "Steps"),
+            ("loans.py:32", "loans.py", "file:line"),
+            ("loans.py:32", "loans.py:9999", "file:line"),
+            ("| confirmed |", "| false |", "confirmed"),
+            ("| confirmed |", "| maybe |", "maybe"),
+            ("| 3 | The caller adds a fee | `late_fee` alone gives 0.00 | Call `late_fee` | false |\n", "", "3 hypotheses"),
+        ):
+            with self.subTest(old=old, new=new):
+                self.diagnosis(old, new)
+                self.assertIn(message, self.stops(1, "diagnosed"))
+
+    def test_only_the_app_shows_the_bug(self):
+        self.verify_skill()
+        out = self.ok("next", "--take")
+        folder = ".specs/late-fee/.flow/evidence/reproduce"
+        self.assertIn(f"REPRODUCE .specs/late-fee/.flow/repro/app.md SKILL .claude/skills/verify-desk/SKILL.md EVIDENCE {folder}", out)
+        self.diagnosis()
+        (self.repo / BUG_FILE).unlink()
+        text = re.sub(r"(?m)^\*\*Red output.*\n", "", DIAGNOSIS)
+        text = re.sub(r"(?m)^\*\*Red command.*$", f"**Red command:** none\n**App evidence:** `{folder}`", text)
+        text = re.sub(r"(?m)^\*\*Test:.*$", "**Test:** none", text)
+        (self.work / "diagnosis.md").write_text(text)
+        self.put(".claude/skills/verify-desk/SKILL.md", "x")
+        self.assertIn("MISSING", self.stops(1, "diagnosed", "--allow", ".claude/skills/verify-desk/SKILL.md", "--allow", ".claude/skills/verify-desk/features/README.md"))
+        allow = ("--allow", ".claude/skills/verify-desk/SKILL.md", "--allow", ".claude/skills/verify-desk/features/README.md")
+        case = {"id": "R1", "result": "pass", "did": "return a book", "saw": "fee 0.25", "evidence": ["R1.txt"]}
+        self.put(f"{folder}/R1.txt", "fee 0.25")
+        self.put(f"{folder}/report.json", json.dumps({"cases": [case]}))
+        self.assertIn("does not show the bug", self.stops(1, "diagnosed", *allow))
+        self.put(f"{folder}/report.json", json.dumps({"cases": [{**case, "result": "fail"}]}))
+        self.assertIn(f"DIAGNOSED late-fee EVIDENCE {folder}", self.ok("diagnosed", *allow))
+
+    def test_a_changed_intent_keeps_the_diagnosis(self):
+        """After the fix, no command can be red again."""
+        self.diagnosis()
+        self.ok("diagnosed")
+        p = self.work / "intent.md"
+        p.write_text(p.read_text().replace("20 calls", "30 calls"))
+        self.ok("sync")
+        self.ok("next")
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.assertEqual(self.state["phase"], "bugfix")
 
 
 if __name__ == "__main__":

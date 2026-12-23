@@ -33,10 +33,11 @@ TOOL = f"python3 {Path(__file__).resolve()}"
 FLOWS = {
     "requirements-first": ["intake", "requirements", "design", "tasks", "execute", "review"],
     "design-first": ["intake", "design", "requirements", "tasks", "execute", "review"],
-    "bugfix": ["intake", "bugfix", "design", "tasks", "execute", "review"],
+    "bugfix": ["intake", "diagnose", "bugfix", "design", "tasks", "execute", "review"],
     "quick": ["intake", "quick", "execute", "review"],
 }
 QUICK = ["requirements", "design", "tasks"]
+NOT_ARTIFACTS = ("intake", "diagnose", "execute", "review")  # the phases that write no artifact
 LEASE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
 AUTO_REWORK = 1  # automatic rework rounds for proven P0 and P1 findings
@@ -49,6 +50,7 @@ WORK = ".flow"
 ARTIFACTS = ("requirements", "bugfix", "design", "tasks")  # the only files that stay
 AFTER_TESTS = ("final", "verify-app")  # these tasks have no code, and they run again after each change
 MARK = {"pending": " ", "queued": "~", "red": "-", "failed": "-", "blocked": "-", "done": "x"}
+PROBED = ("confirmed", "false", "not tested")  # the results of a hypothesis
 NO_TESTS = re.compile(r"^(NO TESTS RAN|Ran 0 tests|no tests ran|collected 0 items)", re.MULTILINE)
 
 
@@ -138,7 +140,7 @@ def order(state: dict) -> list[str]:
     """Artifacts in the order of the workflow."""
     if state["workflow"] == "quick":
         return QUICK
-    return [p for p in FLOWS[state["workflow"]] if p not in ("intake", "execute", "review")]
+    return [p for p in FLOWS[state["workflow"]] if p not in NOT_ARTIFACTS]
 
 
 def outputs(state: dict, phase: str) -> list[str]:
@@ -159,7 +161,8 @@ def inputs(state: dict, phase: str) -> list[str]:
             a for a in order(state)[:order(state).index(phase)] if a not in out]
     elif phase in ("quick", "intake"):
         before = []
-    return ["intent", "exploration"] + before if phase != "intake" else []
+    found = ["exploration", "diagnosis"] if state["workflow"] == "bugfix" else ["exploration"]
+    return ["intent", *found, *before] if phase != "intake" else []
 
 
 def drift(store: Store, state: dict, skip: Collection[str] = ()) -> list[str]:
@@ -183,6 +186,8 @@ def need_decisions(store: Store, state: dict) -> None:
 def advance(state: dict) -> None:
     flow = state.get("flow") or FLOWS[state["workflow"]]
     i = flow.index(state["phase"]) + 1
+    if flow[i:i + 1] == ["diagnose"] and state.get("diagnosis"):  # a sync of the intent. After the fix, no command can be red again
+        i += 1
     state["phase"], state["status"] = (flow[i], "running") if i < len(flow) else ("done", "done")
     state["lease"] = None
 
@@ -253,7 +258,7 @@ def open_gate(store: Store, state: dict, **result) -> None:
 
 
 def phase_file(phase: str) -> Path:
-    return PHASE_DIR / (f"{phase}.md" if phase in ("intake", "quick", "execute", "review") else "artifact.md")
+    return PHASE_DIR / (f"{phase}.md" if phase in ("quick", *NOT_ARTIFACTS) else "artifact.md")
 
 
 def save_change(store: Store, state: dict, kinds: list[str]) -> None:
@@ -335,6 +340,8 @@ def cmd_next(store: Store, a) -> None:
             print_review_briefs(store, state)
         elif phase != "execute":
             print(f"BRIEF {store.rel(write_brief(store, state))}")
+        if phase == "diagnose":
+            start_diagnosis(store)
         if any(v.get("stale") for v in state["artifacts"].values()):
             print(f"SYNC an earlier artifact changed. READ {PHASE_DIR / 'sync.md'}")
 
@@ -346,6 +353,11 @@ def write_brief(store: Store, state: dict) -> Path:
     lines = [f"SPEC {store.name} WORKFLOW {state['workflow']} PHASE {phase}", f"TOOL {TOOL}"]
     if phase == "intake":
         files, out = [store.work / "request.md"], [store.artifact("exploration")]
+    elif phase == "diagnose":
+        files, out = [store.work / "request.md", store.artifact("intent"), store.artifact("exploration")], [store.artifact("diagnosis")]
+        lines.append(f"TEMPLATE {SKILL / 'templates' / 'diagnosis.md'}")
+        lines.append(f"CHECK {TOOL} diagnosed {store.name}")
+        lines += [f"VERIFY {s}" for s in find_verify_skills(store)]
     else:
         files, out = [store.artifact(i) for i in inputs(state, phase)], [store.artifact(k) for k in kinds]
         lines.append(f"TEMPLATE {' '.join(str(SKILL / 'templates' / (k + '.md')) for k in (kinds if phase == 'quick' else [phase]))}")
@@ -480,6 +492,8 @@ def cmd_gate(store: Store, a) -> None:
             raise Stop("the spec is complete. There is no gate.")
         if phase == "execute":
             raise Stop("the execute phase has no gate. Use: spec.py wave", 2)
+        if phase == "diagnose":
+            raise Stop(f"the diagnose phase has no gate. Use: spec.py diagnosed {store.name}", 2)
         if phase == "review":
             return review_gate(store, state)
         kinds = outputs(state, phase)
@@ -514,6 +528,8 @@ def cmd_gate(store: Store, a) -> None:
         open_gate(store, state, paths=paths, errors=0, warnings=len(reasoned), info=len(infos))
         print(f"GATE {phase} {' '.join(paths)}")
         print("\n".join(summary(store, kinds)))
+        if phase == "bugfix" and state.get("diagnosis"):
+            print(f"CAUSE {state['diagnosis']['cause']}")
         print(f"LINT errors=0 warnings={len(reasoned)} info={len(infos)}")
         for f, reason in reasoned:
             print(f"WARNING {f.rule} {f.subject}: {reason}")
@@ -570,6 +586,134 @@ def intake_gate(store: Store, state: dict) -> None:
               + ("" if r["exit"] == 0 else f" LOG {r['log']}. Tell the user that this fails before any change."))
     print("Ask for an explicit yes.")
     print(go_on(store.name))
+
+
+# --- the diagnosis of a bugfix
+
+def diagnosis_base(store: Store) -> Path:
+    return store.work / "reports" / "diagnose-base.json"
+
+
+def start_diagnosis(store: Store) -> None:
+    """Keep the hash of each file, so that no probe can stay. A second run of the phase keeps the first hashes."""
+    if not diagnosis_base(store).is_file():
+        diagnosis_base(store).write_text(json.dumps(snapshot(store)), encoding="utf-8")
+    for skill in find_verify_skills(store):  # the prompt of spec-e2e, if only the app can show the bug
+        print(f"REPRODUCE {store.rel(store.work / 'repro' / 'app.md')} SKILL {skill} EVIDENCE {store.rel(store.work / 'evidence' / 'reproduce')}")
+
+
+def cited(store: Store, text: str) -> bool:
+    """The text cites a line that exists."""
+    for file, line in re.findall(r"`([^`\s]+):(\d+)(?:-\d+)?`", text):
+        path = store.root / file
+        if path.is_file() and 0 < int(line) <= len(path.read_text(encoding="utf-8", errors="replace").splitlines()):
+            return True
+    return False
+
+
+def read_diagnosis(store: Store) -> tuple[dict, list[str]]:
+    """The fields of diagnosis.md, and each problem of its form."""
+    path = store.artifact("diagnosis")
+    if not path.is_file():
+        raise Stop(f"MISSING {store.rel(path)}")
+    text = path.read_text(encoding="utf-8")
+
+    def field(label: str) -> str:
+        m = re.search(rf"^\*\*{label}:?\*\*:?[ \t]*(.*)$", text, re.IGNORECASE | re.MULTILINE)
+        return m.group(1).strip() if m else ""
+
+    def code(label: str) -> str:
+        m = re.search(r"`(.+)`", field(label))
+        return m.group(1).strip() if m else ""
+
+    def part(title: str) -> str:
+        m = re.search(rf"^## {title}[ \t]*$(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+        return m.group(1) if m else ""
+
+    found = {"cause": field("Cause"), "command": code("Red command"), "output": code("Red output"), "evidence": code("App evidence"),
+             "tests": re.findall(r"`([^`]+)`", field("Test"))}
+    wanted = ["Symptom", "Red command", "Test", "Cause", "Proof"] + (["Red output"] if found["command"] else ["App evidence"])
+    problems = [f'no text for "**{k}:**"' for k in wanted if not field(k)]
+    if found["command"] and field("Red output") and not found["output"]:
+        problems.append("Red output needs the exact text of the failure in backticks")
+    if found["cause"] and not cited(store, found["cause"]):
+        problems.append("Cause cites no line that exists. Use `file:line`")
+    if not re.search(r"^1\. \S", part("Steps"), re.MULTILINE):
+        problems.append('no numbered list below "## Steps"')
+    rows = [[c.strip() for c in re.split(r"(?<!\\)\|", l.strip().strip("|"))] for l in part("Hypotheses").splitlines() if re.match(r"\s*\|\s*\d+\s*\|", l)]
+    results = [r[-1].lower() for r in rows]
+    if len(rows) < 3:
+        problems.append(f'"## Hypotheses" has {len(rows)} rows. Rank at least 3 hypotheses before the first probe')
+    problems += [f'the result "{r}" is not one of: {", ".join(PROBED)}' for r in dict.fromkeys(results) if r not in PROBED]
+    if "confirmed" not in results:
+        problems.append("no hypothesis is confirmed")
+    return found, problems
+
+
+def show_red(store: Store, found: dict) -> tuple[int, Path]:
+    """Run the red command two times. Each run must fail with the symptom."""
+    for n in (1, 2):
+        code, log = run_command(store, found["command"], "diagnose-red")
+        if code == 0:
+            raise Stop(f"NOT RED. In run {n}, the command passes, so it does not show the bug each time. LOG {store.rel(log)}")
+        if code in (124, 126, 127) or ran_no_tests(code, log):
+            raise Stop(f"NOT RED. In run {n}, the command did not run the test (exit {code}). LOG {store.rel(log)}\n{failures(log)}")
+        if found["output"] not in log.read_text(encoding="utf-8", errors="replace").split("\n", 1)[1]:  # line 1 is the command
+            raise Stop(f"NOT RED. In run {n}, the output does not have the text `{found['output']}`, so this can be a different failure. "
+                       f"LOG {store.rel(log)}\n{failures(log)}")
+    return code, log
+
+
+def cmd_diagnosed(store: Store, a) -> None:
+    """Prove the bug: the red command fails with the symptom, and no probe stays in the code. Then start the next phase."""
+    state = store.load()
+    if state["phase"] != "diagnose":
+        raise Stop(f"the phase is {state['phase']}, not diagnose.", 2)
+    if not diagnosis_base(store).is_file():
+        raise Stop(f"run first: spec.py next {store.name}", 2)
+    found, problems = read_diagnosis(store)
+    base = json.loads(diagnosis_base(store).read_text(encoding="utf-8"))
+    problems += [f"the test {t} does not exist" for t in found["tests"] if not (store.root / t).is_file()]
+    problems += [f"the test {t} is not a new file. Write the test in a file of its own" for t in found["tests"] if t in base]
+
+    def left() -> list[str]:
+        new = snapshot(store)
+        return [f"LEFT {f}: it changed in this phase. Remove your probe by hand. Do not use git restore, git checkout or git stash: "
+                "they delete the work of the user. If you did not change it, report blocked"
+                for f in sorted(set(base) | set(new)) if base.get(f) != new.get(f) and f not in found["tests"] and f not in a.allow]
+
+    problems += left()
+    if problems:
+        raise Stop("NOT DIAGNOSED\n" + "\n".join(problems))
+    result = {"cause": found["cause"], "at": stamp(now())}
+    if found["command"]:
+        start_services(store, state)
+        code, log = show_red(store, found)
+        if problems := left():  # the command itself can write files
+            raise Stop("NOT DIAGNOSED\n" + "\n".join(problems))
+        result.update(command=found["command"], exit=code, log=store.rel(log))
+        proof = f"exit={code} LOG {store.rel(log)}"
+    else:
+        case = app_report(store, {"evidence": found["evidence"]}, ["R1"])["R1"]
+        if case["result"] != "fail":
+            raise Stop(f"NOT DIAGNOSED. The result of R1 is {case['result']}, so the app does not show the bug.")
+        result["evidence"] = found["evidence"]
+        proof = f"EVIDENCE {found['evidence']}"
+    moved = []
+    for t in dict.fromkeys(found["tests"]):  # the next phases start from the same code as the user has
+        target = store.work / "repro" / t
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(store.root / t, target)
+        moved.append(store.rel(target))
+    with store.edit() as state:
+        state["diagnosis"] = {**result, "tests": moved}
+        record(store, state, "diagnosed", cause=found["cause"])
+        advance(state)
+        new = state["phase"]
+    print(f"DIAGNOSED {store.name} {proof}\nCAUSE {found['cause']}")
+    for m in moved:
+        print(f"MOVED {m}")
+    print(f"NEXT {new}. Run: spec.py next {store.name}")
 
 
 def approve_inputs(store: Store, state: dict, kind: str) -> None:
@@ -1055,6 +1199,10 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
                 fix_part += part
             else:
                 out += part
+    repro = (state.get("diagnosis") or {}).get("tests")
+    if hide_fix and repro and not info.get("pass"):
+        out += ["", "## Reproduction test", "", "This test shows the bug on the old code. If a test case above is the same case, start from it.", ""]
+        out += [f"- `{t}`" for t in repro]
     if fix_part:
         fix_path = store.work / "extracts" / f"task-{task_id}-fix.md"
         fix_path.parent.mkdir(exist_ok=True)
@@ -1532,7 +1680,7 @@ def write_review_briefs(store: Store, state: dict) -> list[Path]:
     for axis in AXES:
         lines = [f"SPEC {store.name} WORKFLOW {state['workflow']} PHASE review AXIS {axis} ROUND {n}", f"TOOL {TOOL}", *scope]
         if axis == "spec":
-            files = [store.artifact(k) for k in ["intent", "interview"] + order(state)]
+            files = [store.artifact(k) for k in ["intent", "interview", "diagnosis"] + order(state)]
             lines.append(f"IN {' '.join(store.rel(f) for f in files if f.is_file())}")
             lines += [f"EVIDENCE {p}" for p in app_reports(state)]
         else:
@@ -1880,6 +2028,7 @@ def parser() -> argparse.ArgumentParser:
     add("set", cmd_set, (["key"], {"choices": ["test_command", "start_command", "design_level", "base_commit"]}), (["value"], {}))
     add("log", cmd_log, (["text"], {"help": 'the question and the exact answer, or "-" for standard input'}))
     add("gate", cmd_gate)
+    add("diagnosed", cmd_diagnosed, (["--allow"], {"action": "append", "default": [], "metavar": "FILE", "help": "a file that the user changed in this phase"}))
     add("reason", cmd_reason, (["rule"], {}), (["file"], {}), (["where"], {"help": 'the criterion, case or task ID, or "*"'}), (["reason"], {}))
     add("approve", cmd_approve, (["--quote"], {"required": True}))
     add("mode", cmd_mode, (["mode"], {"choices": list(MODES)}), (["--quote"], {"required": True}))

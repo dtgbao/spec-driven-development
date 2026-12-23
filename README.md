@@ -16,7 +16,7 @@ flowchart TD
   X --> Q[interview, one question at a time]
   Q --> G0{{"gate: is this the intent?"}}
   G0 -->|requirements-first| R[requirements] --> G1{{gate}} --> D[design] --> G2{{gate}} --> T
-  G0 -->|bugfix| B[bugfix] --> G1
+  G0 -->|bugfix| P["diagnose: prove the bug, find the cause"] --> B[bugfix] --> G1
   G0 -->|design-first| D2[design] --> G3{{gate}} --> R2[requirements] --> G4{{gate}} --> T
   T[tasks] --> G5{{gate}} --> W
   G0 -->|quick| A[requirements + design + tasks] --> G5
@@ -56,6 +56,13 @@ Select a workflow:
 | `design-first` | You have a technical design (`high` or `low` level) | intent, design, requirements, tasks |
 | `bugfix` | The behavior is wrong today | intent, bugfix, design, tasks |
 | `quick` | The change is well understood, and the requirements and the design need no iteration | intent, then all three artifacts |
+
+`bugfix` proves the bug before it writes an artifact. It uses the cheapest proof and stops at the first one that shows the symptom:
+
+1. A failing test.
+2. A failing command: the CLI, `curl` or a script.
+3. The running app, with your `verify-<app>` skill.
+4. No proof: it shows you what it tried and asks for access or a log. It does not guess.
 
 ## Install
 
@@ -175,6 +182,7 @@ The last task of each plan starts `spec-e2e`, which does these flows and keeps s
 | Subagent | Work | Default in Claude Code |
 |---|---|---|
 | `spec-explorer` | Finds how the code works and why | sonnet, medium |
+| `spec-diagnoser` | Proves a bug with the cheapest failing test or command, and finds its cause | opus, high |
 | `spec-author` | Writes one artifact and corrects it until the lint passes | opus, high |
 | `spec-analyst` | Analyzes requirements | opus, high |
 | `spec-implementer` | Implements one task, test first. Also writes the optional end-to-end tests | sonnet, medium |
@@ -188,7 +196,7 @@ The last task of each plan starts `spec-e2e`, which does these flows and keeps s
   requirements.md | bugfix.md   design.md   tasks.md     the result
   reviews/review-<n>.md         each review report, with your decision for each finding
   .flow/                        working files of an open run, not in Git
-    request.md  exploration.md  interview.md  intent.md
+    request.md  exploration.md  interview.md  intent.md  diagnosis.md
     state.json                  only spec.py writes it
     approved/                   the version that you approved
     reports/  logs/  extracts/  evidence/  brief.md

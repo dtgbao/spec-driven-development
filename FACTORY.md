@@ -62,6 +62,14 @@ The `coding-standards` skill must be in the repository. A runner reads only Git,
 
 An interview with one question in each run is slow. Post up to three independent questions in one comment. This is a change from version 1, and the human must agree to it.
 
+### 1b. Diagnose (phase `diagnose`, workflow `bugfix`)
+
+1. **Trigger:** the label `intent-ok` on a bugfix spec.
+2. **Work:** `spec-diagnoser` proves the bug and finds the cause. `spec.py diagnosed` is the automated check. The runner needs the tool of the `verify-<app>` skill only if no test and no command shows the bug. Pushes `diagnosis.md` to the spec branch.
+3. **Next:** the run continues with task 2, because this phase has no gate.
+4. **Human:** only if there is no proof. The run posts the attempts and asks for access or a log.
+5. **No double work:** one concurrency group for each spec. `state.json` has `diagnosis` after the proof.
+
 ### 2. Write an artifact (phases `requirements`, `bugfix`, `design`, `tasks`, `quick`)
 
 1. **Trigger:** the label `intent-ok`, an approved review on the spec PR, or a review that requests changes.

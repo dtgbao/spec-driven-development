@@ -49,6 +49,7 @@ Before step 3, go through these topics. For each topic that the request touches,
 - **Outside system:** what the user or the caller gets if it still fails after the last try, and if something else takes its place.
 - **Repeat:** the same input or action a second time.
 - **Result:** what the user or the caller gets back.
+- **Bug**, in the bugfix workflow: the exact wrong result, the correct result, and where and since when it occurs. A cause that you see in the code is a guess. The `diagnose` phase proves it.
 
 Two things do not close a topic:
 

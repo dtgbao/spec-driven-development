@@ -1,0 +1,44 @@
+# How to write diagnosis.md
+
+`spec.py diagnosed` reads the labels and the headings, so they are exact.
+
+```markdown
+# Diagnosis: <name>
+
+**Symptom:** <the exact wrong result that the user reported>
+**Red command:** `<one command that fails because of the bug>`
+**Red output:** `<text of its output that shows the symptom>`
+**Test:** `<the new test file>`, or none
+**Cause:** <one sentence> `<file:line>`
+**Proof:** <the probe that made the red command pass, or the reading that only this cause explains>
+
+## Steps
+
+1. <exact input>
+2. <exact action>
+3. <wrong result>
+
+## Hypotheses
+
+| # | Cause | Prediction | Probe | Result |
+|---|---|---|---|---|
+| 1 | <cause> | <what a probe shows if this is the cause> | <the probe> | confirmed |
+| 2 | <cause> | <prediction> | <probe> | false |
+| 3 | <cause> | <prediction> | none | not tested |
+
+## Attempts
+
+- <test, command or app>: <what it showed>
+```
+
+## Rules
+
+- `Red command` has all that it needs, for example `PYTHONPATH=src`. It runs from the root of the repository.
+- `Red output` is short. It is the wrong value or the error of the symptom, not a line that each failure has.
+- `Test` names only new files. `spec.py` moves them to `.flow/repro/` after the proof.
+- A script that is not a test goes into `.flow/repro/`. `Test` is then `none`.
+- If only the app shows the bug, `Red command` is `none`. Leave out `Red output`, and add a line `**App evidence:**` with the `EVIDENCE` folder in backticks.
+- `Steps` has the smallest scenario that still fails.
+- `Hypotheses` has 3 to 5 rows, the most probable first. `Result` is `confirmed`, `false` or `not tested`.
+- `Attempts` is necessary only if the first test did not show the bug.
+- Write `<REDACTED>` in place of each password, key or token.

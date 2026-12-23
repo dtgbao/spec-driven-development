@@ -89,6 +89,7 @@ The name `spec-flow` does not conflict with skills named `spec-driven-developmen
 | `set` | Sets `test_command`, `start_command`, `design_level` or `base_commit` |
 | `log` | Appends one question and its exact answer to `interview.md` |
 | `gate` | Runs the lint. Opens the gate only with no error. Prints the facts to approve |
+| `diagnosed` | Runs the red command of `diagnosis.md` two times, and finds each probe that stays. Then starts the next phase |
 | `reason` | Records the reason for one warning |
 | `approve` | Records the exact words of the user. Needs the hash that the gate showed |
 | `reject` | Records the note, and opens the phase again. At the review gate, each finding needs its decision first |
@@ -114,7 +115,7 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 |---|---|
 | Requirements-First | intake ◆ requirements ◆ (analyze) design ◆ tasks ◆ execute, review ◆ |
 | Design-First | intake ◆ design ◆ requirements ◆ tasks ◆ execute, review ◆ |
-| Bugfix | intake ◆ bugfix ◆ design ◆ tasks ◆ execute, review ◆ |
+| Bugfix | intake ◆ diagnose, bugfix ◆ design ◆ tasks ◆ execute, review ◆ |
 | Quick Spec | intake ◆ requirements, design, tasks ◆ execute, review ◆ |
 
 - Quick Spec is for a well-understood change of any size, as in Kiro. The user trusts the output and does not iterate on each artifact.
@@ -145,6 +146,27 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 | `**Test command:**` | One command for each suite, or `none` for a repository with no suite yet |
 | `**Start:**` | A command that starts a service, for example a database in Docker |
 | `**Standards:**` | The `coding-standards` references that the change touches. `spec.py` puts them on a `STANDARDS` line of each brief and in each extract |
+
+### Diagnose
+
+A bugfix proves the bug before an artifact exists. `bugfix.md` needs the exact steps, and a design for the wrong cause wastes each later phase. The principles come from the `diagnosing-bugs` skill of mattpocock/skills.
+
+```mermaid
+flowchart LR
+  T["1. failing test"] -->|no symptom| C["2. failing command"] -->|no symptom| A["3. spec-e2e<br/>drives the app"] -->|no symptom| U([4. ask the user])
+  T & C & A -->|symptom| M[make it small] --> H["3 to 5 hypotheses,<br/>one probe each"] --> D{spec.py diagnosed} --> B[bugfix]
+```
+
+- The steps go from the cheapest proof to the most expensive one. The first proof that shows the symptom ends the search. So a bug that a test shows never starts the app.
+- `spec-e2e` is too slow to repeat for each probe. Its evidence shows which step the test missed, so `spec-diagnoser` can then write a cheap command.
+- With no proof, the run stops. It names no cause, because a guess that sounds right gets a design.
+- `diagnosed` runs the red command two times. Each run must fail, and the output must have the text of the symptom. So a typing error or a flaky test is not a proof.
+- `next` keeps the hash of each file. `diagnosed` refuses each other file that changed, so no probe stays. The base is the working tree of the user, not the last commit. So the agent removes a probe by hand: `git restore` deletes the work of the user.
+- The red test moves to `.flow/repro/`. The implementer starts from it, and the tree stays clean until the execute phase.
+- The phase has no gate. The `bugfix` gate shows the steps and the `CAUSE` line.
+- `diagnosis.md` is a working file, so `spec.py` checks its form, not the lint. `design.md` keeps the cause and the causes that are false.
+- A sync of the intent keeps the diagnosis. After the fix, no command can fail again.
+- The skill shows the ranked hypotheses to the user before the first probe. This phase does not: a subagent cannot ask, and the interview comes before it.
 
 ### Analyze Requirements
 
@@ -179,7 +201,7 @@ For each wave:
 1. `spec.py extract` writes the criteria, design parts, test cases, files, verify command and standards of one task. It leaves out the optional steps that the user did not select. After a rejection or a review fix, it also holds the note to correct.
 2. In parallel mode, one `spec-implementer` runs for each task. Two tasks in one wave share no file.
 3. `spec.py red` runs the verify command and needs a failure. `green` runs it again and needs a pass, with no more skipped tests than before. The script runs the command, so an agent cannot only claim a result.
-4. In a bugfix, the fix part of the design is in a separate file that `red` names. The implementer writes the reproduction test before it sees the fix.
+4. In a bugfix, the extract names the red test of the diagnosis, and not `diagnosis.md`, which has the cause. The fix part of the design is in a separate file that `red` names. The implementer writes the reproduction test before it sees the fix.
 5. `wave` runs `wave-check` on the wave that ended. A failed command gives `REGRESSION` for the task that owns the command. `SUSPECT` lines name the likely cause. First choice: a task of this wave whose changed file is in the log. Else each task of the wave that changed a file. The main agent restarts the suspects, not the victim. A restart of the victim cannot repair a fault of another task.
 6. A task that fails three times stops the run with status `blocked`.
 
@@ -258,10 +280,11 @@ flowchart TD
 | Agent | Work | Writes | Default model, effort |
 |---|---|---|---|
 | `spec-explorer` | How and why | `exploration.md` | sonnet, medium |
+| `spec-diagnoser` | The proof and the cause of a bug. It changes no code | `diagnosis.md`, a failing test | opus, high |
 | `spec-author` | One artifact, lint until no error. Not in Quick Spec | the artifact | opus, high |
 | `spec-analyst` | Analyze | `analysis.json` | opus, high |
 | `spec-implementer` | One task, one chain or one batch, test first. Also the end-to-end tests of the e2e task | code, tests | sonnet, medium |
-| `spec-e2e` | The verify-app task: it drives the running app. It writes no test | evidence, `report.json`, feature files of the skill | sonnet, medium |
+| `spec-e2e` | The verify-app task: it drives the running app. Also reproduces a bug that no test and no command shows. It writes no test | evidence, `report.json`, feature files of the skill | sonnet, medium |
 | `spec-reviewer` | One review axis, with proof | `reports/review-N-<axis>.json` | opus, high |
 
 `next` writes the prompt of each subagent to `brief.md` and prints its path. The main agent passes the `BRIEF`, `TASK` or `CHAIN` line, and adds only the text that the phase file gives. The brief of each artifact phase names `templates/rules.md` on a `RULES` line. The main agent uses the agent name exactly as its list shows it. In Claude Code, a plugin agent has the prefix `spec-driven-development:`, and a call without it fails.
@@ -321,6 +344,7 @@ OPEN: <decisions for the user, or none>
 - `status`: `running`, `awaiting_approval`, `awaiting_choice`, `blocked`, `done`. `awaiting_choice` starts at `CHOOSE` and ends when the user selects the optional steps.
 - `test_commands`: one command for each suite. An empty list means that the repository has no suite yet. An older state holds one string in `test_command`.
 - `start_command`: from `**Start:**` in `exploration.md`, or from `start` of the setup task after it passes. `spec.py` runs it before the baseline, `red`, `green` and the wave check. A failure stops the run, and the attempt does not count.
+- `diagnosis`: in a bugfix, the cause, the red command with its exit code and log (or the evidence of the app), and the paths of the red tests.
 - `lease`: stops two runs on the same spec.
 - `mode`: `parallel`, `serial` or `single`, with the exact words in `mode_choice`. A missing value means `parallel`.
 - `optional`: the choice after the required tasks, `{"property": true, "e2e": false, "quote": "…"}`. `null` until then.
