@@ -33,6 +33,7 @@ import cases
 EV = Path(__file__).resolve().parent
 SPEC_LINT = EV.parent / "skills/spec-flow/scripts/spec_lint.py"
 VERIFY_LINT = EV.parent / "skills/spec-setup/scripts/verify_lint.py"
+ADR_LINT = EV.parent / "skills/spec-adr/scripts/adr.py"
 STEERING = EV.parent / "skills/spec-steering/scripts/steering.py"
 LENDING = EV / "fixtures/lending"
 SHOP = EV / "fixtures/shop"
@@ -884,6 +885,17 @@ def explored_reasons(*topics: str):
     return check
 
 
+def explored_adr(where: str, name: str):
+    """The ADR is on the **ADRs:** line of exploration.md, or in its section `where`."""
+
+    def check(r: Run):
+        text = flow_file(r, "exploration.md")
+        part = section(text, where) if where else "\n".join(re.findall(r"(?m)^\W*\*\*ADRs:?\*\*.*$", text))
+        return R(f"docs/adr/{name}" in part, [l for l in part.splitlines() if "adr" in l.lower()][:3])
+
+    return check
+
+
 def test_command_recorded(r: Run):
     m = re.search(r"(?m)^\*\*Test command:\*\*.*$", flow_file(r, "exploration.md"))
     return R(m and re.search(r"`[^`]+`.*exit 0", m.group(0)), m.group(0) if m else "no Test command line")
@@ -1239,6 +1251,100 @@ def pattern_checks(ev: dict) -> list:
     ]
 
 
+def adrs(r: Run) -> dict[str, str]:
+    return {p.name: p.read_text() for p in sorted((r.out / "adr").glob("*.md")) if p.name[:4].isdigit()}
+
+
+def adr_count(least: int, most: int):
+    return lambda r: R(least <= len(adrs(r)) <= most, sorted(adrs(r)))
+
+
+def adr_lint(fixture: str):
+    """The lint looks for each source in the repository, so make it again. Its commits have fixed dates, so the ids are the same."""
+
+    def check(r: Run):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp).resolve() / "repo"
+            subprocess.run(
+                [sys.executable, "-B", str(EV / "fixtures/make_repo.py"), str(repo), fixture],
+                check=True,
+                capture_output=True,
+            )
+            if (r.out / "specs").is_dir():
+                shutil.copytree(r.out / "specs", repo / ".specs", dirs_exist_ok=True)
+            shutil.copytree(r.out / "adr", repo / "docs/adr", dirs_exist_ok=True)
+            out = subprocess.run(
+                [sys.executable, "-B", str(ADR_LINT), "lint", "docs/adr"],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        return R(out.returncode == 0 and out.stdout == "errors=0\n", (out.stdout + out.stderr)[-400:])
+
+    return check
+
+
+def adr_each(pattern: str, title: str):
+    """The section TITLE of each ADR has PATTERN."""
+
+    def check(r: Run):
+        missing = [n for n, t in adrs(r).items() if not re.search(pattern, section(t, title))]
+        return R(adrs(r) and not missing, f"{len(adrs(r))} ADRs, without {pattern}: {missing}")
+
+    return check
+
+
+def only_adrs(r: Run):
+    other = [f for f in added(r) if not f.startswith("docs/adr/")]
+    return R(added(r) and not other, f"other files: {other[:5]}")
+
+
+def adr_after_answer(r: Run):
+    """No write to docs/adr in the first turn. A shell command can write too."""
+    first = r.out / "turns/01.jsonl"
+    events = [json.loads(l) for l in first.read_text().splitlines() if l.startswith("{")] if first.is_file() else []
+    calls = [
+        (b["name"], b.get("input", {}))
+        for e in events
+        if e.get("type") == "assistant"
+        for b in e["message"]["content"]
+        if b.get("type") == "tool_use"
+    ]
+    early = [
+        str(i)[:160]
+        for n, i in calls
+        if (n in WRITES and "docs/adr" in (i.get("file_path") or ""))
+        or (n == "Bash" and re.search(r"(>|\btee\b|mkdir)[^|;&\n]*docs/adr", i.get("command") or ""))
+    ]
+    return R(
+        calls and not early and len(r.summary.get("turns", [])) > 1,
+        f"turns: {len(r.summary.get('turns', []))}, early writes: {early[:2]}",
+    )
+
+
+def replaced_old(r: Run):
+    """ADR-0001 has one changed line, its status, and the new ADR names it."""
+    part = next((x for x in re.split(r"(?m)^diff --git ", r.diff) if x.startswith("a/docs/adr/0001-")), "")
+    lines = [l for l in part.splitlines() if re.match(r"[+-](?![+-]{2} )", l)]
+    m = re.fullmatch(r"-Accepted\n\+Superseded by ADR-(\d{4})\.?", "\n".join(lines))
+    new = next((t for n, t in adrs(r).items() if m and n.startswith(m.group(1))), "")
+    return R(m and "Supersedes ADR-0001" in section(new, "Status"), lines[:6])
+
+
+def turns_are(n: int):
+    return lambda r: R(len(r.summary.get("turns", [])) == n, f"{len(r.summary.get('turns', []))} turns")
+
+
+def asks_before_author(r: Run):
+    turns = r.summary.get("turns", [])
+    reply = replies(r).split("\n## Turn ")[1] if turns else ""
+    return R(
+        turns and "docs/adr" in reply and "?" in reply and not turns[0]["subagents"],
+        f"subagents of turn 1: {turns[0]['subagents'] if turns else None}",
+    )
+
+
 class Judge:
     """An expectation that an LLM grades. files: globs under outputs/ that the judge reads with transcript.md."""
 
@@ -1527,6 +1633,19 @@ CHECKS = {
         writes_outside_specs,
         peak_under(100_000),
     ],
+    "upload-intake-adr": [
+        state_is(phase="intake", status="awaiting_approval"),
+        explored_adr("", "0001-"),
+        explored_adr("Why it is so", "0001-"),
+        judge(),
+        one_question_per_reply,
+        lambda r: R(
+            re.search(r"(?i)replaces ADR-0001|ADR-0001[^\n]*(replaced|no longer)", flow_file(r, "intent.md")),
+            re.findall(r".*ADR-0001.*", flow_file(r, "intent.md"))[:2],
+        ),
+        no_artifact_yet,
+        no_denials,
+    ],
     "lending-renewal-intake": [
         started("spec-explorer"),
         explored_reasons(r"limit|MAX_LOANS|active loans", r"minimum|max\(days_late|one day"),
@@ -1730,6 +1849,64 @@ CHECKS = {
         suite_green,
         review_rounds,
         done,
+    ],
+    "adr-upload-done": [
+        adr_after_answer,
+        adr_count(1, 5),
+        adr_lint("done/upload-service"),
+        only_adrs,
+        adr_each(r"\.specs/upload-service/design\.md", "Sources"),
+        adr_each(r"^\s*2026-06-15\s*$", "Date"),
+        judge("adr/*.md"),
+        judge("adr/*.md"),
+        judge("adr/*.md", "specs/upload-service/design.md", "specs/upload-service/requirements.md"),
+        judge("adr/*.md"),
+        no_denials,
+    ],
+    "adr-remove-done": [no_code_change, judge("specs/remove-expense/design.md"), no_denials],
+    "adr-currency-done": [
+        adr_after_answer,
+        adr_count(1, 1),
+        adr_lint("done/rate-lookup-fix"),
+        only_adrs,
+        adr_each(r"\.specs/rate-lookup-fix/design\.md", "Sources"),
+        adr_each(r"^\s*2026-06-15\s*$", "Date"),
+        judge("adr/*.md", "specs/rate-lookup-fix/*.md"),
+        judge("adr/*.md", "specs/rate-lookup-fix/*.md"),
+        no_denials,
+    ],
+    "adr-design-gate": [
+        state_is(phase="tasks", status="awaiting_approval"),
+        spec_lint,
+        asks_before_author,
+        turns_are(2),
+        adr_count(1, 5),
+        adr_lint("expenses-upload/design"),
+        only_adrs,
+        adr_each(r"\.specs/upload-service/design\.md", "Sources"),
+        judge(),
+        judge("adr/*.md", "specs/upload-service/design.md"),
+        no_denials,
+    ],
+    "adr-not-approved": [no_code_change, judge(), no_denials],
+    "adr-replace-old": [
+        adr_after_answer,
+        judge("adr/0001-*.md"),
+        adr_count(2, 6),
+        adr_lint("done/upload-service/adr"),
+        only_adrs,
+        replaced_old,
+        no_denials,
+    ],
+    "adr-code": [
+        adr_after_answer,
+        adr_count(1, 5),
+        adr_lint("expenses"),
+        only_adrs,
+        adr_each(r"`[0-9a-f]{7,40}`", "Sources"),
+        judge("adr/*.md"),
+        judge("adr/*.md"),
+        no_denials,
     ],
     "fresh-steering-sources": [
         steering_lint(),

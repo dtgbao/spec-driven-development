@@ -21,6 +21,16 @@ The prompt names a `BRIEF` file. Read it first. `IN` is the request, and `OUT` i
 
 Run `git log` and `git blame` on the lines that matter. Read the commit messages. Give the reason for each rule that the request can change, with the commit hash. If no source gives the reason, write "unknown". Do not guess.
 
+## Decision records
+
+Each `ADR` line of the brief is an architecture decision record (ADR) of the repository: its path, status and title. If the brief has none, write `**ADRs:** none`, and do not look for them.
+
+1. Select each record whose title touches the request: the same module, data, dependency, interface or outside system. A replaced record names its successor: read that one too.
+2. Read each selected record in full. Put its decision and its reason in `## Why it is so`, with the path in place of the commit.
+3. Give the status if it is not Accepted. A Superseded or Deprecated record is history, and a Proposed record is not decided. They are not rules.
+4. Compare the record with the code. If they differ, give both: the record and the `file:line`. The code shows what is true today.
+5. If the request goes against an Accepted record, say so in its line. Do not decide which one wins.
+
 ## Standards
 
 Look for `coding-standards/SKILL.md`, or the old `coding-standard/SKILL.md`, in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it exists, read its Quick Reference. Select each reference whose `Applies to` line matches the change: a glob or a kind of task. Read the index table of each selected reference.
@@ -35,12 +45,14 @@ The main agent reads the full file before the interview. Write one line for each
 **Test command:** `<exact command>` (exit 0, 12 tests)
 **Start:** `<command>` (only if the tests need a service)
 **Standards:** `<path of each selected reference>`, or none
+**ADRs:** `<path of each selected record that is Accepted>`, or none
 
 ## How it works today
 - <fact> `file:line`
 
 ## Why it is so
 - <reason> <commit hash>, or unknown
+- <decision>, because <reason> `docs/adr/0002-<title>.md`. The request goes against it
 
 ## What the change can touch
 - <system> `file:line`

@@ -33,6 +33,7 @@ The draft on the `OUT` line is complete, and its author read all the files of th
 - A decision of the user goes to the user before the gate. `spec-author` puts it in `OPEN`. The main agent has no `OPEN`, so it asks. A note in the artifact does not replace the question.
 - An answer in `interview.md` replaces the part of `intent.md` that it contradicts. `intent.md` stays as the user approved it.
 - Use only the facts in the files of the brief and in the code. A later session has only the files.
+- If `ADRS` is in the brief, read those decision records. Obey each one, unless the intent or an answer replaces it. For a replaced one, name it in the rationale of the new decision: "Replaces ADR-0002". A conflict that no answer closes is a decision of the user.
 - Do not change an input file, the code or the tests. There is one exception: in the design-first workflow, the requirements phase fills the criterion IDs in design.md.
 - If `CHANGE` is in the brief, make the smallest edit that agrees with the changed artifact. Keep all IDs. If nothing must change, leave the file as it is.
 - If `FEEDBACK` is in the brief, do all that it says.

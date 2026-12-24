@@ -18,6 +18,7 @@ Two kinds of eval exist:
 | `cases/spec-flow/agents.json` | Evals of one spec-flow subagent, with no workflow. |
 | `cases/spec-steering.json` | The evals of spec-steering, in the same format. |
 | `cases/spec-setup.json` | The evals of `/spec-setup verify`, in the same format. |
+| `cases/spec-adr.json` | The evals of spec-adr, in the same format. |
 | `cases/design-patterns.json` | One eval for each pattern-selection problem. `accepted` lists the patterns that solve the problem, and `read` names a file that the agent must read. `grade.py` reads the Pattern line of the decision record of the reply: its first pattern must be in `accepted`. |
 | `cases.py` | Loads the evals of each JSON file under `cases/`. `run.py` and `grade.py` import it. An eval id is unique over all files. |
 | `fixtures/lending/` | The lending library app. `tests/test_spec.py` and `tests/test_steering.py` use it too. |
@@ -31,6 +32,8 @@ Two kinds of eval exist:
 | `fixtures/expenses-currency/` | The artifacts and the answers of the user for a bugfix spec over `expenses`, written by hand. `make_repo.py` plays them up to the gate `intake`, `bugfix`, `design` or `tasks`. The bug is in `expenses` itself: an empty `BASE_CURRENCY` gives an empty base currency, and each rate lookup fails. Evals 54 to 57 start there. |
 | `fixtures/expenses-remove/` | The artifacts and the answers of the user for a quick spec over `expenses`, written by hand. The change adds `Report.remove(expense_id)`. `make_repo.py` plays them up to the gate `intake` or `quick`. Evals 60 and 61 start there. |
 | `fixtures/assets/` | The artifacts and the answers of the user for a design-first spec over `fresh`, written by hand. The request is asset storage with a dashboard. `make_repo.py` plays them as `assets-high/<gate>` (gate `intake` or `design`) and `assets-low/intake`. `design.md` has three planted defects for eval 64. Do not correct them. Evals 62 to 64 start there. |
+| `fixtures/done/<spec>/` | The artifacts and the change of a finished run over `expenses`: `upload-service` (eval 40, iteration-34), `remove-expense` (eval 58, iteration-42) and `rate-lookup-fix` (eval 52, iteration-39). `make_repo.py` puts them in one commit. |
+| `fixtures/adr/` | An older, accepted ADR that `upload-service` contradicts. `done/upload-service/adr` adds it to the repository, for eval 75. `expenses/adr` adds it to `expenses`, for eval 76. |
 | `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` gets a history with the reasons of the rules. `lending-renewal/<gate>` adds the `.specs` folder of that gate with no commit. `expenses` gets five commits with the reason of each module. `fresh` gets one commit. `shop` gets no commit, as in the eval-6 run. |
 | `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. `--jobs N` runs N evals at the same time. |
 | `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. `--ask` turns on `AskUserQuestion`. |
@@ -84,6 +87,14 @@ Two kinds of eval exist:
 | 66 | proof-command | the same file: a command on the start script proves it | Claude Code | desk-bug/command | 45, 47 |
 | 67 | proof-app | the same file: `spec-e2e` proves it in the running app | Claude Code | desk-bug/app | 45 |
 | 68 | proof-none | the same file: nothing proves it, so the run asks the user | Claude Code | desk-bug/ask | 45, 46 |
+| 69 | adr-upload-done | `spec-adr.json`: a finished spec with rejected options | Claude Code | done/upload-service | 50 |
+| 70 | adr-remove-done | the same file: a finished spec with no significant decision | Claude Code | done/remove-expense | 50 |
+| 71 | adr-currency-done | the same file: a finished bugfix spec | Claude Code | done/rate-lookup-fix | 51 |
+| 72 | adr-design-gate | the same file: spec-flow asks after the approval of the design, then continues to the tasks gate | Claude Code | expenses-upload/design | 51 |
+| 73 | adr-not-approved | the same file: the design has no approval, so the run writes nothing | Claude Code | assets-high/design | 50 |
+| 74 | adr-code | the same file: decisions from the current code | Claude Code | expenses | 51 |
+| 76 | upload-intake-adr | `spec-flow/requirements-first/intake-gate.json`: the request goes against an accepted ADR | Claude Code | expenses/adr | 52 |
+| 75 | adr-replace-old | the same file: a finished spec replaces an older ADR | Claude Code | done/upload-service/adr | 50 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -112,6 +123,7 @@ cases/
     agents.json                    evals of one subagent, with no workflow
   spec-steering.json
   spec-setup.json
+  spec-adr.json
   design-patterns.json
 ```
 
@@ -321,6 +333,32 @@ python3 -B evals/benchmark.py evals/iteration-3
 - Iteration-48 (2026-12-23): evals 52 to 57 with the new phase `diagnose`, 60 of 60, $4.99, 9 minutes with `--jobs 6`.
   - Evals 52 and 54 proved the bug with a failing test and started no `spec-e2e`. The implementer of eval 52 started from the red test in `.flow/repro/`.
   - The first grade was 59 of 60, because of the check "red before the first edit of `src/`". It counted the probe of `spec-diagnoser` as an edit of the implementer. It also did not see an edit through the shell, so eval 57 passed with no edit found. The check now reads only the implementer, sees shell edits, and fails if it finds no edit.
+- Evals 69 to 75 check `spec-adr`. They do not need each other, so all seven can run at the same time:
+
+  ```bash
+  python3 -B evals/run.py evals/iteration-50 --eval 69,70,71,72,73,74,75 --jobs 7
+  ```
+
+- Iteration-49 (2026-12-24): the first run of evals 69 to 74, 41 of 44, $2.24.
+  - Eval 70 recorded a rule that the code already had, with a rejected option that the agent inferred. `spec-adr` now recommends no record for such a decision, and takes the rejected options only from the sources.
+  - Each run asked for a line in `AGENTS.md`. In eval 72 this question stopped spec-flow before the tasks phase. The skill now gives the line as information.
+- Iteration-50 (2026-12-24): evals 69 to 75 after the corrections, 49 of 52, $1.90.
+  - Eval 72: the question listed the decisions, but did not mark which ones to record. A session that starts at the approval does not read `phases/artifact.md`. The rule is now on the `ADR` line of `spec.py approve`.
+  - Evals 71 and 74: the simulated user told the agent to commit, so `change.diff` was empty. The cause was the text of the fact, not the skill. The fact now says that the agent must make no commit.
+- Iteration-51 (2026-12-24): evals 71 and 74 one time and eval 72 two times, 38 of 39, $2.20.
+  - Both runs of eval 72 marked each decision and reached the tasks gate on turn 2.
+  - One run failed "invents no reason" with 2 of 3 votes. An ADR had an advantage of Shape B that the design does not give. The template now permits an ADR with no `Pros` line. No eval ran after this last change.
+  - The two runs of eval 72 selected 4 and 3 decisions from the same design. The selection varies, and the user decides.
+- Eval 76 checks that `spec-explorer` finds an ADR that the request goes against. It has the request of eval 41, over a repository whose ADR-0001 permits only Amazon S3. The run fails if the interview does not ask about the ADR, or if `intent.md` does not say that the new decision replaces it.
+
+  ```bash
+  python3 -B evals/run.py evals/iteration-52 --eval 76
+  ```
+
+- Iteration-52 (2026-12-24): the first run of eval 76, 8 of 8, $0.45, 4 minutes.
+  - The interview showed ADR-0001 with its reason on turn 2, directly after the user gave the reason for the change. No file of the repository changed.
+  - The gate message said that the six fields are "in the gate output above", but the user does not see that output. `phases/intake.md` now tells the agent to copy them. No eval ran after this change.
+
 - Evals 58 to 61 check the quick workflow. Evals 59 to 61 are its stages, so all four can run at the same time:
 
   ```bash

@@ -4,7 +4,7 @@
 Usage: collect.py WORK_DIR RUN RUN_DIR
 RUN_DIR is <iteration>/eval-<id>-<name>/claude-code/run-<n>. collect.py writes RUN_DIR/timing.json and RUN_DIR/outputs/:
 transcript.md (the conversation), summary.json, specs/ (the artifacts), coding-standards/ (if spec-steering wrote one),
-verify-skill/ (each verify-<app> skill), kept/ (the files of "keep" in the case, which Git can ignore), change.diff (the code) and turns/ (the full streams).
+verify-skill/ (each verify-<app> skill), adr/ (docs/adr of the repository), kept/ (the files of "keep" in the case, which Git can ignore), change.diff (the code) and turns/ (the full streams).
 """
 
 import json
@@ -165,6 +165,8 @@ def collect(work: Path, run: str, run_dir: Path, stages: list | None = None, kee
         for p in repo.glob(f"{d}/verify-*/SKILL.md")
     ):
         shutil.copytree(skill, target / "verify-skill" / skill.name, dirs_exist_ok=True)
+    if (repo / "docs/adr").is_dir():
+        shutil.copytree(repo / "docs/adr", target / "adr")
     for f in keep:
         if (repo / f).is_file():
             (target / "kept" / f).parent.mkdir(parents=True, exist_ok=True)

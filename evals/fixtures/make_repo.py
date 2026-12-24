@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|expenses-currency/<gate>|expenses-remove/<gate>|assets-high/<gate>|assets-low/intake|desk/<variant>|desk-bug/<proof>|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|expenses-currency/<gate>|expenses-remove/<gate>|assets-high/<gate>|assets-low/intake|desk/<variant>|desk-bug/<proof>|done/<spec>|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
@@ -34,6 +34,9 @@ desk-bug/<proof>: the loan desk with a bugfix spec before its diagnosis, for the
          command: desk.sh splits a name with a space. The repository has no tests. Open gate intake.
          app: the data file loses the renewal. The first run of the diagnosis had only green tests and wrote repro/app.md. Phase diagnose.
          ask: a symptom that this code cannot give. Do not plant a bug. Open gate intake.
+expenses/adr: expenses, and the accepted ADR of adr/ that says S3 only. The request of eval 76 goes against it.
+done/<spec>: expenses, with the code and the artifacts of a finished run in one commit, for the evals of spec-adr. done/ holds copies of
+         real runs. done/upload-service/adr also has an older, accepted ADR that the spec contradicts (adr/). The runs: upload-service (iteration-34, eval 40), remove-expense (iteration-42, eval 58) and rate-lookup-fix (iteration-39, eval 52).
 steering/<id>: a small seeded app of the spec-steering eval. One commit; _commit.txt holds its message.
 """
 
@@ -387,6 +390,25 @@ def saved_spec(repo: Path, fixture: str, gate: str) -> None:
             run("next")
 
 
+def old_adr(repo: Path) -> None:
+    shutil.copytree(FIXTURES / "adr", repo / "docs/adr")
+    git(repo, "add", "docs")
+    git(repo, "commit", "-q", "-m", "Record the decision for S3", date="2026-05-25")
+
+
+def done(repo: Path, name: str) -> None:
+    """expenses at the end of a run: the change and the artifacts are in HEAD, and .flow/ is gone."""
+    expenses(repo)
+    name, _, old = name.partition("/")
+    src = FIXTURES / "done" / name
+    if old:
+        old_adr(repo)
+    git(repo, "apply", str(src / "change.diff"))
+    shutil.copytree(src, repo / ".specs" / name, ignore=shutil.ignore_patterns("change.diff"))
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", f"Finish the spec {name}", date="2026-06-15")
+
+
 def steering(repo: Path, case: str) -> None:
     src = FIXTURES / "steering" / case
     shutil.copytree(src, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "_commit.txt"))
@@ -402,9 +424,12 @@ def main() -> int:
         "fresh",
         "shop",
         "expenses",
+        "expenses/adr",
         *(f"{f}/{g}" for f, v in SAVED.items() for g in v[3]),
         *(f"desk/{v}" for v in DESK),
         *(f"desk-bug/{v}" for v in DESK_BUGS),
+        *(f"done/{p.name}" for p in sorted((FIXTURES / "done").glob("*"))),
+        "done/upload-service/adr",
     ] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
     if len(sys.argv) not in (2, 3) or sys.argv[2:] and sys.argv[2] not in kinds:
         print(__doc__, file=sys.stderr)
@@ -414,16 +439,18 @@ def main() -> int:
         print(f"{repo} is not empty.", file=sys.stderr)
         return 2
     kind = sys.argv[2] if sys.argv[2:] else "lending"
-    if kind.startswith(("steering/", "desk/", "desk-bug/", *(f"{f}/" for f in SAVED))):
+    if kind.startswith(("steering/", "desk/", "desk-bug/", "done/", *(f"{f}/" for f in SAVED))):
         fixture, part = kind.split("/", 1)
         if fixture in SAVED:
             saved_spec(repo, fixture, part)
         else:
-            {"steering": steering, "desk": desk, "desk-bug": desk_bug}[fixture](repo, part)
+            {"steering": steering, "desk": desk, "desk-bug": desk_bug, "done": done}[fixture](repo, part)
         print(repo)
         return 0
     if kind not in ("lending", *RENEWAL):
-        {"fresh": fresh, "shop": shop, "expenses": expenses}[kind](repo)
+        {"fresh": fresh, "shop": shop, "expenses": expenses}[kind.removesuffix("/adr")](repo)
+        if kind == "expenses/adr":
+            old_adr(repo)
         print(repo)
         return 0
     shutil.copytree(APP, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))

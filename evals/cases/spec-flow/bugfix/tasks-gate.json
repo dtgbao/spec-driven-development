@@ -10,7 +10,7 @@
    "fixture": "expenses-currency/design",
    "stages": [
     {
-     "prompt": "/spec-flow continue rate-lookup-fix. Yes, I approve design.md.",
+     "prompt": "/spec-flow continue rate-lookup-fix. Yes, I approve design.md. Record no ADR.",
      "stop": {
       "state": {
        "phase": "tasks",

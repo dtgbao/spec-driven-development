@@ -1,0 +1,82 @@
+diff --git a/src/expenses/reports.py b/src/expenses/reports.py
+index ae7bd6b..752a3ad 100644
+--- a/src/expenses/reports.py
++++ b/src/expenses/reports.py
+@@ -26,6 +26,13 @@ class Report:
+             raise ReportError(f"duplicate expense: {expense.id}")
+         self.expenses[expense.id] = expense
+ 
++    def remove(self, expense_id: str) -> None:
++        if self.submitted:
++            raise ReportError(f"report is submitted: {self.id}")
++        if expense_id not in self.expenses:
++            raise ReportError(f"unknown expense: {expense_id}")
++        del self.expenses[expense_id]
++
+     def attach_receipt(self, expense_id: str, key: str) -> None:
+         """key names the stored file. This class does not read the file."""
+         if self.submitted:
+diff --git a/tests/test_reports.py b/tests/test_reports.py
+index 8184cca..ea536da 100644
+--- a/tests/test_reports.py
++++ b/tests/test_reports.py
+@@ -24,6 +24,59 @@ class ReportTests(unittest.TestCase):
+         self.report.submit()
+         self.assertTrue(self.report.submitted)
+ 
++    def test_remove_open_keeps_other_expenses(self):
++        self.report.add(Expense("e2", "Lunch", Decimal("11.00")))
++        self.report.remove("e1")
++        self.assertEqual(list(self.report.expenses), ["e2"])
++
++    def test_remove_open_leaves_expense_out_of_total(self):
++        self.report.add(Expense("e2", "Lunch", Decimal("11.00")))
++        self.report.remove("e1")
++        self.assertEqual(self.report.total(), Decimal("11.00"))
++
++    def test_remove_open_returns_none(self):
++        self.assertIsNone(self.report.remove("e1"))
++
++    def test_remove_open_only_expense(self):
++        self.report.remove("e1")
++        self.assertEqual(self.report.expenses, {})
++        self.assertEqual(self.report.total(), Decimal("0.00"))
++
++    def _submit(self):
++        self.report.attach_receipt("e1", "receipt-key")
++        self.report.submit()
++
++    def test_remove_submitted_refused(self):
++        self._submit()
++        with self.assertRaisesRegex(ReportError, "report is submitted: r1"):
++            self.report.remove("e1")
++
++    def test_remove_submitted_changes_nothing(self):
++        self._submit()
++        with self.assertRaises(ReportError):
++            self.report.remove("e1")
++        self.assertIn("e1", self.report.expenses)
++        self.assertEqual(self.report.total(), Decimal("18.50"))
++
++    def test_remove_submitted_unknown_id_reports_submitted(self):
++        self._submit()
++        with self.assertRaisesRegex(ReportError, "report is submitted: r1"):
++            self.report.remove("e9")
++
++    def test_remove_unknown_refused(self):
++        with self.assertRaisesRegex(ReportError, "unknown expense: e9"):
++            self.report.remove("e9")
++
++    def test_remove_unknown_changes_nothing(self):
++        with self.assertRaises(ReportError):
++            self.report.remove("e9")
++        self.assertEqual(list(self.report.expenses), ["e1"])
++
++    def test_remove_unknown_after_earlier_removal(self):
++        self.report.remove("e1")
++        with self.assertRaisesRegex(ReportError, "unknown expense: e1"):
++            self.report.remove("e1")
++
+     def test_attach_receipt_refusals(self):
+         with self.assertRaisesRegex(ReportError, "unknown expense: e9"):
+             self.report.attach_receipt("e9", "receipt-key")

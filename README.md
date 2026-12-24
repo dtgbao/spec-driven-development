@@ -43,6 +43,8 @@ Each gate ends the run. You answer in the same session, or later in a new one wi
 | `/spec-flow status` | Lists the specs |
 | `/spec-setup [harness]` | Sets the model and the effort of each subagent. Then offers the `verify-<app>` skill |
 | `/spec-setup verify` | Creates or updates the `verify-<app>` skill, which drives your running app |
+| `/spec-adr <name>` | Records the decisions of an approved or finished spec in `docs/adr/` |
+| `/spec-adr code [path or topic]` | Records the decisions that the current code has |
 | `/spec-steering [new\|update]` | Writes the coding standards of your repository as a skill |
 | `/spec-steering readme` | Writes the project overview in `README.md`, with a pointer in `AGENTS.md` |
 
@@ -149,6 +151,24 @@ It proposes topics for each project type: backend, frontend, web, desktop, mobil
 `spec-explorer` selects the topics that a change touches. The author, the implementer and the reviewer then obey those rules.
 
 `/spec-steering readme` writes the product, the structure, the stack and the commands into `README.md`. These are the three Kiro files `product.md`, `structure.md` and `tech.md` in one file. It keeps the sections that a person wrote. Then it adds the line `Project overview: README.md` to `AGENTS.md`. `steering.py readme` checks the sections, the tree paths, the command paths, the versions and the pointer.
+
+## Architecture decisions
+
+After you approve the design, the agent asks if you want to record its significant decisions. On a yes, `spec-adr` writes one file for each decision:
+
+```
+docs/adr/0003-keep-the-renewal-in-library.md
+  Status, Date, Context, Decision, Alternatives Considered, Consequences, Sources
+```
+
+The next spec uses these records. `spec-explorer` reads each ADR that the request touches. If the request goes against one, the interview asks which one applies. The design obeys the others.
+
+You can also start `spec-adr` yourself:
+
+- `/spec-adr <name>` uses an approved or finished spec in `.specs/`.
+- `/spec-adr code src/payments` uses the current code. It takes the reasons from the Git history and the docs, and asks you for the others. It invents no reason.
+
+If the repository has ADRs in another folder or form, the skill copies that convention. A changed decision gets a new file, and the old one points to it. `adr.py lint docs/adr` checks the sections, the numbers, the links between the records and the sources.
 
 ## Verify the running app
 

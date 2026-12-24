@@ -277,6 +277,49 @@ class GateTests(Flow):
         self.change("requirements", "20 renewal", "30 renewal")
         self.stops(4, "approve", "--quote", "yes")
 
+    def test_the_final_design_asks_for_the_adrs_one_time(self):
+        self.intake()
+        self.phase("requirements")
+        self.assertIn("no final approval (phase design", self.stops(2, "decisions"))
+        self.ok("next")
+        self.artifact("design")
+        self.change(
+            "design",
+            "---\n\n## Architecture",
+            "### Key Decisions\n\n| Decision | Choice | Rationale |\n|---|---|---|\n"
+            "| Basis | `loan.due` | No day is lost |\n\n---\n\n## Architecture",
+        )
+        self.ok("gate")
+        self.assertIn("no final approval", self.stops(2, "decisions"))
+        out = self.ok("approve", "--quote", "yes")
+        candidates = (
+            "DECISION Shape A: method on Library. Reason: two modules own the due date in Shape B.\n"
+            "DECISION Basis: `loan.due`. No day is lost\n"
+        )
+        self.assertIn(f"APPROVED design\n{candidates}ADR Ask the user", out)
+        self.assertIn("record or skip, and the reason", out)  # a new session has only this line, not artifact.md
+        self.assertIn(f"READ {ROOT / 'skills/spec-adr/SKILL.md'}. ", out)
+        self.assertEqual(self.ok("decisions"), f"DESIGN .specs/{self.name}/design.md approved\n{candidates}")
+        self.ok("next")
+        self.artifact("tasks")
+        self.ok("gate")
+        self.assertNotIn("ADR", self.ok("approve", "--quote", "yes"))
+        self.change("design", "No day is lost", "No day is free")
+        self.stops(4, "decisions")
+        self.ok("sync")
+        self.ok("next")
+        self.ok("gate")
+        self.assertIn("ADR Ask the user", self.ok("approve", "--quote", "yes"))  # another version of the design
+
+    def test_decisions_of_a_done_spec_and_of_no_spec(self):
+        self.assertIn("no approved design", self.stops(2, "decisions"))
+        self.dir.mkdir(parents=True)
+        self.artifact("design")
+        self.assertIn("no approved design", self.stops(2, "decisions"))
+        self.artifact("tasks")
+        self.assertIn("design.md finished\nDECISION Shape A", self.ok("decisions"))
+        self.assertFalse(self.work.exists())
+
     def test_approve_keeps_the_words_of_the_user(self):
         self.intake()
         self.assertEqual(self.state["artifacts"]["intent"]["approved"]["quote"], "yes")
@@ -367,6 +410,38 @@ class SuiteTests(Flow):
         self.ok("wave")
         self.assertIn(f"- `{ref}`", (self.work / "extracts/task-1.md").read_text())
         self.assertIn(f"STANDARDS {ref}", (self.work / "brief.md").read_text())
+
+    def test_adrs_reach_the_explorer_and_the_authors(self):
+        adr = "docs/adr/0001-allow-unlimited-loans.md"
+        shutil.copytree(ROOT / "tests/adr", self.repo / "docs/adr")
+        self.put("docs/decisions/0007-use-sqlite.md", "# Use SQLite\n\nStatus: accepted\n")  # another folder and form
+        self.explore(f"**Test command:** `{SUITE}` (exit 0)\n")
+        self.assertIn(f"\nADR {adr} [Superseded by ADR-0002] ADR-0001: Allow", self.brief)
+        self.assertIn("\nADR docs/decisions/0007-use-sqlite.md [accepted] Use SQLite\n", self.brief)
+        out = self.stops(1, "gate")  # the explorer did not say which records the change touches
+        self.assertIn("**ADRs:**", out)
+        self.assertIn(f"ADR {adr}", out)
+        used = "docs/adr/0002-limit-a-member-to-three-active-loans.md"
+        (self.work / "exploration.md").write_text(
+            f"**Test command:** `{SUITE}` (exit 0)\n**ADRs:** `{used}`, `docs/adr/0009-gone.md`\n"
+        )
+        self.ok("gate")
+        self.assertEqual(self.state["adrs"], [used])
+        self.ok("approve", "--quote", "yes")
+        for kind, has in (("requirements", True), ("design", True), ("tasks", False)):
+            self.ok("next")
+            self.assertEqual(f"\nADRS {used}\n" in self.brief, has, kind)
+            self.artifact(kind)
+            self.ok("gate")
+            self.ok("approve", "--quote", "yes")
+
+    def test_adrs_none_passes(self):
+        shutil.copytree(ROOT / "tests/adr", self.repo / "docs/adr")
+        self.explore(f"**Test command:** `{SUITE}` (exit 0)\n**ADRs:** none\n")
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.ok("next")
+        self.assertNotIn("ADRS", self.brief)
 
     def test_no_standards_line_gives_no_standards(self):
         self.intake()
@@ -1574,14 +1649,15 @@ class DesignFirst(Flow):
         final = p.read_text()
         p.write_text(re.sub(r"\(\d+\.\d+(?:, \d+\.\d+)*\)$", "(pending)", final, flags=re.MULTILINE))
         self.ok("gate")
-        self.ok("approve", "--quote", "yes")
+        self.assertNotIn("ADR", self.ok("approve", "--quote", "yes"))  # the requirements phase can change the design
+        self.stops(2, "decisions")
         self.ok("next")
         self.assertNotIn("PRINCIPLES", self.brief)
         self.artifact("requirements")
         self.assertIn("CASE_REF", self.stops(1, "gate"))
         p.write_text(final)
         self.ok("gate")
-        self.ok("approve", "--quote", "yes")
+        self.assertIn("ADR Ask the user", self.ok("approve", "--quote", "yes"))
         self.phase("tasks")
         self.assertEqual(self.state["phase"], "execute")
 
@@ -1609,7 +1685,7 @@ class Quick(Flow):
         out = self.ok("gate")
         for part in ("requirements.md", "design.md", "tasks.md", "Seam S1", "Wave 0"):
             self.assertIn(part, out)
-        self.ok("approve", "--quote", "yes")
+        self.assertIn("ADR Ask the user", self.ok("approve", "--quote", "yes"))
         self.assertEqual(self.state["phase"], "execute")
         self.change("design", "counts the renewal", "marks the renewal")
         self.assertIn("NEXT design", self.ok("sync"))

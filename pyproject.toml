@@ -13,6 +13,7 @@ extend-exclude = ["evals/fixtures/*/**", "evals/iteration-*/**"]
 root = [
   ".",
   "evals",
+  "skills/spec-adr/scripts",
   "skills/spec-flow/scripts",
   "skills/spec-setup/scripts",
   "skills/spec-steering/scripts",

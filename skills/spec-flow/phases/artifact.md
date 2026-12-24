@@ -30,5 +30,15 @@ After the answer:
 - Yes, with a mode: run `TOOL mode <name> <mode> --quote "<exact words>"`. Then `TOOL approve <name> --quote "<exact words>"`, then `TOOL next <name>`.
 - Yes, with no mode, at the tasks gate: ask for the mode alone, with the three modes of the `MODE` line. Then do the step above. If the user lets you choose, use parallel.
 - Yes, at another gate: `TOOL approve <name> --quote "<exact words>"`, then `TOOL next <name>`.
+- `approve` prints `ADR`: the design is final. Do the section "Record the decisions" before `TOOL next`.
 - A change: `TOOL reject <name> --note "<exact words>"`, then `TOOL next <name>`. `spec-author` reads the `FEEDBACK` file.
 - A question: answer it yourself. Give the answer and its reason, and nothing that the user did not ask about. Read only the part of the artifact that it names, and the code or the `.flow/` file that has the reason. Do not change the artifact. Then ask for the approval again.
+
+## Record the decisions
+
+Each `DECISION` line of `approve` is a candidate for an architecture decision record (ADR).
+
+1. Select the significant ones: a real alternative existed, and a later change of the choice is expensive. Examples are a dependency, a data model, a public interface, or the owner of a state.
+2. Ask one question: "Do you want to record these decisions in `docs/adr/`?" List each candidate in one line: record or skip, and the reason. If none is significant, recommend no. If the user already answered, do not ask.
+3. On a yes, read the file on the `ADR` line and do its steps for the decisions that the user selected. You can read `design.md` for this.
+4. Then name each new file in one line, and run `TOOL next <name>` in the same turn. The user reads the files later. On a no, run `next` immediately. `/spec-adr <name>` records the decisions later.

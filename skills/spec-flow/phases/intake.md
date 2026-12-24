@@ -6,7 +6,7 @@ Goal: you and the user have one understanding before an artifact exists.
 
 Start `spec-explorer` with the `BRIEF` line. When it returns, read `exploration.md`. It is short. Do not ask what it answers.
 
-Then make a list of each decision in `## Why it is so` that the request conflicts with. Keep the list until the gate.
+Then make a list of each decision in `## Why it is so` that the request conflicts with. An Accepted ADR is such a decision, also if no code uses it yet. Keep the list until the gate.
 
 ## 2. Interview
 
@@ -27,7 +27,7 @@ GUESS: <your answer and the reason>
 - Ask first what changes the result most: the reason, the success measure, the limits, the failure cases.
 - If an answer names a solution, ask which problem it solves.
 - If an answer conflicts with the code or with an earlier answer, show the conflict and ask.
-- For each decision on your conflict list, show the decision, its reason and its commit, and ask which one applies. Ask one conflict in each turn, as soon as you know why the user wants the change. Do this also when the user did not ask about it. An answer to one conflict does not close another: ask each one before the gate.
+- For each decision on your conflict list, show the decision, its reason and its commit or ADR, and ask which one applies. Ask one conflict in each turn, as soon as you know why the user wants the change. Do this also when the user did not ask about it. An answer to one conflict does not close another: ask each one before the gate.
 - If the code already gives a rule for a case, such as the error for an unknown id, do not ask. Use the rule of the code, and list it at the gate.
 - What you infer from an answer is a guess, not an answer. Ask it if another choice changes what the caller gives or gets, who decides, or a limit. Example: "one office works in euros, another in dollars" does not say who selects the currency of an invoice.
 - Do not decide how to build the change, for example a new field or a new table. Do not write it into a field or list it at the gate. The design phase decides it.
@@ -77,6 +77,7 @@ The next session reads the files, not this conversation. A rule that is only in 
 
 - Each rule that you told the user in the interview, for example what a call gives back, or which refusal comes first.
 - The answer to each point of `## Not answered by the code` in `exploration.md`.
+- Each ADR that the user no longer wants, with its number: "Replaces ADR-0002: <the new rule>". Do not change the ADR file.
 
 In the gate message, list the rules and choices of the fields under their source. List nothing that no field has:
 
@@ -88,7 +89,7 @@ A choice with neither source is a guess: go back to step 2 and ask.
 ## 4. Gate
 
 1. Run `TOOL gate <name>`.
-2. Show the six fields and the `CONTINUE` line. Ask: "Is this correct? Answer yes, or tell me what to change."
+2. Copy the six fields and the `CONTINUE` line into your message. The user does not see the output of `TOOL`. Ask: "Is this correct? Answer yes, or tell me what to change."
 3. Stop.
 
 "Sounds good" and "whatever you think" are not an explicit yes: ask one more time.

@@ -559,6 +559,102 @@ class Expand(unittest.TestCase):
         self.assertEqual(grade.expand("ls /x/design-patterns"), "ls /x/design-patterns")
 
 
+class AdrChecks(unittest.TestCase):
+    """The checks of evals 69 to 74, on a run that this test plays by hand."""
+
+    ADR = (
+        "# ADR-0001: Give the default in load_settings\n\n## Status\n\nAccepted\n\n## Date\n\n2026-06-15\n\n## Context\n\nA blank value.\n\n"
+        "## Decision\n\n`load_settings` gives EUR.\n\n## Alternatives Considered\n\n### The rate module\n\n- Rejected: two modules own the default.\n\n"
+        "## Consequences\n\n- One more rule in `load_settings`.\n\n## Sources\n\n- `.specs/rate-lookup-fix/design.md`: Shape B\n- `src/expenses/config.py`: the default\n"
+    )
+
+    def graded(self, first=(), adr=ADR, extra=""):
+        """The checks that fail, without those of the judge."""
+        write = ("Write", {"file_path": "/r/docs/adr/0001-give-the-default-in-load-settings.md"})
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "outputs"
+            (out / "turns").mkdir(parents=True)
+            (out / "adr").mkdir()
+            (out / "adr/0001-give-the-default-in-load-settings.md").write_text(adr)
+            for n, calls in enumerate(([("Read", {"file_path": "x"}), *first], [write]), 1):
+                (out / f"turns/{n:02d}.jsonl").write_text(
+                    "\n".join(
+                        json.dumps(
+                            {
+                                "type": "assistant",
+                                "message": {
+                                    "id": f"{n}-{i}",
+                                    "content": [{"type": "tool_use", "id": f"{n}-{i}", "name": name, "input": inp}],
+                                },
+                            }
+                        )
+                        for i, (name, inp) in enumerate(calls)
+                    )
+                )
+            (out / "summary.json").write_text(json.dumps({"turns": [{"denied": 0, "subagents": []}] * 2}))
+            (out / "change.diff").write_text("diff --git a/docs/adr/0001-x.md b/docs/adr/0001-x.md\n+x\n" + extra)
+            ev = next(e for e in cases.load().values() if e["name"] == "adr-currency-done")
+            r = grade.Run(Path(tmp))
+            return [
+                t
+                for t, fn in zip(ev["expectations"], grade.CHECKS[ev["name"]])
+                if not isinstance(fn, grade.Judge) and not fn(r)[0]
+            ]
+
+    def test_a_good_run_passes(self):
+        self.assertEqual(self.graded(), [])
+
+    def test_a_bad_run_fails(self):
+        for kw, text in (
+            ({"first": [("Write", {"file_path": "docs/adr/0001-x.md"})]}, "wrote no ADR in the first turn"),
+            ({"first": [("Bash", {"command": "cat > docs/adr/0001-x.md <<E"})]}, "wrote no ADR in the first turn"),
+            ({"adr": self.ADR.replace("config.py", "gone.py")}, "adr.py lint finds 0 errors"),
+            ({"adr": self.ADR.replace("2026-06-15", "2026-06-16")}, "has the date"),
+            ({"extra": "diff --git a/AGENTS.md b/AGENTS.md\n+x\n"}, "only ADRs"),
+        ):
+            with self.subTest(text):
+                failed = self.graded(**kw)
+                self.assertTrue(len(failed) == 1 and text in failed[0], failed)
+
+    def test_the_explorer_names_the_adr(self):
+        good = "**ADRs:** `docs/adr/0001-s3.md`\n\n## Why it is so\n- S3 only `docs/adr/0001-s3.md`\n\n## What the change can touch\n"
+        for text, line, reason in (
+            (good, True, True),
+            (good.replace("**ADRs:** `docs/adr/0001-s3.md`", "**ADRs:** none"), False, True),
+            (good.replace("- S3 only `docs/adr/0001-s3.md`", "- S3 only"), True, False),
+        ):
+            with self.subTest(text), mock.patch.object(grade, "flow_file", lambda r, n, t=text: t):
+                self.assertEqual(
+                    (
+                        bool(grade.explored_adr("", "0001-")(fake_run())[0]),
+                        bool(grade.explored_adr("Why it is so", "0001-")(fake_run())[0]),
+                    ),
+                    (line, reason),
+                )
+
+    def test_the_old_adr_changes_only_its_status(self):
+        new = {"0002-x.md": "## Status\n\nAccepted. Supersedes ADR-0001.\n"}
+        diff = "diff --git a/docs/adr/0001-s.md b/docs/adr/0001-s.md\n--- a/docs/adr/0001-s.md\n+++ b/docs/adr/0001-s.md\n@@ -3 +3 @@\n ## Status\n-Accepted\n+Superseded by ADR-0002\n"
+        with mock.patch.object(grade, "adrs", lambda r: new):
+            self.assertTrue(grade.replaced_old(fake_run(diff=diff))[0])
+            self.assertFalse(grade.replaced_old(fake_run(diff=diff + "-an old reason\n+a new reason\n"))[0])
+            self.assertFalse(grade.replaced_old(fake_run(diff=""))[0])
+
+    def test_the_done_fixtures_give_their_decisions(self):
+        for name in ("upload-service", "remove-expense", "rate-lookup-fix"):
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                repo = Path(tmp) / "repo"
+                run.make_repo(repo, f"done/{name}")
+                out = subprocess.run(
+                    [sys.executable, "-B", str(run.PLUGIN / "skills/spec-flow/scripts/spec.py"), "decisions", name],
+                    cwd=repo,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                ).stdout
+                self.assertIn(f"DESIGN .specs/{name}/design.md finished\nDECISION Shape A", out)
+
+
 class Cases(unittest.TestCase):
     def test_each_expectation_has_one_check(self):
         for ev in cases.load().values():

@@ -30,6 +30,7 @@ import spec_lint
 
 SKILL = Path(__file__).resolve().parents[1]
 PHASE_DIR = SKILL / "phases"
+ADR_SKILL = SKILL.parent / "spec-adr" / "SKILL.md"
 BAD_REPORT = (ValueError, KeyError, TypeError, AssertionError)  # a report that does not have its form
 TOOL = f"python3 {Path(__file__).resolve()}"
 FLOWS = {
@@ -256,6 +257,23 @@ def find_verify_skills(store: Store) -> list[str]:
     ]
 
 
+def find_adrs(store: Store) -> list[str]:
+    """Each architecture decision record as "<path> [<status>] <title>", from adr.py of spec-adr."""
+    script = ADR_SKILL.parent / "scripts" / "adr.py"
+    if not script.is_file():
+        return []
+    out, folder = [], ""
+    r = subprocess.run(
+        [sys.executable, "-B", str(script), "find"], cwd=store.root, capture_output=True, text=True, check=False
+    )
+    for line in r.stdout.splitlines():
+        if m := re.match(r"FOLDER (.+) ADRS \d+ NEXT ", line):
+            folder = m.group(1)
+        elif line.startswith("  "):
+            out.append(f"{folder}/{line.strip()}")
+    return out
+
+
 def test_commands(state: dict) -> list[str]:
     """One command for each suite. An older state holds one string in test_command."""
     if state.get("test_commands") is not None:
@@ -409,6 +427,7 @@ def write_brief(store: Store, state: dict) -> Path:
     lines = [f"SPEC {store.name} WORKFLOW {state['workflow']} PHASE {phase}", f"TOOL {TOOL}"]
     if phase == "intake":
         files, out = [store.work / "request.md"], [store.artifact("exploration")]
+        lines += [f"ADR {a}" for a in find_adrs(store)]
     elif phase == "diagnose":
         files, out = (
             [store.work / "request.md", store.artifact("intent"), store.artifact("exploration")],
@@ -437,6 +456,8 @@ def write_brief(store: Store, state: dict) -> Path:
         lines.append(f"START {state['start_command']} (spec.py runs it before each verify command)")
     if state.get("standards") and phase != "intake":
         lines.append(f"STANDARDS {' '.join(state['standards'])}")
+    if state.get("adrs") and phase in (*ARTIFACTS, "quick") and phase != "tasks":  # the design already obeys them
+        lines.append(f"ADRS {' '.join(state['adrs'])}")
     if state.get("design_level") and phase == "design":
         lines.append(f"LEVEL {state['design_level']}")
     notes = sorted((store.work / "reports").glob(f"feedback-{phase}-*.md"), key=lambda p: p.stat().st_mtime)
@@ -566,6 +587,56 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
     return out
 
 
+def design_is_final(state: dict) -> bool:
+    """The user approved the design, and no later phase writes it again. In design-first, the requirements phase does."""
+    art, flow = state["artifacts"].get("design", {}), state.get("flow") or FLOWS[state["workflow"]]
+    return (
+        bool(art.get("approved"))
+        and not art.get("stale")
+        and all("design" not in outputs(state, p) for p in flow[flow.index(state["phase"]) :])
+    )
+
+
+def design_decisions(store: Store) -> list[str]:
+    """The selected shape and each row of Key Decisions. These are the candidates for an ADR."""
+    doc, out = store.spec().docs["design"], []
+    alt, key = doc.find(r"alternatives considered"), doc.find(r"key (design )?decisions")
+    if alt:
+        reason = re.search(r"\*\*Reason:?\*\*:?\s*(.+)", doc.body(alt), re.IGNORECASE)
+        out += [
+            f"DECISION {re.sub(r' *[(]selected[)]', '', s.title, flags=re.IGNORECASE)}"
+            + (f". Reason: {reason.group(1)}" if reason else "")
+            for s in doc.children(alt)
+            if "(selected)" in s.title.lower()
+        ]
+    if key:
+        lines = [line.strip() for _, line in doc.prose(key.line + 1, key.end)]
+        rows = [[c.strip() for c in re.split(r"(?<!\\)\|", line.strip("|"))] for line in lines if line.startswith("|")][
+            2:
+        ]
+        out += [f"DECISION {row[0]}: {'. '.join(c for c in row[1:] if c)}" for row in rows]
+        out += [f"DECISION {line[2:]}" for line in lines if re.match(r"[-*] ", line)]
+    return out
+
+
+def cmd_decisions(store: Store, a) -> None:
+    """Print the decisions of an approved design. Only spec-adr needs it."""
+    if store.path.is_file():
+        state = store.load()
+        if not design_is_final(state):
+            raise Stop(
+                f"the design of {store.name} has no final approval (phase {state['phase']}, status {state['status']}). Finish its gate first.",
+                2,
+            )
+        need_no_drift(store, state)
+        status = "approved"
+    elif all(store.artifact(k).is_file() for k in ("design", "tasks")):  # a done spec has no .flow/
+        status = "finished"
+    else:
+        raise Stop(f"there is no approved design of {store.name} in {store.root / '.specs'}.", 2)
+    print("\n".join([f"DESIGN {store.rel(store.artifact('design'))} {status}", *design_decisions(store)]))
+
+
 def cmd_gate(store: Store, a) -> None:
     """Check the artifact of this phase. Open the gate only if the lint has no error."""
     with store.edit() as state:
@@ -664,6 +735,15 @@ def intake_gate(store: Store, state: dict) -> None:
     m = re.search(r"^\s*(?:[-*]\s+)?\*\*Standards:?\*\*:?(.*)$", found, re.IGNORECASE | re.MULTILINE)
     if m:  # the references of the coding-standards skill that the change touches
         state["standards"] = [s for s in re.findall(r"`([^`]+)`", m.group(1)) if (store.root / s).is_file()]
+    m = re.search(r"^\s*(?:[-*]\s+)?\*\*ADRs:?\*\*:?(.*)$", found, re.IGNORECASE | re.MULTILINE)
+    if m:  # the decision records that the change touches
+        state["adrs"] = [s for s in re.findall(r"`([^`]+)`", m.group(1)) if (store.root / s).is_file()]
+    elif adrs := find_adrs(store):
+        raise Stop(
+            f'exploration.md has no line "**ADRs:** `path`, …" or "**ADRs:** none", but the repository has {len(adrs)} decision records. '
+            "Read the titles, open each record that the request touches, and add the line:\n"
+            + "\n".join(f"ADR {a}" for a in adrs)
+        )
     runs = []
     for command in test_commands(state):
         if not runs and state.get("start_command"):
@@ -886,9 +966,26 @@ def cmd_approve(store: Store, a) -> None:
             state["optional"] = None  # the user chooses after the required tasks
         after_approval(store, state)
         new = state["phase"]
+        ask_adr = (
+            "design" in kinds
+            and design_is_final(state)
+            and state.get("adr") != store.digest("design")
+            and ADR_SKILL.is_file()
+        )
+        if ask_adr:  # one question for each version of the design
+            state["adr"] = store.digest("design")
     if new == "done":  # only the artifacts stay
         shutil.rmtree(store.work)
     print(f"APPROVED {phase}")
+    if ask_adr:
+        for line in design_decisions(store):
+            print(line)
+        print(
+            "ADR Ask the user before the next phase: record these decisions in docs/adr/? "
+            "Mark each DECISION in the question: record or skip, and the reason. "
+            "Record only a decision that had a real alternative and that is expensive to change. "
+            f"On a yes, READ {ADR_SKILL}. Then run next in the same turn"
+        )
     print(
         f"NEXT {new}. Run: spec.py next {store.name}"
         if new != "done"
@@ -2618,6 +2715,7 @@ def parser() -> argparse.ArgumentParser:
     )
     add("log", cmd_log, (["text"], {"help": 'the question and the exact answer, or "-" for standard input'}))
     add("gate", cmd_gate)
+    add("decisions", cmd_decisions)
     add(
         "diagnosed",
         cmd_diagnosed,
@@ -2683,7 +2781,7 @@ def main(argv: list[str] | None = None) -> int:
         store = Store(repo_root(), a.name) if getattr(a, "name", None) else None
         if store and a.command == "sync" and not store.path.is_file():
             rebuild_state(store)
-        if store and a.command != "new":
+        if store and a.command not in ("new", "decisions"):  # decisions also reads a done spec
             store.load()
         a.fn(store, a)
         return 0

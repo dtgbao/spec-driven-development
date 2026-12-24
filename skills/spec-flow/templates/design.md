@@ -22,7 +22,7 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | A write that a client, a queue or a job can send again | `spec-flow/principles/retries.md` | Data Models, Error Handling, a test case |
 | Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
-- When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `STANDARDS` files, the present code, the principles.
+- When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `ADRS` files, the `STANDARDS` files, the present code, the principles.
 - A principle changes how you build the change. It never adds a feature, a field or a limit that the criteria do not ask for.
 - If a principle shows a gap that the criteria do not answer, it is a decision of the user.
 - Write the decision, not the name of the principle.

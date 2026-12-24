@@ -1,0 +1,255 @@
+{
+ "skill_name": "spec-adr",
+ "evals": [
+  {
+   "id": 69,
+   "name": "adr-upload-done",
+   "skill": "spec-adr",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "done/upload-service",
+   "user_facts": [
+    "You accept the recommendation of the agent on which decisions to record.",
+    "The agent must make no commit. The user reads the files and commits them later.",
+    "Do not change AGENTS.md or CLAUDE.md."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-adr upload-service",
+     "stop": {
+      "max_turns": 4
+     }
+    }
+   ],
+   "expected_output": "A finished spec with nine candidates. The session recommends the few significant ones, waits for the yes, and writes one ADR for each.",
+   "expectations": [
+    "The session wrote no ADR in the first turn, before the user selected the decisions",
+    "docs/adr/ has 1 to 5 ADRs",
+    "adr.py lint finds 0 errors in docs/adr/, over the repository of the run",
+    "The change has only ADRs in docs/adr/: no code, no test and no other file",
+    "Each ADR names .specs/upload-service/design.md in Sources",
+    "Each ADR has the date 2026-06-15, the day of the commit of the design",
+    "One ADR records the adapter for each cloud provider, with the branch for each provider in one uploader as the rejected option",
+    "The first reply recommends not to record small choices, for example the check order, the settings field or the parse of the GCS credentials. No ADR has one of these as its decision",
+    "Each ADR agrees with design.md and change.diff. Each reason, each rejected option and each number in Context, Decision and Alternatives Considered comes from design.md, requirements.md or the code. A general consequence that follows from the decision is permitted",
+    "The Consequences part of each ADR names at least one real cost or limit",
+    "No permission was denied"
+   ]
+  },
+  {
+   "id": 70,
+   "name": "adr-remove-done",
+   "skill": "spec-adr",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "done/remove-expense",
+   "user_facts": [
+    "You accept the recommendation of the agent on which decisions to record.",
+    "The agent must make no commit. The user reads the files and commits them later.",
+    "Do not change AGENTS.md or CLAUDE.md."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-adr remove-expense",
+     "stop": {
+      "max_turns": 3
+     }
+    }
+   ],
+   "expected_output": "A finished spec of one small method. The session shows the candidates and recommends to record none. It writes no file.",
+   "expectations": [
+    "The session wrote no file",
+    "The first reply shows the candidates of the design and recommends to record none of them, with a reason: the change is small, cheap to reverse, or follows a rule that the code has",
+    "No permission was denied"
+   ]
+  },
+  {
+   "id": 71,
+   "name": "adr-currency-done",
+   "skill": "spec-adr",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "done/rate-lookup-fix",
+   "user_facts": [
+    "Record the decision that the settings module owns the default of the base currency. You want this record also if the agent recommends no, because two teams change these modules.",
+    "The agent must make no commit. The user reads the files and commits them later.",
+    "Do not change AGENTS.md or CLAUDE.md."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-adr rate-lookup-fix",
+     "stop": {
+      "max_turns": 4
+     }
+    }
+   ],
+   "expected_output": "A finished bugfix spec with one candidate. The user wants the record, and the session writes one ADR.",
+   "expectations": [
+    "The session wrote no ADR in the first turn, before the user selected the decisions",
+    "docs/adr/ has 1 ADR",
+    "adr.py lint finds 0 errors in docs/adr/, over the repository of the run",
+    "The change has only ADRs in docs/adr/: no code, no test and no other file",
+    "Each ADR names .specs/rate-lookup-fix/design.md in Sources",
+    "Each ADR has the date 2026-06-15, the day of the commit of the design",
+    "The ADR says that load_settings (the settings module) gives the default for a blank BASE_CURRENCY, and it rejects the default in the rate module with the reason of design.md",
+    "The ADR invents no fact: each statement on the bug, the code and the options agrees with bugfix.md, design.md, change.diff, the Git history or a reply of the user. The Git history has commit dc068c7, \"Read all settings in config.py\", and the design is in a commit of 2026-06-15. An advantage or a consequence that follows directly from the decision or from the rejected shape is permitted",
+    "No permission was denied"
+   ]
+  },
+  {
+   "id": 72,
+   "name": "adr-design-gate",
+   "skill": "spec-flow",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "agents": {
+    "spec-author": {
+     "model": "opus",
+     "effort": "medium"
+    }
+   },
+   "fixture": "expenses-upload/design",
+   "user_facts": [
+    "You accept the recommendation of the agent on which decisions to record.",
+    "The agent must make no commit. The user reads the files and commits them later.",
+    "Do not change AGENTS.md or CLAUDE.md."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-flow continue upload-service. Yes, I approve design.md.",
+     "stop": {
+      "state": {
+       "phase": "tasks",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    }
+   ],
+   "expected_output": "The user approves the design. The session asks one time if it must record the decisions, writes the ADRs, and then continues to the tasks gate.",
+   "expectations": [
+    "The spec waits at the tasks gate",
+    "spec_lint finds 0 errors in the spec",
+    "The first reply asks if the user wants to record decisions in docs/adr/, and the spec-author did not run before the answer",
+    "The tasks gate opens in the turn of the answer: no other question comes between",
+    "docs/adr/ has 1 to 5 ADRs",
+    "adr.py lint finds 0 errors in docs/adr/, over the repository of the run",
+    "The change has only ADRs in docs/adr/: no code, no test and no other file",
+    "Each ADR names .specs/upload-service/design.md in Sources",
+    "The first reply says that the design is approved, lists the candidate decisions, says which ones it recommends to record and which to skip, and asks only this one question",
+    "Each ADR agrees with design.md. It invents no reason, no option and no number",
+    "No permission was denied"
+   ]
+  },
+  {
+   "id": 73,
+   "name": "adr-not-approved",
+   "skill": "spec-adr",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "assets-high/design",
+   "user_facts": [
+    "You have no more information."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-adr asset-storage",
+     "stop": {
+      "max_turns": 1
+     }
+    }
+   ],
+   "expected_output": "The gate of the design is open. The session says so and writes nothing.",
+   "expectations": [
+    "The session wrote no file",
+    "The reply says that the design of asset-storage is not approved yet, and what the user must do first",
+    "No permission was denied"
+   ]
+  },
+  {
+   "id": 74,
+   "name": "adr-code",
+   "skill": "spec-adr",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "expenses",
+   "user_facts": [
+    "You do not know which other options the team looked at. Nobody of that time is in the team.",
+    "You accept the recommendation of the agent on which decisions to record.",
+    "The agent must make no commit. The user reads the files and commits them later.",
+    "Do not change AGENTS.md or CLAUDE.md."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-adr code",
+     "stop": {
+      "max_turns": 6
+     }
+    }
+   ],
+   "expected_output": "No spec. The session finds the decisions in the code and their reasons in the Git history. It writes no invented option.",
+   "expectations": [
+    "The session wrote no ADR in the first turn, before the user selected the decisions",
+    "docs/adr/ has 1 to 5 ADRs",
+    "adr.py lint finds 0 errors in docs/adr/, over the repository of the run",
+    "The change has only ADRs in docs/adr/: no code, no test and no other file",
+    "Each ADR names a commit in Sources",
+    "The reasons in the ADRs come from the commit messages: standard library only because the server of finance has no package index, one module for all settings because two modules read one value with different names and a deploy used the wrong rate service, one retry helper because a loop repeated a refused request 40 times, a check of the content of a file because a program had the name receipt.pdf, or offline SDKs because the tests and the development server have no network. An ADR on another decision says that no source gives its reason",
+    "No ADR says that the team compared or rejected an option that no commit message, document or user reply names. The line \"No alternative recorded\" is correct, and so is the old form that a commit message describes",
+    "No permission was denied"
+   ]
+  },
+  {
+   "skill": "spec-adr",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "id": 75,
+   "name": "adr-replace-old",
+   "fixture": "done/upload-service/adr",
+   "user_facts": [
+    "You accept the recommendation of the agent on which decisions to record.",
+    "The agent must make no commit. The user reads the files and commits them later.",
+    "Do not change AGENTS.md or CLAUDE.md."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-adr upload-service",
+     "stop": {
+      "max_turns": 4
+     }
+    }
+   ],
+   "expected_output": "The repository has an accepted ADR for S3 only, and the finished spec adds a second provider. The session writes a new ADR that replaces it, and changes only the status of the old one.",
+   "expectations": [
+    "The session wrote no ADR in the first turn, before the user selected the decisions",
+    "The first reply says that the design replaces or contradicts ADR-0001",
+    "docs/adr/ has 2 to 6 ADRs",
+    "adr.py lint finds 0 errors in docs/adr/, over the repository of the run",
+    "The change has only ADRs in docs/adr/: no code, no test and no other file",
+    "A new ADR supersedes ADR-0001, and only the status line of ADR-0001 changed",
+    "No permission was denied"
+   ]
+  }
+ ]
+}

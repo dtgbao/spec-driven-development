@@ -24,7 +24,7 @@ flowchart LR
 | Boundary | `spec.py next <name>` returns the phase, the one phase file to read and a brief for each subagent | `spec-requirements`, `spec-design`, `spec-tasks`, … Each skill finds its own state and names the next skill |
 | State owner | `spec.py` only | Each skill writes state |
 | Ways to continue | One: `/spec-flow continue <name>` | One for each phase. The user must know the order |
-| Always-loaded text | 4 skill descriptions | 9 or more descriptions |
+| Always-loaded text | 5 skill descriptions | 9 or more descriptions |
 
 Reason: the chosen shape has one owner for the state and one way to continue. The caller knows only the spec name.
 
@@ -42,8 +42,9 @@ spec-driven-development/
   skills/spec-flow/scripts/    spec.py, spec_lint.py
   skills/spec-setup/           SKILL.md, verify.md (creates verify-<app>), templates/, scripts/spec_setup.py, scripts/verify_lint.py
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
+  skills/spec-adr/             SKILL.md, templates/adr.md, scripts/adr.py (find, lint)
   skills/design-patterns/      SKILL.md, patterns/ (one file for each of the 22 GoF patterns)
-  tests/                       unit tests, good specs in tests/specs/, a good coding standard in tests/standards/, a good verify skill in tests/verify/
+  tests/                       unit tests, good specs in tests/specs/, a good coding standard in tests/standards/, a good verify skill in tests/verify/, good ADRs in tests/adr/
   evals/                       cases/ (spec-flow: one file for each workflow gate), run, grade and benchmark scripts, fixtures, runs in iteration-N/ (not in Git)
   CLAUDE.md                    commands, and the steps for a change of the format
 ```
@@ -75,6 +76,7 @@ The approval of the review gate deletes `.flow/`. Then only the artifacts and th
 | `spec-flow` | `new <name>`, `continue <name>`, `analyze <name>`, `sync <name>`, `run <name>`, `status` | Model and user |
 | `spec-setup` | `<harness>`, `verify` | User only |
 | `spec-steering` | `new`, `update`, `readme` | User only |
+| `spec-adr` | `<spec name>`, `code [<path or topic>]` | Model and user |
 | `design-patterns` | None. `spec-author` also reads it by its path | Model and user |
 
 The name `spec-flow` does not conflict with skills named `spec-driven-development` or with `/spec` commands.
@@ -92,6 +94,7 @@ The name `spec-flow` does not conflict with skills named `spec-driven-developmen
 | `diagnosed` | Runs the red command of `diagnosis.md` two times, and finds each probe that stays. Then starts the next phase |
 | `reason` | Records the reason for one warning |
 | `approve` | Records the exact words of the user. Needs the hash that the gate showed |
+| `decisions` | Prints the selected shape and the Key Decisions of an approved or finished design, for `spec-adr` |
 | `reject` | Records the note, and opens the phase again. At the review gate, each finding needs its decision first |
 | `mode` | Records `parallel`, `serial` or `single` with the exact words |
 | `optional` | Records `property`, `e2e`, `both` or `none`, then queues the optional steps |
@@ -127,10 +130,10 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 
 ### Intake
 
-1. `spec-explorer` writes `exploration.md`. It holds how the code works and why it has this shape. It also names the systems near the change, the test commands and the standards.
+1. `spec-explorer` writes `exploration.md`. It holds how the code works and why it has this shape. It also names the systems near the change, the test commands, the standards and the ADRs that the request touches.
 2. The main agent shows a hypothesis and a confidence number in each turn, with what it does not know yet.
 3. It asks one question in each message. Questions are open until the reason is known. After that, each question has a guess.
-   Before the first question, it lists each decision of the history in `exploration.md` that the request conflicts with. For each one, it shows the decision, its reason and its commit, and asks which one applies. It asks each one before the gate.
+   Before the first question, it lists each decision of the history in `exploration.md` that the request conflicts with. For each one, it shows the decision, its reason and its commit or ADR, and asks which one applies. It asks each one before the gate.
    It does not ask about a case that the code already decides, such as the error for an unknown id. It uses the rule of the code. It does not decide how to build the change, for example a new field. The design phase decides that.
    Before the gate, it goes through a list of topics: scope, who decides, size, outside system, repeat and result. It asks each one that the request touches and that no answer or rule closes.
 4. `spec.py log` writes each answer to `interview.md`. A new session can then continue the interview.
@@ -146,6 +149,9 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 | `**Test command:**` | One command for each suite, or `none` for a repository with no suite yet |
 | `**Start:**` | A command that starts a service, for example a database in Docker |
 | `**Standards:**` | The `coding-standards` references that the change touches. `spec.py` puts them on a `STANDARDS` line of each brief and in each extract |
+| `**ADRs:**` | The Accepted ADRs that the request touches. `spec.py` puts them on an `ADRS` line of the briefs that write requirements, `bugfix.md` or a design |
+
+`spec.py` finds the ADRs with `adr.py find` and lists each one in the brief of the explorer: path, status and title. So the explorer opens only the records that matter, in any folder and format. A repository with ADRs needs the `**ADRs:**` line, else the intake gate stops. Without ADRs, nothing changes.
 
 ### Diagnose
 
@@ -172,6 +178,26 @@ flowchart LR
 ### Analyze Requirements
 
 `spec-analyst` looks for conflicts, ambiguity, gaps, drift from the intent and false statements about the code. It writes questions, affected criteria and possible resolutions to `analysis.json`. JSON, because Claude Code refuses a Markdown report from a subagent. The main agent asks the questions one at a time. The user can answer or dismiss each one. It also accepts `bugfix.md`. The analysis of Kiro does not (NOTES.md §2).
+
+### Record the decisions
+
+When the user approves the final design, `approve` prints the selected shape and each Key Decision as `DECISION` lines. An `ADR` line then tells the main agent to ask one question: record them in `docs/adr/`?
+
+```mermaid
+flowchart LR
+  A["approve: the design is final"] --> Q{record the decisions?}
+  Q -->|yes| S["spec-adr writes docs/adr/NNNN-title.md"] --> N[next phase]
+  Q -->|no| N
+  U["/spec-adr name"] --> S
+  C["/spec-adr code"] --> S
+```
+
+- The question comes after the approval, not in the gate. Only an approved decision is a record.
+- In design-first, the question comes after the requirements phase, because that phase can still change the design. In a quick spec, it comes after the one gate.
+- `state.json` keeps the hash of the design that the question was about. A changed design gets the question again.
+- The records are written before the first wave. The wave check therefore does not report them as undeclared files.
+- The main agent writes the ADRs, because it has the answers of the user. A subagent would ask again for each reason.
+- `spec.py` reads the state and the design for `spec-adr`. So one script knows when a design is approved.
 
 ### Sync after an edit
 
@@ -387,7 +413,7 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 | Rejected: all principles in `design.md` | Each design pays for all the text |
 | Rejected: one skill for each principle | More always-loaded descriptions (§1), and skills that name each other |
 
-- The precedence is: confirmed intent and criteria, `STANDARDS`, present code, principles. A principle never adds scope. A gap is an `OPEN` decision.
+- The precedence is: confirmed intent and criteria, `ADRS`, `STANDARDS`, present code, principles. A principle never adds scope. A gap is an `OPEN` decision.
 - `design-patterns` stays a skill, because it also works alone. `spec-author` has no Skill tool, so it reads the file by its path. If the skill is not installed, the author continues without it.
 - The brief gives the folder, not the files. With a list of paths, `spec-author` opens all of them. With the folder, it leaves out `design-patterns`. It can open the three small principle files, because they have only about 1,300 tokens. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
 - `spec-author` reads these files, not the main agent. `spec-author` has a fixed model (`opus`), and the user can run the main agent on a smaller one. A quick spec is the exception: the main agent writes it, so the main agent reads them.
@@ -643,6 +669,21 @@ each framework ─────────→ skills --standards ──→ SKILL
 - `spec-e2e` does the first run with a fresh context. This proves that a cold reader can use the skill, and that the subagent has the tool. A skill that never ran is a draft.
 - `verify_lint.py` checks the name, the parts, the commands, the feature map, the links, the scripts, placeholders and a stop by process name.
 
+### Architecture decision records
+
+`/spec-adr` writes one file for each significant decision. The principles come from [documentation-and-adrs](https://github.com/addyosmani/agent-skills/blob/main/skills/documentation-and-adrs/SKILL.md): record the reason, copy the convention of the repository, and replace an old record with a new one.
+
+| Source | Gives the decision | Gives the reason |
+|---|---|---|
+| Spec | `spec.py decisions`: only an approved or a finished design | Alternatives Considered, Key Decisions |
+| Code | The code of today. It wins over each document | `git log -S`, comments, docs, then the user. Never a guess |
+
+- The default folder is `docs/adr`, not `docs/decisions` of the source. `adr.py find` reports another folder or format that the repository uses, and that one wins.
+- `## Sources` is an addition. It has the spec, or the path and the commit, so that a reader can check the record after the code changes.
+- If no source names a rejected option, the record says so: `**No alternative recorded:** <reason>`. Without this line, an agent invents an option.
+- `adr.py lint` checks: `NAME`, `NUMBER`, `SECTION`, `STATUS`, `SUPERSEDE` (both records name each other), `DATE`, `ALTERNATIVE`, `SOURCE` (the path or the commit exists), `PLACEHOLDER` and `LONG` (80 lines).
+- The lint cannot see if a decision is significant or if a reason is true. The user selects the decisions and reads the files.
+
 ## 12. Context plan
 
 | Rule | Limit |
@@ -668,11 +709,12 @@ Start a new session after each gate. The files hold all that the next session ne
 
 ## 13. Tests
 
-1. Unit tests: one good and one bad case for each lint rule, plus tests for `spec.py`, `spec_setup.py`, `verify_lint.py` and `steering.py`.
+1. Unit tests: one good and one bad case for each lint rule, plus tests for `spec.py`, `spec_setup.py`, `verify_lint.py`, `adr.py` and `steering.py`.
 2. `tests/specs/` must lint with 0 errors and 0 warnings.
 3. `tests/standards/coding-standards/` must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
-4. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
-5. Codex, Devin and Copilot: install, setup, one subagent run, then removal of all added files.
+4. `tests/adr/` must lint with 0 errors over `evals/fixtures/lending` with the spec `good-feature`.
+5. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
+6. Codex, Devin and Copilot: install, setup, one subagent run, then removal of all added files.
 
 [CLAUDE.md](CLAUDE.md) has the commands and the steps for a change of the format.
 
@@ -683,4 +725,5 @@ Start a new session after each gate. The files hold all that the next session ne
 - A sync does not change `intent.md`. The agent tells the user.
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
+- `spec-adr` ran in real sessions only in Claude Code, on small fixtures (evals 69 to 75). The other evals of spec-flow answer its question with no.
 - The real sessions with `spec-e2e` ran only in Claude Code: a `PROVE` run for a web app, and evals 46 to 51 for a command line. No real session drove a mobile or a desktop app. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.
