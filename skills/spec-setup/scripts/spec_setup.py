@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the spec-flow subagents in the format of a harness, with a model and an effort for each.
+"""Write the subagents of the spec skill in the format of a harness, with a model and an effort for each.
 
   spec_setup.py models HARNESS
   spec_setup.py write HARNESS --scope project|user --set AGENT=MODEL[:EFFORT] ... [--dry-run] [--overwrite PATH]

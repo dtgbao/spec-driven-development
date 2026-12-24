@@ -108,7 +108,7 @@
   {
    "id": 72,
    "name": "adr-design-gate",
-   "skill": "spec-flow",
+   "skill": "spec",
    "harnesses": [
     "claude-code"
    ],
@@ -128,7 +128,7 @@
    ],
    "stages": [
     {
-     "prompt": "/spec-flow continue upload-service. Yes, I approve design.md.",
+     "prompt": "/sdd:spec continue upload-service. Yes, I approve design.md.",
      "stop": {
       "state": {
        "phase": "tasks",

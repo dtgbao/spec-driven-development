@@ -169,7 +169,7 @@ Source: one `pinger` subagent that replies PONG, in a scratch repository, with t
 | Headless run | `claude -p --output-format stream-json` | `codex exec --json` | `copilot -p --output-format json` | `devin -p`, with `--respect-workspace-trust false` in an untrusted folder |
 
 - Claude Code: `claude plugin validate --strict` does not check the `effort` value.
-- Claude Code: `--setting-sources project` loads no user plugin. So the installed `sdd` plugin is off for that session only.
+- Claude Code: `--setting-sources project` loads no user plugin. So the installed older `sdd` plugin (not this one) is off for that session only.
 - Claude Code: a plugin agent has the name `<plugin>:<agent>`. A skill gets its base folder path when it loads.
 - Claude Code: a subagent cannot write a Markdown report file. A JSON file works.
 - Claude Code: `claude -p` refuses each write into `.claude/skills/`.
@@ -322,7 +322,7 @@ The test settings add a sandbox, so the baseline is 33,035 tokens.
 
 ## 10. Verification of the running app
 
-The method comes from the skill [create-verification-skill](https://www.skills.sh/cursor/plugins/create-verification-skill) of Cursor, read on 2026-12-23. The plugin uses its parts (launch, doctor, drive, evidence, cleanup, feature map, one proof run), in its own words. It changes three things: the user selects the tool, a lint checks the skill, and spec-flow makes the run a mandatory task.
+The method comes from the skill [create-verification-skill](https://www.skills.sh/cursor/plugins/create-verification-skill) of Cursor, read on 2026-12-23. The plugin uses its parts (launch, doctor, drive, evidence, cleanup, feature map, one proof run), in its own words. It changes three things: the user selects the tool, a lint checks the skill, and the `spec` skill makes the run a mandatory task.
 
 Facts from the READMEs of the tools and the Claude Code docs, on the same day:
 

@@ -1,6 +1,6 @@
 ---
 name: spec-explorer
-description: Explores code and history for spec-flow before the interview. Writes exploration.md. Use only when spec-flow starts it.
+description: Explores code and history for the spec skill before the interview. Writes exploration.md. Use only when the spec skill starts it.
 tools: Read, Grep, Glob, Bash, Write
 model: sonnet
 effort: medium

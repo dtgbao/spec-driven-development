@@ -17,7 +17,7 @@ python3 -B -m unittest tests.test_spec -k extract -k checkbox
 ```
 
 ```bash
-python3 -B skills/spec-flow/scripts/spec_lint.py tests/specs/good-feature
+python3 -B skills/spec/scripts/spec_lint.py tests/specs/good-feature
 ```
 
 ```bash
@@ -53,12 +53,12 @@ claude plugin validate --strict .
 
 ## Architecture
 
-- `skills/spec-flow/scripts/spec.py` is the only writer of `.specs/<name>/.flow/state.json`. It selects the phase, opens and closes gates, writes the task extracts and runs the verify commands.
-- `skills/spec-flow/scripts/spec_lint.py` checks each artifact. `spec.py` imports its parsers (`Spec`, `parse_tasks`, `parse_graph`).
-- `skills/spec-flow/templates/` are the source of truth for the spec format. `templates/rules.md` has the writing rules. `spec-author` reads them, and the main agent reads them in a quick spec (`phases/quick.md`).
-- `skills/spec-flow/principles/` has the design principles, one file for each kind of change. The signal table of `templates/design.md` is the only router to them and to `design-patterns`. A principle file names no other file, no phase and no spec section. To add one, write the file and add its row. `tests.test_principles` checks this.
+- `skills/spec/scripts/spec.py` is the only writer of `.specs/<name>/.flow/state.json`. It selects the phase, opens and closes gates, writes the task extracts and runs the verify commands.
+- `skills/spec/scripts/spec_lint.py` checks each artifact. `spec.py` imports its parsers (`Spec`, `parse_tasks`, `parse_graph`).
+- `skills/spec/templates/` are the source of truth for the spec format. `templates/rules.md` has the writing rules. `spec-author` reads them, and the main agent reads them in a quick spec (`phases/quick.md`).
+- `skills/spec/principles/` has the design principles, one file for each kind of change. The signal table of `templates/design.md` is the only router to them and to `design-patterns`. A principle file names no other file, no phase and no spec section. To add one, write the file and add its row. `tests.test_principles` checks this.
 - `phases/diagnose.md`, `agents/spec-diagnoser.md` and `templates/diagnosis.md` prove a bug before `bugfix.md`. `spec.py diagnosed` checks the form of `diagnosis.md`, because it is a working file. Its bad cases are in `Diagnose` of `tests/test_spec.py`, not in `BAD`.
-- `skills/spec-flow/phases/` hold the steps of the main agent for each phase. `SKILL.md` only routes.
+- `skills/spec/phases/` hold the steps of the main agent for each phase. `SKILL.md` only routes.
 - The scripts are inside the skill folder, because each harness knows only the skill base folder.
 - `evals/fixtures/` has 13 kinds of fixtures for `make_repo.py`: `lending`, `lending-renewal/intake` and `lending-renewal/requirements` (`lending` with the spec at that gate, for evals 17 and 39), `fresh`, `shop` (the shop-core app at the end of eval 6), `expenses` (modules to reuse and three offline cloud SDKs, for evals 40, 52 and 58), `expenses-upload` (`expenses` with the saved spec of eval 40 at a gate, for evals 42 to 45), `expenses-currency` (`expenses` with a saved bugfix spec at a gate, for evals 54 to 57), `expenses-remove` (`expenses` with a saved quick spec at a gate, for evals 60 and 61), and `assets` (`fresh` with a saved design-first spec of level high or low at a gate, for evals 62 to 64. Its design has planted defects). `steering/<id>` has the small apps for the evals of spec-steering. `desk/<variant>` has a loan desk that starts with no install, for the evals of the `verify-<app>` skill (46 to 51). `desk-bug/<proof>` is that desk with a bugfix spec before its diagnosis, one for each way to prove a bug (evals 65 to 68). `done/<spec>` is `expenses` with a finished spec and its code, for the evals of spec-adr (69 to 75). `expenses/adr` is `expenses` with an ADR that the request of eval 76 goes against.
 - `tests/specs/` has good specs. They must lint with 0 errors and 0 warnings.
@@ -100,7 +100,7 @@ A push to `main` needs a new version only if it changes `skills/` or `agents/`. 
 - `plugin.json` at the root is the portable manifest of the [Agent Plugins spec](https://agent-plugins.org/specification). It has only the fields of the 1.0.0 schema. Do not move to 1.1.0: Codex 0.179.0 refuses the 1.1.0 `$schema` with `missing or invalid plugin.json`. Claude Code does not read it, so `.claude-plugin/plugin.json` stays. Put each Claude Code field (for example `experimental`) only in `.claude-plugin/plugin.json`.
 - Write all plugin prose in ASD-STE100. EARS keywords, code and quoted headings of the reference specs are exempt.
 - Copy the layout and style of the reference specs (NOTES.md §7). Their example sections are not mandatory sections.
-- Do not read the older `sdd` plugin, because its design would bias this one. Do not run the reference CLI of NOTES.md §4: its 3 uses are spent.
+- Do not read the older plugin that also has the name `sdd`, because its design would bias this one. Do not run the reference CLI of NOTES.md §4: its 3 uses are spent.
 - A real session costs credits. Run one only when the user asks, and ask where it stops. A format check stops at the gate of `tasks.md`.
-- `evals/run.py` runs the evals of `evals/cases/`. spec-flow has one file for each gate that has an eval, and one `workflow.json` for the evals of the full workflow (`evals/README.md`, Case layout). Evals 41 to 45 are the stages of eval 40, and evals 53 to 57 are the stages of eval 52 (bugfix), and evals 59 to 61 are the stages of eval 58 (quick): run them with `--jobs 5`. Evals 46 to 51 check `/spec-setup verify` and the `verify-app` task. `evals/grade.py` and `evals/benchmark.py` grade an iteration. A change of an eval script needs no real session: grade `evals/iteration-1` again, with `--no-judge` to call no model. Git ignores the iteration folders. If `evals/iteration-1` is not on this machine, run `git archive 5315513 evals/iteration-1 | tar -x`.
+- `evals/run.py` runs the evals of `evals/cases/`. The `spec` skill has one file for each gate that has an eval, and one `workflow.json` for the evals of the full workflow (`evals/README.md`, Case layout). Evals 41 to 45 are the stages of eval 40, and evals 53 to 57 are the stages of eval 52 (bugfix), and evals 59 to 61 are the stages of eval 58 (quick): run them with `--jobs 5`. Evals 46 to 51 check `/spec-setup verify` and the `verify-app` task. `evals/grade.py` and `evals/benchmark.py` grade an iteration. A change of an eval script needs no real session: grade `evals/iteration-1` again, with `--no-judge` to call no model. Git ignores the iteration folders. If `evals/iteration-1` is not on this machine, run `git archive 5315513 evals/iteration-1 | tar -x`.
 - Tests leave no files in the user's harness configuration. Use project files or a temporary folder.

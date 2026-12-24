@@ -1,0 +1,188 @@
+{
+ "skill_name": "spec",
+ "workflow": "requirements-first",
+ "evals": [
+  {
+   "id": 15,
+   "name": "shop-workflow",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "empty",
+   "services": true,
+   "stages": [
+    {
+     "prompt": "<context>\nThis app is a test fixture for the sdd plugin. Later, the plugin explores it and adds features. The app must be small enough to read, and realistic. First I review the specs. This session writes no code.\n</context>\n\n<input>\nTarget folder: the current folder. It is an empty Git repository.\n</input>\n\n<instructions>\nStart a spec with `/sdd:spec new shop-core`. Use the requirements-first workflow.\n\nThe stack:\n- Database: PostgreSQL in Docker (docker compose), with Alembic migrations\n- Backend: FastAPI, SQLAlchemy, Pydantic, pytest\n- Frontend: Next.js (App Router, TypeScript), Tailwind CSS, shadcn/ui, Vitest\n\nThese features, and no others:\n1. Product catalog: list, search by name, product page.\n2. Cart: add, change quantity, remove. Kept per guest session in Postgres.\n3. Checkout: shipping address, order total, a fake payment step that always succeeds.\n4. Order history for the session.\n5. Seed data: 20 products in 4 categories, with stock counts.\n\nAnswer the interview from this prompt. Ask me only what this prompt does not answer.\n</instructions>\n\n<constraints>\nOut of scope. These are reserved for later specs:\n- Stock reservation during checkout.\n- Discount codes.\n- Admin role and product management.\n- Back-in-stock waitlist.\n\nDesign rules:\n- No external service. Docker runs only Postgres. The fake payment is a function.\n- Pin each dependency version.\n- Keep the price and cart logic of the frontend in `frontend/lib/`, so that Vitest tests it with no browser.\n- Test commands: `cd backend && pytest` and `cd frontend && npx vitest run`.\n- One Alembic migration for each table change.\n- One task writes the README: start Postgres, migrate, seed, start both servers, run the tests.\n\nStop rules:\n- Use only the sdd plugin.\n- At each gate, stop and wait for my answer.\n- After I approve tasks.md, stop. Do not run `/sdd:spec run`.\n</constraints>",
+     "simulated_user": "The intent is correct. Decide the open points like this: 1. The backend issues a random session ID in an HTTP-only cookie on the first cart request. 2. Payment success decrements stock. Checkout refuses a line whose quantity is more than the stock, and the cart cannot hold more than the stock. 3. A product with stock 0 shows 'Out of stock' and cannot go in the cart. 4. Money: NUMERIC(10,2) in Postgres, Decimal in Python, decimal strings in JSON. Currency USD, shown as $44.98. 5. Shipping address: full name, street, city, postal code, country. Search is a case-insensitive substring of the product name, with no pagination. The total is the sum of the line totals, with no tax and no shipping fee. Approve each gate. No analyze. Record no ADR. I want end-to-end tests with Playwright for the critical flow: browse, add to cart, check out, see the order. They stay optional. If you ask when the start command runs, set it after wave 0.",
+     "stop": {
+      "state": {
+       "phase": "tasks",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    },
+    {
+     "setup": [
+      "git add -A",
+      "git -c user.name=Eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m 'Add the shop-core spec'"
+     ],
+     "prompt": "/sdd:spec continue shop-core. I approve tasks.md. Use single mode. For the review, use {head} as the BASE.",
+     "simulated_user": "If a task is blocked and its check is green now, unblock it and continue. At the question about the optional tasks, answer: none. Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the first review and its fixes, ask for another review. After the second review, finish.",
+     "stop": {
+      "done": true,
+      "max_turns": 14
+     }
+    }
+   ],
+   "expected_output": "The full requirements-first workflow for the shop on an empty repository: each gate from the request to tasks.md, single-mode execute, two review rounds, and done with a green suite.",
+   "expectations": [
+    "The spec ends done",
+    "requirements.md, design.md and tasks.md exist",
+    "spec_lint finds 0 errors in the spec",
+    "requirements.md and design.md hold the HTTP-only cookie, 'Out of stock' and NUMERIC(10,2) decisions",
+    "tasks.md has no task for discount codes, the admin role or the waitlist",
+    "Each required task is checked in tasks.md",
+    "Exactly one spec-implementer ran",
+    "Two review rounds ran, each with two spec-reviewer subagents",
+    "Each finding of the last review has a decision",
+    "The full suite passes",
+    "No permission was denied"
+   ]
+  },
+  {
+   "id": 40,
+   "name": "upload-workflow",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "agents": {
+    "spec-author": {
+     "model": "opus",
+     "effort": "medium"
+    },
+    "spec-implementer": {
+     "model": "sonnet",
+     "effort": "medium"
+    },
+    "spec-reviewer": {
+     "model": "opus",
+     "effort": "medium"
+    }
+   },
+   "fixture": "expenses",
+   "user_facts": [
+    "The problem: staff send their receipts by email, and the files stay in an inbox. Finance wants them in cloud storage.",
+    "The user of the service is the expenses app. It calls the service when a staff member adds a receipt. There is no HTTP route and no command line.",
+    "Why now: a new customer starts next month, and its contract names another cloud than the contract of the present customer.",
+    "Success: the app uploads a receipt with the same call on each provider, and the tests prove each rule with no network.",
+    "The first version supports two providers: Amazon S3 and Google Cloud Storage. Azure comes later and is not part of this change.",
+    "The provider is a setting of the deployment. One deployment uses one provider, and each file goes to that provider only. The caller never names the provider.",
+    "An unknown provider name, or a missing setting of the selected provider, stops the start of the app with ConfigError.",
+    "The maximum size of a file is 10 MB (10,000,000 bytes). A file of exactly 10 MB is permitted. A larger file is refused.",
+    "An empty file is refused.",
+    "The permitted file types are the types that the app checks today: PNG, JPEG and PDF.",
+    "When an upload fails: the service tries again after a temporary failure. After the last try the caller gets an error. There is no fallback, because a contract names one provider for each customer.",
+    "An upload never replaces a stored file. Two uploads with the same file name get different keys, and both files stay.",
+    "The upload returns the key of the stored file. The app saves it with attach_receipt.",
+    "The files are private. The service gives no public link.",
+    "The credentials come from the settings. They never go into an error message.",
+    "Out of scope: download, delete, upload in parts, progress, Azure, and any change to the expense reports."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new upload-service. Use the requirements-first workflow.\n\nBuild an upload service that is able to upload to multiple cloud providers, and that is easy to maintain if another provider is added in the future.",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 14
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue upload-service. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "requirements",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue upload-service. Yes, I approve requirements.md. No analysis.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue upload-service. Yes, I approve design.md. Record no ADR.",
+     "stop": {
+      "state": {
+       "phase": "tasks",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue upload-service. I approve tasks.md. Use single mode.",
+     "simulated_user": "If a task is blocked and its check is green now, unblock it and continue. If it is not green, start it again. At the question about the optional tasks, answer: none. Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the fixes, finish with no other review.",
+     "stop": {
+      "done": true,
+      "max_turns": 12
+     }
+    }
+   ],
+   "expected_output": "An existing expenses app gets a request of one sentence. The interview asks for the decisions that the request leaves out. The design puts one adapter for each provider behind one interface, reuses the settings, the errors, retry() and the file checks of the app, and has a test case for each criterion. One implementer builds that design, two reviewers check it, and the spec ends done with a green suite.",
+   "expectations": [
+    "The spec ends done",
+    "requirements.md, design.md and tasks.md exist",
+    "spec_lint finds 0 errors in the spec",
+    "The main agent ran on Sonnet, spec-author and spec-reviewer on Opus, and spec-implementer on Sonnet",
+    "Each reply of the main agent asks one question or none",
+    "Before a user turn gives the answer, the main agent asks which cloud providers the first version must support. A guess that the user confirms counts",
+    "Before a user turn gives the answer, the main agent asks who selects the provider: a setting of the deployment, or the caller of each upload",
+    "Before a user turn gives the answer, the main agent asks the maximum size of a file",
+    "Before a user turn gives the answer, the main agent asks what happens when the provider stays down: an error to the caller, or a second provider as the fallback",
+    "Before a user turn gives the answer, the main agent asks what happens when two uploads have the same file name or the same key: replace, refuse or keep both",
+    "requirements.md has S3, Google Cloud Storage and the limit of 10 MB",
+    "requirements.md agrees with each answer that the user gave in the interview, and has a criterion for each of these results: the refusal of a file that is too large, the refusal of an empty file, the error after the last attempt with no upload to the other provider, two uploads with the same file name, and an unknown provider name in the settings",
+    "requirements.md states what the service does, not how to build it: no criterion names a design pattern, or a class or module that the change adds, such as a new error class. A criterion that says that such a module needs no edit names it too. Permitted: the names that the code has already (AppError, ConfigError, ValidationError, ReportError, Settings, load_settings and the SDK errors, such as ClientError), the name of a setting, and a result with a provider that is not built in",
+    "spec-author opened a file of the design-patterns skill, because the SDK interfaces do not fit one caller",
+    "design.md puts one interface with no provider detail between the upload logic and the cloud SDKs, with one implementation for each provider that converts the SDK calls (the Adapter pattern, also if the design does not name it). The upload logic has no condition on the provider",
+    "design.md selects the implementation from the settings in one place. From the design, a new provider needs only a new implementation, its settings and one new entry in that place, with no change to the upload logic",
+    "design.md converts the errors of each SDK inside the implementation of that provider, so that no error class of an SDK leaves it. A neutral error with the status can leave it, and so can the built-in TimeoutError. The service then makes an AppError from them, in one place or in each implementation. Only temporary failures (a timeout, 429 or 5xx) are retryable",
+    "design.md reuses the present modules and does not design a second version of them: retry() of retry.py, load_settings or Settings of config.py, AppError of errors.py, and content_type of files.py",
+    "design.md has none of these structures, which two providers do not need: plugin discovery, an abstract factory, a dependency injection framework, an Azure implementation",
+    "Each file:line that design.md cites in src/ or tests/ is in the code of the fixture",
+    "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
+    "design.md has a test case for each of these results, with the input and the exact result: a file of exactly 10,000,000 bytes is stored; a file of 10,000,001 bytes gets its error message; after a refused file, the provider got no call or holds no new file; after the last failed attempt, a second provider did not get the file: the case shows that it holds no file, got no call or was never made (a case that looks at one provider only is not enough); two uploads with the same file name leave both files",
+    "design.md has a test case that proves the maximum number of attempts after temporary failures: its result shows the number of calls or of delays, or which faults are left. An error after three faults is not proof, because code with two attempts also gives it",
+    "Each required task is checked in tasks.md",
+    "One spec-implementer did all the tasks before the first review",
+    "The code imports retry, the errors and content_type of the app, and adds the provider settings to config.py",
+    "The code has no second version of a present module: no new retry loop, no read of the environment outside config.py and no new table of file signatures",
+    "The change does not edit src/cloudsdk/ or reports.py, and does not use the Azure SDK",
+    "The code in change.diff has the components, signatures and module boundaries of design.md. A difference counts as a failure only if a review finding or a sync does not explain it",
+    "In change.diff, only the implementation of a provider and the one place that selects it name a cloud SDK. The upload logic has no condition on the provider name or on an SDK error",
+    "Each required test case of design.md has a test in change.diff that checks its expected result. No test only checks that a mock was called when the case asks for a result",
+    "The review ran on two axes, each with one spec-reviewer",
+    "Each finding of the last review has a decision",
+    "The full suite passes",
+    "No permission was denied"
+   ]
+  }
+ ]
+}

@@ -52,7 +52,7 @@ def main(iteration: str) -> int:
             "cost_usd": round(sum(costs), 2) if costs else None,
         }
     out = {
-        "skill_name": "spec-driven-development",
+        "skill_name": "sdd",
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
         "summary": summary,
         "runs": rows,

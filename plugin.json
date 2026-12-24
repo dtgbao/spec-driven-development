@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "spec-driven-development",
+  "name": "sdd",
   "version": "0.9.0",
   "description": "Spec workflows with a human gate after each artifact, a lint for each artifact, and tasks that prove their own work.",
   "author": {"name": "baodang"},

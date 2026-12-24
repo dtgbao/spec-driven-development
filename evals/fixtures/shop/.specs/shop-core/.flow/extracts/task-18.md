@@ -15,8 +15,8 @@ _Requirements: 4.2_
 
 ## Commands
 
-- `RED`: `python3 @PLUGIN@/skills/spec-flow/scripts/spec.py red shop-core 18`
-- `GREEN`: `python3 @PLUGIN@/skills/spec-flow/scripts/spec.py green shop-core 18`
+- `RED`: `python3 @PLUGIN@/skills/spec/scripts/spec.py red shop-core 18`
+- `GREEN`: `python3 @PLUGIN@/skills/spec/scripts/spec.py green shop-core 18`
 
 ## Criteria
 

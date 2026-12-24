@@ -15,8 +15,8 @@ This run leaves out the optional step 14.3. The user chooses it after the requir
 
 ## Commands
 
-- `RED`: `python3 @PLUGIN@/skills/spec-flow/scripts/spec.py red shop-core 14`
-- `GREEN`: `python3 @PLUGIN@/skills/spec-flow/scripts/spec.py green shop-core 14`
+- `RED`: `python3 @PLUGIN@/skills/spec/scripts/spec.py red shop-core 14`
+- `GREEN`: `python3 @PLUGIN@/skills/spec/scripts/spec.py green shop-core 14`
 
 ## Criteria
 

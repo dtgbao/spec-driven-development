@@ -1,6 +1,6 @@
 ---
 name: spec-author
-description: Writes one spec artifact (requirements, bugfix, design or tasks) for spec-flow and corrects it until the lint passes. Use only when spec-flow starts it.
+description: Writes one spec artifact (requirements, bugfix, design or tasks) for the spec skill and corrects it until the lint passes. Use only when the spec skill starts it.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: opus
 effort: high

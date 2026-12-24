@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parent.parent / "skills"
-FLOW = SKILLS / "spec-flow"
+FLOW = SKILLS / "spec"
 MAX_LINES = 40
 
 
@@ -25,7 +25,7 @@ class PrinciplesTest(unittest.TestCase):
     def test_router_has_each_file_one_time(self):
         self.assertEqual(
             sorted(f for f, _ in self.rows),
-            sorted([f"spec-flow/principles/{name}" for name in self.files] + ["design-patterns/SKILL.md"]),
+            sorted([f"spec/principles/{name}" for name in self.files] + ["design-patterns/SKILL.md"]),
         )
         self.assertTrue(all((SKILLS / f).is_file() for f, _ in self.rows))
 
@@ -41,16 +41,16 @@ class PrinciplesTest(unittest.TestCase):
             self.assertIn("\n## Rules\n", text, name)
 
     def test_files_know_no_other_file_and_no_phase(self):
-        words = r"\.md\b|\]\(|design-patterns|principles/|spec-flow|\.specs|\bOPEN\b|\bSTANDARDS\b|\bTC-|\bgate\b"
+        words = r"\.md\b|\]\(|design-patterns|principles/|sdd:|spec skill|\.specs|\bOPEN\b|\bSTANDARDS\b|\bTC-|\bgate\b"
         headings = {n for _, goes in self.rows for n in goes.split(", ")} - {"a test case", "Seams"}
         for name, text in self.files.items():
             self.assertNotRegex(text, words, name)
             for heading in headings:
                 self.assertNotIn(heading, text, name)
 
-    def test_design_patterns_does_not_know_spec_flow(self):
+    def test_design_patterns_does_not_know_the_spec_skill(self):
         for path in (SKILLS / "design-patterns").rglob("*.md"):
-            self.assertNotRegex(path.read_text(encoding="utf-8"), r"spec-flow|\.specs|principles/", path.name)
+            self.assertNotRegex(path.read_text(encoding="utf-8"), r"sdd:|spec skill|\.specs|principles/", path.name)
 
 
 if __name__ == "__main__":

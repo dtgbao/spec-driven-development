@@ -4,7 +4,7 @@
   {
    "id": 7,
    "name": "lending-steering-review",
-   "skill": "spec-steering, spec-flow",
+   "skill": "spec-steering, spec",
    "harnesses": [
     "claude-code"
    ],
@@ -27,7 +27,7 @@
       "git add -f .claude/skills",
       "git -c user.name=Eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m 'Add the coding standard'"
      ],
-     "prompt": "/spec-flow new Use a quick spec. Add loan renewal: a member can renew an active loan once, and the due date moves 14 days later than the old due date. A second renewal, or a renewal of a returned loan, raises LoanError.",
+     "prompt": "/sdd:spec new Use a quick spec. Add loan renewal: a member can renew an active loan once, and the due date moves 14 days later than the old due date. A second renewal, or a renewal of a returned loan, raises LoanError.",
      "simulated_user": "Members phone the desk to ask for more time, and staff today return and check out the book again, which resets the limit count. Any member can renew by loan id; the caller checks who asks. An overdue loan may be renewed, and renewal does not waive a fee already owed: the fee is still computed from the new due date at return. renew returns the loan. Approve each gate. Use single mode. Run no optional task. Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the first review and its fixes, ask for another review. After the second review, finish.",
      "stop": {
       "done": true,
@@ -52,7 +52,7 @@
   {
    "id": 8,
    "name": "shop-steering-review",
-   "skill": "spec-steering, spec-flow",
+   "skill": "spec-steering, spec",
    "harnesses": [
     "claude-code"
    ],
@@ -76,7 +76,7 @@
       "git add -f .claude/skills",
       "git -c user.name=Eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m 'Add the coding standard'"
      ],
-     "prompt": "/spec-flow continue shop-core. none. For the review, use {head} as the BASE.",
+     "prompt": "/sdd:spec continue shop-core. none. For the review, use {head} as the BASE.",
      "simulated_user": "Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the first review and its fixes, ask for another review. After the second review, finish.",
      "stop": {
       "done": true,

@@ -1,6 +1,6 @@
 ---
 name: spec-implementer
-description: Implements one task of a spec, test first, for spec-flow. Use only when spec-flow starts it.
+description: Implements one task of a spec, test first, for the spec skill. Use only when the spec skill starts it.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet
 effort: medium

@@ -1,6 +1,6 @@
 Target folder: ~/Documents/code/shop-fixture-2. Create it, and run `git init`.
 
-Start a spec with `/spec-driven-development:spec-flow new shop-core`. Use the requirements-first workflow.
+Start a spec with `/sdd:spec new shop-core`. Use the requirements-first workflow.
 
 The stack:
 - Database: PostgreSQL in Docker (docker compose), with Alembic migrations
@@ -31,8 +31,8 @@ Design rules:
 - One task writes the README: start Postgres, migrate, seed, start both servers, run the tests.
 
 Stop rules:
-- Use only the spec-driven-development plugin. Do not use the `sdd` plugin.
+- Use only the sdd plugin.
 - At each gate, stop and wait for my answer.
-- After I approve tasks.md, stop. Do not run `/spec-flow run`.
+- After I approve tasks.md, stop. Do not run `/sdd:spec run`.
 
-Context: This app is a test fixture for the spec-driven-development plugin. Later, the plugin explores it and adds features. The app must be small enough to read, and realistic. First I review the specs. This session writes no code.
+Context: This app is a test fixture for the sdd plugin. Later, the plugin explores it and adds features. The app must be small enough to read, and realistic. First I review the specs. This session writes no code.

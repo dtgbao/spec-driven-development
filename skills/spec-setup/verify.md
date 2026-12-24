@@ -2,7 +2,7 @@
 
 This skill starts the real app, uses it as a user does, and keeps evidence. A developer does the same by hand before a pull request. It writes no test.
 
-When a repository has this skill, spec-flow uses it in each spec: the design gets cases for the running app, and the last task drives the app with `spec-e2e`.
+When a repository has this skill, the `spec` skill uses it in each spec: the design gets cases for the running app, and the last task drives the app with `spec-e2e`.
 
 The reader of the skill is an agent that has never seen the app. Write each step for that reader.
 
@@ -102,5 +102,5 @@ Tell the user:
 - The path of the skill, the tool and the features of the map.
 - Which feature you proved, with the path of the evidence. Each other feature is not proven yet.
 - Each step that the user must do before a run, for example start a simulator or log in.
-- From now on, each new design in spec-flow has cases for the running app, and each plan ends with a run of the app. A spec whose design is approved keeps its plan.
+- From now on, each new design of the `spec` skill has cases for the running app, and each plan ends with a run of the app. A spec whose design is approved keeps its plan.
 - Commit the folder and review it as code. Run `git check-ignore -v <path of SKILL.md>` first. If it prints a rule, Git ignores the skill, and the team does not get it. Show the rule and the command `git add -f <folder>`. Run `/spec-setup verify` again after a change of the start command or the tool. The last task of a spec adds its feature to the map.

@@ -190,7 +190,7 @@ class Agents(unittest.TestCase):
                 "type": "tool_use",
                 "id": f"t{n}",
                 "name": "Agent",
-                "input": {"subagent_type": f"spec-driven-development:{agent}"},
+                "input": {"subagent_type": f"sdd:{agent}"},
             }
             lines += [
                 {"type": "assistant", "message": {"id": f"m{n}", "model": "claude-sonnet-5-5", "content": [use]}},
@@ -343,7 +343,7 @@ class Stages(unittest.TestCase):
                 state = json.loads((spec / ".flow/state.json").read_text())
                 self.assertEqual((state["phase"], state["status"]), (gate, "awaiting_approval"))
                 lint = subprocess.run(
-                    [sys.executable, "-B", str(run.PLUGIN / "skills/spec-flow/scripts/spec_lint.py"), str(spec)],
+                    [sys.executable, "-B", str(run.PLUGIN / "skills/spec/scripts/spec_lint.py"), str(spec)],
                     capture_output=True,
                     text=True,
                     check=False,
@@ -646,7 +646,7 @@ class AdrChecks(unittest.TestCase):
                 repo = Path(tmp) / "repo"
                 run.make_repo(repo, f"done/{name}")
                 out = subprocess.run(
-                    [sys.executable, "-B", str(run.PLUGIN / "skills/spec-flow/scripts/spec.py"), "decisions", name],
+                    [sys.executable, "-B", str(run.PLUGIN / "skills/spec/scripts/spec.py"), "decisions", name],
                     cwd=repo,
                     capture_output=True,
                     text=True,

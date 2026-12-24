@@ -1,6 +1,6 @@
 ---
 name: spec-e2e
-description: Drives the running app as a user does and proves the cases of one verify-app task, or reproduces a bug, with evidence, for spec-flow and spec-setup. Writes no test. Use only when spec-flow or spec-setup starts it.
+description: Drives the running app as a user does and proves the cases of one verify-app task, or reproduces a bug, with evidence, for the spec and spec-setup skills. Writes no test. Use only when the spec or spec-setup skill starts it.
 disallowedTools: NotebookEdit
 model: sonnet
 effort: medium

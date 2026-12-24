@@ -14,7 +14,7 @@ Kind: setup
 
 ## Commands
 
-- `GREEN`: `python3 @PLUGIN@/skills/spec-flow/scripts/spec.py green shop-core 3`
+- `GREEN`: `python3 @PLUGIN@/skills/spec/scripts/spec.py green shop-core 3`
 
 ## Design: Data Models
 

@@ -1,6 +1,6 @@
 ---
 name: spec-diagnoser
-description: Proves a bug with the cheapest failing test or command and finds its cause, for the bugfix workflow of spec-flow. Changes no code. Use only when spec-flow starts it.
+description: Proves a bug with the cheapest failing test or command and finds its cause, for the bugfix workflow of the spec skill. Changes no code. Use only when the spec skill starts it.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: opus
 effort: high

@@ -1,14 +1,15 @@
 {
   "name": "spec-driven-development",
-  "description": "Marketplace for the spec-driven-development plugin.",
+  "description": "Marketplace for the sdd plugin.",
   "owner": {
     "name": "baodang"
   },
   "plugins": [
     {
-      "name": "spec-driven-development",
+      "name": "sdd",
       "source": "./",
       "description": "Spec workflows with gates, lint and task proof."
     }
-  ]
+  ],
+  "renames": {"spec-driven-development": "sdd"}
 }

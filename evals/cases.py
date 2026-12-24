@@ -1,6 +1,6 @@
-"""Load the evals of each JSON file under cases/, for example cases/spec-flow/requirements-first/tasks-gate.json.
+"""Load the evals of each JSON file under cases/, for example cases/spec/requirements-first/tasks-gate.json.
 
-A file holds the evals of one skill, or of one workflow gate of spec-flow. An eval id is unique over all files.
+A file holds the evals of one skill, or of one workflow gate of the spec skill. An eval id is unique over all files.
 "base": ID takes the SHARED keys that the eval does not have from eval ID, for example the facts of the simulated user.
 """
 

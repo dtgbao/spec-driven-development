@@ -239,7 +239,7 @@ def expenses(repo: Path) -> None:
 
 def flow(repo: Path, name: str):
     """A function that runs one command of spec.py on the spec NAME of the repository."""
-    tool = Path(os.environ.get("EVAL_PLUGIN_DIR") or PLUGIN) / "skills/spec-flow/scripts/spec.py"
+    tool = Path(os.environ.get("EVAL_PLUGIN_DIR") or PLUGIN) / "skills/spec/scripts/spec.py"
 
     def run(command: str, *args: str) -> None:
         done = subprocess.run(

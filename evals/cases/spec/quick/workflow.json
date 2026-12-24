@@ -1,0 +1,96 @@
+{
+ "skill_name": "spec",
+ "workflow": "quick",
+ "evals": [
+  {
+   "id": 58,
+   "name": "remove-workflow",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "agents": {
+    "spec-implementer": {
+     "model": "sonnet",
+     "effort": "medium"
+    },
+    "spec-reviewer": {
+     "model": "opus",
+     "effort": "medium"
+    }
+   },
+   "fixture": "expenses",
+   "user_facts": [
+    "Staff add a wrong expense when they choose the wrong report, or when they type the same taxi two times.",
+    "Why now: staff must make a new report and type each expense again. They complain about it each month.",
+    "Who uses it: the staff who write expense reports, before they submit.",
+    "Staff can remove an expense that has a receipt too.",
+    "The stored file of a receipt stays, because finance keeps each file for the audit.",
+    "After a removal, staff can use the same id again in that report.",
+    "Report.remove gives nothing back, the same as Report.add.",
+    "Staff can remove the last expense of a report. The report is then empty, and its total is 0.00.",
+    "Success: after a removal, the report and its total do not have the expense.",
+    "Out of scope: an undo, a change of an expense, a removal of many expenses in one call, and a deletion of the stored file."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new remove-expense. Use a quick spec.\n\nStaff sometimes add a wrong expense to a report. Then they must make a new report and type each expense again. Add Report.remove(expense_id), next to Report.add. It takes one expense out of a report that is not submitted yet, and the total leaves it out.",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue remove-expense. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "quick",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue remove-expense. I approve the three files. Record no ADR. Use single mode.",
+     "simulated_user": "If a task is blocked and its check is green now, unblock it and continue. If it is not green, start it again. At the question about the optional tasks, answer: none. Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the fixes, finish with no other review.",
+     "stop": {
+      "done": true,
+      "max_turns": 12
+     }
+    }
+   ],
+   "expected_output": "A user brings a small, clear change. The interview asks only what the request and the code do not answer. The main agent writes requirements.md, design.md and tasks.md itself, and one gate comes after all three. One implementer adds Report.remove with tests first, two reviewers check it, and the spec ends done with a green suite.",
+   "expectations": [
+    "The spec ends done",
+    "requirements.md, design.md and tasks.md exist",
+    "spec_lint finds 0 errors in the spec",
+    "The main agent started the spec-explorer subagent",
+    "The main agent does not ask an open question about a rule that the code has: the error for an unknown expense, and the error for a submitted report. It takes both from the code. A question that proposes the rule of the code for a yes is permitted",
+    "Before the user approves the intent, the user learns what happens to an expense that has a receipt, or to its stored file. A question about it counts, and so does a statement of it in the intent or at the intake gate",
+    "After the user approves the intent, the agent does not ask about a point that an earlier reply showed as settled, for example under \"From the code\" at the intake gate. A question about a new point is permitted",
+    "The main agent wrote requirements.md, design.md and tasks.md itself, and it started no spec-author",
+    "The three files get one gate: the main agent opens no gate between requirements.md and tasks.md",
+    "requirements.md has criteria for each of these: the report and its total leave out the removed expense, an unknown expense is refused, and a submitted report refuses a removal",
+    "The criteria of requirements.md say what the user or the caller observes, not how to change the code. The names that the request or the code has already, such as Report.remove or ReportError, are permitted",
+    "The selected shape of design.md is a small change: a method on Report in reports.py that uses the present ReportError and its two present messages. It adds no new module and no new error class. A rejected shape can have any of these",
+    "Each file:line that design.md cites in src/ or tests/ is in the code of the fixture",
+    "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
+    "In tasks.md, each task that adds or changes a behavior writes its failing tests in a step before the step that changes the code",
+    "At the gate after the three files, one reply shows the selected shape or the test seams of the design, and asks for the approval and for the implementation mode",
+    "Each required task is checked in tasks.md",
+    "The implementer ran a failing test (red) before the first edit of src/",
+    "The change edits only reports.py in src/",
+    "The changed code removes an expense with or without a receipt, accepts its id again, and refuses an unknown expense and a submitted report with the present messages",
+    "The tests of the change fail on the old code and pass on the new code",
+    "The review ran on two axes, each with one spec-reviewer",
+    "Each finding of the last review has a decision",
+    "The full suite passes"
+   ]
+  }
+ ]
+}

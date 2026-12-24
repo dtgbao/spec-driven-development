@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "skills/spec-flow/scripts/spec_lint.py"
+SCRIPT = ROOT / "skills/spec/scripts/spec_lint.py"
 SPECS = ROOT / "tests/specs"
 sys.path.insert(0, str(SCRIPT.parent))
 import spec_lint

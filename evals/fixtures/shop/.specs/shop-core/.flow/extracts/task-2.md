@@ -19,7 +19,7 @@ Kind: setup
 
 ## Commands
 
-- `GREEN`: `python3 @PLUGIN@/skills/spec-flow/scripts/spec.py green shop-core 2`
+- `GREEN`: `python3 @PLUGIN@/skills/spec/scripts/spec.py green shop-core 2`
 
 ## Design: Systems Touched
 

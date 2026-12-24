@@ -1,4 +1,4 @@
-# DESIGN: spec-driven-development plugin
+# DESIGN: sdd plugin
 
 This file states the current design and the reason for each choice. [NOTES.md](NOTES.md) has the evidence. [FACTORY.md](FACTORY.md) has the plan after version 1.
 
@@ -8,7 +8,7 @@ A script owns the state and selects the phase. The main agent talks to the user.
 
 ```mermaid
 flowchart LR
-  U([User]) <-->|interview, gates| M[Main agent<br/>skill: spec-flow]
+  U([User]) <-->|interview, gates| M[Main agent<br/>skill: spec]
   M <-->|next, gate, approve, wave| S[spec.py<br/>owns state.json]
   M -->|brief: paths and IDs| A[Subagents]
   A -->|artifacts, reports| F[(.specs/name/)]
@@ -23,7 +23,7 @@ flowchart LR
 |---|---|---|
 | Boundary | `spec.py next <name>` returns the phase, the one phase file to read and a brief for each subagent | `spec-requirements`, `spec-design`, `spec-tasks`, … Each skill finds its own state and names the next skill |
 | State owner | `spec.py` only | Each skill writes state |
-| Ways to continue | One: `/spec-flow continue <name>` | One for each phase. The user must know the order |
+| Ways to continue | One: `/sdd:spec continue <name>` | One for each phase. The user must know the order |
 | Always-loaded text | 5 skill descriptions | 9 or more descriptions |
 
 Reason: the chosen shape has one owner for the state and one way to continue. The caller knows only the spec name.
@@ -35,17 +35,17 @@ spec-driven-development/
   plugin.json                  Agent Plugins manifest (agent-plugins.org, schema 1.0.0)
   .claude-plugin/  .agents/plugins/    Claude Code manifest, and the local marketplaces
   agents/                      6 agents, Claude Code format. Source for the other formats
-  skills/spec-flow/SKILL.md    router, 60 lines maximum
-  skills/spec-flow/phases/     intake, artifact, quick, analyze, sync, execute, review
-  skills/spec-flow/templates/  one template for each artifact, rules.md, smells.md
-  skills/spec-flow/principles/ modules, contracts, retries: design principles, applied only on a signal
-  skills/spec-flow/scripts/    spec.py, spec_lint.py
+  skills/spec/SKILL.md         router, 60 lines maximum
+  skills/spec/phases/          intake, artifact, quick, analyze, sync, execute, review
+  skills/spec/templates/       one template for each artifact, rules.md, smells.md
+  skills/spec/principles/      modules, contracts, retries: design principles, applied only on a signal
+  skills/spec/scripts/         spec.py, spec_lint.py
   skills/spec-setup/           SKILL.md, verify.md (creates verify-<app>), templates/, scripts/spec_setup.py, scripts/verify_lint.py
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
   skills/spec-adr/             SKILL.md, templates/adr.md, scripts/adr.py (find, lint)
   skills/design-patterns/      SKILL.md, patterns/ (one file for each of the 22 GoF patterns)
   tests/                       unit tests, good specs in tests/specs/, a good coding standard in tests/standards/, a good verify skill in tests/verify/, good ADRs in tests/adr/
-  evals/                       cases/ (spec-flow: one file for each workflow gate), run, grade and benchmark scripts, fixtures, runs in iteration-N/ (not in Git)
+  evals/                       cases/ (spec/: one file for each workflow gate), run, grade and benchmark scripts, fixtures, runs in iteration-N/ (not in Git)
   CLAUDE.md                    commands, and the steps for a change of the format
 ```
 
@@ -73,13 +73,13 @@ The approval of the review gate deletes `.flow/`. Then only the artifacts and th
 
 | Skill | Commands | Invocation |
 |---|---|---|
-| `spec-flow` | `new <name>`, `continue <name>`, `analyze <name>`, `sync <name>`, `run <name>`, `status` | Model and user |
+| `spec` | `new <name>`, `continue <name>`, `analyze <name>`, `sync <name>`, `run <name>`, `status` | Model and user |
 | `spec-setup` | `<harness>`, `verify` | User only |
 | `spec-steering` | `new`, `update`, `readme` | User only |
 | `spec-adr` | `<spec name>`, `code [<path or topic>]` | Model and user |
 | `design-patterns` | None. `spec-author` also reads it by its path | Model and user |
 
-The name `spec-flow` does not conflict with skills named `spec-driven-development` or with `/spec` commands.
+The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The docs and the output of `spec.py` use the full command, because another plugin can also have a skill named `spec`. The names of the other skills are less common, so the docs use the short form, for example `/spec-adr`.
 
 `spec.py` is the one tool for all state. Each command takes the spec name first.
 
@@ -382,7 +382,7 @@ OPEN: <decisions for the user, or none>
 
 ## 8. Spec format
 
-The templates in `skills/spec-flow/templates/` are the source of truth. This section is a summary. [CLAUDE.md](CLAUDE.md) lists the steps for a change of the format.
+The templates in `skills/spec/templates/` are the source of truth. This section is a summary. [CLAUDE.md](CLAUDE.md) lists the steps for a change of the format.
 
 The layout copies the newest Kiro specs, because their outline is shallow and easy to read. Additions of the plugin are `###` parts below the Kiro `##` parts.
 
@@ -703,7 +703,7 @@ Reasons:
 4. The exact test command is in the state and in each extract. Without it, each subagent guesses the command.
 5. The gate prints the facts that the user approves: criteria count, shapes, seams, safety fact, waves. The main agent reads a part of the artifact only to answer a question of the user at the gate. The question is small, and a subagent does not have the conversation with the user. A count from the script is correct. A count from a subagent can be wrong.
 
-Each gate prints the artifact path, counts, warnings with reasons, and `/spec-flow continue <name>`. The main agent asks the open decisions before the gate.
+Each gate prints the artifact path, counts, warnings with reasons, and `/sdd:spec continue <name>`. The main agent asks the open decisions before the gate.
 
 Start a new session after each gate. The files hold all that the next session needs. A full workflow in one session goes above the target, except for Quick Spec. [NOTES.md](NOTES.md) §9 has the measured peaks.
 
@@ -725,5 +725,5 @@ Start a new session after each gate. The files hold all that the next session ne
 - A sync does not change `intent.md`. The agent tells the user.
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
-- `spec-adr` ran in real sessions only in Claude Code, on small fixtures (evals 69 to 75). The other evals of spec-flow answer its question with no.
+- `spec-adr` ran in real sessions only in Claude Code, on small fixtures (evals 69 to 75). The other evals of the `spec` skill answer its question with no.
 - The real sessions with `spec-e2e` ran only in Claude Code: a `PROVE` run for a web app, and evals 46 to 51 for a command line. No real session drove a mobile or a desktop app. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.

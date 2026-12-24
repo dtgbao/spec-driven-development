@@ -1,6 +1,6 @@
 ---
 name: spec-analyst
-description: Analyzes the requirements of a spec for conflicts, ambiguity and gaps. Use only when spec-flow starts it.
+description: Analyzes the requirements of a spec for conflicts, ambiguity and gaps. Use only when the spec skill starts it.
 tools: Read, Grep, Glob, Bash, Write
 model: opus
 effort: high

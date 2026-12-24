@@ -14,7 +14,7 @@ root = [
   ".",
   "evals",
   "skills/spec-adr/scripts",
-  "skills/spec-flow/scripts",
+  "skills/spec/scripts",
   "skills/spec-setup/scripts",
   "skills/spec-steering/scripts",
 ]

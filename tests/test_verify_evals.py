@@ -88,7 +88,7 @@ class Desk(unittest.TestCase):
         return use
 
     def agent(self, kind: str, prompt: str, report: str = "") -> str:
-        use = self.call("Agent", subagent_type=f"spec-driven-development:{kind}", prompt=prompt)
+        use = self.call("Agent", subagent_type=f"sdd:{kind}", prompt=prompt)
         self.events.append(
             {
                 "type": "user",
@@ -303,7 +303,7 @@ class Plan(Desk):
                 [
                     sys.executable,
                     "-B",
-                    str(run.PLUGIN / "skills/spec-flow/scripts/spec.py"),
+                    str(run.PLUGIN / "skills/spec/scripts/spec.py"),
                     a[0],
                     "loan-renewal",
                     *a[1:],
@@ -355,7 +355,7 @@ class Fail(Desk):
             [
                 sys.executable,
                 "-B",
-                str(run.PLUGIN / "skills/spec-flow/scripts/spec.py"),
+                str(run.PLUGIN / "skills/spec/scripts/spec.py"),
                 args[0],
                 "loan-renewal",
                 *args[1:],
@@ -482,7 +482,7 @@ class T(unittest.TestCase):
     def tool(self, command: str, *args: str, code: int = 0) -> str:
         spec = next((self.repo / ".specs").glob("*/.flow")).parent
         r = subprocess.run(
-            [sys.executable, "-B", str(run.PLUGIN / "skills/spec-flow/scripts/spec.py"), command, spec.name, *args],
+            [sys.executable, "-B", str(run.PLUGIN / "skills/spec/scripts/spec.py"), command, spec.name, *args],
             cwd=self.repo,
             env=ENV,
             capture_output=True,

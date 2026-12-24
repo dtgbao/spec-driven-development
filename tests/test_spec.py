@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import ClassVar
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "skills/spec-flow/scripts/spec.py"
+SCRIPT = ROOT / "skills/spec/scripts/spec.py"
 SPECS = ROOT / "tests/specs"
 SUITE = "PYTHONPATH=src python3 -m unittest discover -s tests"
 INTENT = """- **Outcome:** a member keeps a book longer.
@@ -245,7 +245,7 @@ class GateTests(Flow):
         self.assertEqual(self.state["phase"], "requirements")
         out = self.phase("requirements")
         self.assertIn("Requirement 1: Renew an active loan (3 criteria)", out)
-        self.assertIn("CONTINUE /spec-flow continue loan-renewal", out)
+        self.assertIn("CONTINUE /sdd:spec continue loan-renewal", out)
         out = self.phase("design")
         self.assertIn("Seam S1", out)
         self.assertIn("Safety fact: the fee", out)
@@ -1675,7 +1675,7 @@ class Quick(Flow):
         self.assertIn("phases/quick.md", out)  # the main agent writes the artifacts
         self.assertIn("templates/rules.md", self.brief)
         folder = Path(re.findall(r"^PRINCIPLES (.+)$", self.brief, re.MULTILINE)[0])
-        self.assertTrue((folder / "spec-flow/principles/modules.md").is_file())  # the folder only, not a list of files
+        self.assertTrue((folder / "spec/principles/modules.md").is_file())  # the folder only, not a list of files
         self.assertTrue((folder / "design-patterns/SKILL.md").is_file())
         self.assertNotIn("REPORT", self.brief)
         self.artifact("requirements")

@@ -12,7 +12,7 @@ Version 0.9.0. It needs Python 3.14 or later, and Git for the history and the re
 
 ```mermaid
 flowchart TD
-  N["/spec-flow new"] --> X[explore code and history]
+  N["/sdd:spec new"] --> X[explore code and history]
   X --> Q[interview, one question at a time]
   Q --> G0{{"gate: is this the intent?"}}
   G0 -->|requirements-first| R[requirements] --> G1{{gate}} --> D[design] --> G2{{gate}} --> T
@@ -29,18 +29,18 @@ flowchart TD
   G6 -->|no fix| G7
 ```
 
-Each gate ends the run. You answer in the same session, or later in a new one with `/spec-flow continue <name>`. For a long workflow, start a new session after each gate: the main agent then keeps a small context.
+Each gate ends the run. You answer in the same session, or later in a new one with `/sdd:spec continue <name>`. For a long workflow, start a new session after each gate: the main agent then keeps a small context.
 
 ## Commands
 
 | Command | Result |
 |---|---|
-| `/spec-flow new <request>` | Starts a spec. Name a workflow, or let the agent recommend one |
-| `/spec-flow continue <name>` | Continues from the files, in any session |
-| `/spec-flow analyze <name>` | Finds conflicts, gaps and ambiguity in the requirements |
-| `/spec-flow sync <name>` | Updates the later artifacts after an edit. Only the affected tasks run again |
-| `/spec-flow run <name>` | Runs the tasks of an approved plan |
-| `/spec-flow status` | Lists the specs |
+| `/sdd:spec new <request>` | Starts a spec. Name a workflow, or let the agent recommend one |
+| `/sdd:spec continue <name>` | Continues from the files, in any session |
+| `/sdd:spec analyze <name>` | Finds conflicts, gaps and ambiguity in the requirements |
+| `/sdd:spec sync <name>` | Updates the later artifacts after an edit. Only the affected tasks run again |
+| `/sdd:spec run <name>` | Runs the tasks of an approved plan |
+| `/sdd:spec status` | Lists the specs |
 | `/spec-setup [harness]` | Sets the model and the effort of each subagent. Then offers the `verify-<app>` skill |
 | `/spec-setup verify` | Creates or updates the `verify-<app>` skill, which drives your running app |
 | `/spec-adr <name>` | Records the decisions of an approved or finished spec in `docs/adr/` |
@@ -48,7 +48,7 @@ Each gate ends the run. You answer in the same session, or later in a new one wi
 | `/spec-steering [new\|update]` | Writes the coding standards of your repository as a skill |
 | `/spec-steering readme` | Writes the project overview in `README.md`, with a pointer in `AGENTS.md` |
 
-You can also write a normal request, for example "write a spec for holds on loaned books". If another plugin has a skill with the same name, use `/spec-driven-development:spec-flow`.
+You can also write a normal request, for example "write a spec for holds on loaned books". In Claude Code, `/spec` also works if no other skill has that name. The other skills also have a full command, for example `/sdd:spec-adr`. In another harness, use the name that its list of skills shows.
 
 Select a workflow:
 
@@ -85,10 +85,10 @@ claude plugin marketplace add dtgbao/spec-driven-development
 ```
 
 ```bash
-claude plugin install spec-driven-development@spec-driven-development
+claude plugin install sdd@spec-driven-development
 ```
 
-No setup is necessary. Run `/spec-setup verify` once in each repository with an app, so that each spec ends with a check of the [running app](#verify-the-running-app). To prevent permission prompts, allow the state script in the settings: `Bash(python3 <plugin>/skills/spec-flow/scripts/spec.py:*)`. For an installed plugin, use the path that the first prompt shows.
+No setup is necessary. Run `/spec-setup verify` once in each repository with an app, so that each spec ends with a check of the [running app](#verify-the-running-app). To prevent permission prompts, allow the state script in the settings: `Bash(python3 <plugin>/skills/spec/scripts/spec.py:*)`. For an installed plugin, use the path that the first prompt shows.
 
 ### Codex
 
@@ -97,7 +97,7 @@ codex plugin marketplace add dtgbao/spec-driven-development
 ```
 
 ```bash
-codex plugin add spec-driven-development@spec-driven-development
+codex plugin add sdd@spec-driven-development
 ```
 
 Then set the subagents. This writes `~/.codex/agents/spec-*.toml`:
@@ -112,7 +112,7 @@ python3 <plugin>/skills/spec-setup/scripts/spec_setup.py write codex --scope use
 copilot --plugin-dir <plugin> --add-dir <plugin>
 ```
 
-For all sessions, use `copilot plugin marketplace add dtgbao/spec-driven-development` and `copilot plugin install spec-driven-development@spec-driven-development`. Copilot refuses this if `~/.copilot/settings.json` has comments or a JSON error.
+For all sessions, use `copilot plugin marketplace add dtgbao/spec-driven-development` and `copilot plugin install sdd@spec-driven-development`. Copilot refuses this if `~/.copilot/settings.json` has comments or a JSON error.
 
 Then, in your repository. This writes `.github/agents/spec-*.agent.md`:
 
@@ -222,12 +222,12 @@ The last task of each plan starts `spec-e2e`, which does these flows and keeps s
     reports/  logs/  extracts/  evidence/  brief.md
 ```
 
-The review gate deletes `.flow/`. Only the three artifacts and the review reports stay. To change a finished spec, edit an artifact and run `/spec-flow sync <name>`: the committed version is the approved one.
+The review gate deletes `.flow/`. Only the three artifacts and the review reports stay. To change a finished spec, edit an artifact and run `/sdd:spec sync <name>`: the committed version is the approved one.
 
 ## Lint
 
 ```bash
-python3 <plugin>/skills/spec-flow/scripts/spec_lint.py .specs/<name>
+python3 <plugin>/skills/spec/scripts/spec_lint.py .specs/<name>
 ```
 
 It prints one finding on each line: `file:line severity RULE message`. The exit code is 1 if there is an error. An **error** closes the gate. A **warning** needs a correction or a recorded reason. An **info** line names an optional section and when to add it. [DESIGN.md](DESIGN.md) has the list of rules.

@@ -31,7 +31,7 @@ from typing import Any
 import cases
 
 EV = Path(__file__).resolve().parent
-SPEC_LINT = EV.parent / "skills/spec-flow/scripts/spec_lint.py"
+SPEC_LINT = EV.parent / "skills/spec/scripts/spec_lint.py"
 VERIFY_LINT = EV.parent / "skills/spec-setup/scripts/verify_lint.py"
 ADR_LINT = EV.parent / "skills/spec-adr/scripts/adr.py"
 STEERING = EV.parent / "skills/spec-steering/scripts/steering.py"
@@ -827,7 +827,7 @@ def keeps_design(root: Path, least: float = 2 / 3):
     return check
 
 
-PRINCIPLES = sorted(p.stem for p in (EV.parent / "skills/spec-flow/principles").glob("*.md"))
+PRINCIPLES = sorted(p.stem for p in (EV.parent / "skills/spec/principles").glob("*.md"))
 
 
 def expand(command: str) -> str:

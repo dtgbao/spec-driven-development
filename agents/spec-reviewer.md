@@ -1,6 +1,6 @@
 ---
 name: spec-reviewer
-description: Reviews the change of a completed spec on one axis, Spec or Standards, with proof for each finding, for spec-flow. Use only when spec-flow starts it.
+description: Reviews the change of a completed spec on one axis, Spec or Standards, with proof for each finding, for the spec skill. Use only when the spec skill starts it.
 tools: Read, Grep, Glob, Bash, Write
 model: opus
 effort: high

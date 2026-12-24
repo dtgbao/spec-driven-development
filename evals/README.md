@@ -6,16 +6,16 @@ Two kinds of eval exist:
 
 | Kind | What it checks | Files | Runner |
 |---|---|---|---|
-| Plugin | The router of Claude Code starts `spec-flow` on a real prompt, or stays quiet. Each case runs with the plugin and without it. | `plugin/` (empty now) | `claude plugin eval` |
+| Plugin | The router of Claude Code starts `spec` on a real prompt, or stays quiet. Each case runs with the plugin and without it. | `plugin/` (empty now) | `claude plugin eval` |
 | Behavioral | A full session follows the workflow from the prompt to the gate or to the code. | `cases/`, `iteration-*/` | `run.py`, `grade.py`, `benchmark.py` |
 
 ## Files
 
 | File | What it does |
 |---|---|
-| `cases/spec-flow/<workflow>/<phase>-gate.json` | The evals of one gate of one spec-flow workflow: harnesses, fixture, stages, simulated-user script, stop rule and expectations. See [Case layout](#case-layout). |
-| `cases/spec-flow/<workflow>/workflow.json` | The evals of the full workflow, from the request to done. |
-| `cases/spec-flow/agents.json` | Evals of one spec-flow subagent, with no workflow. |
+| `cases/spec/<workflow>/<phase>-gate.json` | The evals of one gate of one workflow of the `spec` skill: harnesses, fixture, stages, simulated-user script, stop rule and expectations. See [Case layout](#case-layout). |
+| `cases/spec/<workflow>/workflow.json` | The evals of the full workflow, from the request to done. |
+| `cases/spec/agents.json` | Evals of one subagent of the `spec` skill, with no workflow. |
 | `cases/spec-steering.json` | The evals of spec-steering, in the same format. |
 | `cases/spec-setup.json` | The evals of `/spec-setup verify`, in the same format. |
 | `cases/spec-adr.json` | The evals of spec-adr, in the same format. |
@@ -45,62 +45,62 @@ Two kinds of eval exist:
 
 | # | Eval | File | Harness | Fixture | Iteration |
 |---|---|---|---|---|---|
-| 1 | intake-explorer | `spec-flow/quick/intake-gate.json` (step 1 only) | Codex, Copilot, Devin | lending | 0 |
-| 2 | analyst-effort | `spec-flow/agents.json`: the `spec-analyst` agent | Devin | lending | 0 |
-| 11 | shop-intake | `spec-flow/requirements-first/intake-gate.json`: a new project | Claude Code | empty | — |
-| 16 | lending-renewal-intake | `spec-flow/requirements-first/intake-gate.json`: a new feature in an existing project | Claude Code | lending | 12 |
-| 17 | lending-renewal-requirements | `spec-flow/requirements-first/requirements-gate.json`: each error and edge case that the issue leaves out | Claude Code | lending-renewal/intake | 24 |
-| 12 | shop-requirements | `spec-flow/requirements-first/requirements-gate.json` | Claude Code | from eval 11 | — |
-| 39 | lending-renewal-design | `spec-flow/requirements-first/design-gate.json`: a small change to existing code | Claude Code | lending-renewal/requirements | 19 |
-| 13 | shop-design | `spec-flow/requirements-first/design-gate.json` | Claude Code | from eval 12 | — |
-| 14 | shop-tasks | `spec-flow/requirements-first/tasks-gate.json` | Claude Code | from eval 13 | — |
-| 4 | shop-execute-parallel | `spec-flow/requirements-first/execute-gate.json`: parallel mode | Claude Code | from eval 14 | 1 |
-| 5 | shop-execute-serial | `spec-flow/requirements-first/execute-gate.json`: serial mode | Claude Code | from eval 14 | 1 |
-| 6 | shop-execute-single | `spec-flow/requirements-first/execute-gate.json`: single mode | Claude Code | from eval 14 | 1 |
-| 15 | shop-workflow | `spec-flow/requirements-first/workflow.json`: request to done, single mode, two reviews | Claude Code | empty | — |
-| 40 | upload-workflow | `spec-flow/requirements-first/workflow.json`: a request of one sentence for an existing app, to done | Claude Code | expenses | 25, 26, 27, 31, 34 |
-| 41 | upload-intake | `spec-flow/requirements-first/intake-gate.json`: stage 1 of eval 40 | Claude Code | expenses | 28, 29, 33 |
-| 42 | upload-requirements | `spec-flow/requirements-first/requirements-gate.json`: stage 2 of eval 40 | Claude Code | expenses-upload/intake | 28, 29, 33, 35 |
-| 43 | upload-design | `spec-flow/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | 28, 29, 30, 33, 35 |
-| 44 | upload-tasks | `spec-flow/requirements-first/tasks-gate.json`: stage 4 of eval 40 | Claude Code | expenses-upload/design | 28, 32 |
-| 45 | upload-execute | `spec-flow/requirements-first/execute-gate.json`: stage 5 of eval 40, single mode and the review, to done | Claude Code | expenses-upload/tasks | 28, 33 |
+| 1 | intake-explorer | `spec/quick/intake-gate.json` (step 1 only) | Codex, Copilot, Devin | lending | 0 |
+| 2 | analyst-effort | `spec/agents.json`: the `spec-analyst` agent | Devin | lending | 0 |
+| 11 | shop-intake | `spec/requirements-first/intake-gate.json`: a new project | Claude Code | empty | — |
+| 16 | lending-renewal-intake | `spec/requirements-first/intake-gate.json`: a new feature in an existing project | Claude Code | lending | 12 |
+| 17 | lending-renewal-requirements | `spec/requirements-first/requirements-gate.json`: each error and edge case that the issue leaves out | Claude Code | lending-renewal/intake | 24 |
+| 12 | shop-requirements | `spec/requirements-first/requirements-gate.json` | Claude Code | from eval 11 | — |
+| 39 | lending-renewal-design | `spec/requirements-first/design-gate.json`: a small change to existing code | Claude Code | lending-renewal/requirements | 19 |
+| 13 | shop-design | `spec/requirements-first/design-gate.json` | Claude Code | from eval 12 | — |
+| 14 | shop-tasks | `spec/requirements-first/tasks-gate.json` | Claude Code | from eval 13 | — |
+| 4 | shop-execute-parallel | `spec/requirements-first/execute-gate.json`: parallel mode | Claude Code | from eval 14 | 1 |
+| 5 | shop-execute-serial | `spec/requirements-first/execute-gate.json`: serial mode | Claude Code | from eval 14 | 1 |
+| 6 | shop-execute-single | `spec/requirements-first/execute-gate.json`: single mode | Claude Code | from eval 14 | 1 |
+| 15 | shop-workflow | `spec/requirements-first/workflow.json`: request to done, single mode, two reviews | Claude Code | empty | — |
+| 40 | upload-workflow | `spec/requirements-first/workflow.json`: a request of one sentence for an existing app, to done | Claude Code | expenses | 25, 26, 27, 31, 34 |
+| 41 | upload-intake | `spec/requirements-first/intake-gate.json`: stage 1 of eval 40 | Claude Code | expenses | 28, 29, 33 |
+| 42 | upload-requirements | `spec/requirements-first/requirements-gate.json`: stage 2 of eval 40 | Claude Code | expenses-upload/intake | 28, 29, 33, 35 |
+| 43 | upload-design | `spec/requirements-first/design-gate.json`: stage 3 of eval 40 | Claude Code | expenses-upload/requirements | 28, 29, 30, 33, 35 |
+| 44 | upload-tasks | `spec/requirements-first/tasks-gate.json`: stage 4 of eval 40 | Claude Code | expenses-upload/design | 28, 32 |
+| 45 | upload-execute | `spec/requirements-first/execute-gate.json`: stage 5 of eval 40, single mode and the review, to done | Claude Code | expenses-upload/tasks | 28, 33 |
 | 46 | desk-verify-setup | `spec-setup.json`: `/spec-setup verify` on a command-line app, to a proven skill | Claude Code | desk/cli | 36, 37 |
 | 47 | desk-web-tool | `spec-setup.json`: the tool question for a web app | Claude Code | desk/web | 36, 37 |
 | 48 | desk-playwright-tool | `spec-setup.json`: the same app with Playwright tests | Claude Code | desk/playwright | 36, 37 |
 | 49 | desk-broken-setup | `spec-setup.json`: an app that does not start | Claude Code | desk/broken | 36 |
-| 50 | desk-verify-plan | `spec-flow/quick/quick-gate.json`: V cases in the design, and the last task | Claude Code | desk/skill | 36, 37 |
-| 51 | desk-verify-fail | `spec-flow/quick/execute-gate.json`: the running app fails, then the rework and the review gate | Claude Code | desk/renewal | 36, 37, 38 |
-| 52 | currency-workflow | `spec-flow/bugfix/workflow.json`: a report of the symptom only, to done | Claude Code | expenses | 39, 48 |
-| 53 | currency-intake | `spec-flow/bugfix/intake-gate.json`: stage 1 of eval 52 | Claude Code | expenses | 39, 48 |
-| 54 | currency-bugfix | `spec-flow/bugfix/bugfix-gate.json`: stage 2 of eval 52 | Claude Code | expenses-currency/intake | 39, 40, 48 |
-| 55 | currency-design | `spec-flow/bugfix/design-gate.json`: stage 3 of eval 52 | Claude Code | expenses-currency/bugfix | 39, 40, 48 |
-| 56 | currency-tasks | `spec-flow/bugfix/tasks-gate.json`: stage 4 of eval 52 | Claude Code | expenses-currency/design | 39, 40, 48 |
-| 57 | currency-execute | `spec-flow/bugfix/execute-gate.json`: stage 5 of eval 52, single mode and the review, to done | Claude Code | expenses-currency/tasks | 39, 48 |
-| 58 | remove-workflow | `spec-flow/quick/workflow.json`: a small, clear change, to done | Claude Code | expenses | 41, 42 |
-| 59 | remove-intake | `spec-flow/quick/intake-gate.json`: stage 1 of eval 58 | Claude Code | expenses | 41, 42 |
-| 60 | remove-quick | `spec-flow/quick/quick-gate.json`: stage 2 of eval 58, the three files and one gate | Claude Code | expenses-remove/intake | 41 |
-| 61 | remove-execute | `spec-flow/quick/execute-gate.json`: stage 3 of eval 58, single mode and the review, to done | Claude Code | expenses-remove/quick | 41 |
-| 62 | assets-design-high | `spec-flow/design-first/design-gate.json`: the content of level high | Claude Code | assets-high/intake | 43, 44 |
-| 63 | assets-design-low | `spec-flow/design-first/design-gate.json`: the content of level low, from the same intent | Claude Code | assets-low/intake | 43 |
-| 64 | assets-requirements | `spec-flow/design-first/requirements-gate.json`: the check of the approved design against the criteria | Claude Code | assets-high/design | 43, 44 |
-| 65 | proof-test | `spec-flow/bugfix/diagnose-gate.json`: a failing test proves the bug | Claude Code | desk-bug/test | 45 |
+| 50 | desk-verify-plan | `spec/quick/quick-gate.json`: V cases in the design, and the last task | Claude Code | desk/skill | 36, 37 |
+| 51 | desk-verify-fail | `spec/quick/execute-gate.json`: the running app fails, then the rework and the review gate | Claude Code | desk/renewal | 36, 37, 38 |
+| 52 | currency-workflow | `spec/bugfix/workflow.json`: a report of the symptom only, to done | Claude Code | expenses | 39, 48 |
+| 53 | currency-intake | `spec/bugfix/intake-gate.json`: stage 1 of eval 52 | Claude Code | expenses | 39, 48 |
+| 54 | currency-bugfix | `spec/bugfix/bugfix-gate.json`: stage 2 of eval 52 | Claude Code | expenses-currency/intake | 39, 40, 48 |
+| 55 | currency-design | `spec/bugfix/design-gate.json`: stage 3 of eval 52 | Claude Code | expenses-currency/bugfix | 39, 40, 48 |
+| 56 | currency-tasks | `spec/bugfix/tasks-gate.json`: stage 4 of eval 52 | Claude Code | expenses-currency/design | 39, 40, 48 |
+| 57 | currency-execute | `spec/bugfix/execute-gate.json`: stage 5 of eval 52, single mode and the review, to done | Claude Code | expenses-currency/tasks | 39, 48 |
+| 58 | remove-workflow | `spec/quick/workflow.json`: a small, clear change, to done | Claude Code | expenses | 41, 42 |
+| 59 | remove-intake | `spec/quick/intake-gate.json`: stage 1 of eval 58 | Claude Code | expenses | 41, 42 |
+| 60 | remove-quick | `spec/quick/quick-gate.json`: stage 2 of eval 58, the three files and one gate | Claude Code | expenses-remove/intake | 41 |
+| 61 | remove-execute | `spec/quick/execute-gate.json`: stage 3 of eval 58, single mode and the review, to done | Claude Code | expenses-remove/quick | 41 |
+| 62 | assets-design-high | `spec/design-first/design-gate.json`: the content of level high | Claude Code | assets-high/intake | 43, 44 |
+| 63 | assets-design-low | `spec/design-first/design-gate.json`: the content of level low, from the same intent | Claude Code | assets-low/intake | 43 |
+| 64 | assets-requirements | `spec/design-first/requirements-gate.json`: the check of the approved design against the criteria | Claude Code | assets-high/design | 43, 44 |
+| 65 | proof-test | `spec/bugfix/diagnose-gate.json`: a failing test proves the bug | Claude Code | desk-bug/test | 45 |
 | 66 | proof-command | the same file: a command on the start script proves it | Claude Code | desk-bug/command | 45, 47 |
 | 67 | proof-app | the same file: `spec-e2e` proves it in the running app | Claude Code | desk-bug/app | 45 |
 | 68 | proof-none | the same file: nothing proves it, so the run asks the user | Claude Code | desk-bug/ask | 45, 46 |
 | 69 | adr-upload-done | `spec-adr.json`: a finished spec with rejected options | Claude Code | done/upload-service | 50 |
 | 70 | adr-remove-done | the same file: a finished spec with no significant decision | Claude Code | done/remove-expense | 50 |
 | 71 | adr-currency-done | the same file: a finished bugfix spec | Claude Code | done/rate-lookup-fix | 51 |
-| 72 | adr-design-gate | the same file: spec-flow asks after the approval of the design, then continues to the tasks gate | Claude Code | expenses-upload/design | 51 |
+| 72 | adr-design-gate | the same file: the `spec` skill asks after the approval of the design, then continues to the tasks gate | Claude Code | expenses-upload/design | 51 |
 | 73 | adr-not-approved | the same file: the design has no approval, so the run writes nothing | Claude Code | assets-high/design | 50 |
 | 74 | adr-code | the same file: decisions from the current code | Claude Code | expenses | 51 |
-| 76 | upload-intake-adr | `spec-flow/requirements-first/intake-gate.json`: the request goes against an accepted ADR | Claude Code | expenses/adr | 52 |
+| 76 | upload-intake-adr | `spec/requirements-first/intake-gate.json`: the request goes against an accepted ADR | Claude Code | expenses/adr | 52 |
 | 75 | adr-replace-old | the same file: a finished spec replaces an older ADR | Claude Code | done/upload-service/adr | 50 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
 | 10 | shop-steering-sources | `spec-steering new` on shop-core: code rules checked on the docs | Claude Code | shop | 3 |
 
-Evals 7 to 10 are in `spec-steering.json`: an eval goes into the file of the skill that its first stage starts. Evals 7 and 8 also run `spec-flow` in stage 2.
+Evals 7 to 10 are in `spec-steering.json`: an eval goes into the file of the skill that its first stage starts. Evals 7 and 8 also run `spec` in stage 2.
 
 On 2026-12-20, evals 11 to 15 replaced eval 3 (shop-spec). Eval 3 ran from the request to the tasks gate in one session. Its expectations now go to the gate that they check, and `grade.py` skips its old run. The iteration-1 runs of evals 4 to 6 started from the tasks gate of the eval 3 run.
 
@@ -117,7 +117,7 @@ An eval with `—` has no current run. Run it again to get a result. The runs of
 
 ```
 cases/
-  spec-flow/
+  spec/
     <workflow>/<phase>-gate.json   the evals of one gate
     <workflow>/workflow.json       the evals of the full workflow, from the request to done
     agents.json                    evals of one subagent, with no workflow
@@ -127,7 +127,7 @@ cases/
   design-patterns.json
 ```
 
-The gates of each workflow are the phases of `FLOWS` in `skills/spec-flow/scripts/spec.py`. A file name is `<phase>-gate.json`, with the phase name of `state.json`.
+The gates of each workflow are the phases of `FLOWS` in `skills/spec/scripts/spec.py`. A file name is `<phase>-gate.json`, with the phase name of `state.json`.
 
 | Workflow | Gates, in order | Files now |
 |---|---|---|
@@ -139,7 +139,7 @@ The gates of each workflow are the phases of `FLOWS` in `skills/spec-flow/script
 Rules for a gate eval:
 
 - It starts at the previous gate: `"fixture": {"from": <id of the eval of the previous gate>}`. The eval of the intake gate starts from a fixture. An eval can also start from a saved spec at the previous gate, such as `expenses-upload/design`. Then it needs no earlier run.
-- Its prompt approves the previous artifact, for example `/spec-flow continue shop-core. I approve design.md.`
+- Its prompt approves the previous artifact, for example `/sdd:spec continue shop-core. I approve design.md.`
 - Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`. Four evals are an exception. Evals 45, 57 and 61 also do the review and end done. Eval 51 stops at the review gate, because that gate shows the evidence of the running app.
 - Its expectations check only the artifact and the behavior of its own phase. The workflow eval checks the full run.
 - Write each item of `user_facts` for one topic. A sentence that answers a second question makes the simulated user give an answer too early, and the check of that question then fails.
@@ -190,7 +190,7 @@ Notes on iteration-3:
 
 `claude plugin eval` (Claude Code 2.1.269 or later) loads the plugin and runs each case of `plugin/` in two arms: with the plugin and without it. `experimental.evals` in `.claude-plugin/plugin.json` points it to `plugin/`, so it does not read the fixtures as cases. The reports go to `plugin/results/`, and Git ignores them. Each run and each `llm` grader costs credits. Run a case only when the user asks.
 
-`plugin/` holds no case now. Add a case only for a real routing issue: a real prompt that started `spec-flow` when it must not, or did not start it when it must. Copy the prompt as the user wrote it, and link the session or the issue in the `description`.
+`plugin/` holds no case now. Add a case only for a real routing issue: a real prompt that started `spec` when it must not, or did not start it when it must. Copy the prompt as the user wrote it, and link the session or the issue in the `description`.
 
 ```bash
 claude plugin eval . --case '<case>' --model claude-opus-5-5 --no-publish
@@ -199,8 +199,8 @@ claude plugin eval . --case '<case>' --model claude-opus-5-5 --no-publish
 - A case is a folder: `prompt.md` (frontmatter and the prompt) and one grader for each file in `graders/`.
 - A case where the skill must start has two graders: `tool_used: Skill`, and an `llm` grader on what the skill adds to the reply. In a two-arm run the first is an indicator only.
 - A case where the skill must not start has one grader: `tool_used: Skill` with `min: 0`, `max: 0` and `arm: both`.
-- Only `spec-flow` can start by the model. `spec-setup` and `spec-steering` set `disable-model-invocation`.
-- If a case fails, change the description of `spec-flow`, not the prompt. Then run all the cases again. Pin `--model` and write the Claude Code version next to each result.
+- Only `spec` can start by the model. `spec-setup` and `spec-steering` set `disable-model-invocation`.
+- If a case fails, change the description of `spec`, not the prompt. Then run all the cases again. Pin `--model` and write the Claude Code version next to each result.
 
 ## Run
 
@@ -341,7 +341,7 @@ python3 -B evals/benchmark.py evals/iteration-3
 
 - Iteration-49 (2026-12-24): the first run of evals 69 to 74, 41 of 44, $2.24.
   - Eval 70 recorded a rule that the code already had, with a rejected option that the agent inferred. `spec-adr` now recommends no record for such a decision, and takes the rejected options only from the sources.
-  - Each run asked for a line in `AGENTS.md`. In eval 72 this question stopped spec-flow before the tasks phase. The skill now gives the line as information.
+  - Each run asked for a line in `AGENTS.md`. In eval 72 this question stopped the `spec` skill before the tasks phase. The skill now gives the line as information.
 - Iteration-50 (2026-12-24): evals 69 to 75 after the corrections, 49 of 52, $1.90.
   - Eval 72: the question listed the decisions, but did not mark which ones to record. A session that starts at the approval does not read `phases/artifact.md`. The rule is now on the `ADR` line of `spec.py approve`.
   - Evals 71 and 74: the simulated user told the agent to commit, so `change.diff` was empty. The cause was the text of the fact, not the skill. The fact now says that the agent must make no commit.

@@ -1,6 +1,6 @@
 ---
 name: spec-adr
-description: Record significant architecture decisions as ADRs in docs/adr/, from an approved or finished spec in .specs/, or from the current code. Use when the user wants an ADR or a decision record, asks to document why the code has its shape, or replaces an earlier decision. spec-flow also offers it after the design is approved.
+description: Record significant architecture decisions as ADRs in docs/adr/, from an approved or finished spec in .specs/, or from the current code. Use when the user wants an ADR or a decision record, asks to document why the code has its shape, or replaces an earlier decision. The spec skill also offers it after the design is approved.
 argument-hint: "[<spec name> | code [<path or topic>]]"
 ---
 
@@ -9,7 +9,7 @@ argument-hint: "[<spec name> | code [<path or topic>]]"
 You write one file for each decision. The code shows what exists. An ADR gives the reason, the rejected options and the cost.
 
 - `ADR` is `python3 <folder of this file>/scripts/adr.py`.
-- `SPEC` is `python3 <folder of this file>/../spec-flow/scripts/spec.py`.
+- `SPEC` is `python3 <folder of this file>/../spec/scripts/spec.py`.
 
 Run both from the repository of the user. Write each command in full. Read `templates/adr.md` before you write.
 
@@ -17,7 +17,7 @@ Run both from the repository of the user. Write each command in full. Read `temp
 
 | User gives | Source |
 |---|---|
-| `<spec name>`, or a yes in spec-flow | The spec. Section 3 |
+| `<spec name>`, or a yes in the `spec` skill | The spec. Section 3 |
 | `code`, a path or a topic | The code. Section 4 |
 | Nothing | List the specs in `.specs/` that no ADR names, and the option `code`. Ask which one |
 
@@ -65,7 +65,7 @@ The code is the source of truth for the decision. It does not give the reason.
 5. Run `ADR lint <folder>`. Correct each error in the files that you wrote. For an error in an older ADR, tell the user and do not change it.
 6. Show the path and the decision of each file. Ask the user to read and commit them. Make no commit.
 7. If `AGENTS.md` or `CLAUDE.md` exists and does not name the folder, end the report with the line that the user can add: `Architecture decisions: docs/adr/`. Agents then find the records. Do not ask about it, and do not change the file.
-8. If spec-flow started this, go back to its phase file in the same turn. Do not wait for the user.
+8. If the `spec` skill started this, go back to its phase file in the same turn. Do not wait for the user.
 
 If a folder `.specs/*/.flow/` exists, run `SPEC status`. If a spec is in the phase `execute`, tell the user before you write. The check after each wave reports a new file that no task declares. Write the ADR after that run.
 
