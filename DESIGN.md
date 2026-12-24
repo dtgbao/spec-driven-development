@@ -287,7 +287,7 @@ flowchart TD
 | Axis | Reads | Looks for |
 |---|---|---|
 | Spec | intent, answers, requirements or bugfix, design, tasks | Missed or partial criteria, wrong behavior for an input that no test has, tests that prove nothing or do not give the input of the criterion, broken readers in Blast Radius, scope creep |
-| Standards | `coding-standards` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, the Key conventions of `README.md`, other docs, `templates/smells.md` | Breaks of a documented rule. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
+| Standards | `coding-standards` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, the Key conventions of `README.md`, other docs, `templates/smells.md` | Breaks of a documented rule or a stated rule. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
 
 - `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point and writes the briefs again.
 - Each finding has a severity P0 to P4 and a proof level 1 to 5.
@@ -413,7 +413,11 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 | Rejected: all principles in `design.md` | Each design pays for all the text |
 | Rejected: one skill for each principle | More always-loaded descriptions (§1), and skills that name each other |
 
-- The precedence is: confirmed intent and criteria, `ADRS`, `STANDARDS`, present code, principles. A principle never adds scope. A gap is an `OPEN` decision.
+- The precedence is: confirmed intent and criteria, `ADRS`, `STANDARDS`, stated rules, present code, principles. A principle never adds scope. A gap is an `OPEN` decision.
+- **Stated rules**: in iteration-53, the design of eval 80 quoted the README rule "separate I/O and CPU bound work", and then selected a thread for CPU work. It measured the 200 ms limit and did not compare the shape with the rule. Three places now stop this. All need judgment, so the lint has no check:
+  - `templates/design.md`: a shape that breaks a stated rule is not a candidate, also if it meets the limit of a criterion. A sentence that only describes the code is not a rule.
+  - `spec-author`: it reads each rule again before its report. If no shape obeys the rule, the decision is `OPEN`.
+  - `spec-reviewer`: the Standards axis proves that the change obeys the rule when it runs.
 - `design-patterns` stays a skill, because it also works alone. `spec-author` has no Skill tool, so it reads the file by its path. If the skill is not installed, the author continues without it.
 - The brief gives the folder, not the files. With a list of paths, `spec-author` opens all of them. With the folder, it leaves out `design-patterns`. It can open the three small principle files, because they have only about 1,300 tokens. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
 - `spec-author` reads these files, not the main agent. `spec-author` has a fixed model (`opus`), and the user can run the main agent on a smaller one. A quick spec is the exception: the main agent writes it, so the main agent reads them.

@@ -56,6 +56,7 @@ Level 4 is usually one small script. It imports the same library that the app us
 ## Standards axis
 
 - A break of a documented rule. Give the file of the rule and the rule ID or the rule text in a note of `description`.
+- A stated rule of the `README.md`, the docs or a commit message that the change touches is a documented rule. Prove that the change obeys it when it runs. Similar words are not proof.
 - A smell of `SMELLS`. It is a judgement call, P3 or P4. A documented rule of the repository overrides it.
 - Skip what a tool already enforces, for example a linter rule that CI runs.
 - Do not report style that the repository does not have as a rule, except the smells.

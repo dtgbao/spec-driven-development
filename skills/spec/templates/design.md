@@ -7,6 +7,7 @@ Work in this order:
 1. Trace each system that the change touches: callers, readers of the same state, stored data, tests. Use `file:line`.
 2. Compare the change with each signal in Principles below. Apply only the files whose signal matches.
 3. Sketch two shapes that are really different: other owner of the state, or other module boundary. Two names for one shape is one shape.
+   - Compare each shape with each stated rule of the repository that the change touches. See Stated rules below. A shape that breaks one is not a candidate.
 4. Select the shape where each piece of state has one owner, each task has one way, and callers know least.
 5. Find the one fact that makes the change safe. Select a test case that proves it with code that runs.
 6. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
@@ -22,13 +23,23 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | A write that a client, a queue or a job can send again | `spec/principles/retries.md` | Data Models, Error Handling, a test case |
 | Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
-- When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `ADRS` files, the `STANDARDS` files, the present code, the principles.
+- When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
 - A principle changes how you build the change. It never adds a feature, a field or a limit that the criteria do not ask for.
 - If a principle shows a gap that the criteria do not answer, it is a decision of the user.
 - Write the decision, not the name of the principle.
 - If a rationale cites a criterion, the text of that criterion asks for the choice. If it does not, select the simpler structure.
 - Read the file of a pattern before you select it, also if you know the pattern.
 - For a selected pattern, write one row in Key Decisions: the problem, the pattern, and the condition that the facts meet with its cost. Do not write the decision record of that skill. For no pattern, write nothing.
+
+## Stated rules
+
+A stated rule says what the app must do, or how the team must build it. Find the rules in `## Why it is so` of `exploration.md`, the `README.md`, the other docs, the commit messages and the comments near the change.
+
+- A sentence that only tells how the present code works is not a rule.
+- A measurement does not replace a rule. A shape that meets the limit of a criterion but breaks a stated rule loses, also if it is smaller.
+- Compare the rule with what the shape does when it runs, not with its words. Use the facts of `exploration.md`: if one says that a shape does not give the result of the rule, that shape breaks it.
+- If the rule decides between the shapes, give the rule and its source in **Reason**.
+- If each shape breaks a rule, or two rules conflict, it is a decision of the user. Give the rule, its source and the cost of each shape.
 
 ````markdown
 # Design Document: <name>
@@ -219,6 +230,7 @@ Use these `##` parts, with `---` between them: Overview, Bug Details, Root Cause
 - `## Bug Details`: one short paragraph, then the defective code in a code block. A comment shows the value that goes wrong.
 - `## Root Cause`: the confirmed cause of `diagnosis.md`: the line that is wrong, and why it is there. Use `git log -S` for the reason. Name each other cause that a probe proved false, in one line each. `diagnosis.md` is deleted at the end.
 - `## Fix Implementation`: one sentence, then the corrected code. `### Systems Touched` and `### Alternatives Considered` go here.
+  - If the bug breaks a stated rule, the fix makes the code obey that rule. It is not sufficient that the symptom goes away.
 
 Group the test cases as `### Exploration Tests` (they fail before the fix) and `### Preservation Tests` (they pass before and after it). The safety fact covers the unchanged behavior.
 
