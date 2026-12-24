@@ -266,6 +266,8 @@ flowchart TD
 - `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point and writes the briefs again.
 - Each finding has a severity P0 to P4 and a proof level 1 to 5.
 - Each reviewer writes JSON. `spec.py` numbers the findings, writes `reviews/review-<n>.md` without the proofs, and prints the report with the proofs for the chat.
+- The description of a finding is a list of 1 to 4 decisive locations, `<path>:<line>` or `<path>:<start>-<end>`, each with a note. A note and the impact have 20 words maximum. Each hunk of the fix has a line `// <path>:<start>-<end>`. A fix that changes no line is a `$ <command>`: 6 of 14 findings of iterations 32 to 38 had such a fix. `gate` checks this form and stops with `FORM` lines for the reviewer.
+- The title is `## Report: <spec name>`, because the plugin makes no commit and no PR.
 - The gate puts `REPORT START` and `REPORT END` around the report. The main agent copies it unchanged, so that the user reads the same form in each review.
 - Two findings of different axes merge when they name the same file and their line ranges overlap. The more severe one leads, and an `Also found by` line names the other axis. Each reviewer has its own context, so both can find one bug. The `AXIS` lines still count each axis alone.
 - In one severity, the Spec findings come first.

@@ -9,6 +9,7 @@ The review has two axes. Spec: does the code do what the spec asks? Standards: d
 3. When both return, run `TOOL gate <name>`.
    - `REWORK automatic`: a proven P0 or P1 finding opens its task once. Read `phases/execute.md` and run the waves. The next review then starts.
    - Two axes can find one bug. When two findings name the same lines, the report shows one finding with an `Also found by` line.
+   - `FORM`: a report breaks the template. Give the lines to the `spec-reviewer` of that axis. If it cannot continue, start a new one with the `BRIEF` line and the `FORM` lines. Then run `gate` again.
    - `GATE review`: copy the lines between `REPORT START` and `REPORT END` into your message, with no change: the user reads this form in each review. Then give the `NOTES` of each axis, and the `APP VERIFIED` lines with the evidence paths. The `Proof` parts are for the chat only. The file has no proof.
 4. Tell the user how to see the change: `git diff <BASE>`, and the new files of `git status`. The plugin makes no commit.
 5. Stop. Ask for a decision on each finding: fix, won't fix with a reason, or fix later.

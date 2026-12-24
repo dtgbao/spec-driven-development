@@ -1713,22 +1713,54 @@ def print_review_briefs(store: Store, state: dict) -> None:
         print(f"BRIEF {store.rel(p)}")
 
 
+PLACE = r"(?![/~]|\.\.?/)[^\s:][^:\n]*:\d+(?:-\d+)?"  # <path>:<line> or <path>:<start>-<end>, from the repository root
+NOTE_WORDS = 20  # the limit for each note and for the impact
+
+
+def is_command(fix: str) -> bool:
+    """A fix that changes no line of a file, for example $ git add -f <file>."""
+    return bool(re.match(r"\$ \S", str(fix).strip()))
+
+
+def form_errors(f: dict) -> list[str]:
+    """The rules of the report template that a script can check in one finding."""
+    out = []
+    if not 1 <= len(f["description"]) <= 4:
+        out.append(f"description has {len(f['description'])} locations. Use 1 to 4")
+    for d in f["description"]:
+        if not re.fullmatch(PLACE, d["where"]):
+            out.append(f'"{d["where"]}" is not <path>:<line> or <path>:<start>-<end> from the repository root')
+        if not d["note"].strip() or "\n" in d["note"].strip():
+            out.append(f"the note of {d['where']} must be one line of text")
+    for name, text in [(f"the note of {d['where']}", d["note"]) for d in f["description"]] + [("impact", f["impact"])]:
+        if len(text.split()) > NOTE_WORDS:
+            out.append(f"{name} has {len(text.split())} words. The limit is {NOTE_WORDS}")
+    if not (is_command(f["fix"]) or re.search(rf"^// {PLACE}\s*$", f["fix"], re.MULTILINE)):
+        out.append("fix has no line // <path>:<start>-<end> above its hunk, and it is not a $ <command>")
+    return out
+
+
 def axis_report(store: Store, n: int, axis: str) -> dict:
     path = store.work / "reports" / f"review-{n}-{axis}.json"
     if not path.is_file():
         raise Stop(f"MISSING {store.rel(path)}. Start spec-reviewer with {store.rel(store.work / f'brief-review-{axis}.md')}.")
     form = ('{"axis": "spec|standards", "does": "…", "safe_because": {"fact": "…", "level": 1-5 or 0 if unproven, "proof": "…"}, '
-            '"findings": [{"severity": "P0-P4", "title": "…", "task": "3", "where": "file:line", "description": "…", '
-            '"impact": "…", "level": 1-5, "proof": "…", "fix": "<diff>", "new": true}], "cleared": ["…"], "before_merge": "…"}')
+            '"findings": [{"severity": "P0-P4", "title": "…", "task": "3", "where": "file:line", '
+            '"description": [{"where": "file:line", "note": "…"}], "impact": "…", "level": 1-5, "ran": "…", "proof": "…", "fix": "<diff>", "new": true}], "cleared": ["…"], "before_merge": "…"}')
     try:
         body = json.loads(path.read_text(encoding="utf-8"))
         assert body["axis"] == axis and isinstance(body["findings"], list) and isinstance(body.get("cleared", []), list)
         assert isinstance(body["safe_because"], dict) and {"fact", "level"} <= set(body["safe_because"])
         for f in body["findings"]:
-            assert {"severity", "title", "task", "where", "description", "impact", "level", "proof", "fix"} <= set(f)
+            assert {"severity", "title", "task", "where", "description", "impact", "level", "ran", "proof", "fix"} <= set(f)
             assert f["severity"] in SEVERITY and int(f["level"]) in LEVELS
+            assert isinstance(f["description"], list) and all(isinstance(d["where"], str) and isinstance(d["note"], str) for d in f["description"])
+            assert isinstance(f["impact"], str) and isinstance(f["fix"], str)
     except (ValueError, KeyError, AssertionError, TypeError):
         raise Stop(f"{store.rel(path)} must be {form}")
+    errors = [f'- {f["severity"]} "{f["title"]}": {e}.' for f in body["findings"] for e in form_errors(f)]
+    if errors:
+        raise Stop("\n".join([f"FORM {store.rel(path)}. Give these lines to the spec-reviewer of this axis. It corrects the file.", *errors]))
     return body
 
 
@@ -1776,23 +1808,30 @@ def verdict(found: list[dict]) -> str:
     return "⚠️ Conditionally Approved" if "P2" in worst else "✅ Approved"
 
 
+def locations(f: dict, indent: str = "  ") -> list[str]:
+    """One bullet for each location of the description."""
+    if isinstance(f["description"], str):  # a state file from before 2026-12-24
+        return [f"{indent}- {f['description']}"]
+    return [f"{indent}- `{d['where']}` - {d['note'].strip()}" for d in f["description"]]
+
+
 def render_report(store: Store, state: dict, found: list[dict], proof: bool) -> str:
     """The report template. The file has no proof: the proof is for the chat only."""
     n = state["review"]["round"]
-    head = "## Report" + (f" (delta since review-{n - 1}.md)" if n > 1 else "")
+    head = f"## Report: {store.name}" + (f" (delta since review-{n - 1}.md)" if n > 1 else "")
     out = [head, "", f"## {verdict(found)}", ""]
     for f in found:
         mark, word = SEVERITY[f["severity"]]
         out.append(f"- {mark} [{f['id']}] [{word}] {f['title']}" + (" · New" if n > 1 and f.get("new") else ""))
     for f in found:
         mark, word = SEVERITY[f["severity"]]
-        out += ["", f"### {mark} [{f['id']}] [{word}] {f['title']}", f"- **Description:** {f['description']}", f"- **Impact:** {f['impact']}"]
+        out += ["", f"### {mark} [{f['id']}] [{word}] {f['title']}", "- **Description:**", *locations(f), f"- **Impact:** {f['impact']}"]
         for x in f.get("also", []):  # the same bug, found by the other axis
-            out.append(f"- **Also found by the {x['axis'].capitalize()} axis ({x['severity']}):** {x['title']}. {x['description']}")
+            out += [f"- **Also found by the {x['axis'].capitalize()} axis ({x['severity']}):** {x['title']}", *locations(x)]
         if proof:
-            out += [f"- **Proof:** level {f['level']} ({LEVELS[int(f['level'])]})", "```", str(f["proof"]).strip(), "```"]
+            out += [f"- **Proof:** level {f['level']} ({LEVELS[int(f['level'])]}): {f.get('ran', '')}", "```", str(f["proof"]).strip(), "```"]
         fix = str(f["fix"]).strip()
-        out += ["- **Recommended Fix:**"] + ([fix] if fix.startswith("```") else ["```diff", fix, "```"])
+        out += ["- **Recommended Fix:**"] + ([fix] if fix.startswith("```") else ["```bash" if is_command(fix) else "```diff", fix, "```"])
         if not proof and f.get("decision"):
             out.append(f"- **Decision:** {f['decision']}")
     return "\n".join(out) + "\n"
@@ -1863,9 +1902,9 @@ def apply_fixes(store: Store, state: dict, fixes: list[tuple[dict, str]], later:
     notes: dict[str, list[str]] = {}
     files = {t.id: t.files for t in store.spec().tasks}
     for f, task in fixes:
-        notes.setdefault(task, []).append(f"- [{f['id']}] {f['where']}: {f['description']}\n  Fix:\n{f['fix']}")
+        notes.setdefault(task, []).append("\n".join([f"- [{f['id']}] {f['where']}: {f['title']}", *locations(f), "  Fix:", str(f["fix"])]))
         declared = set(files.get(task, [])) | {d["file"] for d in state["deviations"] if d["task"] == task}
-        extra = [p for p in dict.fromkeys(re.findall(r"^(?:\+\+\+ b|--- a)/(\S+)", str(f["fix"]), re.MULTILINE)) if p not in declared]
+        extra = [p for p in dict.fromkeys(re.findall(r"^(?:(?:\+\+\+ b|--- a)/|// (?=[^:\n]+:\d))([^:\t\n]+)", str(f["fix"]), re.MULTILINE)) if p not in declared]
         for p in extra:  # the user decided the fix, so its files belong to the task
             state["deviations"].append({"task": task, "file": p, "reason": f"review {n} {f['id']}: the fix changes it"})
         if extra:
@@ -1889,7 +1928,14 @@ def review_gate(store: Store, state: dict) -> None:
     elif rv["stage"] != "briefed":
         raise Stop(f"no review runs. Run: spec.py next {store.name}", 2)
     n = rv["round"]
-    reports = {axis: axis_report(store, n, axis) for axis in AXES}
+    reports, bad = {}, []
+    for axis in AXES:  # the errors of both axes in one stop, so that both reviewers correct their files at once
+        try:
+            reports[axis] = axis_report(store, n, axis)
+        except Stop as e:
+            bad.append(str(e))
+    if bad:
+        raise Stop("\n".join(bad))
     found = numbered(reports)
     proven = [f for f in found if f["severity"] in ("P0", "P1") and int(f["level"]) >= 4]
     rv["findings"] = found

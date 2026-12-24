@@ -1069,11 +1069,13 @@ class BatchTests(unittest.TestCase):
 
 class ReviewTests(Flow):
     P1: ClassVar[dict] = {"severity": "P1", "title": "Second renewal keeps the old due date", "task": "3", "where": "src/lending/loans.py:80",
-          "description": "A second renewal raises no error.", "impact": "A member keeps a book for ever.", "level": 2,
-          "proof": "loans.py:80 has no check", "fix": "--- a/src/lending/loans.py\n+++ b/src/lending/loans.py\n+    check()"}
+          "description": [{"where": "src/lending/loans.py:80", "note": "trigger: second renewal"},
+                          {"where": "src/lending/loans.py:82-84", "note": "no error; breaks criterion 1.2"}],
+          "impact": "A member keeps a book for ever.", "level": 2,
+          "ran": "read loans.py:80", "proof": "loans.py:80 has no check", "fix": "// src/lending/loans.py:80-81\n+    check()"}
     P3: ClassVar[dict] = dict(P1, severity="P3", title="Possible Mysterious Name", task="1", where="src/lending/catalog.py:5",
-              description="The name `x` tells nothing.", impact="Slower reading.")
-    P4: ClassVar[dict] = dict(P1, severity="P4", title="Typo in a comment", task="1", where="src/lending/report.py:2", description="`renwal` in a comment.", impact="None.")
+              description=[{"where": "src/lending/catalog.py:5", "note": "name `x` with no meaning"}], impact="Slower reading.")
+    P4: ClassVar[dict] = dict(P1, severity="P4", title="Typo in a comment", task="1", where="src/lending/report.py:2", description=[{"where": "src/lending/report.py:2", "note": "`renwal` in a comment"}], impact="None.")
 
     def done(self):
         self.to_execute()
@@ -1108,12 +1110,46 @@ class ReviewTests(Flow):
         self.put(f".specs/{self.name}/.flow/reports/review-1-standards.json", '{"axis": "standards", "findings": [{"severity": "high"}]}')
         self.assertIn('"severity": "P0-P4"', self.stops(1, "gate"))
 
+    def test_gate_checks_the_form_of_each_finding(self):
+        self.done()
+        place, long = "src/lending/loans.py:80", " ".join(["word"] * 21)
+        bad = (({"description": []}, "0 locations"),
+               ({"description": [{"where": place, "note": "x"}] * 5}, "5 locations"),
+               ({"description": [{"where": "src/lending/loans.py", "note": "x"}]}, "is not <path>:<line>"),
+               ({"description": [{"where": "/repo/loans.py:80", "note": "x"}]}, "is not <path>:<line>"),
+               ({"description": [{"where": "~/.gitignore_global:2", "note": "x"}]}, "is not <path>:<line>"),
+               ({"description": [{"where": "./loans.py:80", "note": "x"}]}, "is not <path>:<line>"),
+               ({"description": [{"where": place, "note": long}]}, "has 21 words"),
+               ({"description": [{"where": place, "note": "a\nb"}]}, "one line of text"),
+               ({"description": [{"where": place, "note": ""}]}, "one line of text"),
+               ({"impact": long}, "impact has 21 words"),
+               ({"fix": "+    check()"}, "fix has no line //"),
+               ({"description": "A second renewal raises no error."}, "must be {"),
+               ({"description": [{"where": place}]}, "must be {"))
+        for change, message in bad:
+            with self.subTest(message=message, change=change):
+                self.review(1, spec=[self.P1 | change])
+                self.assertIn(message, self.stops(1, "gate"))
+        self.review(1, spec=[self.P1 | {"impact": long}], standards=[self.P4 | {"impact": long}])
+        out = self.stops(1, "gate")
+        self.assertIn("review-1-spec.json", out)
+        self.assertIn("review-1-standards.json", out)
+        self.review(1, spec=[self.P1 | {"fix": "git add -f a.md"}])
+        self.assertIn("not a $ <command>", self.stops(1, "gate"))
+        good = [{"where": ".github/ci.yml:3", "note": " ".join(["word"] * 20)}, {"where": "app/[id]/my page.tsx:1-9", "note": "a; b"}]
+        self.review(1, spec=[self.P1 | {"description": good, "fix": "$ git add -f a.md"}])
+        out = self.ok("gate")
+        self.assertIn("  - `app/[id]/my page.tsx:1-9` - a; b", out)
+        self.assertIn("```bash\n$ git add -f a.md\n```", out)
+
     def test_report_decisions_fix_and_next_review(self):
         self.done()
         self.review(1, spec=[self.P1], standards=[self.P3, self.P4])
         out = self.ok("gate")
         for part in ("## 🛑 Changes Required", "- 🟠 [P1-1] [High] Second renewal keeps the old due date", "### 🔵 [P3-1] [Low]",
-                     "**Proof:** level 2", "AXIS spec P0=0 P1=1", "AXIS standards P0=0 P1=0 P2=0 P3=1 P4=1", "Safe because: renew changes only the due date (level 4"):
+                     "**Proof:** level 2 (pointed at the line): read loans.py:80\n```\nloans.py:80 has no check\n```", f"## Report: {self.name}\n",
+                     "- **Description:**\n  - `src/lending/loans.py:80` - trigger: second renewal\n  - `src/lending/loans.py:82-84` - no error; breaks criterion 1.2\n- **Impact:** A member",
+                     "AXIS spec P0=0 P1=1", "AXIS standards P0=0 P1=0 P2=0 P3=1 P4=1", "Safe because: renew changes only the due date (level 4"):
             self.assertIn(part, out)
         report = (self.dir / "reviews/review-1.md").read_text()
         self.assertNotIn("**Proof:**", report)
@@ -1133,6 +1169,7 @@ class ReviewTests(Flow):
         self.assertIn("TASK 3", self.ok("wave"))
         extract = (self.work / "extracts/task-3.md").read_text()
         self.assertIn("[P1-1] src/lending/loans.py:80", extract)
+        self.assertIn("  - `src/lending/loans.py:82-84` - no error; breaks criterion 1.2", extract)
         self.assertIn("fix the first, skip the name", extract)
         self.ok("green", "3")
         out = self.ok("wave")
@@ -1146,7 +1183,7 @@ class ReviewTests(Flow):
         self.assertIn("CHANGED ", standards)
         self.review(2, standards=[dict(self.P3, new=True)])
         out = self.ok("gate")
-        self.assertIn("## Report (delta since review-1.md)", out)
+        self.assertIn(f"## Report: {self.name} (delta since review-1.md)", out)
         self.assertIn("## ✅ Approved", out)
         self.assertIn("[P3-1] [Low] Possible Mysterious Name · New", out)
         self.ok("decide", "--wontfix", "P3-1=team style", "--quote", "no")
@@ -1177,25 +1214,25 @@ class ReviewTests(Flow):
 
     def test_one_bug_of_two_axes_is_one_finding(self):
         self.done()
-        twin = dict(self.P3, severity="P2", title="Renew raises no error twice", where="src/lending/loans.py:79-81", description="Breaks err-loan-error.")
+        twin = dict(self.P3, severity="P2", title="Renew raises no error twice", where="src/lending/loans.py:79-81", description=[{"where": "src/lending/loans.py:79-81", "note": "breaks err-loan-error"}])
         other = dict(self.P4, where="src/lending/catalog.py:3")
         self.review(1, spec=[self.P1], standards=[twin, other])
         out = self.ok("gate")
         self.assertIn("AXIS standards P0=0 P1=0 P2=1 P3=0 P4=1 WORST P1-1", out)
-        self.assertIn("- **Also found by the Standards axis (P2):** Renew raises no error twice. Breaks err-loan-error.", out)
+        self.assertIn("- **Also found by the Standards axis (P2):** Renew raises no error twice\n  - `src/lending/loans.py:79-81` - breaks err-loan-error\n", out)
         self.assertNotIn("[P2-1]", out)
         self.assertEqual([f["id"] for f in self.state["review"]["findings"]], ["P1-1", "P4-1"])
         self.assertIn("REWORK task 3", self.ok("decide", "--fix", "P1-1", "--later", "P4-1", "--quote", "fix the bug"))
 
     def test_files_of_a_fix_are_allowed_for_its_task(self):
         self.done()
-        fix = "--- a/README.md\n+++ b/README.md\n+Renew a loan once.\n--- a/src/lending/loans.py\n+++ b/src/lending/loans.py\n+    check()"
+        fix = "// README.md:3\n+Renew a loan once.\n// docs/loan rules.md:1-2\n+Once.\n// src/lending/loans.py:80-81\n+    check()\n// a note: no path"
         self.review(1, spec=[dict(self.P1, fix=fix)])
         self.ok("gate")
         self.ok("decide", "--fix", "P1-1", "--quote", "fix it")
-        self.assertEqual([(d["task"], d["file"]) for d in self.state["deviations"]], [("3", "README.md")])
+        self.assertEqual([(d["task"], d["file"]) for d in self.state["deviations"]], [("3", "README.md"), ("3", "docs/loan rules.md")])
         self.ok("wave")
-        self.assertIn("You may also change: README.md.", (self.work / "extracts/task-3.md").read_text())
+        self.assertIn("You may also change: README.md, docs/loan rules.md.", (self.work / "extracts/task-3.md").read_text())
 
     def test_fix_of_the_final_task_goes_to_the_owner_of_the_file(self):
         self.done()

@@ -35,7 +35,7 @@ Level 4 is usually one small script. It imports the same library that the app us
 2. Find the one fact that makes the change safe, for example "this call only deletes cache entries that are already dead". If the fact is true, most risks go away. Spend your time on this fact, not on a long list of possible risks.
 3. Look where a text search stops. Read the source of each library that the change calls, at its pinned version, with each local patch. Find when code runs: teardown, async order, the framework life cycle. Follow the data that a symbol search does not find. Examples: an API response, a database column, a file format, a feature flag, a reader three calls away.
 4. For each risk, give a real probability and a real cost. Keep the risks that you proved. Put the risks that you checked and cleared in `cleared`. Give a real `file:line`. A search with no result is also an answer. Do not invent a caller or an API.
-5. Prove the one fact. Write a script or a test that runs the real code. Run it, and put the command and its output in `proof`.
+5. Prove the one fact. Write a script or a test that runs the real code. Run it. Put the command in `ran` and its output in `proof`.
 
 ## Spec axis
 
@@ -54,7 +54,7 @@ Level 4 is usually one small script. It imports the same library that the app us
 
 ## Standards axis
 
-- A break of a documented rule. Give the file of the rule and the rule ID or the rule text in `description`.
+- A break of a documented rule. Give the file of the rule and the rule ID or the rule text in a note of `description`.
 - A smell of `SMELLS`. It is a judgement call, P3 or P4. A documented rule of the repository overrides it.
 - Skip what a tool already enforces, for example a linter rule that CI runs.
 - Do not report style that the repository does not have as a rule, except the smells.
@@ -79,10 +79,12 @@ A functional bug stays P1 when a workaround exists. A finding in another module 
  "safe_because": {"fact": "<the one fact>", "level": 4, "proof": "<command and output>, or empty and level 0 if unproven"},
  "findings": [
   {"severity": "P1", "title": "<10 words maximum>", "task": "3", "where": "src/x.py:41",
-   "description": "<short sentences: what goes wrong, its trigger, and the rule or criterion that it breaks>",
-   "impact": "<one sentence: the result for the user or the business>",
-   "level": 4, "proof": "<the command that you ran, and its output>",
-   "fix": "<a unified diff, one hunk for each change, with the path and the lines>", "new": true}
+   "description": [
+    {"where": "src/x.py:41", "note": "trigger: second renewal of one loan"},
+    {"where": "src/x.py:52-55", "note": "adds 14 days with no check; breaks criterion 2.3"}],
+   "impact": "<one sentence, 20 words maximum: the result for the user or the business>",
+   "level": 4, "ran": "<the command that you ran, or what you read>", "proof": "<its output>",
+   "fix": "// src/x.py:52-55\n-<current line>\n+<fixed line>", "new": true}
  ],
  "cleared": ["<what you checked, and why it is safe>"],
  "before_merge": "<the cheapest test or reproduction that catches the real bug, with the script>"}
@@ -90,6 +92,13 @@ A functional bug stays P1 when a workaround exists. A finding in another module 
 
 - `task` is the ID of the task that declares the file in `where`.
 - `title` is short, because it becomes a step of `tasks.md`.
+- `where` of the finding is the main location. `spec.py` uses it to find the same bug in the other axis.
+- `description` has 1 to 4 decisive locations. Each `where` is `<path>:<line>` or `<path>:<start>-<end>`, with the path from the repository root.
+  - Each note has 20 words maximum. Use short noun phrases, not full sentences. Use no filler and no hedging words.
+  - A location can hold more than one issue. Separate them with `; ` in one note.
+  - Together, the notes give what goes wrong, its trigger, and the rule or criterion that it breaks.
+- `fix` is a diff. Put a line `// <path>:<start>-<end>` above each hunk, then the `-` and `+` lines. If the fix changes no line of a file, give the command: `$ git add -f <file>`.
+- `spec.py gate` checks these limits. If you get its `FORM` lines, correct only the form of your report file.
 - No finding is a good result.
 
 ## Report
