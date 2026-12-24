@@ -21,7 +21,7 @@ This file is for the phases `requirements`, `bugfix`, `design` and `tasks`. `qui
 |---|---|
 | requirements, bugfix | Each criterion is correct, and none is absent. Offer `/sdd:spec analyze <name>`: it finds conflicts and gaps. |
 | requirements, in design-first | Also: the design agrees with each criterion. Show each part of `design.md` that an answer changed. |
-| design | The selected shape, the test seams and the safety fact are correct. The tests will use only these seams. The V cases, if there are any, are the flows that prove the feature in the running app. |
+| design | The selected shape, the test seams and the safety fact are correct. The tests will use only these seams. The V cases, if there are any, are the flows that prove the feature in the running app. If the design has User Interface: its flow and its view states are what the user wants to see. |
 | tasks | The slices and their order are correct. Code starts after this gate. |
 | quick | All of the above. Code starts after this gate. |
 

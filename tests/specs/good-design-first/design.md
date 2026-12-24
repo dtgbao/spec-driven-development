@@ -49,7 +49,13 @@ class Renewals:
 ### `Library.renew(loan_id: int, today: date) -> Loan`
 
 ```python
-def renew(self, loan_id: int, today: date) -> Loan: ...
+def renew(self, loan_id: int, today: date) -> Loan:
+    loan = self.loan(loan_id)
+    if loan.renewals == 1:  # 1.2, before a write, so the due date stays
+        raise LoanError("renewal limit reached")
+    loan.due += timedelta(days=LOAN_DAYS)  # from the due date, so no day is lost
+    loan.renewals += 1
+    return loan
 ```
 
 ---

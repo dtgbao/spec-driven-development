@@ -55,9 +55,11 @@ Select a workflow:
 | Workflow | Use it when | Gates before the code |
 |---|---|---|
 | `requirements-first` | You know the result that you want | intent, requirements, design, tasks |
-| `design-first` | You have a technical design (`high` or `low` level) | intent, design, requirements, tasks |
+| `design-first` | You have a technical design (`high`: systems, or `low`: code) | intent, design, requirements, tasks |
 | `bugfix` | The behavior is wrong today | intent, bugfix, design, tasks |
 | `quick` | The change is well understood, and the requirements and the design need no iteration | intent, then all three artifacts |
+
+The design is mostly code: signatures, types, pseudocode, trees and `diff` blocks. For a change with a screen, it also has the user flow, the component tree, the state, the interactions, and its own errors and tests. To get a design of systems, ask for the level `high`.
 
 `bugfix` proves the bug before it writes an artifact. It uses the cheapest proof and stops at the first one that shows the symptom:
 

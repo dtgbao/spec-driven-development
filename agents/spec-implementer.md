@@ -37,6 +37,7 @@ Other implementers work in this repository at the same time. Change only the fil
 - Install no package outside the project. A setup task is the only task that installs the dependencies of the project. Do not change the configuration of the machine. Do not commit.
 - Test behavior through the seam. Do not test private names, and do not mock the code of this repository.
 - Add no code that the test cases of this task do not need. A later task adds it.
+- A code block of the design shows names, order and failures. It is not tested code: write the test first. If the block and a test case disagree, report `blocked` and name both.
 - If a new test passes before your change, an earlier task already wrote the behavior. Break that line, run `RED`, and then restore the line. This proves that the test can fail.
 - If the task needs a file that is not on the `_Files_` line, do not change it. Report `blocked` and name the file and the reason.
 - If `GREEN` prints `BLOCKED`, stop.

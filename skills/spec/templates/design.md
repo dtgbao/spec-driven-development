@@ -1,6 +1,6 @@
 # How to write design.md
 
-Headings are exact, because the lint reads them. A signature, a table or a small diagram is better than prose.
+Headings are exact, because the lint reads them. A design is mostly code: signatures, types and pseudocode with short comments. Write prose only for what code cannot show.
 
 Work in this order:
 
@@ -21,6 +21,7 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | A new module, or a changed signature that another module calls | `spec/principles/modules.md` | Alternatives Considered, Components and Interfaces, Seams |
 | A route, an event, a public library or an outside API | `spec/principles/contracts.md` | Components and Interfaces, Error Handling, Blast Radius, Migration and Compatibility |
 | A write that a client, a queue or a job can send again | `spec/principles/retries.md` | Data Models, Error Handling, a test case |
+| Something that a user sees or operates: a screen, a view, a component, a window | `spec/principles/frontend.md` | User Interface, Error Handling, Testing Strategy |
 | Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
 - When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
@@ -40,6 +41,61 @@ A stated rule says what the app must do, or how the team must build it. Find the
 - Compare the rule with what the shape does when it runs, not with its words. Use the facts of `exploration.md`: if one says that a shape does not give the result of the rule, that shape breaks it.
 - If the rule decides between the shapes, give the rule and its source in **Reason**.
 - If each shape breaks a rule, or two rules conflict, it is a decision of the user. Give the rule, its source and the cost of each shape.
+
+## Level
+
+The `LEVEL` line of the brief selects the content. The headings stay the same. `low` is the default. The user selects `high` for a design of systems. If the brief has no `LEVEL` line, keep the level of the draft.
+
+| Part | `LEVEL low`: the code | `LEVEL high`: the systems |
+|---|---|---|
+| Architecture | A diagram only for a flow with branches or more than one process | A diagram of all systems and the data flow between them |
+| Alternatives Considered | A code block with the typed signatures of each shape | A code block with the components and messages of each shape |
+| Components and Interfaces | One `###` part for each interface: its typed signature, and pseudocode if it has branches or an order of work | A component table and a message table |
+| Topic parts | Pseudocode of the process | The states, and who moves them |
+| User Interface | All parts of `user-interface.md` | User Flow, Component Tree, State, and the errors and tests |
+| Data Models | The exact type or schema: fields, types, defaults, constraints | The owner of each entity, a state diagram, and what deletes each stored item |
+| Error Handling | Each error: its condition, its type and its message | Each system that fails or is slow, and what the user sees |
+| Leave out | Hosting, deployment, and code that a signature makes clear | Function bodies, private names, field types |
+
+At level high, Components and Interfaces has these two tables:
+
+```markdown
+| Component | Responsibility |
+|---|---|
+| Mail Worker | Sends one mail for each message |
+
+### Messages
+
+| Message | From | To | Data | On failure |
+|---|---|---|---|---|
+| `mail.due` | Daily Job | Mail Worker | Loan ID, due date | 3 attempts, then the mail is `failed` |
+```
+
+- A message is a route, a call to an outside system, an event or a job.
+- `To` names a component of the component table. Put each outside system in that table too.
+- `On failure` says what occurs after the last attempt.
+
+## Show it as code
+
+At level low, select the smallest view that shows the point:
+
+| To show | Write |
+|---|---|
+| An order of work, branches, retries, a race | Pseudocode, with one comment for each step |
+| Calls through more than one module | A call tree: one call on each line, indented below its caller |
+| A change of code, a tree or a flow that exists | A `diff` block with only the lines around the change |
+| An interface | Its typed signature in the language of the repository |
+| Stored data, a message, an answer of a route | The exact type, schema or JSON. A comment gives the constraint |
+| Three or more parties that talk to each other | A Mermaid sequence |
+| Choices, errors, who reads a state | A table |
+
+- Use the language of the repository and the real names of the design. For the rest, use plain pseudocode.
+- A comment gives a reason, a criterion or a failure. It does not repeat its line. It has 15 words or less.
+- Show each save, outside call and delete in its order. A stop between two of them is a case that the design must survive.
+- Each function, route, status and error in a code block is defined in the design or in the repository.
+- Leave out imports, logs, wiring and the setup of a library. The tests come first, so this is the shape of the code and not the final file.
+- If a result depends on a library or a tool, run that code first. If you did not run it, write the rule as a comment and not as finished code.
+- Show one thing one time. If a topic part has the pseudocode of a method, its part in Components has only the signature.
 
 ````markdown
 # Design Document: <name>
@@ -92,10 +148,28 @@ A stated rule says what the app must do, or how the team must build it. Find the
 <One sentence: where it goes and what it does.>
 
 ```python
-<A short body, when it is a calculation. Else leave the code block out.>
+def renew(self, loan_id: int, today: date) -> Loan:
+    loan = self.loan(loan_id)                 # LoanError if the id is unknown
+    if loan.returned is not None:             # 2.1
+        raise LoanError(f"loan already returned: {loan_id}")
+    loan.due += timedelta(days=LOAN_DAYS)     # from the due date, so no day is lost
+    return loan
 ```
 
-**Raises:** <each error, when there is one>
+### `POST /loans/{loan_id}/renewals`
+
+```python
+async def renew_loan(loan_id: int, user: User) -> LoanOut:
+    if not library.owns(user.id, loan_id):    # same answer as an unknown id
+        raise NotFound
+    return LoanOut.of(library.renew(loan_id, clock.today()))
+```
+
+| Status | When |
+|--------|------|
+| 200 | `LoanOut` with the new due date |
+| 404 | The id is unknown, or the loan is of another member |
+| 409 | `LoanError`, with its message |
 
 ---
 
@@ -103,21 +177,38 @@ A stated rule says what the app must do, or how the team must build it. Find the
 
 ### <Process, such as "Processing Expired Reservations">
 
-Before each checkout, the library ends old reservations:
+Before each checkout, the library ends old reservations.
 
-1. Check if the book has a reservation
-2. If `today > last_day`, end the reservation:
-   - Remove the expired hold
-   - If a next hold exists, reserve the book for that member
-   - If the queue is empty, make the book available
+```python
+def end_reservation(self, isbn: str, today: date) -> None:
+    held = self.reservations.get(isbn)
+    if held is None or today <= held.last_day:   # the last day still counts
+        return
+    self.holds[isbn].remove(held.hold)
+    if self.holds[isbn]:
+        self.reserve(isbn, self.holds[isbn][0], today)
+    else:
+        del self.reservations[isbn]              # the book is available again
+```
 
-<One closing sentence, only for an effect that the steps do not show.>
+<One closing sentence, only for an effect that the code does not show.>
+
+---
+
+## User Interface
+
+<Only for a change that a user sees or operates. `user-interface.md` has the form of this part.>
 
 ---
 
 ## Data Models
 
-<One sentence, then the changed type in a code block. A comment marks the changed field.>
+```python
+@dataclass
+class Loan:
+    due: date
+    renewals: int = 0    # new. Only `Library` writes it
+```
 
 ---
 
@@ -196,9 +287,10 @@ For any <inputs>, <result that is always true>.
 - Put `file:line` only in the tables. In sentences, use the name of the function.
 - Write a test case in plain words: who does what, then `→`, then the exact value or message. Put the data that all cases share in a short list at the start of Testing Strategy. Do not write code in a test case: the lint refuses a code span with `(` or `=`. Give a call or a value a name in the shared list, and use the name.
 - Add a topic part when the feature has a process, a queue or a state that changes with time. Its name is a domain word. A small feature needs none.
-- Write a process as steps: one line with the trigger, then a numbered list, then bullets for the details of a step. One step is one short action.
-- Write a calculation as code. Do not show one thing as code and as steps. If a topic part has the steps of a method, its part in Components has no code.
-- Put each test case in the group that fits: Unit Tests, Integration Tests or Edge Cases. Leave out an empty group. The line above the list names the seam.
+- Write a process and a calculation as code: one line with the trigger, then the code block. Do not write the steps as a list.
+- A route is one `###` part with its method and path. Give the pseudocode of the handler, then its statuses.
+- For a change that a user sees or operates, read `user-interface.md` in the folder of this file. Then write `## User Interface`, `### User Interface Errors` in Error Handling and `### User Interface Tests` in Testing Strategy. Leave the three parts out for all other changes.
+- Put each test case in the group that fits: Unit Tests, Integration Tests, Edge Cases or User Interface Tests. Leave out an empty group. The line above the list names the seam.
 - A test case has one behavior. If its input needs many steps, divide it.
 - Each criterion has a test case at a small or medium seam. Property tests and end-to-end tests are optional, so they do not replace it.
 - A test case gives the code each input that its criterion names, for example a time zone. So the interface must take that input. If it does not, the case passes with any value and proves nothing.
@@ -227,9 +319,9 @@ For any <inputs>, <result that is always true>.
 
 Use these `##` parts, with `---` between them: Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy, Correctness Properties. Leave out Architecture, Components and Interfaces, Data Models and Error Handling, unless the fix changes them.
 
-- `## Bug Details`: one short paragraph, then the defective code in a code block. A comment shows the value that goes wrong.
+- `## Bug Details`: one sentence, then the defective code in a code block. A comment shows the value that goes wrong.
 - `## Root Cause`: the confirmed cause of `diagnosis.md`: the line that is wrong, and why it is there. Use `git log -S` for the reason. Name each other cause that a probe proved false, in one line each. `diagnosis.md` is deleted at the end.
-- `## Fix Implementation`: one sentence, then the corrected code. `### Systems Touched` and `### Alternatives Considered` go here.
+- `## Fix Implementation`: one sentence, then the fix as a `diff` block. A comment gives the reason. `### Systems Touched` and `### Alternatives Considered` go here.
   - If the bug breaks a stated rule, the fix makes the code obey that rule. It is not sufficient that the symptom goes away.
 
 Group the test cases as `### Exploration Tests` (they fail before the fix) and `### Preservation Tests` (they pass before and after it). The safety fact covers the unchanged behavior.
@@ -239,35 +331,4 @@ Group the test cases as `### Exploration Tests` (they fail before the fix) and `
 
 ## Design-first workflow
 
-The design is the first artifact. Put `## Introduction` before Overview: two or three sentences with the confirmed intent of intent.md. Add a short list of limits only if the reader needs it. Write `pending` in the criteria cells, and leave out the `**Validates:**` lines. The requirements phase fills them.
-
-The `LEVEL` line of the brief selects the content. The headings stay the same.
-
-| Part | `LEVEL high`: the systems | `LEVEL low`: the code |
-|---|---|---|
-| Architecture | A diagram of all systems and the data flow between them | A diagram only for a flow with branches |
-| Alternatives Considered | A code block with the components and messages of each shape | A code block with the typed signatures of each shape |
-| Components and Interfaces | A component table and a message table | One `###` part for each interface, with its typed signature. The algorithm of a hard part |
-| Data Models | The owner of each entity, a state diagram, and what deletes each stored item | The exact type or schema: fields, types, defaults, constraints |
-| Error Handling | Each system that fails or is slow, and what the user sees | Each error: its condition, its type and its message |
-| Leave out | Function bodies, private names, field types | Hosting, deployment and library code that a signature makes clear |
-
-At level high, Components and Interfaces has these two tables:
-
-```markdown
-| Component | Responsibility |
-|---|---|
-| Mail Worker | Sends one mail for each message |
-
-### Messages
-
-| Message | From | To | Data | On failure |
-|---|---|---|---|---|
-| `mail.due` | Daily Job | Mail Worker | Loan ID, due date | 3 attempts, then the mail is `failed` |
-```
-
-- A message is a route, a call to an outside system, an event or a job.
-- `To` names a component of the component table. Put each outside system in that table too.
-- `On failure` says what occurs after the last attempt.
-
-At level low, write a body only for a calculation or an algorithm that a developer can get wrong. Do not write the full code of the feature: the tests come first.
+The design is the first artifact. Put `## Introduction` before Overview: two or three sentences with the confirmed intent of intent.md. Add a short list of limits only if the reader needs it. Write `pending` in the criteria cells, and leave out the `**Validates:**` lines. The requirements phase fills them. The user selected the level.

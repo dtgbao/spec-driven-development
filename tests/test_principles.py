@@ -11,7 +11,7 @@ MAX_LINES = 40
 
 def router(text):
     """The rows of the signal table: (file, the sections that get the result)."""
-    part = re.findall(r"^## Principles\n(.*?)(?=^````)", text, re.DOTALL | re.MULTILINE)[0]
+    part = re.findall(r"^## Principles\n(.*?)(?=^## )", text, re.DOTALL | re.MULTILINE)[0]
     rows = [[c.strip() for c in line.strip("|").split("|")] for line in part.splitlines() if line.startswith("|")][2:]
     return [(file.strip("`"), goes) for _, file, goes in rows]
 

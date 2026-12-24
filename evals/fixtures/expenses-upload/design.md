@@ -144,7 +144,12 @@ In `src/expenses/storage/base.py`, with `StoreFault(status: int | None)`. Contra
 
 ### Provider modules
 
-Each module has `SETTINGS` and `build(values)`. `build` makes the fake client and the adapter.
+Each module has these two names. `build` makes the fake client and the adapter.
+
+```python
+SETTINGS: tuple[str, ...]
+def build(values: Mapping[str, str]) -> Store: ...
+```
 
 | Module | `SETTINGS` | Write | Status from |
 |--------|-----------|-------|-------------|
@@ -159,13 +164,14 @@ In `src/expenses/storage/__init__.py`: `{"s3": s3, "gcs": gcs}`. A new provider 
 
 ### `load_settings(env: Mapping[str, str]) -> Settings`
 
-The rate fields stay as they are. Then it reads the upload settings in this order:
+The rate fields stay as they are. Then it reads the upload settings.
 
-1. `name = required(env, "UPLOAD_PROVIDER")`
-2. If `name` is not in `PROVIDERS`, raise `ConfigError(f"unknown upload provider: {name}")`
-3. Read each name of `PROVIDERS[name].SETTINGS` with `required`
-
-Step 2 comes before step 3, so an unknown name gives the error of 10.1 (10.3).
+```python
+name = required(env, "UPLOAD_PROVIDER")
+if name not in PROVIDERS:             # before the settings, so an unknown name gives this error (10.3)
+    raise ConfigError(f"unknown upload provider: {name}")
+upload_settings = {key: required(env, key) for key in PROVIDERS[name].SETTINGS}
+```
 
 ---
 

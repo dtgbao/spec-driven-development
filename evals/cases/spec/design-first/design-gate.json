@@ -100,7 +100,7 @@
     "design.md has the parts of level low: each interface has a signature, and Data Models has exact types",
     "In design.md, a process other than the one that answers the requests does the image and video processing, so an upload or another page does not wait for it",
     "design.md gives a developer the interfaces to write: the main functions or routes for the upload, the link, the delete and the processing have named inputs with types and a result. A small missing type is permitted",
-    "design.md is a design, not the finished feature: code bodies are only for a calculation, a query or an algorithm, and most interfaces have only a signature or a short body"
+    "design.md is a design, not the finished feature: a code body is pseudocode for branches, an order of work, a calculation or a query. It has no imports, logs, wiring or library setup"
    ]
   }
  ]

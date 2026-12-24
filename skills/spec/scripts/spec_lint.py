@@ -41,6 +41,7 @@ LIMIT = {
     "task title": 8,
     "acceptance point": 20,
     "subtask": 15,
+    "code comment": 15,
 }
 
 # artifact -> [(name, title pattern, reason)]
@@ -101,10 +102,26 @@ WIDE_PARTS = {
     "unit tests",
     "integration tests",
     "edge cases",
+    "user interface tests",
     "exploration tests",
     "preservation tests",
     "correctness properties",
 }
+# At level low, each other part of the design is code. These parts are prose, tables or test cases.
+NOT_CODE = re.compile(
+    r"(introduction|overview|glossary|key (design )?decisions|architecture|systems touched|alternatives considered|bug details|"
+    r"(hypothesized )?root cause|error handling|migration and compatibility|testing strategy|blast radius|correctness properties)(\s*\(.*\))?",
+    re.IGNORECASE,
+)
+PROSE = (45, 80)  # the most words of prose in a part with no code, and in a part with code
+UI_ERRORS, UI_TESTS = "User Interface Errors", "User Interface Tests"  # in Error Handling and Testing Strategy
+UI_PARTS = {
+    "low": ("User Flow", "Component Tree", "Component Interfaces", "State", "Interactions"),
+    "high": ("User Flow", "Component Tree", "State"),
+}
+LOOK = re.compile(r"\b(look|design system|visual|theme|palette|colou?rs?|style)\b", re.IGNORECASE)
+UNSET = re.compile(r"<(?:hex|px)>")  # a value of the Design System that templates/user-interface.md leaves open
+VIEW_FILE = re.compile(r"[\w./\[\]()@-]+\.(?:tsx|jsx|vue|svelte|astro|xaml|axaml|storyboard|xib|qml|razor|cshtml)\b")
 NOT_IN_BUGFIX = {"Architecture", "Components and Interfaces", "Data Models", "Error Handling"}
 OPTIONAL = {
     "bugfix": [("Glossary", r"glossary", "the bug uses terms of the domain")],
@@ -250,15 +267,18 @@ class Doc:
         self.name = path.name
         self.lines = path.read_text(encoding="utf-8").splitlines()
         self.code: set[int] = set()
-        fence = None
+        self.diagrams: set[int] = set()  # lines of Mermaid, where "--" is an arrow
+        fence, mermaid = None, False
         for n, line in enumerate(self.lines, 1):
             m = re.match(r"\s*(```+|~~~+)", line)
             if fence:
                 self.code.add(n)
+                if mermaid:
+                    self.diagrams.add(n)
                 if m and m.group(1).startswith(fence):
                     fence = None
             elif m:
-                fence = m.group(1)
+                fence, mermaid = m.group(1), "mermaid" in line
                 self.code.add(n)
         self.sections: list[Section] = []
         for n, line in self.prose():
@@ -715,6 +735,10 @@ class Linter:
         first = next((c.line for c in doc.children(intro)), intro.end + 1) if intro else 0
         if intro:
             check(intro.line, "introduction", " ".join(doc.lines[intro.line : first - 1]))
+        for n in sorted(doc.code) if kind == "design" else ():
+            m = re.search(r"(?:^|\s)(?:#|//|--)\s+(\S.*)", doc.lines[n - 1])
+            if m and n not in doc.diagrams:
+                check(n, "code comment", m.group(1))
         for n, line in doc.prose():
             text = line.strip()
             if (
@@ -1007,10 +1031,10 @@ class Linter:
                 tables[0],
                 "warning",
                 "LAYOUT",
-                'write the test cases as a list: "- **TC-1**: <scenario> → <expected> (1.1)", in the groups Unit Tests, Integration Tests and Edge Cases.',
+                'write the test cases as a list: "- **TC-1**: <scenario> → <expected> (1.1)", in the groups Unit Tests, Integration Tests, Edge Cases and User Interface Tests.',
                 "case table",
             )
-        names = ("Unit Tests", "Integration Tests", "Edge Cases", E2E_GROUP) + (
+        names = ("Unit Tests", "Integration Tests", "Edge Cases", UI_TESTS, E2E_GROUP) + (
             ("Exploration Tests", "Preservation Tests") if spec.bugfix else ()
         )
         groups = [s for s in doc.children(testing) if s.level == 3] if testing else []
@@ -1101,8 +1125,9 @@ class Linter:
                     case,
                 )
         self.app_checks(doc, at, known)
-        if spec.first == "design":
-            self.level(doc, spec.state_value("design_level"))
+        level = spec.state_value("design_level")
+        self.level(doc, level)
+        self.interface(doc, level)
         limit = {c.id for c in spec.criteria if LAST_TRY.search(c.text)}
         tries = [
             (case, line, cells[2])
@@ -1270,11 +1295,23 @@ class Linter:
             )
 
     def level(self, doc: Doc, level: str | None) -> None:
-        """The parts that a design-first design needs at its level. A complete spec has no state, so it has no level."""
-        parts = doc.find(r"components and interfaces", (2,))
-        if not parts:
-            return
+        """The parts that a design needs at its level. A complete spec has no state, so it has no level."""
         has_code = lambda s: any(n in doc.code for n in range(s.line, s.end + 1))
+        fix = doc.find(r"fix implementation", (2,))
+        if level == "low":
+            self.code_first(doc)
+            if fix and not has_code(fix):
+                self.add(
+                    doc,
+                    fix.line,
+                    "warning",
+                    "LEVEL_PART",
+                    "level low: Fix Implementation has no code. Write the fix as a ```diff block.",
+                    "fix",
+                )
+        parts = doc.find(r"components and interfaces", (2,))
+        if not parts or self.spec.bugfix:
+            return
         if level == "high":
             area, alt = doc.find(r"architecture", (2,)), doc.find(r"alternatives considered")
             lines = range(area.line + 1, area.end + 1) if area else ()
@@ -1332,7 +1369,7 @@ class Linter:
                     )
         elif level == "low":
             for s in [c for c in doc.children(parts) if c.level == 3]:
-                if "(" not in "".join(re.findall(r"`([^`]*)`", s.title)) and not has_code(s):
+                if not re.search(r"\(|\w: *\w", " ".join(re.findall(r"`([^`]*)`", s.title))) and not has_code(s):
                     self.add(
                         doc,
                         s.line,
@@ -1355,6 +1392,123 @@ class Linter:
                     "level low: Data Models has no exact type. Write the type or the schema in a code block, with each constraint.",
                     "data",
                 )
+
+    def code_first(self, doc: Doc) -> None:
+        """At level low, a part shows its process as code. Prose is only what the code cannot show."""
+        for top in [s for s in doc.sections if s.level == 2 and not NOT_CODE.fullmatch(s.title.strip())]:
+            for s in [c for c in doc.children(top) if c.level == 3] or [top]:
+                text = [l.strip() for _, l in doc.prose(s.line + 1, s.end)]
+                text = [l for l in text if l and not l.startswith(("|", "#", "---"))]
+                words = sum(len(l.split()) for l in text)
+                steps = sum(bool(re.match(r"\d+[.)]\s", l)) for l in text)
+                code = any(n in doc.code for n in range(s.line, s.end + 1))
+                if words > PROSE[code] or (steps > 1 and not code):
+                    what = f"{steps} steps" if steps > 1 and not code else f"{words} words of prose"
+                    self.add(
+                        doc,
+                        s.line,
+                        "warning",
+                        "CODE_FIRST",
+                        f'level low: "{s.title}" has {what}{"" if code else " and no code"}. Write it as pseudocode with short comments, or as a table.',
+                        s.title,
+                    )
+
+    def interface(self, doc: Doc, level: str | None) -> None:
+        """The parts of User Interface. A view file in Systems Touched shows that the change needs them."""
+        if level not in UI_PARTS or self.spec.bugfix:
+            return
+        ui = doc.find(r"user interface", (2,))
+        if not ui:
+            touched = doc.find(r"systems touched")
+            for n, row in (parse_table(doc, touched, "file", "change") if touched else None) or []:
+                views = [v for v in VIEW_FILE.findall(row["file"]) if not TEST_FILE.search(v)]
+                if views and not re.match(r"\W*(none|no change)\b", row.get("change", ""), re.IGNORECASE):
+                    self.add(
+                        doc,
+                        n,
+                        "warning",
+                        "UI_PART",
+                        f'the change edits the view {views[0]}, and there is no "## User Interface" part. templates/user-interface.md has its form.',
+                        "user interface",
+                    )
+                    break
+            return
+        found = {c.title.strip().lower(): c for c in doc.children(ui) if c.level == 3}
+        for name in UI_PARTS[level]:
+            s = found.get(name.lower())
+            shown = s and (
+                any(n in doc.code for n in range(s.line, s.end + 1)) or (name == "State" and "|" in doc.body(s))
+            )
+            if not shown:
+                self.add(
+                    doc,
+                    s.line if s else ui.line,
+                    "warning",
+                    "UI_PART",
+                    f'User Interface: "### {name}" {"has no code block" if s else "is not there"}. templates/user-interface.md has its form.',
+                    name,
+                )
+        errors, tests = doc.find(re.escape(UI_ERRORS), (3,)), doc.find(re.escape(UI_TESTS), (3,))
+        shown = {
+            ("Error Handling", UI_ERRORS, "table"): errors and re.search(r"^\s*\|", doc.body(errors), re.MULTILINE),
+            ("Testing Strategy", UI_TESTS, "test case"): tests
+            and any(tests.line < line <= tests.end for line, _ in self.spec.cases.values()),
+        }
+        for (top, name, thing), there in shown.items():
+            area = doc.find(top.lower(), (2,))
+            if area and not there:
+                self.add(
+                    doc,
+                    area.line,
+                    "warning",
+                    "UI_PART",
+                    f'{top} has no "### {name}" with a {thing}. templates/user-interface.md has its form.',
+                    name,
+                )
+
+        self.look(doc, found.get("design system"))
+        self.untested_views(doc, [found.get("view states"), errors], tests)
+
+    def look(self, doc: Doc, system: Section | None) -> None:
+        """A new design system has a reason and its own values."""
+        if not system:
+            return
+        decisions = doc.find(r"key (design )?decisions")
+        rows = (parse_table(doc, decisions, "decision") if decisions else None) or []
+        problems = []
+        if not any(LOOK.search(row["decision"]) for _, row in rows):
+            problems.append(
+                'Key Decisions has no row "Look". Write the look, with the reason from the product and its users.'
+            )
+        if m := UNSET.search(doc.body(system)):
+            problems.append(f"{m.group(0)} is not a value. Calculate it from the look in Key Decisions.")
+        for problem in problems:
+            self.add(doc, system.line, "warning", "UI_PART", f"Design System: {problem}", "design system")
+
+    def untested_views(self, doc: Doc, tables: list[Section | None], tests: Section | None) -> None:
+        """Each text that a user sees in a view state or an error is in a case of the interface."""
+        if not tests:
+            return  # UI_PART reports it
+        groups = [tests, doc.find(re.escape(E2E_GROUP), (3,))]
+        lines = {n for s in groups if s for n in range(s.line, s.end + 1)}
+        cases = " ".join(doc.lines[n - 1] for n in sorted(lines))
+        for s in filter(None, tables):
+            for n, row in parse_table(doc, s, "the user sees") or []:
+                texts = ["".join(t).strip('" ') for t in QUOTED.findall(row["the user sees"])]
+                texts = [t for t in texts if t] or [row.get("state", "").strip("`* ")]
+                for text in filter(None, texts):
+                    # "Failed: <reason>" is there when a case has "Failed: too large"
+                    parts = [re.escape(p.strip(" .:…")) for p in re.split(r"<[^>]*>|\{[^}]*\}", text)]
+                    want = r"(?<!\w)" + ".*?".join(parts) + r"(?!\w)"
+                    if any(parts) and not re.search(want, cases, re.IGNORECASE):
+                        self.add(
+                            doc,
+                            n,
+                            "warning",
+                            "UI_CASE",
+                            f'{s.title}: no case of "{UI_TESTS}" has "{text}". Write a case that makes the user see it.',
+                            text,
+                        )
 
     def app_checks(self, doc: Doc, at: int, known: set[str]) -> None:
         """The cases that spec-e2e does in the running app. They do not replace a test case."""

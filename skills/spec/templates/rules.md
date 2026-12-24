@@ -46,6 +46,7 @@ Write brief text, to the point. A reader must understand each section in one loo
 - State each fact one time, in the section that owns it. Other sections cite its ID.
 - Give the decision, not how you found it. Remove each sentence that the reader does not need.
 - A paragraph has one to three short sentences. Use a list for three or more items, and a table to compare things.
+- Write a design as code: signatures, types, pseudocode, trees and `diff` blocks. Prose is for what code cannot show.
 - Start a part with one plain sentence. Then show the thing: a table, code or a diagram. Prose does not repeat what the table or the code shows.
 - A heading names the thing itself: a rule, a property or a signature.
 - Write plain words about the domain. `file:line` goes into tables, not into sentences.
@@ -65,5 +66,6 @@ Write brief text, to the point. A reader must understand each section in one loo
 | table cell | 20 |
 | acceptance point | 20 |
 | subtask | 15 |
+| code comment | 15 |
 | requirement title | 8 |
 | task title | 8 |

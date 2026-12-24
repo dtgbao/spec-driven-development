@@ -37,8 +37,8 @@ spec-driven-development/
   agents/                      6 agents, Claude Code format. Source for the other formats
   skills/spec/SKILL.md         router, 60 lines maximum
   skills/spec/phases/          intake, artifact, quick, analyze, sync, execute, review
-  skills/spec/templates/       one template for each artifact, rules.md, smells.md
-  skills/spec/principles/      modules, contracts, retries: design principles, applied only on a signal
+  skills/spec/templates/       one template for each artifact, user-interface.md (a part of design.md), rules.md, smells.md
+  skills/spec/principles/      modules, contracts, retries, frontend: design principles, applied only on a signal
   skills/spec/scripts/         spec.py, spec_lint.py
   skills/spec-setup/           SKILL.md, verify.md (creates verify-<app>), templates/, scripts/spec_setup.py, scripts/verify_lint.py
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
@@ -124,7 +124,7 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 - Quick Spec is for a well-understood change of any size, as in Kiro. The user trusts the output and does not iterate on each artifact.
 - In Quick Spec, the main agent writes the three artifacts with `phases/quick.md`. It already has the intent and the answers, so it needs no cold read. This is faster than three `spec-author` runs.
 - Quick Spec keeps one gate before the code, because the user must approve the test seams.
-- Design-First asks for the detail level: high (systems) or low (interfaces, pseudocode). §8 has the content of each level.
+- Design-First asks for the detail level: high (systems) or low (code). The other workflows use low, and the user can select high. §8 has the content of each level.
 - In Design-First, the requirements phase also checks the design against the criteria. The design came first, so no earlier step compares the two. `spec-author` does the check, because it reads both files with a new context. It puts each defect in `OPEN` and does not change the approved design before the answer. The gate of this phase covers both files. The author adds the test cases of the new criteria with no question. Before this rule, eval 64 asked the user if 28 criteria must have test cases.
 - The workflow of a spec cannot change. Kiro has the same rule.
 
@@ -391,17 +391,52 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal is its own requirement, and it states what stays unchanged. An existing rule that stays and that the change can touch, such as a limit, gets a criterion. If two refusals can apply at the same time, a criterion says which one comes first. A criterion names no part of the code that the change adds. A goal for the code is a constraint, and its criterion gives a result that a test can see.
 - **Design**: the Kiro parts stay at the `##` level. Architecture gets `### Systems Touched` and `### Alternatives Considered` (two shapes with signatures, and the reason). Testing Strategy gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`).
 - **Design principles**: `next` puts a `PRINCIPLES` line with the `skills/` folder in the brief of the phases `design` and `quick`. See Design principles below.
-- **Components**: the heading is the signature. Then one sentence and `**Raises:**`. Code only for a calculation.
-- **Topic parts**: optional `##` parts for a process, a queue or a state that changes with time. A process is a trigger line and numbered steps.
+- **Code first**: at level low, a design is signatures, types, pseudocode, trees and `diff` blocks. Prose is for what code cannot show. In iteration-53, the process parts of evals 77 and 79 had 73 to 160 words and no code. The Kiro low-level design of the same app had 260 words and 352 lines of code in its component, data, process and screen parts. See Code first below.
+- **Components**: the heading is the signature, or the method and path of a route. Then its pseudocode, if it has branches or an order of work.
+- **Topic parts**: optional `##` parts for a process, a queue or a state that changes with time. A process is a trigger line and pseudocode.
+- **User Interface**: an optional `##` part for a change that a user sees or operates. See User Interface below.
 - **Testing Strategy**: seams with a size, for example `S1` (small): what it catches, what it misses. Small has no I/O, medium uses localhost, large uses a browser or an external service. A large seam names its framework.
 - **Limit on attempts**: one test case gives one failure more than the limit, and its result shows what is left or the number of calls. The last error alone also comes from code with fewer attempts. The lint looks only for a word such as "calls" or "faults" in a result.
 - **Untouched systems**: a failure that must not go to another system gets a criterion, and its test case checks that system too. A constraint alone has no test. This rule needs judgment, so the author and the Spec reviewer apply it, not the lint.
 - **Inputs of a criterion**: the interface takes each input that a criterion names, and the test case gives it. To remove such an input is a decision of the user, because the criterion can then never fail. The requirements then change first, with a sync. This rule needs judgment, so the author and the Spec reviewer apply it, not the lint.
-- **Test groups**: Unit Tests, Integration Tests, Edge Cases and, for a user flow, End-to-End Tests. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. Cases at a large seam go only in End-to-End Tests. The lint also reads the old case table.
+- **Test groups**: Unit Tests, Integration Tests, Edge Cases, User Interface Tests (cases through a rendered component) and, for a user flow, End-to-End Tests. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. Cases at a large seam go only in End-to-End Tests. The lint also reads the old case table.
 - **Correctness Properties**: properties, or `**No property:** <reason>`. Kiro accepts no reason, so its agent invented a property to clear the warning.
-- **Design levels**: in design-first, `LEVEL` selects the content below the same headings. High has a diagram, a component table and a message table. Low has typed signatures and exact types. The lint checks these parts (`LEVEL_PART`), and that each message goes to a component of the table (`MESSAGE_LOST`). They are warnings, because a small change can have a reason to leave a part out. `state.json` has the level, so a complete spec gets no level check.
+- **Design levels**: `LEVEL` selects the content below the same headings. `new` sets `low`, and design-first asks the user. High has a diagram, a component table and a message table. Low has typed signatures, pseudocode and exact types. The brief of the phases `design` and `quick` has the line. The lint checks these parts (`LEVEL_PART`), and that each message goes to a component of the table (`MESSAGE_LOST`). They are warnings, because a small change can have a reason to leave a part out. `state.json` has the level, so a complete spec gets no level check.
 - **Design check**: `templates/requirements.md` has a table of defects for design-first, for example a message with no receiver or a retry whose input is gone. Two reference designs had such defects, and no step found them. This check needs judgment, so the author does it, not the lint.
 - **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties.
+
+### Code first
+
+| Shape | Result |
+|---|---|
+| Chosen: pseudocode with short comments, in the language of the repository | The order of saves, calls and deletes is visible. A task gets the shape of its code |
+| Rejected: numbered steps, the old rule | Long items, and the reader builds the code in their head |
+| Rejected: the finished code, as in the Kiro design | It looks tested, but it is not. Its image code turned a palette PNG black and left a phone photo on its side |
+
+- The views come from the `show-me` skill: pseudocode, call tree, component tree, file tree, Mermaid and `diff`.
+- An author runs the code of a library before a result depends on it. If not, the design has the rule as a comment.
+- The implementer still writes the test first. A block that disagrees with a test case is `blocked`, not a choice of the implementer.
+- `CODE_FIRST` finds a part with numbered steps or more than 45 words and no code, or with more than 80 words and code. It reports the four long parts of eval 77 and the three of eval 79. In the Kiro design, it reports only the infrastructure notes.
+- A comment has 15 words or less (`LONG`). Else the prose moves into the comments.
+
+### User Interface
+
+`templates/user-interface.md` has the form of `## User Interface`. The author opens it only for a change with a screen, so a backend design does not pay for it.
+
+| Part | When |
+|---|---|
+| User Flow, Component Tree, Component Interfaces, State, Interactions | Always. At level high, only User Flow, Component Tree and State |
+| `### User Interface Errors` in Error Handling, `### User Interface Tests` in Testing Strategy | Always |
+| Layout, View States, Folder Structure, Design System | A new screen, a view that waits or fails, new folders, an app with no theme |
+
+- The form is for web, mobile, desktop and terminal. The code is in the language of the app, for example SwiftUI or Compose.
+- A small change stays small: the parts show a `diff` of what the app has.
+- The principles are in `principles/frontend.md`. They come from [frontend-ui-engineering](https://github.com/addyosmani/agent-skills/blob/main/skills/frontend-ui-engineering/SKILL.md). NOTES.md §3 lists what was not taken.
+- The errors and the tests of the interface stay in the parts of the other errors and tests, so a reader finds them in one place.
+- `UI_PART` reports a necessary part with no code, errors with no table, and tests with no case. It also reports a view file in Systems Touched, for example `.tsx` or `.vue`, with no `## User Interface`. Swift, Kotlin and Dart files do not show if they hold a view, so there the author decides.
+- The Design System example has no values. A new run of eval 79 copied the colors of the old example and gave no reason. Now the row Look in Key Decisions gives the reason, and `UI_PART` reports a missing row and a value that is still open.
+- `UI_CASE` compares each quoted text of View States and User Interface Errors with the cases of User Interface Tests and End-to-End Tests. For a row with no quoted text, it looks for the name of the state. That eval had 4 texts and states with no case. An interaction with no case needs judgment, so the reviewer finds it.
+- A bugfix gets no `UI_PART` and no `UI_CASE`: its fix is a `diff`.
 
 ### Design principles
 
@@ -419,7 +454,7 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
   - `spec-author`: it reads each rule again before its report. If no shape obeys the rule, the decision is `OPEN`.
   - `spec-reviewer`: the Standards axis proves that the change obeys the rule when it runs.
 - `design-patterns` stays a skill, because it also works alone. `spec-author` has no Skill tool, so it reads the file by its path. If the skill is not installed, the author continues without it.
-- The brief gives the folder, not the files. With a list of paths, `spec-author` opens all of them. With the folder, it leaves out `design-patterns`. It can open the three small principle files, because they have only about 1,300 tokens. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
+- The brief gives the folder, not the files. With a list of paths, `spec-author` opens all of them. With the folder, it leaves out `design-patterns`. It can open the four small principle files, because they have only about 2,400 tokens. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
 - `spec-author` reads these files, not the main agent. `spec-author` has a fixed model (`opus`), and the user can run the main agent on a smaller one. A quick spec is the exception: the main agent writes it, so the main agent reads them.
 - API style, such as route names and status codes, has one owner: the `coding-standards` skill.
 - The spec gets no new heading. The lint checks one thing: a pattern in Key Decisions has its cost (`PATTERN_COST`).
@@ -492,7 +527,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 |---|---|---|
 | requirements | Introduction (3/3, holds the intent), Glossary (3/3, one word for one thing), Requirements (3/3) | none |
 | bugfix | Introduction with reproduction steps, Current, Expected, Unchanged Behavior (1/1 and the Kiro docs) | Glossary (the bug uses domain terms) |
-| design | Overview, Architecture, Components and Interfaces, Data Models, Error Handling, Testing Strategy (4/4). Correctness Properties or a reason (3/4). Alternatives Considered, Systems Touched, Blast Radius | Key Decisions (2/4, more than one real choice). Migration and Compatibility (1/4, public interface or stored data changes). Glossary (1/4, new terms) |
+| design | Overview, Architecture, Components and Interfaces, Data Models, Error Handling, Testing Strategy (4/4). Correctness Properties or a reason (3/4). Alternatives Considered, Systems Touched, Blast Radius | Key Decisions (2/4, more than one real choice). Migration and Compatibility (1/4, public interface or stored data changes). Glossary (1/4, new terms). User Interface (`UI_PART` reports it, not the info message) |
 | design, bugfix | Also Bug Details, Root Cause, Fix Implementation (1/1 and the Kiro docs). Not Architecture, Components and Interfaces, Data Models, Error Handling: the newest Kiro bugfix has none of them | |
 | tasks | Overview, Tasks (4/4), Task Dependency Graph (3/4, waves need it) | Notes (3/4, a constraint applies to many tasks) |
 
@@ -505,7 +540,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT`, `VERIFY_MISSING` (a verify skill exists, and the design has no V case or the plan has no verify-app task), `VERIFY_CASE` (a V case with no result, an unknown criterion or an unknown skill) |
 | error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, a required step in the e2e task, or a V case outside the verify-app task), `TASK_FIELD` (also a verify-app task with a command, a test case, no V case or a file outside the feature map, an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` (also a verify-app task that is not directly after `final` and alone in the last wave) |
-| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NEW_NAME` (a criterion names a class that the code of the repository does not have. An error class counts also with no backticks), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `LEVEL_PART` (a design-first design does not have a part of its level), `MESSAGE_LOST` (at level high, a message has no receiver, or the component table does not have it), `START_MISSING` (a task makes a compose file, and no task or intake gives the start command) |
+| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NEW_NAME` (a criterion names a class that the code of the repository does not have. An error class counts also with no backticks), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `LEVEL_PART` (a design does not have a part of its level, or a bugfix at level low has no code in its fix), `CODE_FIRST` (at level low, a part has steps or long prose and no code), `UI_PART` (User Interface does not have a necessary part, or a view changes and the part is not there, or a new design system has no reason or an open value), `UI_CASE` (a view state or an error of the interface has no test case), `MESSAGE_LOST` (at level high, a message has no receiver, or the component table does not have it), `START_MISSING` (a task makes a compose file, and no task or intake gives the start command) |
 | info | `OPTIONAL` |
 
 A refusal is an `IF` criterion whose result has a word such as "raise", "reject" or "refuse". Two criteria with the same quoted message are one refusal, for example the two sides of a limit. A refusal that says in its own text what it keeps is complete. The two rules are warnings, because they read words and not the meaning.

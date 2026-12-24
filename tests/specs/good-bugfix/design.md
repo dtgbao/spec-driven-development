@@ -8,7 +8,13 @@ The guard in `late_fee` excludes day 0. One comparison changes.
 
 ## Bug Details
 
-`late_fee` returns 0.25 when `days_late` is 0.
+A return on the due date passes the guard.
+
+```python
+if days_late < 0:  # 0 on the due date, so the guard is false
+    return Decimal("0.00")
+return DAILY_FEE * max(days_late, 1)  # 0 becomes 1, so the fee is 0.25
+```
 
 ---
 
@@ -52,7 +58,15 @@ def return_book(self, loan_id: int, today: date) -> Decimal: ...
 
 ## Fix Implementation
 
-Change `days_late < 0` to `days_late <= 0`.
+Day 0 gets the answer of an early return.
+
+```diff
+ def late_fee(due: date, returned: date) -> Decimal:
+     days_late = (returned - due).days
+-    if days_late < 0:
++    if days_late <= 0:    # 2.1, the due date is not late
+         return Decimal("0.00")
+```
 
 ---
 

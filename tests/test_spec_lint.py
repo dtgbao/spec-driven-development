@@ -20,6 +20,7 @@ sys.path.insert(0, str(SCRIPT.parent))
 import spec_lint
 
 F, B, D, H = "good-feature", "good-bugfix", "good-design-first", "good-design-high"
+U = "good-user-interface"
 DUP = "2. IF the loan has one renewal"
 KEPT = "3. IF the Library refuses a second renewal, THEN THE Library SHALL keep the due date unchanged"
 DECISION = "### Key Decisions\n\n| Decision | Choice | Rationale |\n|---|---|---|\n| Shape | %s | %s |\n\n---\n\n## Architecture"
@@ -41,8 +42,8 @@ BAD = [
         "warning",
         D,
         "design.md",
-        "### `Library.renew(loan_id: int, today: date) -> Loan`\n\n```python\ndef renew(self, loan_id: int, today: date) -> Loan: ...\n```",
-        "### Library\n\nIt renews a loan.",
+        "### `Library.renew(loan_id: int, today: date) -> Loan`\n\n```python\ndef renew",
+        "### Library\n\nIt renews a loan.\n\n### `Library.renew(loan_id: int) -> Loan`\n\n```python\ndef renew",
         '"Library" has no signature',
     ),
     (
@@ -53,6 +54,120 @@ BAD = [
         "`Loan.renewals: int = 0`. `Library` is the only writer.",
         "The loan counts its renewals.",
         "no exact type",
+    ),
+    (
+        "LEVEL_PART",
+        "warning",
+        B,
+        "design.md",
+        "## Fix Implementation",
+        "## Fix Implementation\n\nChange the guard.\n\n---\n\n## Code",
+        "no code",
+    ),
+    (
+        "CODE_FIRST",
+        "warning",
+        F,
+        "design.md",
+        "## Data Models",
+        "## Renewal\n\n1. Read the loan\n2. Move the date\n\n---\n\n## Data Models",
+        '"Renewal" has 2 steps and no code',
+    ),
+    (
+        "CODE_FIRST",
+        "warning",
+        F,
+        "design.md",
+        "## Data Models",
+        "## Renewal\n\n" + "One word more. " * 16 + "\n\n---\n\n## Data Models",
+        '"Renewal" has 48 words of prose and no code',
+    ),
+    (
+        "CODE_FIRST",
+        "warning",
+        U,
+        "design.md",
+        "### Interactions\n",
+        "### Interactions\n\n" + "One word more. " * 27 + "\n",
+        '"Interactions" has 81 words of prose.',
+    ),
+    (
+        "UI_PART",
+        "warning",
+        U,
+        "design.md",
+        "\n## User Interface",
+        "\n## Screens",
+        "edits the view web/src/loans/LoanScreen.tsx",
+    ),
+    ("UI_PART", "warning", U, "design.md", "### User Flow", "### Flow", '"### User Flow" is not there'),
+    ("UI_PART", "warning", U, "design.md", "### Component Tree", "### Tree", '"### Component Tree" is not there'),
+    (
+        "UI_PART",
+        "warning",
+        U,
+        "design.md",
+        "### Component Interfaces",
+        "### Props",
+        '"### Component Interfaces" is not',
+    ),
+    ("UI_PART", "warning", U, "design.md", "### Interactions", "### Actions", '"### Interactions" is not there'),
+    (
+        "UI_PART",
+        "warning",
+        U,
+        "design.md",
+        "### State\n",
+        "### State\n\nThe screen owns it.\n\n### Type\n",
+        '"### State" has no code block',
+    ),
+    ("UI_PART", "warning", U, "design.md", "### User Interface Errors", "### Screen", "### User Interface Errors"),
+    ("UI_PART", "warning", U, "design.md", "### User Interface Tests", "### Unit Tests", "### User Interface Tests"),
+    (
+        "UI_PART",
+        "warning",
+        U,
+        "design.md",
+        "### View States",
+        '### Design System\n\n```ts\nconst accent = "#123456"\n```\n\n### View States',
+        'Key Decisions has no row "Look"',
+    ),
+    (
+        "UI_PART",
+        "warning",
+        U,
+        "design.md",
+        "### View States",
+        '### Design System\n\n```ts\nconst accent = "<hex>"\n```\n\n### View States',
+        "<hex> is not a value",
+    ),
+    ("UI_CASE", "warning", U, "design.md", 'the button shows "Renewing…"', "the button waits", 'has "Renewing…"'),
+    (
+        "UI_CASE",
+        "warning",
+        U,
+        "design.md",
+        'the open dialog shows "Could not renew the loan"',
+        "the dialog stays open",
+        'User Interface Errors: no case of "User Interface Tests" has "Could not renew the loan"',
+    ),
+    (
+        "UI_CASE",
+        "warning",
+        U,
+        "design.md",
+        '| Renew Dialog | saving | "Renewing…" on the button | Wait |',
+        "| Loan List | loading | 5 empty rows | Wait |",
+        'has "loading"',
+    ),
+    (
+        "LONG",
+        "warning",
+        U,
+        "design.md",
+        "# a second press sends nothing",
+        "# " + "a second press sends nothing " * 4,
+        "this code comment has 20 words",
     ),
     (
         "MESSAGE_LOST",
@@ -658,7 +773,7 @@ class LintCase(unittest.TestCase):
 
 class RuleTests(LintCase):
     def test_good_specs_have_no_error_and_no_warning(self):
-        for name in (F, B, D, H):
+        for name in (F, B, D, H, U):
             with self.subTest(name):
                 bad = [str(f) for f in spec_lint.lint(SPECS / name) if f.severity != "info"]
                 self.assertEqual(bad, [])
@@ -1000,15 +1115,67 @@ class CommandTests(LintCase):
         )
 
     def test_the_level_checks_need_a_level(self):
-        """Only a design-first spec has a level. A complete spec has no state, so it gets no finding."""
-        for name in (F, B):
-            self.assertFalse(
-                [f for f in spec_lint.lint(SPECS / name) if f.rule in ("LEVEL_PART", "MESSAGE_LOST")], name
-            )
+        """A complete spec has no state, so it has no level and gets no finding."""
+        folder = self.copy(U)
+        shutil.rmtree(folder / ".flow")
+        p = folder / "design.md"
+        p.write_text(
+            p.read_text().replace("\n## User Interface", "\n## Screens\n\n1. Open\n2. Close\n\n---\n\n## More")
+        )
+        self.assertFalse([f for f in spec_lint.lint(folder) if f.rule in ("CODE_FIRST", "UI_PART")])
         folder = self.copy(H)
         shutil.rmtree(folder / ".flow")
         (folder / "design.md").write_text((folder / "design.md").read_text().replace("```mermaid", "```text"))
         self.assertFalse([f for f in spec_lint.lint(folder) if f.rule == "LEVEL_PART"])
+
+    def test_a_view_that_does_not_change_needs_no_interface_part(self):
+        folder = self.copy(U)
+        p = folder / "design.md"
+        text = p.read_text().replace("\n## User Interface", "\n## Screens")
+        for change in ("None. It shows the loans", "No change"):
+            p.write_text(text.replace("| Opens the dialog |", f"| {change} |"))
+            self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "UI_PART"])
+        p.write_text(text.replace("LoanScreen.tsx:12", "LoanScreen.test.tsx:12"))
+        self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "UI_PART"])
+
+    def test_the_interface_parts_of_level_high(self):
+        """A design of systems needs the flow, the tree and the state, and not the code of the components."""
+        folder = self.copy(U)
+        (folder / ".flow/state.json").write_text('{"workflow": "design-first", "design_level": "high"}')
+        p = folder / "design.md"
+        text = p.read_text().replace("### Component Interfaces", "### A").replace("### Interactions", "### B")
+        p.write_text(text)
+        self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "UI_PART"])
+        p.write_text(text.replace("### State\n", "### C\n"))
+        self.assertEqual([f.subject for f in spec_lint.lint(folder) if f.rule == "UI_PART"], ["State"])
+
+    def test_a_look_with_a_reason_and_a_state_with_a_case(self):
+        folder = self.copy(U)
+        p = folder / "design.md"
+        look = DECISION % ("Quiet, dense", "The desk uses it all day")
+        text = p.read_text().replace("## Architecture", look.replace("| Shape |", "| Look |"), 1)
+        text = text.replace(
+            "### View States", '### Design System\n\n```ts\nconst accent = "#123456"\n```\n\n### View States'
+        )
+        text = text.replace('| "Renewing…" on the button |', '| "Renewing <title>…" on the button |')
+        p.write_text(text.replace('shows "Renewing…"', 'shows "Renewing Dune…"'))
+        self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule in ("UI_PART", "UI_CASE")])
+
+    def test_the_template_obeys_its_own_rule_for_cases(self):
+        """An author copies the example, so each state and error of the example has its case."""
+        folder = self.copy(U)
+        example = (ROOT / "skills/spec/templates/user-interface.md").read_text()
+        (folder / "design.md").write_text(re.sub(r"^````.*$", "", example, flags=re.MULTILINE))
+        self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "UI_CASE"])
+
+    def test_an_arrow_of_mermaid_is_not_a_comment(self):
+        folder = self.copy(U)
+        p = folder / "design.md"
+        arrow = "    List -- " + "word " * 20 + "--> Dialog"
+        p.write_text(
+            p.read_text().replace("    List[Loan List] -->|Renew|", arrow + "\n    List[Loan List] -->|Renew|")
+        )
+        self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "LONG"])
 
     def test_one_message_can_name_more_receivers(self):
         folder = self.copy(H)

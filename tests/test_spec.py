@@ -1665,6 +1665,25 @@ class DesignFirst(Flow):
         self.stops(2, "new", "--workflow", "design-first", "--request", "x")
 
 
+class Level(Flow):
+    """Each other workflow gets the level low. The user can select high."""
+
+    def test_low_is_the_default(self):
+        for workflow in ("requirements-first", "bugfix", "quick"):
+            self.ok("new", "--workflow", workflow, "--request", "x")
+            self.assertEqual(self.state["design_level"], "low", workflow)
+            shutil.rmtree(self.dir)
+        self.ok("new", "--workflow", "quick", "--design-level", "high", "--request", "x")
+        self.assertEqual(self.state["design_level"], "high")
+
+    def test_the_design_brief_has_the_level(self):
+        self.intake()
+        self.phase("requirements")
+        self.assertNotIn("LEVEL", self.brief)  # requirements have no level
+        self.ok("next")
+        self.assertIn("LEVEL low", self.brief)
+
+
 class Quick(Flow):
     workflow = "quick"
 
@@ -1677,6 +1696,7 @@ class Quick(Flow):
         folder = Path(re.findall(r"^PRINCIPLES (.+)$", self.brief, re.MULTILINE)[0])
         self.assertTrue((folder / "spec/principles/modules.md").is_file())  # the folder only, not a list of files
         self.assertTrue((folder / "design-patterns/SKILL.md").is_file())
+        self.assertIn("LEVEL low", self.brief)
         self.assertNotIn("REPORT", self.brief)
         self.artifact("requirements")
         self.assertIn("MISSING", self.stops(1, "gate"))

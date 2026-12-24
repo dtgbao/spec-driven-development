@@ -25,9 +25,10 @@ You talk to the user and keep the gates. Subagents explore, write, implement and
 
 1. Select the workflow. If the user did not name one, recommend one and ask.
    - `bugfix`: the behavior is wrong today. It proves the bug and finds the cause before the first artifact.
-   - `design-first`: the user brings a technical design. Ask for the level: `high` (systems) or `low` (signatures).
+   - `design-first`: the user brings a technical design. Ask for the level: `high` (systems) or `low` (code).
    - `quick`: a well-understood change of any size. The user trusts the output and does not need to iterate on the requirements or the design. You write the three artifacts, then one gate comes before the code.
    - `requirements-first`: all other features.
+   - The level of the design is `low` in the other workflows. Do not ask. Give `--design-level high` only if the user wants a design of systems.
 2. Select a name of two to four lowercase words with hyphens.
 3. Give the exact request on standard input:
 

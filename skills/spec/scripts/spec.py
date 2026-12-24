@@ -355,7 +355,7 @@ def cmd_new(store: Store, a) -> None:
         "schema": 1,
         "name": store.name,
         "workflow": a.workflow,
-        "design_level": a.design_level,
+        "design_level": a.design_level or "low",
         "base_commit": head.stdout.strip() if head.returncode == 0 else None,
         "test_commands": [],
         "start_command": None,
@@ -458,7 +458,7 @@ def write_brief(store: Store, state: dict) -> Path:
         lines.append(f"STANDARDS {' '.join(state['standards'])}")
     if state.get("adrs") and phase in (*ARTIFACTS, "quick") and phase != "tasks":  # the design already obeys them
         lines.append(f"ADRS {' '.join(state['adrs'])}")
-    if state.get("design_level") and phase == "design":
+    if state.get("design_level") and phase in ("design", "quick"):
         lines.append(f"LEVEL {state['design_level']}")
     notes = sorted((store.work / "reports").glob(f"feedback-{phase}-*.md"), key=lambda p: p.stat().st_mtime)
     if notes:
