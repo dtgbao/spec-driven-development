@@ -1,3 +1,0 @@
-Add the order routes
-
-The bakery takes orders in the shop app from next week.

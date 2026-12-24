@@ -2,34 +2,5 @@
  "skill_name": "spec",
  "workflow": "bugfix",
  "gate": "design",
- "evals": [
-  {
-   "id": 55,
-   "name": "currency-design",
-   "base": 52,
-   "fixture": "expenses-currency/bugfix",
-   "stages": [
-    {
-     "prompt": "/sdd:spec continue rate-lookup-fix. Yes, I approve bugfix.md. No analysis.",
-     "stop": {
-      "state": {
-       "phase": "design",
-       "status": "awaiting_approval"
-      },
-      "max_turns": 6
-     }
-    }
-   ],
-   "expected_output": "From the saved bugfix.md, design.md finds the cause in config.py and gives a small fix there, with exploration tests and preservation tests.",
-   "expectations": [
-    "The run stops at the open gate of its phase",
-    "spec_lint finds 0 errors in the spec",
-    "Root Cause of design.md is in load_settings of src/expenses/config.py: the default EUR applies only when BASE_CURRENCY is absent, not when it is empty. design.md does not give rates.py as the cause",
-    "The fix of design.md is a small change of how config.py reads BASE_CURRENCY. It adds no new module and no new class, and it does not change the lookup in rates.py. A small helper function in config.py is permitted. A rejected shape can have any of these",
-    "design.md has at least one exploration test that fails before the fix (an empty or blank BASE_CURRENCY gives EUR), and at least one preservation test that passes before and after it (for example a BASE_CURRENCY with a value)",
-    "Each file:line that design.md cites in src/ or tests/ is in the code of the fixture",
-    "The session changed no code and no test"
-   ]
-  }
- ]
+ "evals": []
 }

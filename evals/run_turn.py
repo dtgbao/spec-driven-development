@@ -66,7 +66,7 @@ def settings(services: bool, web: bool = False) -> dict:
 
 
 def make_repo(repo: Path, fixture: str = "lending") -> None:
-    """Make RUN/: an empty Git repository, or a fixture of make_repo.py (lending, shop, desk/<variant> and others)."""
+    """Make RUN/: an empty Git repository, or a fixture of make_repo.py (lending)."""
     if fixture == "empty":
         repo.mkdir(parents=True)
         subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)

@@ -1,3 +1,0 @@
-Keep notes in ~/Notes only
-
-Users lost notes that the app saved next to the installer. The sync tool backs up ~/Notes, so each note goes there.

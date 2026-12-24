@@ -1,6 +1,0 @@
-- **Outcome:** The day report never shows a negative sum of the fees.
-- **User:** The staff who compare the report with the cash drawer.
-- **Why now:** One evening last week, the report showed `fees -0.25`. Nobody knows which loans were part of it.
-- **Success:** The case of that evening shows its correct fees, 0.00 or more.
-- **Constraint:** The fee stays 0.25 for each day late. Standard library only.
-- **Out of scope:** Another form of the report.

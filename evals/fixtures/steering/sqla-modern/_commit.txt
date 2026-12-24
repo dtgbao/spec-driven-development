@@ -1,3 +1,0 @@
-Deactivate members, do not delete them
-
-An audit found loans with no member after a delete. The loan history keeps the member id, so a member row stays and gets active = false.

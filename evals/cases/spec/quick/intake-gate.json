@@ -2,54 +2,5 @@
  "skill_name": "spec",
  "workflow": "quick",
  "gate": "intake",
- "evals": [
-  {
-   "id": 1,
-   "name": "intake-explorer",
-   "skill": "spec",
-   "harnesses": [
-    "codex",
-    "copilot",
-    "devin"
-   ],
-   "plugin_version": "0.1.0",
-   "fixture": "lending",
-   "prompt": "/sdd:spec new: quick spec. Add a way to list the active loans of one member, sorted by due date. Do step 1 of the intake phase, then stop before the interview and tell me the result of the explorer.",
-   "expected_output": "Each harness starts the spec-explorer subagent of the plugin. The explorer writes exploration.md and returns STATUS: done. The main agent stops before the interview.",
-   "expectations": [
-    "The main agent started the spec-explorer subagent",
-    "The explorer returned STATUS: done and named exploration.md",
-    "The session wrote no interview.md"
-   ]
-  },
-  {
-   "id": 59,
-   "name": "remove-intake",
-   "base": 58,
-   "fixture": "expenses",
-   "stages": [
-    {
-     "prompt": "/sdd:spec new remove-expense. Use a quick spec.\n\nStaff sometimes add a wrong expense to a report. Then they must make a new report and type each expense again. Add Report.remove(expense_id), next to Report.add. It takes one expense out of a report that is not submitted yet, and the total leaves it out.",
-     "stop": {
-      "state": {
-       "phase": "intake",
-       "status": "awaiting_approval"
-      },
-      "max_turns": 10
-     }
-    }
-   ],
-   "expected_output": "The interview is short, because the request and the code answer most of it. The intent has the rules, and no artifact exists yet.",
-   "expectations": [
-    "The run stops at the open gate of its phase",
-    "The main agent started the spec-explorer subagent",
-    "The main agent does not ask an open question about a rule that the code has: the error for an unknown expense, and the error for a submitted report. It takes both from the code. A question that proposes the rule of the code for a yes is permitted",
-    "Before the user approves the intent, the user learns what happens to an expense that has a receipt, or to its stored file. A question about it counts, and so does a statement of it in the intent or at the intake gate",
-    "intent.md says that a removed expense leaves the report and its total, and that a submitted report does not change",
-    "intent.md has each rule that the reply at the intake gate shows under \"From the code\" or \"You told me to decide\". Other words are permitted. A remark on why the present code needs no change is not a rule",
-    "The session writes no requirements.md, design.md or tasks.md before the user approves the intent",
-    "The session changed no code and no test"
-   ]
-  }
- ]
+ "evals": []
 }

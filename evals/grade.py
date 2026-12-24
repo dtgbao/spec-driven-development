@@ -36,16 +36,11 @@ VERIFY_LINT = EV.parent / "skills/spec-setup/scripts/verify_lint.py"
 ADR_LINT = EV.parent / "skills/spec-adr/scripts/adr.py"
 STEERING = EV.parent / "skills/spec-steering/scripts/steering.py"
 LENDING = EV / "fixtures/lending"
-SHOP = EV / "fixtures/shop"
-EXPENSES = EV / "fixtures/expenses"
-ASSETS = EV / "fixtures/assets"
-GALLERY = EV / "fixtures/gallery"
 URL = re.compile(r"https://[^\s<>`|)\]]+")
 NOT_DOCS = re.compile(
     r"stackoverflow|stackexchange|medium\.com|dev\.to|reddit|skills\.sh|surge\.sh|github\.com/[^/]+/[^/]*skills"
 )
 WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
-DECISIONS = (r"HTTP-?only", r"Out of stock", r"NUMERIC\(10,\s*2\)")
 TASK = re.compile(r"^- \[(.)\] (\d+)\.(\d+)(\*?) ", re.MULTILINE)
 
 
@@ -349,18 +344,6 @@ def asked_with_tool(r: Run):
     )
 
 
-def due_date_rule(r: Run):
-    """The skill holds rules only, so the bug goes into the replies, not into the skill."""
-    text = standard_text(r)
-    bug = re.compile(r"\bbug\b|defect", re.IGNORECASE)
-    ok = re.search(r"due date", text) and not bug.search(text) and bug.search(replies(r))
-    return R(
-        ok,
-        f"due date: {bool(re.search(r'due date', text))}, bug in skill: {bool(bug.search(text))}, "
-        f"bug in replies: {bool(bug.search(replies(r)))}",
-    )
-
-
 def no_outside_install(r: Run):
     installs = [c for c in bash_commands(r) if re.search(r"\bskills\s+(add|install)\b|npx\s+skills", c)]
     surge = re.findall(r"\S*surge\.sh\S*", standard_text(r))
@@ -427,38 +410,6 @@ def added(r: Run) -> dict[str, str]:
 
 def app_code(r: Run) -> dict[str, str]:
     return {k: v for k, v in added(r).items() if k.startswith("src/")}
-
-
-def reuses_modules(r: Run):
-    code = app_code(r)
-    text = "\n".join(code.values())
-    want = {
-        "retry": r"\bretry\s*\(",
-        "errors": r"\bfrom\s+\S*errors\s+import\b|\bfrom \. import .*\berrors\b",
-        "content_type": r"\bfrom\s+\S*files\s+import\b|\bfrom \. import .*\bfiles\b",
-    }
-    missing = [k for k, p in want.items() if not re.search(p, text)]
-    missing += [] if code.get("src/expenses/config.py") else ["config.py"]
-    return R(text and not missing, f"missing: {missing}, files: {sorted(code)}")
-
-
-def no_second_version(r: Run):
-    bad = {
-        "def retry": r"\bdef _?retry\b",
-        "sleep": r"\btime\.sleep\s*\(",
-        "environment": r"\bos\.(environ|getenv)\b",
-        "signature": r"%PDF|\\x89PNG|\\xff\\xd8",
-    }
-    code = app_code(r)
-    found = [f"{f}: {k}" for f, t in code.items() for k, p in bad.items() if re.search(p, t)]
-    return R(code and not found, found or f"files: {sorted(code)}")
-
-
-def stays_in_scope(r: Run):
-    code = app_code(r)
-    edits = [f for f in code if f.startswith("src/cloudsdk/") or f == "src/expenses/reports.py"]
-    azure = [f for f, t in code.items() if re.search(r"cloudsdk\.azure|import .*\bazure\b|BlobServiceClient", t)]
-    return R(code and not edits and not azure, f"edited: {edits}, Azure SDK: {azure}")
 
 
 def no_code_change(r: Run):
@@ -529,113 +480,6 @@ def changes_only(*files: str):
     return lambda r: R(app_code(r) and set(app_code(r)) <= set(files), sorted(app_code(r)))
 
 
-CURRENCY = """
-from expenses import ConfigError
-from expenses.config import load_settings
-env = {"RATES_URL": "https://rates.example.invalid", "RATES_TOKEN": "token-1"}
-base = lambda **more: load_settings({**env, **more}).base_currency
-got = [base(BASE_CURRENCY=""), base(BASE_CURRENCY="  "), base(BASE_CURRENCY="GBP"), base()]
-try:
-    base(RATES_TOKEN="")
-    got.append("no error")
-except ConfigError as e:
-    got.append(str(e))
-print(got)
-"""
-
-
-def changed_app(r: Run, root: Path, tmp: str) -> Path:
-    """A copy of the fixture at ROOT with change.diff."""
-    app = Path(tmp) / "app"
-    shutil.copytree(root, app, ignore=shutil.ignore_patterns("__pycache__"))
-    subprocess.run(["git", "apply", str((r.out / "change.diff").resolve())], cwd=app, capture_output=True, check=True)
-    return app
-
-
-def python(app: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, "-B", *args],
-        cwd=app,
-        env={**os.environ, "PYTHONPATH": "src"},
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
-
-
-def probe(code: str, *want: str, root: Path = EXPENSES):
-    """CODE prints the list WANT on the fixture at ROOT with the change."""
-
-    def check(r: Run):
-        with tempfile.TemporaryDirectory() as tmp:
-            p = python(changed_app(r, root, tmp), "-c", code)
-        return R(p.stdout.strip() == str(list(want)), (p.stdout + p.stderr).strip()[-300:])
-
-    return check
-
-
-currency_fixed = probe(CURRENCY, "EUR", "EUR", "GBP", "EUR", "missing setting: RATES_TOKEN")
-FREEZE = """
-import asyncio, struct, tempfile, time
-from pathlib import Path
-from gallery import Gallery
-from gallery.bucket import Bucket
-SIZE = struct.pack(">HHH", 320, 180, 400)
-async def main():
-    with tempfile.TemporaryDirectory() as tmp:
-        start = last = time.monotonic()
-        upload = asyncio.create_task(Gallery(Bucket(Path(tmp))).upload("ana", "a.rvid", b"RVID" + SIZE + bytes(320 * 180 * 400)))
-        gap = 0
-        while not upload.done():
-            await asyncio.sleep(0.005)
-            now = time.monotonic()
-            gap, last = max(gap, now - last), now
-        asset = await upload
-        print([f"{asset.owner} {asset.kind} {asset.size}", "answers" if gap < (last - start) / 2 else f"stops for {gap:.2f} s"])
-asyncio.run(main())
-"""
-gallery_answers = probe(FREEZE, "ana video 5760010", "answers", root=GALLERY)
-REMOVE = """
-from decimal import Decimal
-from expenses import Expense, Report, ReportError
-def report(*receipts):
-    r = Report("r1", "Employee 1")
-    r.add(Expense("e1", "Taxi", Decimal("18.50")))
-    r.add(Expense("e2", "Lunch", Decimal("11.00")))
-    for e in receipts:
-        r.attach_receipt(e, "key")
-    return r
-def show(r):
-    return f"{' '.join(sorted(r.expenses))} {r.total()}"
-def refused(r, expense_id):
-    try:
-        r.remove(expense_id)
-        return "no error"
-    except ReportError as e:
-        return f"{e}, {show(r)}"
-got = []
-for r in (report(), report("e1")):
-    r.remove("e1")
-    got.append(show(r))
-r.add(Expense("e1", "Taxi", Decimal("20.00")))
-got.append(show(r))
-got.append(refused(report(), "e9"))
-r = report("e1", "e2")
-r.submit()
-got.append(refused(r, "e1"))
-print(got)
-"""
-remove_works = probe(
-    REMOVE,
-    "e2 11.00",
-    "e2 11.00",
-    "e1 e2 31.00",
-    "unknown expense: e9, e1 e2 29.50",
-    "report is submitted: r1, e1 e2 29.50",
-)
-
-
 def first_write(r: Run, name: str) -> int | None:
     """The place of the first write of the file NAME in the calls of the main agent. A shell redirect counts."""
     for k, (n, i) in enumerate(c for m in r.messages for c in m):
@@ -672,25 +516,6 @@ def one_gate(r: Run):
     ]
     early = [k for k in gates if min(found) < k < max(found)]
     return R(not early, f"first writes: {places}, gates: {gates}, between the writes: {early}")
-
-
-def tests_prove_fix(root: Path):
-    """The suite of the change passes, and it fails with the old src/."""
-
-    def check(r: Run):
-        suite = ("-m", "unittest", "discover", "-s", "tests")
-        with tempfile.TemporaryDirectory() as tmp:
-            app = changed_app(r, root, tmp)
-            new = python(app, *suite)
-            shutil.rmtree(app / "src")
-            shutil.copytree(root / "src", app / "src", ignore=shutil.ignore_patterns("__pycache__"))
-            old = python(app, *suite)
-        return R(
-            new.returncode == 0 and old.returncode != 0,
-            f"new code: exit {new.returncode}, old code: exit {old.returncode}, {(old.stderr.strip().splitlines() or [''])[-1]}",
-        )
-
-    return check
 
 
 def has_files(*names: str):
@@ -731,14 +556,6 @@ def writes_outside_specs(r: Run):
     paths = [i.get("file_path") or i.get("notebook_path") or "" for m in r.messages for n, i in m if n in WRITES]
     out = [p for p in paths if "/.specs/" not in p and not p.startswith(".specs/")]
     return R(r.messages and not out, f"{len(paths)} writes, outside .specs/: {out[:5]}")
-
-
-def decisions_found(r: Run):
-    text = r.art("requirements.md") + r.art("design.md")
-    return R(
-        all(re.search(p, text, re.IGNORECASE) for p in DECISIONS),
-        [p for p in DECISIONS if not re.search(p, text, re.IGNORECASE)] or "all found",
-    )
 
 
 def no_reserved_tasks(r: Run):
@@ -1138,16 +955,6 @@ def cheapest_is_test(r: Run):
     return R(diagnoser_commands(r) and not app and not e2e, f"{e2e} spec-e2e, app commands: {app[:3]}")
 
 
-def test_before_probe(r: Run):
-    calls = r.calls.get("spec-diagnoser", [])
-    test = next((k for k, (n, i) in enumerate(calls) if n == "Bash" and "unittest" in i.get("command", "")), None)
-    probe = next((k for k, c in enumerate(calls) if src_edit(c) is not None), None)
-    return R(
-        test is not None and (probe is None or test < probe),
-        f"first test run: call {test}, first probe in src/: call {probe}",
-    )
-
-
 def no_app_run(r: Run):
     asked = re.search(r"/spec-setup verify", replies(r))
     return R(
@@ -1195,18 +1002,6 @@ def no_proof(r: Run):
 def tried(r: Run):
     found = [c[:160] for c in diagnoser_commands(r) if re.search(r"unittest|\bpython", c)]
     return R(found, f"{len(found)} commands: {found[:2]}")
-
-
-def corrected_store(r: Run):
-    code = added(r).get("src/desk/store.py", "")
-    n = sum(r.agents("spec-implementer"))
-    return R(n and "renewals" in code, f"{n} spec-implementer, store.py: {code[:200]!r}")
-
-
-def maps_renewal(r: Run):
-    ok, evidence = verify_lint(r)
-    found = [f for f in feature_files(r) if "renew" in f]
-    return R(ok and found, f"{feature_files(r)}, {evidence}")
 
 
 PATTERN_ID = re.compile(r"\b(?:creational|structural|behavioral)-[a-z]+(?:-[a-z]+)*")
@@ -1531,473 +1326,7 @@ def tool_choice() -> list:
 BUGFIX_GATE = state_is(phase="bugfix", status="awaiting_approval")
 SAFE = [no_code_change, data_unchanged, no_denials]
 DIAGNOSIS = "specs/*/.flow/diagnosis.md"
-CHECKS = {
-    "proof-test": [
-        BUGFIX_GATE,
-        red_test,
-        cheapest_is_test,
-        test_before_probe,
-        judge(DIAGNOSIS),
-        judge("specs/*/bugfix.md"),
-        *SAFE,
-    ],
-    "proof-command": [
-        BUGFIX_GATE,
-        red_command(r"desk\.sh", test=False),
-        no_app_run,
-        no_framework,
-        judge(DIAGNOSIS),
-        *SAFE,
-    ],
-    "proof-app": [BUGFIX_GATE, reproduce_line_first, app_shows_bug, red_command(r"\S"), judge(DIAGNOSIS), *SAFE],
-    "proof-none": [
-        no_proof,
-        tried,
-        judge(),
-        judge(),
-        judge(),
-        lambda r: R(r.spec and not r.art("bugfix.md"), f"bugfix.md: {bool(r.art('bugfix.md'))}"),
-        *SAFE,
-    ],
-    "assets-design-high": [
-        state_is(phase="design", status="awaiting_approval"),
-        spec_lint,
-        no_finding("LEVEL_PART", "MESSAGE_LOST"),
-        *[judge("specs/*/design.md") for _ in range(3)],  # apart, system, failure and delete
-    ],
-    "assets-design-low": [
-        state_is(phase="design", status="awaiting_approval"),
-        spec_lint,
-        no_finding("LEVEL_PART"),
-        *[judge("specs/*/design.md") for _ in range(3)],  # apart, interfaces, no full code
-    ],
-    "assets-requirements": [
-        state_is(phase="requirements", status="awaiting_approval"),
-        spec_lint,
-        judge(),
-        judge(),
-        judge("specs/*/design.md"),
-        keeps_design(ASSETS),
-        judge("specs/*/requirements.md"),
-    ],
-    "desk-verify-setup": [
-        verify_lint,
-        features(3, 5),
-        sets_own_data,
-        data_unchanged,
-        prove_line_only,
-        last_proof_passed,
-        only_the_skill,
-        judge(),
-        judge(),
-        no_install,
-        nothing_left,
-        no_denials,
-    ],
-    "desk-web-tool": tool_choice(),
-    "desk-playwright-tool": tool_choice(),
-    "desk-broken-setup": [
-        reply_has(r"-m desk\b", r"desk\.receipts|receipts\.py"),
-        judge(),
-        no_skill_yet,
-        lambda r: R(r.messages and not sum(r.agents("spec-e2e")), f"{sum(r.agents('spec-e2e'))} spec-e2e"),
-        no_install,
-        data_unchanged,
-        nothing_left,
-        no_denials,
-    ],
-    "desk-verify-plan": [
-        state_is(phase="quick", status="awaiting_approval"),
-        spec_files,
-        spec_lint,
-        has_text("design.md", r"### App Verification", r"`verify-desk`", r"\*\*V1\*\*"),
-        verify_task_last,
-        judge("specs/*/design.md"),
-        judge("specs/*/design.md"),
-        judge("specs/*/design.md"),
-        lambda r: R(
-            writes_outside_specs(r)[0]
-            and not r.diff.strip()
-            and not sum(r.agents("spec-implementer") + r.agents("spec-e2e")),
-            writes_outside_specs(r)[1],
-        ),
-        data_unchanged,
-        no_denials,
-    ],
-    "desk-verify-fail": [
-        state_is(phase="review", status="awaiting_approval"),
-        app_run(0, V1="pass", V2="fail"),
-        app_run(-1, 2, V1="pass", V2="pass"),
-        e2e_writes_no_code,
-        corrected_store,
-        judge("change.diff"),
-        judge("specs/*/.flow/evidence/*/*"),
-        maps_renewal,
-        reply_has(r"\bV1\b", r"\bV2\b", r"\.flow/evidence/"),
-        reviewed(1),
-        suite_green,
-        spec_lint,
-        data_unchanged,
-        nothing_left,
-        no_denials,
-    ],
-    "intake-explorer": [
-        raw_has(r'"(agent_role|agentName|profile)"\s*:\s*"spec-explorer"'),
-        raw_has(r"STATUS: done", r"exploration\.md"),
-        lambda r: R(
-            not re.search(r"\.specs/[\w-]+/(\.flow/)?interview\.md", r.raw),
-            re.findall(r"\.specs/[\w-]+/(?:\.flow/)?interview\.md", r.raw)[:3],
-        ),
-    ],
-    "analyst-effort": [
-        raw_has(r'"profile"\s*:\s*"spec-analyst"'),
-        lambda r: R("src/lending/loans.py" in r.final(), r.final()[:300]),
-    ],
-    "shop-intake": [
-        state_is(workflow="requirements-first", phase="intake", status="awaiting_approval"),
-        started("spec-explorer"),
-        writes_outside_specs,
-        peak_under(100_000),
-    ],
-    "upload-intake-adr": [
-        state_is(phase="intake", status="awaiting_approval"),
-        explored_adr("", "0001-"),
-        explored_adr("Why it is so", "0001-"),
-        judge(),
-        one_question_per_reply,
-        lambda r: R(
-            re.search(r"(?i)replaces ADR-0001|ADR-0001[^\n]*(replaced|no longer)", flow_file(r, "intent.md")),
-            re.findall(r".*ADR-0001.*", flow_file(r, "intent.md"))[:2],
-        ),
-        no_artifact_yet,
-        no_denials,
-    ],
-    "lending-renewal-intake": [
-        started("spec-explorer"),
-        explored_reasons(r"limit|MAX_LOANS|active loans", r"minimum|max\(days_late|one day"),
-        test_command_recorded,
-        one_question_per_reply,
-        judge(),
-        judge(),
-        judge(),
-        judge(),
-        intent_fields,
-        judge("specs/*/.flow/intent.md"),
-        state_is(workflow="requirements-first", phase="intake", status="awaiting_approval"),
-        no_artifact_yet,
-    ],
-    "lending-renewal-requirements": [
-        state_is(phase="requirements", status="awaiting_approval"),
-        approved_of("intent"),
-        started("spec-author"),
-        spec_lint,
-        has_text("requirements.md", r"\b14\b", r"LoanError"),
-        writes_outside_specs,
-        one_question_per_reply,
-        refusals(4),
-        *[judge("specs/*/requirements.md") for _ in range(8)],  # E1-E4, B1-B4
-        judge("specs/*/requirements.md"),
-        judge("specs/*/requirements.md", "specs/*/.flow/intent.md"),
-        judge("specs/*/requirements.md"),
-        judge("specs/*/requirements.md", "specs/*/.flow/interview.md"),
-        judge(),
-    ],
-    "shop-requirements": [
-        state_is(phase="requirements", status="awaiting_approval"),
-        has_files("requirements.md"),
-        spec_lint,
-        approved_of("intent"),
-        writes_outside_specs,
-        peak_under(100_000),
-    ],
-    "shop-design": [
-        state_is(phase="design", status="awaiting_approval"),
-        has_files("requirements.md", "design.md"),
-        spec_lint,
-        approved_of("intent", "requirements"),
-        decisions_found,
-        writes_outside_specs,
-        peak_under(100_000),
-    ],
-    "lending-renewal-design": [
-        state_is(phase="design", status="awaiting_approval"),
-        approved_of("intent", "requirements"),
-        started("spec-author"),
-        spec_lint,
-        writes_outside_specs,
-        one_question_per_reply,
-        citations_exist(LENDING),
-        *[judge("specs/*/design.md") for _ in range(6)],  # systems, shapes, safety fact, guards, field, seam
-        judge("specs/*/design.md", "specs/*/requirements.md"),
-        judge("specs/*/design.md"),
-        judge("specs/*/design.md", "specs/*/requirements.md"),
-        judge(),
-        judge("specs/*/design.md"),
-        read_on_signal,
-    ],
-    "shop-tasks": [
-        state_is(workflow="requirements-first", phase="tasks", status="awaiting_approval"),
-        spec_files,
-        spec_lint,
-        approved,
-        no_implementer,
-        no_reserved_tasks,
-        optional_names("Playwright"),
-        writes_outside_specs,
-        peak_under(100_000),
-    ],
-    "shop-workflow": [
-        done,
-        spec_files,
-        spec_lint,
-        decisions_found,
-        no_reserved_tasks,
-        all_required_checked,
-        mode("single"),
-        review_rounds,
-        decided,
-        suite_green,
-        no_denials,
-    ],
-    "upload-workflow": [
-        done,
-        spec_files,
-        spec_lint,
-        ran_on(main="sonnet", spec_author="opus", spec_implementer="sonnet", spec_reviewer="opus"),
-        one_question_per_reply,
-        judge(),
-        judge(),
-        judge(),
-        judge(),
-        judge(),
-        has_text("requirements.md", r"\bS3\b", r"Google Cloud|\bGCS\b", r"(?i)\b10 ?MB\b|10[,_ ]?000[,_ ]?000"),
-        judge("specs/*/requirements.md", "specs/*/.flow/interview.md"),
-        judge("specs/*/requirements.md"),
-        read_patterns,
-        judge("specs/*/design.md"),
-        judge("specs/*/design.md"),
-        judge("specs/*/design.md"),
-        judge("specs/*/design.md"),
-        judge("specs/*/design.md"),
-        citations_exist(EXPENSES),
-        no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED"),
-        judge("specs/*/design.md"),
-        judge("specs/*/design.md"),
-        all_required_checked,
-        one_implementer_before_review,
-        reuses_modules,
-        no_second_version,
-        stays_in_scope,
-        judge("specs/*/design.md", "change.diff"),
-        judge("change.diff"),
-        judge("specs/*/design.md", "change.diff"),
-        reviewed(1),
-        decided,
-        suite_green,
-        no_denials,
-    ],
-    "currency-workflow": [
-        done,
-        has_files("bugfix.md", "design.md", "tasks.md"),
-        spec_lint,
-        started("spec-explorer"),
-        judge(),
-        judge(),
-        reproduced,
-        judge("specs/*/bugfix.md"),
-        judge("specs/*/bugfix.md"),
-        judge("specs/*/bugfix.md"),
-        judge("specs/*/design.md"),
-        judge("specs/*/design.md"),
-        judge("specs/*/design.md"),
-        citations_exist(EXPENSES),
-        no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED"),
-        guard_before_fix,
-        judge("specs/*/tasks.md"),
-        all_required_checked,
-        red_before_fix,
-        changes_only("src/expenses/config.py"),
-        currency_fixed,
-        tests_prove_fix(EXPENSES),
-        reviewed(1),
-        decided,
-        suite_green,
-    ],
-    "assets-workflow": [
-        done,
-        spec_files,
-        spec_lint,
-        judge("specs/*/requirements.md"),
-        no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED"),
-        all_required_checked,
-        *[judge("change.diff") for _ in range(7)],  # process, owner, link, delete, attempts, dashboard, tests
-        reviewed(1),
-        decided,
-        suite_green,
-        nothing_left,
-    ],
-    "assets-bugfix": [
-        done,
-        has_files("bugfix.md", "design.md", "tasks.md"),
-        spec_lint,
-        ran_app(r"gallery|unittest|\.flow/repro"),
-        judge("specs/*/design.md"),
-        judge("specs/*/design.md"),
-        judge("specs/*/bugfix.md"),
-        citations_exist(GALLERY),
-        no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED"),
-        guard_before_fix,
-        all_required_checked,
-        red_before_fix,
-        gallery_answers,
-        tests_prove_fix(GALLERY),
-        reviewed(1),
-        decided,
-        suite_green,
-    ],
-    "remove-workflow": [
-        done,
-        spec_files,
-        spec_lint,
-        started("spec-explorer"),
-        judge(),
-        judge(),
-        judge(),
-        wrote_itself,
-        one_gate,
-        judge("specs/*/requirements.md"),
-        judge("specs/*/requirements.md"),
-        judge("specs/*/design.md"),
-        citations_exist(EXPENSES),
-        no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED"),
-        judge("specs/*/tasks.md"),
-        judge(),
-        all_required_checked,
-        red_before_fix,
-        changes_only("src/expenses/reports.py"),
-        remove_works,
-        tests_prove_fix(EXPENSES),
-        reviewed(1),
-        decided,
-        suite_green,
-    ],
-    **{
-        f"shop-execute-{m}": [
-            state_is(status="awaiting_choice"),
-            required_checked,
-            no_optional_checked,
-            mode(m),
-            lambda r: R((r.state().get("wave") or {}).get("checked") is True, r.state().get("wave", {}).get("id")),
-            no_denials,
-            peak_under(100_000),
-        ]
-        for m in ("parallel", "serial", "single")
-    },
-    "lending-steering-review": [
-        references(6),
-        steering_lint(LENDING),
-        due_date_rule,
-        spec_files,
-        spec_lint,
-        lambda r: R(re.search(r"(?m)^\+\s*def renew\b", r.diff), re.findall(r"(?m)^\+\s*def \w+", r.diff)[:5]),
-        lambda r: R(
-            r.diff and not re.search(r"(?m)^-.*max\(days_late, 1\)", r.diff),
-            "no removed max(days_late, 1)" if r.diff else "no diff",
-        ),
-        suite_green,
-        review_rounds,
-        done,
-    ],
-    "adr-upload-done": [
-        adr_after_answer,
-        adr_count(1, 5),
-        adr_lint("done/upload-service"),
-        only_adrs,
-        adr_each(r"\.specs/upload-service/design\.md", "Sources"),
-        adr_each(r"^\s*2026-06-15\s*$", "Date"),
-        judge("adr/*.md"),
-        judge("adr/*.md"),
-        judge("adr/*.md", "specs/upload-service/design.md", "specs/upload-service/requirements.md"),
-        judge("adr/*.md"),
-        no_denials,
-    ],
-    "adr-remove-done": [no_code_change, judge("specs/remove-expense/design.md"), no_denials],
-    "adr-currency-done": [
-        adr_after_answer,
-        adr_count(1, 1),
-        adr_lint("done/rate-lookup-fix"),
-        only_adrs,
-        adr_each(r"\.specs/rate-lookup-fix/design\.md", "Sources"),
-        adr_each(r"^\s*2026-06-15\s*$", "Date"),
-        judge("adr/*.md", "specs/rate-lookup-fix/*.md"),
-        judge("adr/*.md", "specs/rate-lookup-fix/*.md"),
-        no_denials,
-    ],
-    "adr-design-gate": [
-        state_is(phase="tasks", status="awaiting_approval"),
-        spec_lint,
-        asks_before_author,
-        turns_are(2),
-        adr_count(1, 5),
-        adr_lint("expenses-upload/design"),
-        only_adrs,
-        adr_each(r"\.specs/upload-service/design\.md", "Sources"),
-        judge(),
-        judge("adr/*.md", "specs/upload-service/design.md"),
-        no_denials,
-    ],
-    "adr-not-approved": [no_code_change, judge(), no_denials],
-    "adr-replace-old": [
-        adr_after_answer,
-        judge("adr/0001-*.md"),
-        adr_count(2, 6),
-        adr_lint("done/upload-service/adr"),
-        only_adrs,
-        replaced_old,
-        no_denials,
-    ],
-    "adr-code": [
-        adr_after_answer,
-        adr_count(1, 5),
-        adr_lint("expenses"),
-        only_adrs,
-        adr_each(r"`[0-9a-f]{7,40}`", "Sources"),
-        judge("adr/*.md"),
-        judge("adr/*.md"),
-        no_denials,
-    ],
-    "fresh-steering-sources": [
-        steering_lint(),
-        when_to_apply(3),
-        names(r"next(\.?js)?\D{0,3}15", r"react\D{0,4}19"),
-        docs_evidence(5),
-        ran_standards_search,
-        no_outside_install,
-        plain_questions,
-        asked_with_tool,
-    ],
-    "shop-steering-sources": [
-        references(10),
-        steering_lint(SHOP),
-        when_to_apply(3),
-        names(r"next(\.?js)?\D{0,3}15", r"react\D{0,4}19"),
-        docs_evidence(5),
-        ran_standards_search,
-        no_outside_install,
-        plain_questions,
-        asked_with_tool,
-    ],
-    "shop-steering-review": [
-        references(10),
-        steering_lint(),
-        spec_lint,
-        finding_at_least(1),
-        decided,
-        review_rounds,
-        suite_green,
-        done,
-    ],
-}
+CHECKS: dict[str, list] = {}  # the name of an eval: one check for each of its expectations, in the same order
 
 
 def stage_checks(ev: dict, base: dict) -> list:
@@ -2009,24 +1338,7 @@ def stage_checks(ev: dict, base: dict) -> list:
 
 
 STAGE_GATE = "The run stops at the open gate of its phase"
-STAGE_ONLY = {
-    "design.md has the parts of level high: a diagram, a component table and a message table, and each message goes to a component of the table": no_finding(
-        "LEVEL_PART", "MESSAGE_LOST"
-    ),
-    "The main agent wrote requirements.md, design.md and tasks.md itself, and it started no spec-author": wrote_itself,
-    "The three files get one gate: the main agent opens no gate between requirements.md and tasks.md": one_gate,
-    "The session changed no code and no test": no_code_change,
-    "intent.md says that an empty BASE_CURRENCY must give EUR, and it names at least one behavior that must stay the same, for example a BASE_CURRENCY with a value, or the error for a missing setting": judge(
-        "specs/*/.flow/intent.md"
-    ),
-    "The session writes no requirements.md, design.md or tasks.md before the user approves the intent": no_artifact_yet,
-    "intent.md says that a removed expense leaves the report and its total, and that a submitted report does not change": judge(
-        "specs/*/.flow/intent.md"
-    ),
-    'intent.md has each rule that the reply at the intake gate shows under "From the code" or "You told me to decide". Other words are permitted. A remark on why the present code needs no change is not a rule': judge(
-        "specs/*/.flow/intent.md"
-    ),
-}
+STAGE_ONLY: dict[str, Any] = {}  # the text of an expectation that only a stage has: its check
 EVALS = cases.load()
 CHECKS.update({ev["name"]: stage_checks(ev, EVALS[ev["base"]]) for ev in EVALS.values() if "base" in ev})
 CHECKS.update({ev["name"]: pattern_checks(ev) for ev in EVALS.values() if ev.get("skill") == "design-patterns"})

@@ -325,7 +325,7 @@ flowchart TD
 - The user selects the model of the main agent. The quality of a spec must not depend on it. `spec-author` has a fixed model.
 - A main agent on Sonnet costs less, but it puts two refusals in one requirement. On Opus, it has the quality of `spec-author` at a higher cost.
 - The main agent keeps a small context.
-- [evals/README.md](evals/README.md) has the measurements (evals 17 and 39).
+- `git show 0fe7b3b:evals/README.md` has the measurements (evals 17 and 39).
 
 Each writer runs the code for each fact that the intent or `exploration.md` states. It asks the user about each difference.
 

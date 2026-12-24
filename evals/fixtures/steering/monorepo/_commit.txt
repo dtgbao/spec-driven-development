@@ -1,3 +1,0 @@
-Show times in the clinic time zone
-
-A patient in Lisbon booked an hour too early. The API keeps UTC, and the page converts to Europe/Berlin.

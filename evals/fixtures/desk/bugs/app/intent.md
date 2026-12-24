@@ -1,6 +1,0 @@
-- **Outcome:** The desk refuses a second renewal of the same loan.
-- **User:** The staff at the desk.
-- **Why now:** Some members keep one book for months, because the desk renews a loan each time that they phone.
-- **Success:** The second `desk renew 1` shows `error: renewal limit reached: 1`, and the due date stays.
-- **Constraint:** The first renewal works as before. The data files that the desks have now still load. Standard library only.
-- **Out of scope:** Another limit, and a correction of the loans that had more than one renewal.

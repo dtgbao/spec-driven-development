@@ -1,3 +1,0 @@
-Print the levels in a fixed order
-
-The nightly script read the second line as WARN. A map gave a random order. Levels now fixes the order of the output.

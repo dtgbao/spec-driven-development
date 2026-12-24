@@ -1,3 +1,0 @@
-Refuse a second scan with the same name
-
-The default storage renamed a second upload to letter_ab12.pdf, and the catalog then pointed to the old scan. ScanStorage raises instead.

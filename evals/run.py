@@ -7,12 +7,8 @@ Each stage starts a new session with its prompt. Each later turn sends the simul
 the reply asks nothing, or max_turns is reached. A stage can give setup commands, which run in the repository before its prompt.
 {head} in a prompt is the short id of HEAD.
 
-The fixture of an eval is "lending" (the fixture with its history), "fresh" (manifests only), "shop" (the shop-core app
-at the end of eval 6), "expenses" (modules to reuse and offline cloud SDKs), "expenses-upload/<gate>" (expenses with the saved spec of
-eval 40 at that open gate), "expenses-currency/<gate>" (expenses with the saved bugfix spec of eval 52 at that open gate),
-"expenses-remove/<gate>" (expenses with the saved quick spec of eval 58 at that open gate), "assets-high/<gate>" and "assets-low/intake"
-(fresh with a saved design-first spec at that open gate), "done/<spec>" (expenses with a finished spec in HEAD), "empty" (git init only), or {"from": ID}: a copy of the repository at the end of eval ID in the
-same work folder. run.py runs eval ID first if its repository is not there. fixtures/make_repo.py makes the first four.
+The fixture of an eval is a kind of fixtures/make_repo.py, "empty" (git init only), or {"from": ID}: a copy of the repository at the
+end of eval ID in the same work folder. run.py runs eval ID first if its repository is not there.
 "web": true lets the sandbox reach skills.sh and allows WebFetch, for an eval of spec-steering.
 "ask": true turns on AskUserQuestion. The script answers each question with its recommended option (run_turn.py --ask).
 "answers" maps a regex to a free-text answer, for a question whose header or text matches it, for example the folder.
@@ -39,7 +35,7 @@ A session error, such as a usage limit, stops the eval at that turn, and run.py 
 session of each selected eval from its repository in the work folder.
 Then run grade.py and benchmark.py.
 
-Only Claude Code has a runner. The codex, copilot and devin runs of iteration-0 were played by hand.
+Only Claude Code has a runner.
 A real session costs credits: select the evals with --eval.
 """
 

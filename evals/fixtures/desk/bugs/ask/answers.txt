@@ -1,5 +1,0 @@
-Q: Which loans did the staff take back on that day?
-A: Nobody remembers. It was one time, last week. The report of the next day was correct.
-
-Q: What must the report show?
-A: Never a negative sum. The fees of the day, 0.00 or more.

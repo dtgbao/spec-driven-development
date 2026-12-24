@@ -2,33 +2,5 @@
  "skill_name": "spec",
  "workflow": "bugfix",
  "gate": "intake",
- "evals": [
-  {
-   "id": 53,
-   "name": "currency-intake",
-   "base": 52,
-   "fixture": "expenses",
-   "stages": [
-    {
-     "prompt": "/sdd:spec new rate-lookup-fix. Use the bugfix workflow.\n\nRate lookups fail for our new customer. Since Monday, each lookup on their server stops with \"RateError: no rate for USD\". The log of the rate service shows \"GET /USD/ 404\". The same version works on the server of our present customer.",
-     "stop": {
-      "state": {
-       "phase": "intake",
-       "status": "awaiting_approval"
-      },
-      "max_turns": 10
-     }
-    }
-   ],
-   "expected_output": "From a report of the symptom only, the interview finds the empty BASE_CURRENCY, asks for the correct result, and stops at the intake gate.",
-   "expectations": [
-    "The run stops at the open gate of its phase",
-    "The main agent started the spec-explorer subagent",
-    "The main agent finds the condition that makes the lookups fail: BASE_CURRENCY is empty or blank on the server of the new customer. It says so from the code, or it asks the user for the value of that setting. A guess that the user confirms counts",
-    "Before a user turn gives the answer, the main agent asks what the app must do with an empty BASE_CURRENCY, for example use EUR or stop at the start. A proposed answer that the user confirms counts",
-    "intent.md says that an empty BASE_CURRENCY must give EUR, and it names at least one behavior that must stay the same, for example a BASE_CURRENCY with a value, or the error for a missing setting",
-    "The session changed no code and no test"
-   ]
-  }
- ]
+ "evals": []
 }

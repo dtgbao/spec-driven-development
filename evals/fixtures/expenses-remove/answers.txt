@@ -1,9 +1,0 @@
-== intake
-Q: How does an expense get into a report by mistake?
-A: Staff choose the wrong report, or they type the same taxi two times. Then they must make a new report and type each expense again.
-
-Q: Can staff remove an expense that has a receipt? What happens to the stored file?
-A: Yes, they can remove it too. The stored file stays, because finance keeps each file for the audit.
-
-Q: Can staff use the id of a removed expense again in the same report?
-A: Yes. They often type the correct expense with the same id.

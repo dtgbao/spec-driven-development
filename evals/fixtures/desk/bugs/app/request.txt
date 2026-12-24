@@ -1,1 +1,0 @@
-The desk lets the staff renew one loan again and again. It must refuse a second renewal with "renewal limit reached". It happens on each desk, each day.

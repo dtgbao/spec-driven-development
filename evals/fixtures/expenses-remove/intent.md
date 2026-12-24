@@ -1,6 +1,0 @@
-- **Outcome:** Staff can take one expense out of a report that is not submitted, with `Report.remove(expense_id)`.
-- **User:** The staff who write expense reports.
-- **Why now:** Staff add a wrong expense, and then they must make a new report and type each expense again.
-- **Success:** After a removal, the report does not have the expense, and the total leaves it out. Staff can use the same id again.
-- **Constraint:** A submitted report does not change. An expense with a receipt can be removed too, and its stored file stays for the audit. The refusals use the present errors: `report is submitted: <report id>` and `unknown expense: <expense id>`. Standard library only.
-- **Out of scope:** An undo. A change of an expense. A removal of many expenses in one call. A deletion of the stored file.

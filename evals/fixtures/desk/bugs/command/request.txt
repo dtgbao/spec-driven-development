@@ -1,1 +1,0 @@
-We cannot lend a book to a member whose name has a space. ./desk.sh checkout "Ann Lee" b-1 stops with "unrecognized arguments: b-1". Names with no space work.
