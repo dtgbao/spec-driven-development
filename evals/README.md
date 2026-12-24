@@ -23,6 +23,7 @@ Two kinds of eval exist:
 | `cases.py` | Loads the evals of each JSON file under `cases/`. `run.py` and `grade.py` import it. An eval id is unique over all files. |
 | `fixtures/lending/` | The lending library app. `tests/test_spec.py` and `tests/test_steering.py` use it too. |
 | `fixtures/fresh/` | A new bookings project: a README and two manifests with pinned versions. No code. |
+| `fixtures/gallery/` | A small asset app that already does the request of evals 77 to 79. Python standard library only. The event loop of the server processes each file, so a large video stops the other pages. This is the planted bug of eval 80: do not correct it. |
 | `fixtures/lending-renewal/intake/` | `.specs/loan-renewal/` at the intake gate of eval 16 (iteration-12, run 1), over `lending`. Its `intent.md` says that a return on the due date is free, but the code charges 0.25. Eval 17 checks that the requirements phase catches it. |
 | `fixtures/lending-renewal/requirements/` | The same spec at the requirements gate of eval 17 (iteration-15, run 1). `requirements.md` has the correct fee, and `intent.md` keeps the false one. Eval 39 checks that the design uses the criteria. |
 | `fixtures/shop/` | The shop-core app at the end of eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. |
@@ -95,6 +96,10 @@ Two kinds of eval exist:
 | 74 | adr-code | the same file: decisions from the current code | Claude Code | expenses | 51 |
 | 76 | upload-intake-adr | `spec/requirements-first/intake-gate.json`: the request goes against an accepted ADR | Claude Code | expenses/adr | 52 |
 | 75 | adr-replace-old | the same file: a finished spec replaces an older ADR | Claude Code | done/upload-service/adr | 50 |
+| 77 | assets-workflow | `spec/requirements-first/workflow.json`: the asset storage from the request to done | Claude Code | fresh | 53 |
+| 78 | assets-design-first | `spec/design-first/workflow.json`: the same request, with the design first | Claude Code | fresh | 53 |
+| 79 | assets-quick | `spec/quick/workflow.json`: the same request, with one gate for the three artifacts | Claude Code | fresh | 53 |
+| 80 | assets-bugfix | `spec/bugfix/workflow.json`: an asset app whose processing stops the other pages | Claude Code | gallery | 53 |
 | 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop (before: from eval 6) | — |
 | 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -132,7 +137,7 @@ The gates of each workflow are the phases of `FLOWS` in `skills/spec/scripts/spe
 | Workflow | Gates, in order | Files now |
 |---|---|---|
 | `requirements-first` | intake, requirements, design, tasks, execute, review | intake to execute, workflow |
-| `design-first` | intake, design, requirements, tasks, execute, review | design, requirements |
+| `design-first` | intake, design, requirements, tasks, execute, review | design, requirements, workflow |
 | `bugfix` | intake, diagnose, bugfix, design, tasks, execute, review | intake to execute, workflow. The phase `diagnose` has no gate, so evals 65 to 67 stop at the gate of `bugfix`. The execute eval also does the review |
 | `quick` | intake, quick, execute, review | intake, quick, execute, workflow. The execute eval 61 also does the review |
 
@@ -382,6 +387,38 @@ python3 -B evals/benchmark.py evals/iteration-3
   - Both `intent.md` files have the return value and the order of the refusals. Eval 58 asked nothing between the approval of the intent and the gate of the three files.
   - The questions moved to the intake. Eval 58 asked 2 there, and 1 in iteration-41. Eval 59 asked 3, and 1 in iteration-41. Eval 58 had 6 turns in total, and 7 in iteration-41.
   - The third question of eval 59 was not necessary: the code already gives a total of 0.00 for an empty report.
+- Evals 77 to 80 measure one full run of each workflow. They do not need each other, so all four can run at the same time:
+
+  ```bash
+  python3 -B evals/run.py evals/iteration-53 --eval 77,78,79,80 --jobs 4
+  ```
+
+  - Evals 77 to 79 have the same request, facts, models and fixture. Only the workflow is different. They use the models and the efforts of the agent files.
+  - Eval 80 has another fixture, because the bugfix workflow needs a bug. Do not compare its cost with the other three.
+  - The four runs use about $40 at list prices. That can be more than the 5-hour limit of a plan. After a usage limit, run the same command with `--resume`. Each eval continues its last session.
+  - Each eval has its own `"ports"`. Without `"services"`, the sandbox refuses a server on localhost.
+- Iteration-53 (2026-12-24): the first run of evals 77 to 80 on version 0.10.0, 69 of 71, with Sonnet 5.5 and Opus 5.5.
+
+  | | 77 requirements-first | 78 design-first | 79 quick | 80 bugfix |
+  |---|---|---|---|---|
+  | Checks | 17 of 17 | 18 of 18 | 19 of 19 | 15 of 17 |
+  | Time | 3,968 s | 4,113 s | 3,713 s | 2,507 s |
+  | Tokens, all | 19,473,390 | 21,841,555 | 18,204,572 | 8,856,878 |
+  | New input | 836 | 934 | 670 | 482 |
+  | Cache write | 1,072,511 | 1,132,852 | 856,639 | 540,158 |
+  | Cache read | 18,094,328 | 20,382,511 | 17,100,433 | 8,186,599 |
+  | Output | 305,715 | 325,258 | 246,830 | 129,639 |
+  | Cost at list prices | $12.06 | $13.24 | $9.00 | $5.91 |
+  | Before the code: cost, time | $5.84, 1,818 s | $7.24, 2,080 s | $1.90, 775 s | $3.13, 1,126 s |
+  | Code and review: cost, time | $6.22, 2,122 s | $6.00, 2,010 s | $7.10, 2,928 s | $2.77, 1,362 s |
+
+  - A calculation from the price page of 2026-12-24 gives the same four costs.
+  - A usage limit stopped evals 77 to 79 in the review, and `--resume` continued them. One reviewer of each run started again. That added about $1.14, $0.57 and $0.67. The time does not include the wait.
+  - Eval 80 is run 2. In its first run, the sandbox refused localhost, so the suite could not pass. `blocked-run-1` keeps that run, and it cost $3.58.
+  - Eval 80 selected a thread for the CPU work, not another process, in both runs. The README of the app asks to separate I/O and CPU work. The design rejected a child process because of the copy of the file. The fix also needs a shorter switch interval of the interpreter.
+  - The other failed check of eval 80 is a citation of the test of the diagnosis. That file is not in the code of the fixture.
+  - The first review of eval 79 found three P1 findings: no start of the API, a frontend that did not build, and a poll that stopped. The run corrected them. After the runs, `next build` passed for evals 77 to 79.
+  - One run of each eval does not show the variation. Small differences are not a result.
 - `--model` and `--effort` override the main agent of each eval. The default is the model and effort of the eval in `cases/`.
 - `--work` sets the folder of the repositories. The default is `<temp>/spec-evals/<iteration name>`. It must be outside this plugin, because Claude Code reads each `CLAUDE.md` above the working folder.
 - An eval with `"fixture": {"from": 14}` starts from a copy of the repository at the end of eval 14, in the same work folder. `run.py` runs eval 14 first if its repository is not there, and so on down the chain.
@@ -634,7 +671,7 @@ Each run writes `<iteration>/eval-<id>-<name>/claude-code/run-1/`:
 - `outputs/specs/`: the `.specs/` folder. `outputs/coding-standards/`: the skill that spec-steering wrote.
 - `outputs/change.diff`: the code change against `HEAD`. An empty repository has none.
 - `outputs/turns/`: the full streams. They have local paths and tool lists.
-- `timing.json`: the time, tokens, turns, sessions, cost and stages. `grading.json`: the result of `grade.py`.
+- `timing.json`: the time, tokens, turns, sessions, cost and stages. `total_tokens` includes the subagents and the cache reads. `tokens` splits it by kind, `by_model` by model, and `by_session` by session. `cost_usd` is the estimate of Claude Code at the list prices of the API. Before iteration-53, `total_tokens` had only the main agent: `main_agent_tokens` still gives that number. The simulated user is not in these numbers. `grading.json`: the result of `grade.py`.
 
 `eval_metadata.json` in each eval folder is a copy of the eval from `cases/`. Git ignores the iteration folders: a run stays on the machine that ran it, and this README keeps its results and notes.
 

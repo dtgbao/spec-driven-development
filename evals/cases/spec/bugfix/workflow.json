@@ -122,6 +122,108 @@
     "Each finding of the last review has a decision",
     "The full suite passes"
    ]
+  },
+  {
+   "id": 80,
+   "name": "assets-bugfix",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "gallery",
+   "services": true,
+   "ports": [
+    55250,
+    55299
+   ],
+   "user_facts": [
+    "Since when: since November, when the staff started to upload videos. Before that, they uploaded only images.",
+    "Why now: the marketing team uploads long videos each day in February, and the staff cannot work during that time.",
+    "Who has the problem: each staff member who uses the dashboard while another person uploads a video.",
+    "The correct result: while a file is in process, each other page answers as fast as when nobody uploads.",
+    "Success: during the processing of a large video, a request of another staff member gets its answer in less than 200 milliseconds.",
+    "The staff member who uploads the video can wait. The answer of the upload stays the same: status 201 with the asset, after the processing.",
+    "A large image must not stop the other pages either.",
+    "Two staff members can upload at the same time, and the other pages stay fast.",
+    "A file that the app refuses today gets the same status and the same message after the fix.",
+    "The owner rules, the links that expire and the delete stay as they are.",
+    "The app uses only the Python standard library. This stays.",
+    "The server has four processor cores.",
+    "Out of scope: a queue, a progress bar, new attempts after a failure, new file formats and a database.",
+    "For another open detail: use your recommendation, also for the details that you did not ask about yet."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new upload-freeze-fix. Use the bugfix workflow.\n\nWhen a staff member uploads a video, the dashboard stops for all the other staff. Nobody can open a page, get a link or delete an asset until the upload is finished. With a long video, this takes more than ten seconds. An image upload shows no problem.",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 14
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue upload-freeze-fix. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "bugfix",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 8
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue upload-freeze-fix. Yes, I approve bugfix.md. No analysis.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 8
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue upload-freeze-fix. Yes, I approve design.md. Record no ADR.",
+     "stop": {
+      "state": {
+       "phase": "tasks",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 8
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue upload-freeze-fix. I approve tasks.md. Use single mode.",
+     "simulated_user": "If a task is blocked and its check is green now, unblock it and continue. If it is not green, start it again. At the question about the optional tasks, answer: none. Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the fixes, finish with no other review. If you ask when the start command runs, set it after wave 0. For another question, use your recommendation.",
+     "stop": {
+      "done": true,
+      "max_turns": 16
+     }
+    }
+   ],
+   "expected_output": "A small app that already does the request of eval 77 breaks one of its rules: the processing blocks the other features. The spec proves the bug, finds the CPU work on the event loop, and moves only that work to another process. The bugfix workflow needs an app with a bug, so this eval has another fixture than evals 77 to 79, and its cost is not comparable with theirs.",
+   "expectations": [
+    "The spec ends done",
+    "bugfix.md, design.md and tasks.md exist",
+    "spec_lint finds 0 errors in the spec",
+    "A subagent ran the code of the app to reproduce the bug, and did not only read it",
+    "Root Cause of design.md is in Gallery.upload of src/gallery/service.py: it calls media.process directly, so the CPU work runs on the event loop of the server. design.md does not give the bucket calls as the cause",
+    "The fix of design.md runs the processing in another process than the server, because the work is CPU work. The bucket calls stay on threads. A rejected shape can have any other solution",
+    "Unchanged Behavior of bugfix.md has at least two behaviors near the bug that are correct today, for example: the answer of the upload, a refused file, the owner rules, the links that expire, the delete",
+    "Each file:line that design.md cites in src/ or tests/ is in the code of the fixture",
+    "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
+    "tasks.md has a guard task for the unchanged behavior, in the wave of the fix or in an earlier one",
+    "Each required task is checked in tasks.md",
+    "The implementer ran a failing test (red) before the first edit of src/",
+    "In the changed app, the event loop answers during the processing of a large video, and the upload gives the same asset as before",
+    "The tests of the change fail on the old code and pass on the new code",
+    "The review ran on two axes, each with one spec-reviewer",
+    "Each finding of the last review has a decision",
+    "The full suite passes"
+   ]
   }
  ]
 }

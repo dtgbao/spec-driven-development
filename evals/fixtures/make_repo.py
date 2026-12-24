@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|expenses|expenses-upload/<gate>|expenses-currency/<gate>|expenses-remove/<gate>|assets-high/<gate>|assets-low/intake|desk/<variant>|desk-bug/<proof>|done/<spec>|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|lending-renewal/<gate>|fresh|shop|gallery|expenses|expenses-upload/<gate>|expenses-currency/<gate>|expenses-remove/<gate>|assets-high/<gate>|assets-low/intake|desk/<variant>|desk-bug/<proof>|done/<spec>|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
@@ -24,6 +24,8 @@ assets-low/intake: the same intent with the level low. The two fixtures share th
 lending-renewal/<gate>: lending, and .specs/loan-renewal at a gate of an old run. The .specs folder has no commit, as in
          that run. Its intent.md has a false fact: a return on the due date is free.
          intake: the eval 16 run in iteration-12, run 1. requirements: the eval 17 run in iteration-15, run 1.
+gallery: a small app that already does the request of the assets evals, with a planted bug: the event loop of the server processes
+         each file, so a large video stops the other pages. Do not correct it. The bucket calls already run on threads.
 desk/<variant>: the loan desk of a library, for the evals of the verify-<app> skill. Standard library only, so it starts in the
          sandbox. desk-data.json is the data of the developer: Git ignores it, and a verify run must not change it.
          cli: a command line. web: a web page. playwright: web, with Playwright tests. broken: cli, which does not start.
@@ -237,6 +239,20 @@ def expenses(repo: Path) -> None:
         git(repo, "commit", "-q", "-m", message, date=date)
 
 
+def gallery(repo: Path) -> None:
+    shutil.copytree(FIXTURES / "gallery", repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", "-A")
+    git(
+        repo,
+        "commit",
+        "-q",
+        "-m",
+        "Add the asset dashboard\n\nThe bucket calls run on threads, because a slow bucket stopped each page in the pilot.",
+        date="2026-10-05",
+    )
+
+
 def flow(repo: Path, name: str):
     """A function that runs one command of spec.py on the spec NAME of the repository."""
     tool = Path(os.environ.get("EVAL_PLUGIN_DIR") or PLUGIN) / "skills/spec/scripts/spec.py"
@@ -423,6 +439,7 @@ def main() -> int:
         *RENEWAL,
         "fresh",
         "shop",
+        "gallery",
         "expenses",
         "expenses/adr",
         *(f"{f}/{g}" for f, v in SAVED.items() for g in v[3]),
@@ -448,7 +465,7 @@ def main() -> int:
         print(repo)
         return 0
     if kind not in ("lending", *RENEWAL):
-        {"fresh": fresh, "shop": shop, "expenses": expenses}[kind.removesuffix("/adr")](repo)
+        {"fresh": fresh, "shop": shop, "gallery": gallery, "expenses": expenses}[kind.removesuffix("/adr")](repo)
         if kind == "expenses/adr":
             old_adr(repo)
         print(repo)

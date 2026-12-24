@@ -267,6 +267,45 @@ class Timing(unittest.TestCase):
             200.5,
         )
 
+    def test_the_tokens_and_the_cost_include_the_subagents(self):
+        """modelUsage and total_cost_usd hold the session so far, and usage holds only the main agent."""
+
+        def result(session: str, cost: float, **models: tuple[int, int, int, int]) -> dict:
+            keys = [k for k, _ in collect.KINDS.values()]
+            return {
+                "type": "result",
+                "session_id": session,
+                "total_cost_usd": cost,
+                "usage": {"input_tokens": 1, "cache_read_input_tokens": 10},
+                "modelUsage": {m: {**dict(zip(keys, n)), "costUSD": cost / len(models)} for m, n in models.items()},
+            }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "turns").mkdir()
+            events = [
+                result("a", 0.2, sonnet=(1, 2, 3, 4)),
+                result("a", 0.6, sonnet=(2, 4, 6, 8), opus=(1, 1, 1, 1)),  # the same session, one turn later
+                result("b", 0.1, sonnet=(10, 0, 0, 0)),
+            ]
+            for n, e in enumerate(events):
+                (Path(tmp) / "turns" / f"{n}.jsonl").write_text(json.dumps(e))
+            t = collect.timing(Path(tmp))
+        self.assertEqual((t["total_tokens"], t["main_agent_tokens"], t["cost_usd"]), (34, 33, 0.7))
+        self.assertEqual(t["tokens"], {"input": 13, "output": 5, "cache_write": 7, "cache_read": 9})
+        self.assertEqual({m: v["cost_usd"] for m, v in t["by_model"].items()}, {"sonnet": 0.4, "opus": 0.3})
+        self.assertEqual([s["tokens"] for s in t["by_session"]], [24, 10])
+
+    def test_the_wait_for_a_usage_limit_does_not_count(self):
+        event = lambda clock: {"type": "user", "session_id": "a", "timestamp": f"2026-12-22T{clock}.000Z"}
+        self.assertEqual(
+            self.seconds(
+                [event("07:00:00"), event("07:01:00")],
+                [event("07:01:05"), event("07:02:00")],  # the 5 seconds of the simulated user count
+                [event("10:00:00"), event("10:00:30")],
+            ),
+            150.0,
+        )
+
     def test_no_timestamps(self):
         self.assertEqual(self.seconds([{"type": "result", "session_id": "a", "duration_ms": 5000}]), 5.0)
 
@@ -329,6 +368,70 @@ class Stages(unittest.TestCase):
             run.groups([12, 41, 13, 4, 5], self.evals), [[12, 13, 4, 5], [41]]
         )  # 4 and 5 use services, on the chain of 12
 
+    def test_evals_with_their_own_ports_run_together(self):
+        self.assertEqual(run.groups([77, 78, 79, 80], self.evals), [[77], [78], [79], [80]])
+        ports = [p for i in (77, 78, 79) for p in range(self.evals[i]["ports"][0], self.evals[i]["ports"][1] + 1)]
+        self.assertEqual(len(ports), len(set(ports)))
+
+    def test_a_session_error_stops_the_eval_and_resume_continues_it(self):
+        ev = {
+            "id": 1,
+            "name": "x",
+            "fixture": "fresh",
+            "stages": [
+                {"prompt": p, "simulated_user": "yes", "stop": {"file": "never", "max_turns": 3}}
+                for p in ("one", "two")
+            ],
+        }
+        sent = []
+
+        def turns(*replies):
+            script = iter(replies)
+
+            def play(work, name, message, *, new_session=False, **_):
+                meta = work / f"{name}.json"
+                m = json.loads(meta.read_text()) if meta.exists() else {"turns": []}
+                sessions = [t["session"] for t in m["turns"]]
+                session = f"s{len(set(sessions)) + 1}" if new_session or not sessions else sessions[-1]
+                turn = {"session": session, "message": message, "reply": "", "error": None, **next(script)}
+                meta.write_text(json.dumps({"turns": [*m["turns"], turn]}))
+                sent.append((session, message.split(" Script:")[0][:30]))
+                return turn
+
+            return mock.patch.object(run, "play", play)
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "collect") as collected:
+            args = ev, {1: ev}, Path(tmp) / "work", Path(tmp) / "it"
+            args[2].mkdir()
+            with (
+                turns({"reply": "done."}, {"reply": "ok?"}, {"error": "limit"}),
+                self.assertRaisesRegex(RuntimeError, "stopped at turn 3"),
+            ):
+                run.run_one(*args, SimpleNamespace(run=1, model=None, effort=None, resume=False))
+            with turns({"reply": "done."}):
+                run.run_one(*args, SimpleNamespace(run=1, model=None, effort=None, resume=True))
+        self.assertEqual([s for s, _ in sent], ["s1", "s2", "s2", "s2"])
+        self.assertEqual(sent[-1][1], run.RESUME[:30])
+        self.assertEqual(
+            [(s["prompt"], s["first_turn"], s["turns"]) for s in collected.call_args.kwargs["stages"]],
+            [("one", 1, 1), ("two", 2, 3)],
+        )
+
+    def test_the_repository_names_its_ports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = run.build(self.evals[78], self.evals, Path(tmp), Path(tmp), None)
+            self.assertIn("host ports 55150 to 55199", (repo / "CLAUDE.md").read_text())
+            status = subprocess.run(["git", "status", "--short"], cwd=repo, capture_output=True, text=True, check=True)
+            self.assertEqual(status.stdout, "")
+
+    def test_the_assets_evals_have_one_request(self):
+        """Evals 77 to 79 compare the workflows, so only the workflow can be different."""
+        texts = {self.evals[i]["stages"][0]["prompt"].split("\n\n", 1)[1] for i in (77, 78, 79)}
+        self.assertEqual(len(texts), 1)
+        for key in ("user_facts", "model", "effort", "fixture"):
+            self.assertEqual(self.evals[77][key], self.evals[78][key])
+            self.assertEqual(self.evals[77][key], self.evals[79][key])
+
     def test_saved_specs(self):
         for fixture, name, gate in (
             ("expenses-upload", "upload-service", "tasks"),
@@ -355,13 +458,13 @@ class Stages(unittest.TestCase):
                     )
 
 
-def change(case: unittest.TestCase, path: str, old: str, new: str, test: str) -> grade.Run:
-    """The outputs of a run that replaced OLD with NEW in one file of the expenses fixture, and added one test file."""
+def change(case: unittest.TestCase, path: str, old: str, new: str, test: str, fixture: str = "expenses") -> grade.Run:
+    """The outputs of a run that replaced OLD with NEW in one file of the fixture, and added one test file."""
     tmp = tempfile.TemporaryDirectory()
     case.addCleanup(tmp.cleanup)
     repo, out = Path(tmp.name) / "repo", Path(tmp.name) / "outputs"
     out.mkdir()
-    run.make_repo(repo, "expenses")
+    run.make_repo(repo, fixture)
     text = (repo / path).read_text()
     case.assertEqual(text.count(old), 1)
     (repo / path).write_text(text.replace(old, new))
@@ -434,6 +537,40 @@ class T(unittest.TestCase):
         text = (run.PLUGIN / "evals/fixtures/expenses-currency/tasks.md").read_text()
         self.assertTrue(grade.guard_before_fix(fake_run(art=lambda _: text))[0])
         self.assertFalse(grade.guard_before_fix(fake_run(art=lambda _: text.replace('"kind": "guard",', "")))[0])
+
+
+class GalleryChecks(unittest.TestCase):
+    """The checks of eval 80 on the planted bug: the event loop processes the file."""
+
+    OLD = "small = media.process(data)"
+    WORKER = "import sys; from gallery import media; sys.stdout.buffer.write(media.process(sys.stdin.buffer.read()))"
+    TEST = """import asyncio, struct, unittest
+from unittest import mock
+from gallery import Gallery, media
+
+
+class T(unittest.IsolatedAsyncioTestCase):
+    async def test_the_server_does_not_process(self):
+        with mock.patch.object(media, "process", side_effect=AssertionError("in the server")):
+            await Gallery(mock.AsyncMock()).upload("ana", "a", b"RIMG" + struct.pack(">HH", 2, 2) + bytes(4))
+"""
+
+    def change(self, new: str) -> grade.Run:
+        return change(self, "src/gallery/service.py", self.OLD, new, self.TEST, "gallery")
+
+    def test_a_worker_process_passes(self):
+        r = self.change(
+            "import asyncio, sys\n"
+            f"        p = await asyncio.create_subprocess_exec(sys.executable, '-c', {self.WORKER!r}, stdin=-1, stdout=-1)\n"
+            "        small, _ = await p.communicate(data)"
+        )
+        for check in (grade.gallery_answers, grade.tests_prove_fix(grade.GALLERY)):
+            self.assertTrue(check(r)[0], check(r)[1])
+
+    def test_the_planted_bug_fails(self):
+        ok, evidence = grade.gallery_answers(self.change(self.OLD + "  # no fix"))
+        self.assertFalse(ok)
+        self.assertIn("stops for", evidence)
 
 
 class RemoveChecks(unittest.TestCase):

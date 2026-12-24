@@ -22,6 +22,8 @@ and the facts, and answers only the questions of the reply, only from the facts.
 it. The model is "user_model" of the stage, or SIM_USER_MODEL, or haiku.
 
 "user_facts" of the eval hold for each stage that has no "simulated_user" and no facts of its own.
+"ports": [first, last] gives an eval with "services" its own host ports, so it can run next to other evals. run.py writes
+the ports and the limits of the machine into CLAUDE.md of the repository and commits it: each session and subagent reads it.
 "keep" lists files that Git ignores, such as a data file. collect.py copies them into outputs/kept/ for the grader.
 "agents" sets the model and the effort of subagents, for example {"spec-author": {"model": "opus", "effort": "medium"}}.
 The runs then use a copy of the plugin in the work folder, with these values in the frontmatter of the agents.
@@ -31,7 +33,10 @@ because Claude Code reads each CLAUDE.md above the working folder. Each run writ
 <iteration>/eval-<id>-<name>/claude-code/run-<N>/ with outputs/ and timing.json, and eval_metadata.json in the eval folder.
 --run N (default 1) selects the run folder and the work subfolder run-<N>, so that runs of one eval can go in parallel.
 EVAL_PLUGIN_DIR runs another copy of the plugin, for example one with an older phase file, for an A/B test.
---jobs N runs N evals at the same time. An eval that starts from another eval waits for it, and the evals with services run one by one.
+--jobs N runs N evals at the same time. An eval that starts from another eval waits for it, and the evals with services and no "ports"
+run one by one.
+A session error, such as a usage limit, stops the eval at that turn, and run.py ends with exit code 1. --resume then continues the last
+session of each selected eval from its repository in the work folder.
 Then run grade.py and benchmark.py.
 
 Only Claude Code has a runner. The codex, copilot and devin runs of iteration-0 were played by hand.
@@ -60,6 +65,14 @@ REPLY = (
 )
 
 
+RESUME = "(Simulated user.) The session stopped at a usage limit, and its subagents ended. Continue the work from the saved state."
+MACHINE = """# This machine
+
+- Other projects run here. Use only the host ports {first} to {last}, for each service, each server and each test.
+- Docker has 2 GB of memory for all projects. Stop and remove each container that you start for one check only.
+- The machine refuses POSIX semaphores. So `multiprocessing` and `ProcessPoolExecutor` fail here. Start another process with `subprocess` or as its own command.
+- `ffmpeg`, `ffprobe`, `node`, `npm`, `python3` and `uv` are installed. There is no cloud account and no real browser.
+"""
 NO_ANSWER = "I have no answer to that. Decide it, and tell me your choice."
 USER_SYSTEM = "You play the user of a coding agent in an eval. You reply with the words of the user and nothing else. You use no tool."
 
@@ -172,6 +185,12 @@ def build(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> Path:
         shutil.copytree(work / name(base), repo, symlinks=True)
     else:
         make_repo(repo, fx)
+    if ev.get("ports"):
+        first, last = ev["ports"]
+        (repo / "CLAUDE.md").write_text(MACHINE.format(first=first, last=last))
+        git = ["git", "-c", "user.name=Eval", "-c", "user.email=eval@example.invalid", "-c", "commit.gpgsign=false"]
+        subprocess.run([*git, "add", "CLAUDE.md"], cwd=repo, check=True)
+        subprocess.run([*git, "commit", "-q", "-m", "Describe the machine"], cwd=repo, check=True)
     return repo
 
 
@@ -195,8 +214,19 @@ def name(ev: dict) -> str:
     return f"eval-{ev['id']}-{ev['name']}"
 
 
+def played(turns: list[dict]) -> list[dict]:
+    """The stages of the turns so far: each stage starts a new session."""
+    ran: list[dict] = []
+    for n, t in enumerate(turns, 1):
+        if n == 1 or t["session"] != turns[n - 2]["session"]:
+            ran.append({"prompt": t["message"][:200], "first_turn": n, "turns": 0})
+        ran[-1]["turns"] += 1
+    return ran
+
+
 def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
-    repo = build(ev, evals, work, iteration, opts)
+    resume = getattr(opts, "resume", False)
+    repo = work / name(ev) if resume else build(ev, evals, work, iteration, opts)
     run_dir = iteration / name(ev) / "claude-code" / f"run-{opts.run}"
     if run_dir.exists():
         shutil.rmtree(run_dir)
@@ -213,34 +243,49 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
     }
     if ev.get("agents"):
         kw["plugin"] = plugin_copy(ev["agents"], work / f"{name(ev)}-plugin")
-    ran, n = [], 0
-    for stage in ev["stages"]:
+    ran = played(json.loads((work / f"{name(ev)}.json").read_text())["turns"]) if resume else []
+    n, error = sum(s["turns"] for s in ran), None
+    for k, stage in enumerate(ev["stages"]):
+        if k < len(ran) - 1:
+            continue
         if ev.get("user_facts") and "simulated_user" not in stage:
             stage = {"user_facts": ev["user_facts"], **stage}
-        for cmd in stage.get("setup", []):
+        again = k < len(ran)  # the stage that the error stopped
+        for cmd in [] if again else stage.get("setup", []):
             subprocess.run(cmd, shell=True, cwd=repo, check=True)
         head = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True, check=False
         ).stdout.strip()
         prompt, first = stage["prompt"].replace("{head}", head), n
-        reply = play(work, name(ev), prompt, new_session=True, **kw)["reply"]
+        if again:
+            first = ran.pop()["first_turn"] - 1
+        turn = play(work, name(ev), RESUME if again else prompt, new_session=not again, **kw)
         n += 1
-        while not stopped(stage["stop"], repo, reply) and n - first < stage["stop"].get("max_turns", 10):
-            reply = play(work, name(ev), answer(stage, reply), **kw)["reply"]
+        while (
+            not turn["error"]
+            and not stopped(stage["stop"], repo, turn["reply"])
+            and n - first < stage["stop"].get("max_turns", 10)
+        ):
+            turn = play(work, name(ev), answer(stage, turn["reply"]), **kw)
             n += 1
         ran.append({"prompt": prompt[:200], "first_turn": first + 1, "turns": n - first})
+        if error := turn["error"]:
+            break
     collect(work, name(ev), run_dir, stages=ran, keep=ev.get("keep", ()))
+    if error:
+        raise RuntimeError(f"{name(ev)} stopped at turn {n}. Run it again with --resume. {error}")
 
 
 def groups(ids: list[int], evals: dict) -> list[list[int]]:
-    """Evals that cannot run at the same time are in one group: a chain of {"from": ID}, and the chains with services."""
+    """Evals that cannot run at the same time are in one group: a chain of {"from": ID}, and the chains with services
+    that share the ports of the machine."""
 
     def first(i: int) -> int:
         while isinstance(evals[i]["fixture"], dict):
             i = evals[i]["fixture"]["from"]
         return i
 
-    services = {first(i) for i in ids if evals[i].get("services")}
+    services = {first(i) for i in ids if evals[i].get("services") and not evals[i].get("ports")}
     found: dict[int, list[int]] = {}
     for i in ids:
         found.setdefault(-1 if first(i) in services else first(i), []).append(i)
@@ -256,7 +301,12 @@ def main() -> int:
     ap.add_argument("--work", help="the folder of the repositories, outside this plugin")
     ap.add_argument("--run", type=int, default=1, help="the run number: run-<N> folder and work subfolder")
     ap.add_argument("--jobs", type=int, default=1, help="the number of evals that run at the same time")
+    ap.add_argument(
+        "--resume", action="store_true", help="continue the last session of each eval after a session error"
+    )
     a = ap.parse_args()
+    if a.resume and not a.eval:
+        ap.error("--resume needs --eval")
     iteration = Path(a.iteration).resolve()
     work = (Path(a.work).resolve() if a.work else Path(tempfile.gettempdir()) / "spec-evals" / iteration.name) / (
         f"run-{a.run}" if a.run > 1 else ""
@@ -275,9 +325,10 @@ def main() -> int:
 
     with ThreadPoolExecutor(max(a.jobs, 1)) as pool:
         jobs = [pool.submit(run_group, g) for g in (groups(ids, evals) if a.jobs > 1 else [ids])]
-    for j in jobs:  # one failed group does not stop the others
-        j.result()
-    return 0
+    failed = [e for j in jobs if (e := j.exception())]  # one failed group does not stop the others
+    for e in failed:
+        print(f"FAILED {e!r}", file=sys.stderr)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

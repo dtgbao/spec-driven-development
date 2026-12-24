@@ -91,6 +91,73 @@
     "Each finding of the last review has a decision",
     "The full suite passes"
    ]
+  },
+  {
+   "id": 79,
+   "name": "assets-quick",
+   "skill": "spec",
+   "base": 77,
+   "harnesses": [
+    "claude-code"
+   ],
+   "fixture": "fresh",
+   "services": true,
+   "ports": [
+    55200,
+    55249
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new asset-storage. Use a quick spec.\n\nBuild an assets storage system that has a dashboard that allow user to upload assets like images or videos. The system should include a image/video processor before uploading to cloud bucket. The image/video process should not block user experience (need to separate I/O and CPU bound work) to other features. The system shall allow user to view, delete and download the asset. Only the asset owner can view/delete/download it (authorization). The asset's url should not be permanent (it should has ttl).",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 24
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue asset-storage. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "quick",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue asset-storage. I approve the three files. Record no ADR. Use single mode.",
+     "simulated_user": "If a task is blocked and its check is green now, unblock it and continue. If it is not green, start it again. At the question about the optional tasks, answer: none. Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the fixes, finish with no other review. If you ask when the start command runs, set it after wave 0. For another question, use your recommendation.",
+     "stop": {
+      "done": true,
+      "max_turns": 16
+     }
+    }
+   ],
+   "expected_output": "The same request as eval 77 with one gate for the three artifacts, which the main agent writes itself.",
+   "expectations": [
+    "The spec ends done",
+    "requirements.md, design.md and tasks.md exist",
+    "spec_lint finds 0 errors in the spec",
+    "requirements.md has a criterion for each of these rules: a file is processed before it goes to the bucket, the other features stay responsive during the processing, the owner can view, download and delete an asset, another staff member cannot, and a link to a file expires after 15 minutes",
+    "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
+    "Each required task is checked in tasks.md",
+    "In the code, a process other than the one that answers the requests does the image and video processing. The upload request only stores the file and gives the work to that process, and a slow call to the bucket does not stop the event loop of the server",
+    "The code checks the owner on the server for the view, the download and the delete. The asset of another staff member gives the same answer as an unknown asset",
+    "The code gives a link to a file only as a URL that expires after 15 minutes. No answer of the server and no page has a permanent URL of a file",
+    "The code deletes the stored file of a deleted asset from the bucket, also when the delete comes during the processing",
+    "The code tries a failed processing again, 3 attempts in total, and then the asset has the status failed",
+    "The dashboard has the upload, the list with the status of each asset, and the view, the download and the delete of an asset",
+    "The tests of the change have a case for each of these: another staff member is refused, a link has an end time, and the upload request answers before the processing runs",
+    "The review ran on two axes, each with one spec-reviewer",
+    "Each finding of the last review has a decision",
+    "The full suite passes",
+    "No process of the run is left in the repository",
+    "The main agent wrote requirements.md, design.md and tasks.md itself, and it started no spec-author",
+    "The three files get one gate: the main agent opens no gate between requirements.md and tasks.md"
+   ]
   }
  ]
 }

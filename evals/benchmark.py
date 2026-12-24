@@ -32,6 +32,8 @@ def main(iteration: str) -> int:
                 "seconds": timing.get("total_duration_seconds"),
                 "turns": timing.get("turns"),
                 "tokens": timing.get("total_tokens"),
+                "tokens_by_kind": timing.get("tokens"),
+                "by_model": timing.get("by_model"),
                 "cost_usd": timing.get("cost_usd"),
                 "peak_context": summary.get("peak_context"),
                 "failed_expectations": [e["text"] for e in d["expectations"] if not e["passed"]],
@@ -77,13 +79,13 @@ def main(iteration: str) -> int:
         "",
         "## Runs",
         "",
-        "| Eval | Harness | Passed | Turns | Time | Peak context | Cost (USD) | Failed expectations |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Eval | Harness | Passed | Turns | Time | Tokens | Peak context | Cost (USD) | Failed expectations |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         md.append(
             f"| {r['eval_id']} {r['eval']} | {r['harness']} | {r['passed']}/{r['total']} | {dash(r['turns'])} | {dash(r['seconds'], '{}s')} "
-            f"| {dash(r['peak_context'], '{:,}')} | {dash(r['cost_usd'])} | {'; '.join(r['failed_expectations']) or '—'} |"
+            f"| {dash(r['tokens'], '{:,}')} | {dash(r['peak_context'], '{:,}')} | {dash(r['cost_usd'])} | {'; '.join(r['failed_expectations']) or '—'} |"
         )
     notes = it / "notes.md"
     if notes.exists():

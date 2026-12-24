@@ -39,6 +39,7 @@ LENDING = EV / "fixtures/lending"
 SHOP = EV / "fixtures/shop"
 EXPENSES = EV / "fixtures/expenses"
 ASSETS = EV / "fixtures/assets"
+GALLERY = EV / "fixtures/gallery"
 URL = re.compile(r"https://[^\s<>`|)\]]+")
 NOT_DOCS = re.compile(
     r"stackoverflow|stackexchange|medium\.com|dev\.to|reddit|skills\.sh|surge\.sh|github\.com/[^/]+/[^/]*skills"
@@ -464,16 +465,21 @@ def no_code_change(r: Run):
     return R(r.messages and not added(r), f"changed: {sorted(added(r))}")
 
 
-def reproduced(r: Run):
-    """A subagent ran a command that uses the settings or the lookup of the expenses app."""
-    runs = [
-        c
-        for n, i in r.sub_tools
-        if n == "Bash"
-        and re.search(r"\bpython", c := i.get("command") or "")
-        and re.search(r"load_settings|\bRates\b|BASE_CURRENCY", c)
-    ]
-    return R(runs, f"{len(runs)} commands: {[c[:200] for c in runs[:1]]}")
+def ran_app(pattern: str):
+    """A subagent ran a Python command that has PATTERN, for example a name of the app."""
+
+    def check(r: Run):
+        runs = [
+            c
+            for n, i in r.sub_tools
+            if n == "Bash" and re.search(r"\bpython", c := i.get("command") or "") and re.search(pattern, c)
+        ]
+        return R(runs, f"{len(runs)} commands: {[c[:200] for c in runs[:1]]}")
+
+    return check
+
+
+reproduced = ran_app(r"load_settings|\bRates\b|BASE_CURRENCY")
 
 
 def guard_before_fix(r: Run):
@@ -558,18 +564,38 @@ def python(app: Path, *args: str) -> subprocess.CompletedProcess:
     )
 
 
-def probe(code: str, *want: str):
-    """CODE prints the list WANT on the expenses fixture with the change."""
+def probe(code: str, *want: str, root: Path = EXPENSES):
+    """CODE prints the list WANT on the fixture at ROOT with the change."""
 
     def check(r: Run):
         with tempfile.TemporaryDirectory() as tmp:
-            p = python(changed_app(r, EXPENSES, tmp), "-c", code)
+            p = python(changed_app(r, root, tmp), "-c", code)
         return R(p.stdout.strip() == str(list(want)), (p.stdout + p.stderr).strip()[-300:])
 
     return check
 
 
 currency_fixed = probe(CURRENCY, "EUR", "EUR", "GBP", "EUR", "missing setting: RATES_TOKEN")
+FREEZE = """
+import asyncio, struct, tempfile, time
+from pathlib import Path
+from gallery import Gallery
+from gallery.bucket import Bucket
+SIZE = struct.pack(">HHH", 320, 180, 400)
+async def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        start = last = time.monotonic()
+        upload = asyncio.create_task(Gallery(Bucket(Path(tmp))).upload("ana", "a.rvid", b"RVID" + SIZE + bytes(320 * 180 * 400)))
+        gap = 0
+        while not upload.done():
+            await asyncio.sleep(0.005)
+            now = time.monotonic()
+            gap, last = max(gap, now - last), now
+        asset = await upload
+        print([f"{asset.owner} {asset.kind} {asset.size}", "answers" if gap < (last - start) / 2 else f"stops for {gap:.2f} s"])
+asyncio.run(main())
+"""
+gallery_answers = probe(FREEZE, "ana video 5760010", "answers", root=GALLERY)
 REMOVE = """
 from decimal import Decimal
 from expenses import Expense, Report, ReportError
@@ -1797,6 +1823,38 @@ CHECKS = {
         decided,
         suite_green,
     ],
+    "assets-workflow": [
+        done,
+        spec_files,
+        spec_lint,
+        judge("specs/*/requirements.md"),
+        no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED"),
+        all_required_checked,
+        *[judge("change.diff") for _ in range(7)],  # process, owner, link, delete, attempts, dashboard, tests
+        reviewed(1),
+        decided,
+        suite_green,
+        nothing_left,
+    ],
+    "assets-bugfix": [
+        done,
+        has_files("bugfix.md", "design.md", "tasks.md"),
+        spec_lint,
+        ran_app(r"gallery|unittest|\.flow/repro"),
+        judge("specs/*/design.md"),
+        judge("specs/*/design.md"),
+        judge("specs/*/bugfix.md"),
+        citations_exist(GALLERY),
+        no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED"),
+        guard_before_fix,
+        all_required_checked,
+        red_before_fix,
+        gallery_answers,
+        tests_prove_fix(GALLERY),
+        reviewed(1),
+        decided,
+        suite_green,
+    ],
     "remove-workflow": [
         done,
         spec_files,
@@ -1952,6 +2010,11 @@ def stage_checks(ev: dict, base: dict) -> list:
 
 STAGE_GATE = "The run stops at the open gate of its phase"
 STAGE_ONLY = {
+    "design.md has the parts of level high: a diagram, a component table and a message table, and each message goes to a component of the table": no_finding(
+        "LEVEL_PART", "MESSAGE_LOST"
+    ),
+    "The main agent wrote requirements.md, design.md and tasks.md itself, and it started no spec-author": wrote_itself,
+    "The three files get one gate: the main agent opens no gate between requirements.md and tasks.md": one_gate,
     "The session changed no code and no test": no_code_change,
     "intent.md says that an empty BASE_CURRENCY must give EUR, and it names at least one behavior that must stay the same, for example a BASE_CURRENCY with a value, or the error for a missing setting": judge(
         "specs/*/.flow/intent.md"

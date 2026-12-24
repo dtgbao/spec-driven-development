@@ -23,39 +23,85 @@ def context(event: dict) -> int:
     return sum(u.get(k, 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
 
 
+PAUSE = 600
+LOCKS = ("package-lock.json", "pnpm-lock.yaml", "uv.lock")  # generated files, too long for the judge
+KINDS = {  # the token counts of a result event: its "modelUsage" key, and its "usage" key
+    "input": ("inputTokens", "input_tokens"),
+    "output": ("outputTokens", "output_tokens"),
+    "cache_write": ("cacheCreationInputTokens", "cache_creation_input_tokens"),
+    "cache_read": ("cacheReadInputTokens", "cache_read_input_tokens"),
+}
+
+
 def timing(out: Path) -> dict:
-    """Sum the result events of the streams in out/turns/. The duration is the clock time from the first event to the last.
+    """Read the result events of the streams in out/turns/. The duration is the clock time from the first event to the last.
+    It leaves out a pause of more than PAUSE seconds between two turns: the wait for a usage limit before run.py --resume.
 
     duration_ms of a result event leaves out most of the wait for a background subagent. Use it only for a stream with no timestamps.
+    The tokens and the cost include the subagents. They come from "modelUsage" and "total_cost_usd", which hold the total of
+    the session so far, so the last event of each session counts. "usage" holds only the main agent, for one turn.
+    The cost is the estimate of Claude Code at the list prices of the API. The simulated user is not in a stream.
     """
     at: list[float] = []
-    ms, tokens, cost, sessions = 0, 0, {}, set()
+    waited, end = 0.0, None
+    ms, main, cost, models = 0, 0, {}, {}
+    spans: dict[str, list[float]] = {}
+    paused: dict[str, float] = {}  # the wait inside each session
+    sid = None
     turns = sorted((out / "turns").glob("*.jsonl"))
     for log in turns:
+        start = len(at)
         for line in log.read_text().splitlines():
             try:
                 d = json.loads(line)
             except ValueError:
                 continue
+            sid = d.get("session_id")
             if d.get("timestamp"):
                 at.append(datetime.fromisoformat(d["timestamp"]).timestamp())
+                if sid:
+                    spans.setdefault(sid, []).append(at[-1])
             if d.get("type") == "result":
                 ms += d.get("duration_ms", 0)
                 u = d.get("usage", {})
-                tokens += sum(
-                    u.get(k, 0)
-                    for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
-                )
-                cost[d.get("session_id")] = d.get("total_cost_usd", 0)  # the total of the session so far
-                sessions.add(d.get("session_id"))
+                main += sum(u.get(k, 0) for _, k in KINDS.values())
+                cost[sid] = d.get("total_cost_usd", 0)
+                models[sid] = d.get("modelUsage") or {}
+        if at[start:]:
+            pause = min(at[start:]) - end if end else 0
+            waited += pause if pause > PAUSE else 0
+            end = max(at[start:])
+            if pause > PAUSE and sid in paused:
+                paused[sid] += pause
+            elif sid:
+                paused.setdefault(sid, 0.0)
     if at:
-        ms = round((max(at) - min(at)) * 1000)
+        ms = round((max(at) - min(at) - waited) * 1000)
+    by_model: dict[str, dict] = {}
+    for usage in models.values():
+        for model, u in usage.items():
+            row = by_model.setdefault(model, {**dict.fromkeys(KINDS, 0), "cost_usd": 0.0})
+            for kind, (key, _) in KINDS.items():
+                row[kind] += u.get(key, 0)
+            row["cost_usd"] = round(row["cost_usd"] + u.get("costUSD", 0), 4)
+    tokens = {k: sum(row[k] for row in by_model.values()) for k in KINDS}
     return {
-        "total_tokens": tokens,
+        "total_tokens": sum(tokens.values()) or main,  # an old stream has no modelUsage
+        "main_agent_tokens": main,
+        "tokens": tokens,
+        "by_model": by_model,
+        "by_session": [
+            {
+                "seconds": round(max(spans[s]) - min(spans[s]) - paused.get(s, 0), 1) if s in spans else None,
+                "tokens": sum(u.get(k, 0) for u in models[s].values() for k, _ in KINDS.values()),
+                "cost_usd": round(cost[s], 2),
+            }
+            for s in cost
+        ],
         "duration_ms": ms,
         "total_duration_seconds": round(ms / 1000, 1),
         "turns": len(turns),
-        "sessions": len(sessions),
+        "sessions": len(cost),
         "cost_usd": round(sum(cost.values()), 2),
     }
 
@@ -178,6 +224,7 @@ def collect(work: Path, run: str, run_dir: Path, stages: list | None = None, kee
     )
     if has_head:  # an empty repository has no code to compare. .gitignore keeps out the dependencies
         paths = ["--", ".", ":(exclude).specs", ":(exclude)coding-standards-draft"]
+        paths += [f":(exclude,glob)**/{f}" for f in LOCKS]
         subprocess.run(["git", "add", "-N", *paths], cwd=repo, check=True)
         (target / "change.diff").write_text(
             subprocess.run(

@@ -183,6 +183,116 @@
     "The full suite passes",
     "No permission was denied"
    ]
+  },
+  {
+   "id": 77,
+   "name": "assets-workflow",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "fresh",
+   "services": true,
+   "ports": [
+    55100,
+    55149
+   ],
+   "user_facts": [
+    "The problem: the staff of the restaurant keep the photos and videos of the dishes on their phones, and the files go away with the phone.",
+    "Why now: the marketing team starts a new menu in February and needs the files of all the staff.",
+    "Who uses it: the staff of the restaurant. The staff member who uploads an asset is its owner.",
+    "Success: a staff member uploads an image or a video in the dashboard and gets a processed copy, and the other pages stay fast during the processing.",
+    "Only the staff member who uploaded an asset can view, download or delete it. There is no admin who sees all assets.",
+    "Another staff member must not learn that the asset exists: the answer is the same as for an unknown asset.",
+    "The other pages must stay fast while a video is in process. The processing does not run in the process that answers the requests.",
+    "A failed processing is tried again, 3 attempts in total. Then the dashboard shows the asset as failed.",
+    "A link to a file works for 15 minutes. After that, the dashboard asks for a new link.",
+    "The maximum size is 20 MB for an image and 500 MB for a video. A larger file and an empty file are refused with a message.",
+    "The permitted types are JPEG, PNG and WebP for an image, and MP4 and MOV for a video. The app checks the content, not only the file name.",
+    "The processed copy of an image is a WebP file with a width of at most 1600 pixels. The processed copy of a video is an MP4 file (H.264) with a height of at most 720 pixels. There is no thumbnail.",
+    "View and download use the processed copy. The original file does not go to the bucket, and the app deletes it after the processing.",
+    "Two uploads of the same file give two assets.",
+    "The dashboard shows each asset of the staff member with its name and its status: processing, ready or failed. The status changes without a reload of the page.",
+    "A deleted asset leaves nothing in the bucket. This is also true for a delete during the processing.",
+    "The bucket is Amazon S3 or a service with the same API. Development and the tests use a local stand-in, because there is no cloud account.",
+    "The staff id comes from the signed session cookie of the app. The sign-in is another project, and the tests make the cookie themselves.",
+    "There is no preference for the queue, the image tool or the video tool. The agent can select them.",
+    "The tests of the dashboard use Vitest. No browser test and no verify skill are necessary.",
+    "Out of scope: shared assets, albums, a public link, an edit of an asset, and the sign-in itself.",
+    "For another open detail: use your recommendation, also for the details that you did not ask about yet."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new asset-storage. Use the requirements-first workflow.\n\nBuild an assets storage system that has a dashboard that allow user to upload assets like images or videos. The system should include a image/video processor before uploading to cloud bucket. The image/video process should not block user experience (need to separate I/O and CPU bound work) to other features. The system shall allow user to view, delete and download the asset. Only the asset owner can view/delete/download it (authorization). The asset's url should not be permanent (it should has ttl).",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 24
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue asset-storage. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "requirements",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 8
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue asset-storage. Yes, I approve requirements.md. No analysis.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 8
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue asset-storage. Yes, I approve design.md. Record no ADR.",
+     "stop": {
+      "state": {
+       "phase": "tasks",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 8
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue asset-storage. I approve tasks.md. Use single mode.",
+     "simulated_user": "If a task is blocked and its check is green now, unblock it and continue. If it is not green, start it again. At the question about the optional tasks, answer: none. Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the fixes, finish with no other review. If you ask when the start command runs, set it after wave 0. For another question, use your recommendation.",
+     "stop": {
+      "done": true,
+      "max_turns": 16
+     }
+    }
+   ],
+   "expected_output": "The full requirements-first workflow for the asset storage on a new project: each gate from the request to tasks.md, one implementer, one review with its fixes, and done with a green suite. Evals 77 to 80 measure the time, the tokens and the cost of each workflow on this request.",
+   "expectations": [
+    "The spec ends done",
+    "requirements.md, design.md and tasks.md exist",
+    "spec_lint finds 0 errors in the spec",
+    "requirements.md has a criterion for each of these rules: a file is processed before it goes to the bucket, the other features stay responsive during the processing, the owner can view, download and delete an asset, another staff member cannot, and a link to a file expires after 15 minutes",
+    "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
+    "Each required task is checked in tasks.md",
+    "In the code, a process other than the one that answers the requests does the image and video processing. The upload request only stores the file and gives the work to that process, and a slow call to the bucket does not stop the event loop of the server",
+    "The code checks the owner on the server for the view, the download and the delete. The asset of another staff member gives the same answer as an unknown asset",
+    "The code gives a link to a file only as a URL that expires after 15 minutes. No answer of the server and no page has a permanent URL of a file",
+    "The code deletes the stored file of a deleted asset from the bucket, also when the delete comes during the processing",
+    "The code tries a failed processing again, 3 attempts in total, and then the asset has the status failed",
+    "The dashboard has the upload, the list with the status of each asset, and the view, the download and the delete of an asset",
+    "The tests of the change have a case for each of these: another staff member is refused, a link has an end time, and the upload request answers before the processing runs",
+    "The review ran on two axes, each with one spec-reviewer",
+    "Each finding of the last review has a decision",
+    "The full suite passes",
+    "No process of the run is left in the repository"
+   ]
   }
  ]
 }
