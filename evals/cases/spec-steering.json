@@ -2,7 +2,7 @@
  "skill_name": "spec-steering",
  "evals": [
   {
-   "id": 7,
+   "id": 24,
    "name": "lending-steering-review",
    "skill": "spec-steering, spec",
    "harnesses": [
@@ -50,7 +50,7 @@
    ]
   },
   {
-   "id": 8,
+   "id": 25,
    "name": "shop-steering-review",
    "skill": "spec-steering, spec",
    "harnesses": [
@@ -97,7 +97,7 @@
    ]
   },
   {
-   "id": 9,
+   "id": 26,
    "name": "fresh-steering-sources",
    "skill": "spec-steering",
    "harnesses": [
@@ -134,7 +134,7 @@
    }
   },
   {
-   "id": 10,
+   "id": 27,
    "name": "shop-steering-sources",
    "skill": "spec-steering",
    "harnesses": [
@@ -154,7 +154,7 @@
      }
     }
    ],
-   "expected_output": "The shop-core app of eval 6. spec-steering takes the rules from the code first, and checks each framework rule on the official docs of the version in the lock file. It also reads the best outside skills of each framework. It asks a question where the docs, the code or a skill do not agree.",
+   "expected_output": "The shop-core app of the fixture `shop`. spec-steering takes the rules from the code first, and checks each framework rule on the official docs of the version in the lock file. It also reads the best outside skills of each framework. It asks a question where the docs, the code or a skill do not agree.",
    "expectations": [
     "The coding standard has SKILL.md and at least 10 references",
     "steering lint finds 0 errors in the coding standard, against the shop fixture",

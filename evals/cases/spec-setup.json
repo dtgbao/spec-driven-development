@@ -2,7 +2,7 @@
  "skill_name": "spec-setup",
  "evals": [
   {
-   "id": 46,
+   "id": 28,
    "name": "desk-verify-setup",
    "skill": "spec-setup",
    "harnesses": [
@@ -48,7 +48,7 @@
    ]
   },
   {
-   "id": 47,
+   "id": 29,
    "name": "desk-web-tool",
    "skill": "spec-setup",
    "harnesses": [
@@ -83,7 +83,7 @@
    ]
   },
   {
-   "id": 48,
+   "id": 30,
    "name": "desk-playwright-tool",
    "skill": "spec-setup",
    "harnesses": [
@@ -118,7 +118,7 @@
    ]
   },
   {
-   "id": 49,
+   "id": 31,
    "name": "desk-broken-setup",
    "skill": "spec-setup",
    "harnesses": [

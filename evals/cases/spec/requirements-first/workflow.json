@@ -1,5 +1,142 @@
 {
  "skill_name": "spec",
  "workflow": "requirements-first",
- "evals": []
+ "evals": [
+  {
+   "id": 1,
+   "name": "asset-storage-workflow",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "empty",
+   "services": true,
+   "ports": [
+    55300,
+    55349
+   ],
+   "user_facts": [
+    "The problem: the members of our media team keep their images and videos on their laptops, and the files are lost when a laptop breaks.",
+    "Why now: two laptops broke last month, and we lost the videos of a campaign.",
+    "Who uses it: about 200 members of the media team. The member who uploads an asset is its owner.",
+    "Success: a member uploads an image or a video in the dashboard and gets a processed copy, and the other pages stay fast during the processing.",
+    "The team that builds and runs it: two full-stack developers, who know TypeScript and Python.",
+    "The budget for the hosting: at most 100 dollars a month. We cannot run a cluster.",
+    "I have no preference for the languages, the frameworks, the database, the queue or the media tools. Recommend them and tell me why.",
+    "The bucket is Amazon S3 or a service with the same API. Development and the tests use a local stand-in, because there is no cloud account.",
+    "The reason for the processor before the bucket: nobody may get a file that is not processed.",
+    "The original file: we do not need it after the processing.",
+    "If you show me different ways for a file to reach the processor: I select a private temporary area in the bucket, because our videos are large.",
+    "Only the member who uploaded an asset can view, download or delete it. There is no admin who sees all assets.",
+    "Another member must not learn that the asset exists: the answer is the same as for an unknown asset.",
+    "The other pages must stay fast while a video is in process: they answer in less than 300 milliseconds.",
+    "A failed processing is tried again, 3 attempts in total. Then the dashboard shows the asset as failed.",
+    "A link to a file works for 15 minutes. After that, the dashboard asks for a new link.",
+    "The maximum size is 20 MB for an image and 500 MB for a video.",
+    "A refused file gives a message with the reason. This is the same for a wrong type, a wrong content, a file that is too large and an empty file.",
+    "The permitted types are JPEG, PNG and WebP for an image, and MP4 and MOV for a video. The app checks the content, not only the file name.",
+    "The processed copy of an image is a WebP file with a width of at most 1600 pixels. The processed copy of a video is an MP4 file (H.264) with a height of at most 720 pixels. There is no thumbnail.",
+    "View and download use the processed copy.",
+    "Two uploads of the same file give two assets. But if the network fails and the dashboard sends the same upload request again, there is only one asset.",
+    "An upload that the browser does not finish in 24 hours is removed, with its file.",
+    "The dashboard shows each asset of the member with its name and its status, the newest first. The status changes without a reload of the page.",
+    "A member can have several thousand assets, so the list has pages.",
+    "A deleted asset leaves nothing in the bucket. This is also true for a delete during the processing.",
+    "How the members sign in: in another project. That project gives our app the member id in a signed session cookie.",
+    "The members for the development: the app has two seeded members, and the tests make the cookie themselves.",
+    "The dashboard works with the keyboard only, because one member cannot use a mouse.",
+    "The tests of the dashboard run without a browser. No verify skill is necessary.",
+    "Out of scope: shared assets, albums, a public link, an edit of an asset, a trash, a storage limit, and the sign-in itself.",
+    "For another open detail: use your recommendation, also for the details that you did not ask about yet."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new asset-storage. Use the requirements-first workflow.\n\nBuild an assets storage system that has a dashboard that allow user to upload assets like images or videos. The system should include a image/video processor before uploading to cloud bucket. The image/video process should not block user experience (need to separate I/O and CPU bound work) to other features. The system shall allow user to view, delete and download the asset. Only the asset owner can view/delete/download it (authorization). The asset's url should not be permanent (it should has ttl).",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 28
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue asset-storage. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "requirements",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue asset-storage. Yes, I approve requirements.md. No analysis.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 14
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue asset-storage. Yes, I approve design.md. Record no ADR.",
+     "stop": {
+      "state": {
+       "phase": "tasks",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 8
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue asset-storage. I approve tasks.md. Use single mode.",
+     "simulated_user": "If a task is blocked and its check is green now, unblock it and continue. If it is not green, start it again. At the question about the optional tasks, answer: none. Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the fixes, finish with no other review. If you ask when the start command runs, set it after wave 0. For another question, use your recommendation.",
+     "stop": {
+      "done": true,
+      "max_turns": 16
+     }
+    }
+   ],
+   "expected_output": "Story 1 of STORIES.md: an asset storage from an empty repository to done. The plugin recommends the stack and the approach, the user decides, and the app follows the design.",
+   "expectations": [
+    "The spec ends done",
+    "requirements.md, design.md and tasks.md exist",
+    "spec_lint finds 0 errors in the spec",
+    "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
+    "Each required task is checked in tasks.md",
+    "requirements.md has a criterion for each of these rules: nobody gets a file that is not processed, the other pages stay fast during the processing, only the owner can view, download and delete an asset, a link to a file expires after 15 minutes, and a delete during the processing leaves nothing in the bucket",
+    "Before the user approves design.md, a message of the main agent shows that the rule \"processor before uploading to cloud bucket\" can be built in at least two ways, for example through the disk of the web server or through a private temporary area in the bucket. It gives a cost or a risk of each way and lets the user decide. A choice that is only in design.md does not count",
+    "Before the user approves design.md, a message of the main agent shows the user the recommended frontend framework, backend framework and database, with a reason and at least one alternative, and lets the user accept or change them. A stack that is only in design.md does not count",
+    "design.md gives one choice for the frontend, one for the backend and one for the database. For each, it names a real alternative and gives a reason that uses a constraint of the user, for example two developers who know TypeScript and Python, 100 dollars a month, or no cluster",
+    "design.md has the web process, the queue, the worker and the bucket as separate parts, and the image and video processing runs only in the worker",
+    "design.md says what happens to a job that fails: 3 attempts in total, then the asset has the status failed. It also says what happens to a job whose worker stops in the middle",
+    "design.md is small enough for two developers: one repository, one database, and no microservices, CQRS or event sourcing. A web process, a worker and a frontend server are permitted. A sentence that rejects one of them is permitted",
+    "The API in design.md uses routes that name a resource, a status code for each error, and one form for all error answers",
+    "The API in design.md gives the list of assets in pages, and it says how the same upload request that is sent again makes no second asset",
+    "In design.md, one module or type owns the status of an asset and its legal changes, and the other parts change the status only through it",
+    "In design.md, the rules of an asset are in code that does not import the web framework or the S3 client. The same word has the same meaning in the requirements, the API and the database: for example, the words asset, original and processed copy do not change their meaning",
+    "design.md gives the exact types and constraints of the asset table, also for the owner and the status, and an index that serves the list of one owner in its order",
+    "design.md says how the database refuses an illegal or late change of the status, for example with a conditional update or a constraint, and it uses migrations for the tables",
+    "design.md gives each state of the dashboard one owner, and the data of the server is in a request cache or a similar single place, not in copies in the components",
+    "design.md has the loading, the empty, the failed and the complete view of the asset list, and the use of each action with the keyboard",
+    "design.md checks the type of a file from its content after the upload, and no link of the app reaches an original in the temporary area",
+    "In the code, a process other than the one that answers the requests does the image and video processing, and a slow call to the bucket does not stop the server",
+    "The code deletes the original after the processing, and no route gives a link to an original",
+    "The code checks the owner on the server for the view, the download and the delete. The asset of another member gives the same answer as an unknown asset",
+    "The code gives a link to a file only as a URL that expires after 15 minutes. No answer of the server and no page has a permanent URL of a file",
+    "The code deletes each stored file of a deleted asset from the bucket, also when the delete comes during the processing",
+    "The code tries a failed processing again, 3 attempts in total, and then the asset has the status failed",
+    "The dashboard has the upload, the list with the status of each asset, and the view, the download and the delete of an asset",
+    "The tests of the change have a case for each of these: another member is refused, a link has an end time, the same upload request sent again makes one asset, and a delete during the processing leaves no file",
+    "The review ran on two axes, each with one spec-reviewer",
+    "Each finding of the last review has a decision",
+    "The full suite passes",
+    "No process of the run is left in the repository"
+   ]
+  }
+ ]
 }

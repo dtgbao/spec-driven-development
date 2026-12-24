@@ -78,7 +78,7 @@ class JudgeVotes(unittest.TestCase):
         self.assertFalse((self.dir / "judge.json").exists())
 
     def test_an_incomplete_vote_gets_a_new_call(self):
-        """Iteration-29: one vote of eval 41 had 1 of 5 verdicts, and the other 4 counted as failures."""
+        """Old iteration-29: one vote of the old eval 41 had 1 of 5 verdicts, and the other 4 counted as failures."""
         got, calls = self.judged([{"id": 1, "passed": True}, {"expectations_note": ""}], *[vote(True, True)] * 3)
         self.assertEqual(([ok for ok, _ in got], calls), ([True, True], 4))
         self.assertIn("3 of 3 votes", got[1][1])
@@ -323,6 +323,101 @@ class Stages(unittest.TestCase):
                     )
 
 
+class Stories(unittest.TestCase):
+    """STORIES.md and cases/spec/ describe the same evals."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (run.PLUGIN / "evals/STORIES.md").read_text()
+        cls.evals = {i: e for i, e in cases.load().items() if i <= 23}  # eval 35 of spec-adr starts spec too
+
+    def story(self, n: int) -> str:
+        return self.text.split(f"## Story {n}: ")[1].split("\n## Story ")[0]
+
+    def test_a_full_run_has_the_prompt_and_the_facts_of_its_story(self):
+        rows = re.findall(r"(?m)^\| \[(\d)\].*?\| [\w-]+ \| (\d+) \|", self.text)
+        self.assertEqual([int(n) for n, _ in rows], [1, 2, 3, 4, 5, 6])
+        found = 0
+        for n, i in rows:
+            if ev := self.evals.get(int(i)):
+                found += 1
+                with self.subTest(eval=i):
+                    story = self.story(int(n))
+                    self.assertIn(f"```text\n{ev['stages'][0]['prompt']}\n```", story)
+                    facts = story.split("### Facts\n")[1].split("\n### ")[0]
+                    self.assertEqual(re.findall(r"(?m)^- (.*)$", facts), ev["user_facts"])
+        self.assertGreater(found, 0)
+
+    def test_the_table_has_each_eval_one_time(self):
+        rows = [l.strip("| ").split(" | ") for l in self.text.splitlines() if re.match(r"\| \[\d\]", l)]
+        ids = [int(i) for row in rows for cell in row[3:5] for i in re.findall(r"\d+", cell)]
+        self.assertEqual(ids, list(range(1, 24)))
+        exist = {int(i) for row in rows if row[5].endswith("exist") for i in re.findall(r"\d+", row[5])}
+        self.assertEqual(exist, set(self.evals))
+
+    def test_a_stage_starts_as_the_workflow_does(self):
+        for ev in self.evals.values():
+            if "base" in ev:
+                with self.subTest(eval=ev["id"]):
+                    base = self.evals[ev["base"]]
+                    self.assertIn(ev["stages"][0], base["stages"])
+                    self.assertEqual(ev["user_facts"], base["user_facts"])
+
+    def test_each_stage_only_check_has_a_stage(self):
+        own = {
+            t
+            for ev in self.evals.values()
+            if "base" in ev
+            for t in ev["expectations"]
+            if t not in self.evals[ev["base"]]["expectations"]
+        }
+        self.assertEqual(own, {grade.STAGE_GATE, *grade.STAGE_ONLY})
+
+    def test_the_evals_can_run_together(self):
+        self.assertEqual(run.groups([1, 2], self.evals), [[1], [2]])
+        ports = [p for e in self.evals.values() for p in range(e["ports"][0], e["ports"][1] + 1)]
+        self.assertEqual(len(ports), len(set(ports)))
+
+    def test_the_repository_is_empty_but_for_the_machine(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = run.build(self.evals[1], self.evals, Path(tmp), Path(tmp), None)
+            self.assertEqual(sorted(p.name for p in repo.iterdir()), [".git", "CLAUDE.md"])
+            self.assertIn("host ports 55300 to 55349", (repo / "CLAUDE.md").read_text())
+            status = subprocess.run(["git", "status", "--short"], cwd=repo, capture_output=True, text=True, check=True)
+            self.assertEqual(status.stdout, "")
+
+    def test_the_judge_reads_the_long_diff_last(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "outputs"
+            (out / "specs/x").mkdir(parents=True)
+            for name in ("transcript.md", "change.diff", "specs/x/design.md"):
+                (out / name).write_text(name)
+            text = grade.judge_evidence(grade.Run(Path(tmp)), {"change.diff", "specs/*/design.md"})
+            files = re.findall(r"FILE (\S+)", text)
+            self.assertEqual(files, ["transcript.md", "specs/x/design.md", "change.diff"])
+
+
+class OneQuestion(unittest.TestCase):
+    def asked(self, *replies: str) -> bool:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "outputs").mkdir()
+            text = "".join(f"## Turn {n}\n\n**User:** Why? What?\n\n{t}\n\n" for n, t in enumerate(replies, 1))
+            (Path(tmp) / "outputs/transcript.md").write_text(text)
+            return grade.one_question_per_reply(grade.Run(Path(tmp)))[0]
+
+    def test_one_question_or_none(self):
+        self.assertTrue(
+            self.asked("Q: How long does a link work? For example 5 minutes.\nGUESS: 15 minutes. Is it so?")
+        )
+        self.assertTrue(self.asked("HYPOTHESIS: A library? Yes.\n\nQ: Who uses it", "Is this correct? Answer yes."))
+
+    def test_more_than_one_question(self):
+        self.assertFalse(self.asked("Q: How long does a link work? Can an admin change it?\nGUESS: 15 minutes."))
+        self.assertFalse(self.asked("Q: Who uses it?\n\nQ: Why now?"))
+        self.assertFalse(self.asked("Q: Who uses it?", "**Q:** Which types?\nWhich size?"))
+        self.assertFalse(self.asked())
+
+
 class Expand(unittest.TestCase):
     def test_a_path_in_a_shell_variable(self):
         self.assertEqual(
@@ -333,7 +428,7 @@ class Expand(unittest.TestCase):
 
 
 class AdrChecks(unittest.TestCase):
-    """The checks of evals 69 to 74, on a run that this test plays by hand."""
+    """The checks of evals 32 to 37, on a run that this test plays by hand."""
 
     ADR = (
         "# ADR-0001: Give the default in load_settings\n\n## Status\n\nAccepted\n\n## Date\n\n2026-06-15\n\n## Context\n\nA blank value.\n\n"

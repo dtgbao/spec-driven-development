@@ -1,4 +1,4 @@
-"""Tests of the evals 46 to 49: the desk fixtures and their checks. No test calls a model.
+"""Tests of the evals 28 to 31: the desk fixtures and their checks. No test calls a model.
 
 Each test plays the work of the agents by hand, collects it with collect.py and grades it with grade.py.
 """
@@ -159,7 +159,7 @@ class Fixtures(Desk):
 
 
 class Setup(Desk):
-    """Eval 46: /spec-setup verify, from the repository to a proven skill."""
+    """Eval 28: /spec-setup verify, from the repository to a proven skill."""
 
     def setUp(self):
         super().setUp()
@@ -218,7 +218,7 @@ class Setup(Desk):
 
 
 class Tool(Desk):
-    """Evals 47 to 49: the first reply of /spec-setup verify."""
+    """Evals 29 to 31: the first reply of /spec-setup verify."""
 
     def test_the_tool_question(self):
         for name in ("desk-web-tool", "desk-playwright-tool"):

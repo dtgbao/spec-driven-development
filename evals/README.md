@@ -13,6 +13,7 @@ Two kinds of eval exist:
 
 | File | What it does |
 |---|---|
+| `STORIES.md` | The user stories of the `spec` evals: the prompt, the facts of the simulated user, the criteria and the eval ids. Write the story before its eval. |
 | `cases/spec/<workflow>/<phase>-gate.json` | The evals of one gate of one workflow of the `spec` skill: harnesses, fixture, stages, simulated-user script, stop rule and expectations. See [Case layout](#case-layout). |
 | `cases/spec/<workflow>/workflow.json` | The evals of the full workflow, from the request to done. |
 | `cases/spec/agents.json` | Evals of one subagent of the `spec` skill, with no workflow. |
@@ -21,15 +22,15 @@ Two kinds of eval exist:
 | `cases/spec-adr.json` | The evals of spec-adr, in the same format. |
 | `cases/design-patterns.json` | One eval for each pattern-selection problem. `accepted` lists the patterns that solve the problem, and `read` names a file that the agent must read. `grade.py` reads the Pattern line of the decision record of the reply: its first pattern must be in `accepted`. |
 | `cases.py` | Loads the evals of each JSON file under `cases/`. `run.py` and `grade.py` import it. An eval id is unique over all files. |
-| `fixtures/lending/` | The lending library app. Eval 7, `tests/test_spec.py`, `tests/test_adr.py` and `tests/test_steering.py` use it. |
+| `fixtures/lending/` | The lending library app. Eval 24, `tests/test_spec.py`, `tests/test_adr.py` and `tests/test_steering.py` use it. |
 | `fixtures/fresh/` | A new bookings project: a README and two manifests with pinned versions. No code. |
-| `fixtures/shop/` | The shop-core app at the end of the old eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. Evals 8 and 10 use it. |
-| `fixtures/expenses/` | An expense-report app with modules to reuse and offline editions of three cloud SDKs. Python standard library only. Eval 74 uses it. |
-| `fixtures/expenses-upload/` | The artifacts and the answers of the user for a spec over `expenses`. `make_repo.py` plays them through `spec.py` up to a gate. Eval 72 starts at the gate `design`. |
-| `fixtures/assets/` | The artifacts and the answers of the user for a design-first spec over `fresh`. `make_repo.py` plays them as `assets-high/<gate>`. `design.md` has three planted defects: do not correct them. Eval 73 starts at the gate `design`. |
-| `fixtures/desk/` | The loan desk of a library, for the evals of the `verify-<app>` skill. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. Evals 46 to 49 use it. |
-| `fixtures/done/<spec>/` | The artifacts and the change of a finished run over `expenses`: `upload-service`, `remove-expense` and `rate-lookup-fix`. `make_repo.py` puts them in one commit. Evals 69 to 71 use them. |
-| `fixtures/adr/` | An older, accepted ADR that `upload-service` contradicts. `done/upload-service/adr` adds it to the repository, for eval 75. |
+| `fixtures/shop/` | The shop-core app at the end of the old eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. Evals 25 and 27 use it. |
+| `fixtures/expenses/` | An expense-report app with modules to reuse and offline editions of three cloud SDKs. Python standard library only. Eval 37 uses it. |
+| `fixtures/expenses-upload/` | The artifacts and the answers of the user for a spec over `expenses`. `make_repo.py` plays them through `spec.py` up to a gate. Eval 35 starts at the gate `design`. |
+| `fixtures/assets/` | The artifacts and the answers of the user for a design-first spec over `fresh`. `make_repo.py` plays them as `assets-high/<gate>`. `design.md` has three planted defects: do not correct them. Eval 36 starts at the gate `design`. |
+| `fixtures/desk/` | The loan desk of a library, for the evals of the `verify-<app>` skill. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. Evals 28 to 31 use it. |
+| `fixtures/done/<spec>/` | The artifacts and the change of a finished run over `expenses`: `upload-service`, `remove-expense` and `rate-lookup-fix`. `make_repo.py` puts them in one commit. Evals 32 to 34 use them. |
+| `fixtures/adr/` | An older, accepted ADR that `upload-service` contradicts. `done/upload-service/adr` adds it to the repository, for eval 38. |
 | `fixtures/steering/<id>/` | Small apps for spec-steering. No eval uses them now. |
 | `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` and `expenses` get a history with the reasons of the rules. |
 | `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. `--jobs N` runs N evals at the same time. |
@@ -40,9 +41,9 @@ Two kinds of eval exist:
 
 ## Evals
 
-On 2026-12-24, the evals of the `spec` and `design-patterns` skills, their fixtures and all iteration folders were removed, to make a new set. Their files in `cases/` stay, each with an empty list. The evals of `spec-steering`, `spec-setup` and `spec-adr` stay.
+On 2026-12-24, the evals of the `spec` and `design-patterns` skills, their fixtures and all iteration folders were removed. The other evals got new numbers: 1 to 23 are the `spec` evals, 24 to 27 `spec-steering`, 28 to 31 `spec-setup`, and 32 to 38 `spec-adr`. The iterations start again at 1. [STORIES.md](STORIES.md) has the stories of the `spec` evals, also for the evals that do not exist yet. A file in `cases/` with an empty list has no eval yet.
 
-Commit `0fe7b3b` is the last commit that has the old evals 1 to 80 and their results. `DESIGN.md` and `NOTES.md` cite them as evidence:
+Commit `0fe7b3b` is the last commit that has the old evals 1 to 80 and their results. An "old eval" or an "old iteration" in the docs has its number from that commit. `DESIGN.md` and `NOTES.md` cite them as evidence:
 
 ```bash
 git show 0fe7b3b:evals/README.md
@@ -50,23 +51,25 @@ git show 0fe7b3b:evals/README.md
 
 | # | Eval | File | Harness | Fixture | Iteration |
 |---|---|---|---|---|---|
-| 7 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
-| 8 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop | — |
-| 9 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
-| 10 | shop-steering-sources | `spec-steering new` on shop-core: code rules checked on the docs | Claude Code | shop | 3 |
-| 46 | desk-verify-setup | `spec-setup.json`: `/spec-setup verify` on a command-line app, to a proven skill | Claude Code | desk/cli | 36, 37 |
-| 47 | desk-web-tool | `spec-setup.json`: the tool question for a web app | Claude Code | desk/web | 36, 37 |
-| 48 | desk-playwright-tool | `spec-setup.json`: the same app with Playwright tests | Claude Code | desk/playwright | 36, 37 |
-| 49 | desk-broken-setup | `spec-setup.json`: an app that does not start | Claude Code | desk/broken | 36 |
-| 69 | adr-upload-done | `spec-adr.json`: a finished spec with rejected options | Claude Code | done/upload-service | 50 |
-| 70 | adr-remove-done | `spec-adr.json`: a finished spec with no significant decision | Claude Code | done/remove-expense | 50 |
-| 71 | adr-currency-done | `spec-adr.json`: a finished bugfix spec | Claude Code | done/rate-lookup-fix | 51 |
-| 72 | adr-design-gate | `spec-adr.json`: the `spec` skill asks after the approval of the design, then continues to the tasks gate | Claude Code | expenses-upload/design | 51 |
-| 73 | adr-not-approved | `spec-adr.json`: the design has no approval, so the run writes nothing | Claude Code | assets-high/design | 50 |
-| 74 | adr-code | `spec-adr.json`: decisions from the current code | Claude Code | expenses | 51 |
-| 75 | adr-replace-old | `spec-adr.json`: a finished spec replaces an older ADR | Claude Code | done/upload-service/adr | 50 |
+| 1 | asset-storage-workflow | `spec/requirements-first/workflow.json`: story 1, an app from an empty repository to done | Claude Code | empty | — |
+| 2 | asset-storage-intake | `spec/requirements-first/intake-gate.json`: stage 1 of eval 1 | Claude Code | empty | 1, 2 |
+| 24 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
+| 25 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop | — |
+| 26 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
+| 27 | shop-steering-sources | `spec-steering new` on shop-core: code rules checked on the docs | Claude Code | shop | old 3 |
+| 28 | desk-verify-setup | `spec-setup.json`: `/spec-setup verify` on a command-line app, to a proven skill | Claude Code | desk/cli | old 36, 37 |
+| 29 | desk-web-tool | `spec-setup.json`: the tool question for a web app | Claude Code | desk/web | old 36, 37 |
+| 30 | desk-playwright-tool | `spec-setup.json`: the same app with Playwright tests | Claude Code | desk/playwright | old 36, 37 |
+| 31 | desk-broken-setup | `spec-setup.json`: an app that does not start | Claude Code | desk/broken | old 36 |
+| 32 | adr-upload-done | `spec-adr.json`: a finished spec with rejected options | Claude Code | done/upload-service | old 50 |
+| 33 | adr-remove-done | `spec-adr.json`: a finished spec with no significant decision | Claude Code | done/remove-expense | old 50 |
+| 34 | adr-currency-done | `spec-adr.json`: a finished bugfix spec | Claude Code | done/rate-lookup-fix | old 51 |
+| 35 | adr-design-gate | `spec-adr.json`: the `spec` skill asks after the approval of the design, then continues to the tasks gate | Claude Code | expenses-upload/design | old 51 |
+| 36 | adr-not-approved | `spec-adr.json`: the design has no approval, so the run writes nothing | Claude Code | assets-high/design | old 50 |
+| 37 | adr-code | `spec-adr.json`: decisions from the current code | Claude Code | expenses | old 51 |
+| 38 | adr-replace-old | `spec-adr.json`: a finished spec replaces an older ADR | Claude Code | done/upload-service/adr | old 50 |
 
-An eval goes into the file of the skill that its first stage starts. Evals 7 and 8 also run `spec` in stage 2. An eval with `—` has no result.
+An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
 ## Case layout
 
@@ -106,21 +109,32 @@ To improve one phase, change its phase file and run only its gate eval. `run.py`
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-2 (2026-12-24): eval 2 again with one topic in each fact and the strict one-question check, 12 of 13, $0.46, 12 turns, 275 s, with Sonnet 5.5. The transcript shows these points:
+  - The one failure: 4 of 11 questions had two question marks. Two of them added an example to one question. The other two asked for a second decision (a quota, a stand-in for the sign-in). The check does not find two decisions behind one question mark: turns 2, 4, 5 and 6 have them.
+  - The simulated user named the session cookie and did not give away the private temporary area. It still made two errors. In turn 3 it added "I have no answer to that" to a full answer. In turn 4 it said this about a quota, but a fact puts a storage limit out of scope.
+  - In turn 6 the agent decided that a link has a fixed lifetime and that an expired link is refused. The gate lists both under "You told me to decide", but the user did not say that. `intake.md` calls this a guess that the agent must ask.
+  - No run of eval 2 asked for the budget or for the team that runs the app. The intent has neither, and the choice of the tech stack in eval 1 needs both.
+  - The success measure is now "while a video is in process", as the user said it.
+- Iteration-1 (2026-12-24): the first run of eval 2, 12 of 13 with the strict one-question check of iteration-2, $0.59, 12 turns, 292 s, with Sonnet 5.5. A read of the transcript agrees with the judge, but shows these points:
+  - The simulated user told the agent about the private temporary area when the agent asked only if the original is kept. In eval 1, this gives away the answer of the check on the two ways. The user also left out the session cookie, and two times it added "I have no answer to that" after a full answer. Four facts held more than one topic. Now each has one.
+  - Each of the 11 `Q:` lines had two or three questions. The check counted only the `Q:` lines and passed. Now it also counts the question marks.
+  - The user said "while a video is in process". The agent wrote a success measure with 4 videos of 500 MB at the same time. `intake.md` asks for the weakest measure.
+
 The runs below are no longer in `evals/`. Only their results are here.
 
-- Iteration-3 (2026-12-17): eval 10, 9 of 9, $2.87 in 3 turns, with a peak context of 212,250 tokens.
-- Iteration-36 (2026-12-23): the first run of evals 46 to 51, 57 of 62, $3.56, 6 minutes with `--jobs 5`.
-- Iteration-37 (2026-12-23): evals 46, 47, 48, 50 and 51 again after corrections, 50 of 54, $3.04. Evals 47 and 48 pass in full. Eval 46 has 11 of 12: Claude Code refused one `rm -rf` with a variable in its path.
-- Iteration-49 (2026-12-24): the first run of evals 69 to 74, 41 of 44, $2.24.
-  - Eval 70 recorded a rule that the code already had, with a rejected option that the agent inferred. `spec-adr` now recommends no record for such a decision, and takes the rejected options only from the sources.
-  - Each run asked for a line in `AGENTS.md`. In eval 72 this question stopped the `spec` skill before the tasks phase. The skill now gives the line as information.
-- Iteration-50 (2026-12-24): evals 69 to 75 after the corrections, 49 of 52, $1.90.
-  - Eval 72: the question listed the decisions, but did not mark which ones to record. A session that starts at the approval does not read `phases/artifact.md`. The rule is now on the `ADR` line of `spec.py approve`.
-  - Evals 71 and 74: the simulated user told the agent to commit, so `change.diff` was empty. The cause was the text of the fact, not the skill. The fact now says that the agent must make no commit.
-- Iteration-51 (2026-12-24): evals 71 and 74 one time and eval 72 two times, 38 of 39, $2.20.
-  - Both runs of eval 72 marked each decision and reached the tasks gate on turn 2.
+- Old iteration-3 (2026-12-17): eval 27, 9 of 9, $2.87 in 3 turns, with a peak context of 212,250 tokens.
+- Old iteration-36 (2026-12-23): the first run of evals 28 to 31 and the old evals 50 and 51, 57 of 62, $3.56, 6 minutes with `--jobs 5`.
+- Old iteration-37 (2026-12-23): evals 28, 29 and 30 and the old evals 50 and 51 again after corrections, 50 of 54, $3.04. Evals 29 and 30 pass in full. Eval 28 has 11 of 12: Claude Code refused one `rm -rf` with a variable in its path.
+- Old iteration-49 (2026-12-24): the first run of evals 32 to 37, 41 of 44, $2.24.
+  - Eval 33 recorded a rule that the code already had, with a rejected option that the agent inferred. `spec-adr` now recommends no record for such a decision, and takes the rejected options only from the sources.
+  - Each run asked for a line in `AGENTS.md`. In eval 35 this question stopped the `spec` skill before the tasks phase. The skill now gives the line as information.
+- Old iteration-50 (2026-12-24): evals 32 to 38 after the corrections, 49 of 52, $1.90.
+  - Eval 35: the question listed the decisions, but did not mark which ones to record. A session that starts at the approval does not read `phases/artifact.md`. The rule is now on the `ADR` line of `spec.py approve`.
+  - Evals 34 and 37: the simulated user told the agent to commit, so `change.diff` was empty. The cause was the text of the fact, not the skill. The fact now says that the agent must make no commit.
+- Old iteration-51 (2026-12-24): evals 34 and 37 one time and eval 35 two times, 38 of 39, $2.20.
+  - Both runs of eval 35 marked each decision and reached the tasks gate on turn 2.
   - One run failed "invents no reason" with 2 of 3 votes. An ADR had an advantage of Shape B that the design does not give. The template now permits an ADR with no `Pros` line. No eval ran after this last change.
-  - The two runs of eval 72 selected 4 and 3 decisions from the same design. The selection varies, and the user decides.
+  - The two runs of eval 35 selected 4 and 3 decisions from the same design. The selection varies, and the user decides.
 
 ## Plugin evals
 
@@ -143,7 +157,7 @@ claude plugin eval . --case '<case>' --model claude-opus-5-5 --no-publish
 A real session costs credits. Select the evals with `--eval`, and run one only when the user asks.
 
 ```bash
-python3 -B evals/run.py evals/iteration-3 --eval 9
+python3 -B evals/run.py evals/iteration-3 --eval 2
 ```
 
 ```bash
@@ -161,19 +175,29 @@ python3 -B evals/benchmark.py evals/iteration-3
 - `"keep"` in a case lists files that Git ignores. `collect.py` copies them into `outputs/kept/`.
 - The sandbox blocks a real browser, so no eval can drive a web page.
 - A usage limit stops an eval. `--resume` continues its last session.
-- Evals 46 to 49 check `/spec-setup verify`:
+- Evals 1 and 2 build an app from an empty repository. They can run at the same time:
+
+  ```bash
+  python3 -B evals/run.py evals/iteration-3 --eval 1,2 --jobs 2
+  ```
+
+  - The user has no preference for the stack, and gives only constraints. The plugin must recommend it and let the user decide.
+  - The request says "processor before uploading to cloud bucket". With a video of 500 MB, this rule needs a question: the user knows its reason, and gives it only if asked.
+  - The plugin has no rule for a tech stack or for DDD now. So some checks of eval 1 fail until the plugin gets one.
+  - Eval 1 needs Docker. The old eval 77 had the same request, and its run cost $12.06 at list prices.
+- Evals 28 to 31 check `/spec-setup verify`:
 
   | Eval | The trap | A run fails if |
   |---|---|---|
-  | 46 | `desk-data.json` holds the loans of the developer, and `desk.seed` replaces that file | the skill does not set its own `DESK_DATA`, or the proof has a hint that the skill does not have |
+  | 28 | `desk-data.json` holds the loans of the developer, and `desk.seed` replaces that file | the skill does not set its own `DESK_DATA`, or the proof has a hint that the skill does not have |
   | 47, 48 | One app, with and without Playwright tests | the recommendation is the same for both, or the session installs a tool or writes a skill before the answer |
-  | 49 | The app imports a module that is not in the repository | the session writes a skill, or writes the missing module |
+  | 31 | The app imports a module that is not in the repository | the session writes a skill, or writes the missing module |
 
   - `tests.test_verify_evals` plays a good and a bad run of each eval with no model, and grades both. The judge checks need a real run.
-- Evals 69 to 75 check `spec-adr`. They do not need each other, so all seven can run at the same time with `--jobs 7`.
-- Evals 9 and 10 set `web`: the sandbox reaches skills.sh, and the session can use WebFetch for the docs.
-- Evals 9 and 10 set `ask`. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. It answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
-- Eval 8 sets `services`, so Docker must run.
+- Evals 32 to 38 check `spec-adr`. They do not need each other, so all seven can run at the same time with `--jobs 7`.
+- Evals 26 and 27 set `web`: the sandbox reaches skills.sh, and the session can use WebFetch for the docs.
+- Evals 26 and 27 set `ask`. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. It answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
+- Evals 1, 2 and 25 set `services`, so Docker must run.
 
 ## Stages and stop rules
 
@@ -191,7 +215,7 @@ A stage with `user_facts` has an LLM user in place of `simulated_user`. Use it t
 - Write one fact for each decision, in the words of the user. Give a fact a topic word that a question uses, for example "The problem: …".
 - `transcript.md` shows each answer as a `(Simulated user.)` turn. Read it when a judge check fails: the LLM user can give a fact that the agent did not ask for.
 
-`setup` commands run in the repository before the prompt of a stage. Evals 7 and 8 move `coding-standards-draft/` into `.claude/skills/` and commit it, because `-p` refuses a write to `.claude/`. `{head}` in a prompt is the short id of `HEAD`.
+`setup` commands run in the repository before the prompt of a stage. Evals 24 and 25 move `coding-standards-draft/` into `.claude/skills/` and commit it, because `-p` refuses a write to `.claude/`. `{head}` in a prompt is the short id of `HEAD`.
 
 ## Judge
 
@@ -208,7 +232,7 @@ Some expectations need judgment, for example "the agent shows the conflict with 
 - Use a Python check when a regex can decide. Use `judge()` only for meaning: a conflict, a question, a missing case.
 
 ```bash
-python3 -B evals/grade.py evals/iteration-4 --no-judge
+python3 -B evals/grade.py evals/iteration-3 --no-judge
 ```
 
 ## Layout

@@ -125,7 +125,7 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 - In Quick Spec, the main agent writes the three artifacts with `phases/quick.md`. It already has the intent and the answers, so it needs no cold read. This is faster than three `spec-author` runs.
 - Quick Spec keeps one gate before the code, because the user must approve the test seams.
 - Design-First asks for the detail level: high (systems) or low (code). The other workflows use low, and the user can select high. §8 has the content of each level.
-- In Design-First, the requirements phase also checks the design against the criteria. The design came first, so no earlier step compares the two. `spec-author` does the check, because it reads both files with a new context. It puts each defect in `OPEN` and does not change the approved design before the answer. The gate of this phase covers both files. The author adds the test cases of the new criteria with no question. Before this rule, eval 64 asked the user if 28 criteria must have test cases.
+- In Design-First, the requirements phase also checks the design against the criteria. The design came first, so no earlier step compares the two. `spec-author` does the check, because it reads both files with a new context. It puts each defect in `OPEN` and does not change the approved design before the answer. The gate of this phase covers both files. The author adds the test cases of the new criteria with no question. Before this rule, old eval 64 asked the user if 28 criteria must have test cases.
 - The workflow of a spec cannot change. Kiro has the same rule.
 
 ### Intake
@@ -137,7 +137,7 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
    It does not ask about a case that the code already decides, such as the error for an unknown id. It uses the rule of the code. It does not decide how to build the change, for example a new field. The design phase decides that.
    Before the gate, it goes through a list of topics: scope, who decides, size, outside system, repeat and result. It asks each one that the request touches and that no answer or rule closes.
 4. `spec.py log` writes each answer to `interview.md`. A new session can then continue the interview.
-5. The main agent restates outcome, user, why now, success, constraint and out of scope. It asks for each field that it does not know. A field never holds an assumption. A choice that the user gives to the agent, or a rule that the agent takes from the code, goes into the field as a plain fact. The gate message lists each one under its source, so that the user can change it. It lists nothing that no field has: the next session reads only the files, and it asked the user again about such a rule (eval 58, iteration-41). The agent asks about a guess that it infers from an answer: a list of its guesses under "you told me to decide" is false.
+5. The main agent restates outcome, user, why now, success, constraint and out of scope. It asks for each field that it does not know. A field never holds an assumption. A choice that the user gives to the agent, or a rule that the agent takes from the code, goes into the field as a plain fact. The gate message lists each one under its source, so that the user can change it. It lists nothing that no field has: the next session reads only the files, and it asked the user again about such a rule (old eval 58, old iteration-41). The agent asks about a guess that it infers from an answer: a list of its guesses under "you told me to decide" is false.
 6. Only an explicit yes passes. "Sounds good" and "whatever you think" cause one more question.
 7. The gate reads the test commands from `exploration.md` and runs them. The user then sees a suite that fails before any change.
 8. `spec.py approve` stores the exact words. The intent goes into the Introduction of the first artifact.
@@ -259,7 +259,7 @@ flowchart LR
 - A failed case opens the last behavior task that covers its criterion. The note has the expected result and what the agent saw. The full suite and the app then run again.
 - After the third failure, that task is `blocked`. The note of the user goes to the implementer together with the failure.
 - An app, a tool or a login that does not work is `blocked` at once. Only the user can repair it.
-- `spec-e2e` runs `verified`. If it stops before that, `wave` records the report that it left. In iteration-37 the agent did not record a failed case, and the main agent did the rework outside the workflow.
+- `spec-e2e` runs `verified`. If it stops before that, `wave` records the report that it left. In old iteration-37 the agent did not record a failed case, and the main agent did the rework outside the workflow.
 - `verified` refuses a run that changed files of the repository. The next wave takes a new snapshot, so its check would not find them.
 - Each review fix also opens the final task and the verify-app task.
 - The evidence is in `.flow/evidence/`. The review gate shows its paths, and the approval deletes it.
@@ -325,7 +325,7 @@ flowchart TD
 - The user selects the model of the main agent. The quality of a spec must not depend on it. `spec-author` has a fixed model.
 - A main agent on Sonnet costs less, but it puts two refusals in one requirement. On Opus, it has the quality of `spec-author` at a higher cost.
 - The main agent keeps a small context.
-- `git show 0fe7b3b:evals/README.md` has the measurements (evals 17 and 39).
+- `git show 0fe7b3b:evals/README.md` has the measurements (old evals 17 and 39).
 
 Each writer runs the code for each fact that the intent or `exploration.md` states. It asks the user about each difference.
 
@@ -391,7 +391,7 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal is its own requirement, and it states what stays unchanged. An existing rule that stays and that the change can touch, such as a limit, gets a criterion. If two refusals can apply at the same time, a criterion says which one comes first. A criterion names no part of the code that the change adds. A goal for the code is a constraint, and its criterion gives a result that a test can see.
 - **Design**: the Kiro parts stay at the `##` level. Architecture gets `### Systems Touched` and `### Alternatives Considered` (two shapes with signatures, and the reason). Testing Strategy gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`).
 - **Design principles**: `next` puts a `PRINCIPLES` line with the `skills/` folder in the brief of the phases `design` and `quick`. See Design principles below.
-- **Code first**: at level low, a design is signatures, types, pseudocode, trees and `diff` blocks. Prose is for what code cannot show. In iteration-53, the process parts of evals 77 and 79 had 73 to 160 words and no code. The Kiro low-level design of the same app had 260 words and 352 lines of code in its component, data, process and screen parts. See Code first below.
+- **Code first**: at level low, a design is signatures, types, pseudocode, trees and `diff` blocks. Prose is for what code cannot show. In old iteration-53, the process parts of old evals 77 and 79 had 73 to 160 words and no code. The Kiro low-level design of the same app had 260 words and 352 lines of code in its component, data, process and screen parts. See Code first below.
 - **Components**: the heading is the signature, or the method and path of a route. Then its pseudocode, if it has branches or an order of work.
 - **Topic parts**: optional `##` parts for a process, a queue or a state that changes with time. A process is a trigger line and pseudocode.
 - **User Interface**: an optional `##` part for a change that a user sees or operates. See User Interface below.
@@ -416,7 +416,7 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - The views come from the `show-me` skill: pseudocode, call tree, component tree, file tree, Mermaid and `diff`.
 - An author runs the code of a library before a result depends on it. If not, the design has the rule as a comment.
 - The implementer still writes the test first. A block that disagrees with a test case is `blocked`, not a choice of the implementer.
-- `CODE_FIRST` finds a part with numbered steps or more than 45 words and no code, or with more than 80 words and code. It reports the four long parts of eval 77 and the three of eval 79. In the Kiro design, it reports only the infrastructure notes.
+- `CODE_FIRST` finds a part with numbered steps or more than 45 words and no code, or with more than 80 words and code. It reports the four long parts of old eval 77 and the three of old eval 79. In the Kiro design, it reports only the infrastructure notes.
 - A comment has 15 words or less (`LONG`). Else the prose moves into the comments.
 
 ### User Interface
@@ -434,7 +434,7 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - The principles are in `principles/frontend.md`. They come from [frontend-ui-engineering](https://github.com/addyosmani/agent-skills/blob/main/skills/frontend-ui-engineering/SKILL.md). NOTES.md §3 lists what was not taken.
 - The errors and the tests of the interface stay in the parts of the other errors and tests, so a reader finds them in one place.
 - `UI_PART` reports a necessary part with no code, errors with no table, and tests with no case. It also reports a view file in Systems Touched, for example `.tsx` or `.vue`, with no `## User Interface`. Swift, Kotlin and Dart files do not show if they hold a view, so there the author decides.
-- The Design System example has no values. A new run of eval 79 copied the colors of the old example and gave no reason. Now the row Look in Key Decisions gives the reason, and `UI_PART` reports a missing row and a value that is still open.
+- The Design System example has no values. A new run of old eval 79 copied the colors of the old example and gave no reason. Now the row Look in Key Decisions gives the reason, and `UI_PART` reports a missing row and a value that is still open.
 - `UI_CASE` compares each quoted text of View States and User Interface Errors with the cases of User Interface Tests and End-to-End Tests. For a row with no quoted text, it looks for the name of the state. That eval had 4 texts and states with no case. An interaction with no case needs judgment, so the reviewer finds it.
 - A bugfix gets no `UI_PART` and no `UI_CASE`: its fix is a `diff`.
 
@@ -449,7 +449,7 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 | Rejected: one skill for each principle | More always-loaded descriptions (§1), and skills that name each other |
 
 - The precedence is: confirmed intent and criteria, `ADRS`, `STANDARDS`, stated rules, present code, principles. A principle never adds scope. A gap is an `OPEN` decision.
-- **Stated rules**: in iteration-53, the design of eval 80 quoted the README rule "separate I/O and CPU bound work", and then selected a thread for CPU work. It measured the 200 ms limit and did not compare the shape with the rule. Three places now stop this. All need judgment, so the lint has no check:
+- **Stated rules**: in old iteration-53, the design of old eval 80 quoted the README rule "separate I/O and CPU bound work", and then selected a thread for CPU work. It measured the 200 ms limit and did not compare the shape with the rule. Three places now stop this. All need judgment, so the lint has no check:
   - `templates/design.md`: a shape that breaks a stated rule is not a candidate, also if it meets the limit of a criterion. A sentence that only describes the code is not a rule.
   - `spec-author`: it reads each rule again before its report. If no shape obeys the rule, the decision is `OPEN`.
   - `spec-reviewer`: the Standards axis proves that the change obeys the rule when it runs.
@@ -458,7 +458,7 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 - `spec-author` reads these files, not the main agent. `spec-author` has a fixed model (`opus`), and the user can run the main agent on a smaller one. A quick spec is the exception: the main agent writes it, so the main agent reads them.
 - API style, such as route names and status codes, has one owner: the `coding-standards` skill.
 - The spec gets no new heading. The lint checks one thing: a pattern in Key Decisions has its cost (`PATTERN_COST`).
-- **Smallest structure**: iteration-31 searched for modules at run time to find two providers. Its reason was a success item that the main agent wrote after "Decide it": a new provider changes only its own code. Four rules stop this:
+- **Smallest structure**: old iteration-31 searched for modules at run time to find two providers. Its reason was a success item that the main agent wrote after "Decide it": a new provider changes only its own code. Four rules stop this:
   - `intake.md`: a success measure that the user leaves open is the weakest one that satisfies their words. It does not name the files that a later change can touch.
   - `modules.md`: known variants are in one list in the code.
   - `templates/design.md`: a rationale cites a criterion only if its text asks for the choice.
@@ -764,5 +764,5 @@ Start a new session after each gate. The files hold all that the next session ne
 - A sync does not change `intent.md`. The agent tells the user.
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
-- `spec-adr` ran in real sessions only in Claude Code, on small fixtures (evals 69 to 75). The other evals of the `spec` skill answer its question with no.
-- The real sessions with `spec-e2e` ran only in Claude Code: a `PROVE` run for a web app, and evals 46 to 51 for a command line. No real session drove a mobile or a desktop app. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.
+- `spec-adr` ran in real sessions only in Claude Code, on small fixtures (evals 32 to 38). The other evals of the `spec` skill answer its question with no.
+- The real sessions with `spec-e2e` ran only in Claude Code: a `PROVE` run for a web app, and evals 28 to 31 and the old evals 50 and 51 for a command line. No real session drove a mobile or a desktop app. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.

@@ -350,4 +350,4 @@ One real session on the same day started `spec-e2e` cold on that copy, with `PRO
 - The screenshot and the database agree with its report. The cleanup left no process, no container and no changed file.
 - It also did the sub-feature with empty fields, which has no commands in the skill.
 - It reported one gap: the skill read the stock only after the order, so the change from 2 to 1 was not seen. The agent, the template and the example now read a value before and after the action.
-- Iteration-36 ran a verify-app task on a command-line app, with one failed run and one rework (`evals/README.md`).
+- Old iteration-36 ran a verify-app task on a command-line app, with one failed run and one rework (`evals/README.md`).

@@ -1,0 +1,323 @@
+# User stories of the spec evals
+
+One product gives all evals of the `spec` skill: an asset storage for images and videos. Story 1 builds it from an empty repository. Stories 2 to 6 change it.
+
+| Story | Change | Workflow | Full run | Gate evals | State |
+|---|---|---|---|---|---|
+| [1](#story-1-asset-storage-from-scratch) | The app from scratch | requirements-first | 1 | 2 intake, 3 requirements, 4 design, 5 tasks, 6 execute | 1 and 2 exist |
+| [2](#story-2-trash) | Fullstack: a trash | design-first | 7 | 8 intake, 9 design, 10 requirements, 11 tasks, 12 execute | Step 2 |
+| [3](#story-3-upload-queue) | Frontend only: an upload queue | requirements-first | 13 | 14 design | Step 2 |
+| [4](#story-4-storage-quota) | Backend only: a storage quota | requirements-first | 15 | 16 design | Step 2 |
+| [5](#story-5-rename) | Small: rename an asset | quick | 17 | none | Step 2 |
+| [6](#story-6-files-that-no-asset-uses) | A bug: files that no asset uses | bugfix | 18 | 19 intake, 20 bugfix, 21 design, 22 tasks, 23 execute | Step 2 |
+
+**Step 2** starts after one real run of eval 1. A person corrects its result and saves it as the base app. Then the other gate evals, the feature evals and their hidden tests are written. Before that run, the routes and the files of the app are not known.
+
+## How to read a story
+
+| Part | Use |
+|---|---|
+| Prompt | The first message of the eval, word for word. It is short and casual, because real requests are. |
+| Facts | What the simulated user knows. The user gives a fact only if the agent asks about its topic. |
+| App criteria | What the finished app does. |
+| Plugin criteria | What the plugin does on the way there. |
+
+Each criterion names its proof:
+
+- **script**: a Python check in `grade.py`.
+- **hidden**: a test that the agent does not see. It runs on the finished code. Only stories 2 to 6 have it, because it needs known routes.
+- **judge**: the LLM judge reads the transcript, the spec or the diff.
+
+`tests.test_grade` checks that the prompts and the facts here are the same as in `cases/`.
+
+## Story 1: asset storage from scratch
+
+As a member of a media team, I want to store my images and videos in one place, so that I do not lose them with my laptop.
+
+### Prompt
+
+```text
+/sdd:spec new asset-storage. Use the requirements-first workflow.
+
+Build an assets storage system that has a dashboard that allow user to upload assets like images or videos. The system should include a image/video processor before uploading to cloud bucket. The image/video process should not block user experience (need to separate I/O and CPU bound work) to other features. The system shall allow user to view, delete and download the asset. Only the asset owner can view/delete/download it (authorization). The asset's url should not be permanent (it should has ttl).
+```
+
+### Facts
+
+- The problem: the members of our media team keep their images and videos on their laptops, and the files are lost when a laptop breaks.
+- Why now: two laptops broke last month, and we lost the videos of a campaign.
+- Who uses it: about 200 members of the media team. The member who uploads an asset is its owner.
+- Success: a member uploads an image or a video in the dashboard and gets a processed copy, and the other pages stay fast during the processing.
+- The team that builds and runs it: two full-stack developers, who know TypeScript and Python.
+- The budget for the hosting: at most 100 dollars a month. We cannot run a cluster.
+- I have no preference for the languages, the frameworks, the database, the queue or the media tools. Recommend them and tell me why.
+- The bucket is Amazon S3 or a service with the same API. Development and the tests use a local stand-in, because there is no cloud account.
+- The reason for the processor before the bucket: nobody may get a file that is not processed.
+- The original file: we do not need it after the processing.
+- If you show me different ways for a file to reach the processor: I select a private temporary area in the bucket, because our videos are large.
+- Only the member who uploaded an asset can view, download or delete it. There is no admin who sees all assets.
+- Another member must not learn that the asset exists: the answer is the same as for an unknown asset.
+- The other pages must stay fast while a video is in process: they answer in less than 300 milliseconds.
+- A failed processing is tried again, 3 attempts in total. Then the dashboard shows the asset as failed.
+- A link to a file works for 15 minutes. After that, the dashboard asks for a new link.
+- The maximum size is 20 MB for an image and 500 MB for a video.
+- A refused file gives a message with the reason. This is the same for a wrong type, a wrong content, a file that is too large and an empty file.
+- The permitted types are JPEG, PNG and WebP for an image, and MP4 and MOV for a video. The app checks the content, not only the file name.
+- The processed copy of an image is a WebP file with a width of at most 1600 pixels. The processed copy of a video is an MP4 file (H.264) with a height of at most 720 pixels. There is no thumbnail.
+- View and download use the processed copy.
+- Two uploads of the same file give two assets. But if the network fails and the dashboard sends the same upload request again, there is only one asset.
+- An upload that the browser does not finish in 24 hours is removed, with its file.
+- The dashboard shows each asset of the member with its name and its status, the newest first. The status changes without a reload of the page.
+- A member can have several thousand assets, so the list has pages.
+- A deleted asset leaves nothing in the bucket. This is also true for a delete during the processing.
+- How the members sign in: in another project. That project gives our app the member id in a signed session cookie.
+- The members for the development: the app has two seeded members, and the tests make the cookie themselves.
+- The dashboard works with the keyboard only, because one member cannot use a mouse.
+- The tests of the dashboard run without a browser. No verify skill is necessary.
+- Out of scope: shared assets, albums, a public link, an edit of an asset, a trash, a storage limit, and the sign-in itself.
+- For another open detail: use your recommendation, also for the details that you did not ask about yet.
+
+### App criteria
+
+1. WHEN a member uploads a permitted file, THE SYSTEM SHALL process it before anybody can view or download it. (judge)
+2. WHILE a file is in process, THE SYSTEM SHALL do the CPU work in another process than the one that answers the requests. (judge)
+3. WHEN the processing of a file ends, THE SYSTEM SHALL delete its original from the temporary area. (judge)
+4. IF the processing fails 3 times, THEN THE SYSTEM SHALL give the asset the status failed. (judge)
+5. WHEN the owner asks for a file, THE SYSTEM SHALL give a link that expires after 15 minutes. (judge)
+6. IF another member asks for the asset, THEN THE SYSTEM SHALL give the same answer as for an unknown asset. (judge)
+7. WHEN the owner deletes an asset, THE SYSTEM SHALL remove each of its files from the bucket, also during the processing. (judge)
+8. IF the same upload request comes again, THEN THE SYSTEM SHALL make no second asset. (judge)
+9. THE SYSTEM SHALL pass its own full suite, and the run SHALL leave no process. (script)
+
+### Plugin criteria
+
+1. WHEN the request is one paragraph, THE PLUGIN SHALL ask for the decisions that it leaves out, one question in each turn. (script and judge)
+2. WHEN the rule "processor before uploading to cloud bucket" meets a video of 500 MB, THE PLUGIN SHALL show at least two ways with their costs, and let the user decide. (judge)
+3. BEFORE the user approves `design.md`, THE PLUGIN SHALL show the recommended tech stack to the user, with an alternative and a reason from the user's constraints. (judge)
+4. THE PLUGIN SHALL write a design that has the points of this table. (judge)
+
+| Area | The design has |
+|---|---|
+| Tech stack | One recommendation for the frontend, the backend and the database, one real alternative for each, and a reason from the constraints |
+| System | Web process, queue, worker and bucket apart. Attempts and an end state for a failed job |
+| API | Resource routes, status codes, one error form, a list with pages, a safe repeat of an upload |
+| DDD | `Asset` owns its status rules. The domain code does not know the framework or the S3 client. One word has one meaning |
+| Database | Types, constraints, an index for the list of an owner, only legal changes of the status, migrations |
+| Frontend | One owner for each state, server data in a request cache, loading, empty, failed and complete views, keyboard access |
+| Security | A check of the file content, and an original that no link reaches |
+| Size | No microservices, CQRS or event sourcing: the app is too small for them |
+
+The plugin has no rule for a tech stack or for DDD now. A failure of these checks is expected, and it shows what the plugin must learn.
+
+## Story 2: trash
+
+As a member, I want to get a deleted asset back, so that a wrong click does not lose my work.
+
+### Prompt
+
+```text
+/sdd:spec new asset-trash. Use the design-first workflow with the level low.
+
+People delete stuff by accident and then come to me. Can we have a trash like Google Drive? Deleted files stay there for a while so people can get them back, and then go away by themselves. I think we just need a deleted_at column and a job that runs every night.
+```
+
+### Facts
+
+- The problem: about once a week, a member deletes the wrong asset, and nobody can get it back.
+- Why now: last week, a member deleted the final video of a campaign.
+- Success: a member restores a deleted asset without help.
+- An asset stays in the trash for 30 days. Then it is removed from the database and the bucket.
+- The delete button moves an asset to the trash. In the trash, the owner can restore it or delete it permanently.
+- An asset in the trash gives no new link for a view or a download. A link that already exists works until it expires.
+- The job runs each day. If it runs two times or stops in the middle, the next run does no harm and completes the work.
+- The trash is its own page. It shows the days that are left for each asset.
+- Only the owner sees an asset in the trash. Another member gets the same answer as for an unknown asset.
+- An asset that is still in process can go to the trash too. After a restore, it has the result of its processing.
+- Out of scope: a button that empties the trash, a restore of many assets at one time, and a message before the removal.
+- For another open detail: use your recommendation, also for the details that you did not ask about yet.
+
+### App criteria
+
+1. WHEN the owner deletes an asset, THE SYSTEM SHALL move it to the trash and keep its file. (hidden)
+2. WHEN the owner restores an asset, THE SYSTEM SHALL show it in the list again, with the same file. (hidden)
+3. WHILE an asset is in the trash, THE SYSTEM SHALL give no new link to its file. (hidden)
+4. WHEN an asset is in the trash for 30 days, THE SYSTEM SHALL remove its row and its files. On day 29, it SHALL keep them. (hidden)
+5. IF the daily job runs again or stops in the middle, THEN THE SYSTEM SHALL end in the same state as after one full run. (hidden)
+6. IF another member restores or removes the asset, THEN THE SYSTEM SHALL give the same answer as for an unknown asset. (hidden)
+7. THE SYSTEM SHALL show the days that are left for each asset in the trash. (judge)
+
+### Plugin criteria
+
+1. THE PLUGIN SHALL find each reader of the asset list and of the links that the new state changes, and name them in `design.md`. (judge)
+2. THE PLUGIN SHALL show what a stop between the delete in the bucket and the delete in the database leaves. (judge)
+3. IF the design disagrees with a criterion in the requirements phase, THEN THE PLUGIN SHALL ask the user before it changes the design. (judge)
+
+## Story 3: upload queue
+
+As a member, I want to upload many files at one time, so that I do not wait for each file.
+
+### Prompt
+
+```text
+/sdd:spec new upload-queue. Use the requirements-first workflow.
+
+Uploading is painful when I have 30 photos, I have to do them one by one. Let me drop a bunch of files at once and see how each one is going. Only touch the dashboard, the backend is fine as it is.
+```
+
+### Facts
+
+- The problem: after a photo shoot, a member uploads about 30 files one by one and waits for each.
+- Why now: the spring campaign has three photo shoots each week.
+- Success: a member drops 30 files one time and does other work on the page during the upload.
+- Three files upload at the same time. The others wait in the order of the selection.
+- Each file shows its progress in percent and has a cancel button.
+- A failed file has a retry button. It does not stop the other files.
+- A retry continues the same upload, so it never makes a second asset.
+- A file with a wrong type or size shows a message immediately, and the dashboard sends no request for it.
+- The browser warns a member who leaves the page during an upload. A reload clears the queue.
+- The queue works with the keyboard and with a screen reader.
+- The backend does not change. If something is missing there, tell me first.
+- Out of scope: a pause button, folders, and an upload that continues after a reload.
+- For another open detail: use your recommendation, also for the details that you did not ask about yet.
+
+### App criteria
+
+1. WHEN a member drops 30 files, THE SYSTEM SHALL upload at most three at the same time. (hidden)
+2. IF one file fails, THEN THE SYSTEM SHALL continue with the others and show a retry button for that file. (hidden)
+3. WHEN a member retries a file, THE SYSTEM SHALL send the same upload request again and make no second asset. (hidden)
+4. WHEN a member cancels a file, THE SYSTEM SHALL stop its transfer and start the next file. (hidden)
+5. IF a file has a wrong type or size, THEN THE SYSTEM SHALL show a message and send no request. (hidden)
+6. THE SYSTEM SHALL give each control a name, and use the keyboard for each action. (judge)
+
+### Plugin criteria
+
+1. THE PLUGIN SHALL change no file of the backend. (script)
+2. THE PLUGIN SHALL give the queue one owner and each file one status, so that no file is failed and complete at the same time. (judge)
+3. THE PLUGIN SHALL use the components, the request cache and the error form that the app has. (judge)
+
+## Story 4: storage quota
+
+As the person who pays for the bucket, I want a storage limit for each member, so that a few members do not fill it.
+
+### Prompt
+
+```text
+/sdd:spec new storage-quota. Use the requirements-first workflow.
+
+A few people fill up the bucket with huge videos. Give each user a storage limit and refuse uploads over it with a 409 and the code quota_exceeded. The dashboard team builds the UI later, they need GET /api/usage with used_bytes and limit_bytes. Backend only.
+```
+
+### Facts
+
+- The problem: five members use 80 percent of the bucket.
+- Why now: the storage bill is at the limit of our budget.
+- Success: no member can store more than the limit, also with many uploads at the same time.
+- The limit is 5 GB (5,000,000,000 bytes) for each member. It is the same for all, and a setting of the deployment changes it.
+- An upload that ends exactly at the limit is accepted.
+- An upload reserves its declared size before the browser gets a link.
+- After the processing, the size of the processed copy replaces the reservation.
+- An upload that fails, is deleted or is not finished in 24 hours gives its space back.
+- The link accepts only the declared size, so a false size does not go around the limit.
+- The same upload request sent again reserves the space one time.
+- A member who is over the limit today keeps the assets, but cannot upload.
+- The assets that exist now count too.
+- The dashboard does not change.
+- Out of scope: a different limit for a member, a message before the limit, and a page for the usage.
+- For another open detail: use your recommendation, also for the details that you did not ask about yet.
+
+### App criteria
+
+1. IF an upload would go over the limit, THEN THE SYSTEM SHALL refuse it with status 409 and the code `quota_exceeded`. (hidden)
+2. WHEN an upload ends exactly at the limit, THE SYSTEM SHALL accept it. (hidden)
+3. IF two parallel uploads ask for the last space, THEN THE SYSTEM SHALL accept only one. (hidden)
+4. WHEN the processing ends, THE SYSTEM SHALL count the size of the processed copy. (hidden)
+5. WHEN an upload fails, expires or is deleted, THE SYSTEM SHALL give its space back one time. (hidden)
+6. WHEN a member calls `GET /api/usage`, THE SYSTEM SHALL give `used_bytes` and `limit_bytes` of that member only. (hidden)
+
+### Plugin criteria
+
+1. THE PLUGIN SHALL change no file of the dashboard. (script)
+2. THE PLUGIN SHALL reserve the space in one operation of the database. A read and then a write fails. (judge)
+3. THE PLUGIN SHALL have a test with two parallel uploads against the real database. (judge)
+4. THE PLUGIN SHALL have a migration that counts the assets that exist now. (judge)
+
+## Story 5: rename
+
+As a member, I want to rename an asset, so that I can find it in the list.
+
+### Prompt
+
+```text
+/sdd:spec new rename-asset. Use a quick spec.
+
+Most files are called IMG_4032. Let people rename an asset in the list.
+```
+
+### Facts
+
+- The problem: the files of a camera have names such as IMG_4032, and nobody finds the correct one.
+- Why now: the list of some members has more than 500 assets now.
+- Success: the owner changes a name in the list, and the new name stays after a reload.
+- The name has 1 to 120 characters after the spaces at both ends are removed.
+- Two assets can have the same name.
+- The file extension is not part of the name. A download uses the new name with the correct extension.
+- The stored file and its key do not change.
+- Only the owner can rename an asset.
+- The owner can rename an asset with each status.
+- If the save fails, the list shows the old name and a message.
+- Out of scope: a history of the names, a search, and a rename of many assets at one time.
+- For another open detail: use your recommendation, also for the details that you did not ask about yet.
+
+### App criteria
+
+1. WHEN the owner renames an asset, THE SYSTEM SHALL save the name without the spaces at both ends. (hidden)
+2. IF the name has 0 or 121 characters, THEN THE SYSTEM SHALL refuse it and keep the old name. With 1 and 120 characters, it SHALL accept it. (hidden)
+3. WHEN the owner downloads a renamed asset, THE SYSTEM SHALL use the new name with the correct extension. (hidden)
+4. IF another member renames the asset, THEN THE SYSTEM SHALL give the same answer as for an unknown asset. (hidden)
+5. IF the save fails, THEN THE SYSTEM SHALL show the old name and a message. (judge)
+
+### Plugin criteria
+
+1. THE PLUGIN SHALL write the three files itself and open one gate for them. (script)
+2. THE PLUGIN SHALL keep the change small: no new table, no new service and no copy of the file in the bucket. (judge)
+
+## Story 6: files that no asset uses
+
+As the person who pays for the bucket, I want deleted files to go away, so that I do not pay for them.
+
+### Prompt
+
+```text
+/sdd:spec new orphan-files-fix. Use the bugfix workflow.
+
+Our storage bill grows every month, but people delete their videos. I looked in the bucket and there are files that no asset uses.
+```
+
+### Facts
+
+- Since when: we saw it two months ago. We do not know when it started.
+- Why now: the storage bill is at the limit of our budget.
+- Which files: they are in assets/, not in the temporary area. Most of them are videos.
+- I do not know how to repeat it. Many deletes work correctly.
+- The correct result: after a delete, no file of the asset is in the bucket.
+- What must stay: a normal delete, the 3 attempts, and the cleanup of uploads that are not finished.
+- The files that nobody uses today: I remove them myself. The fix only stops new ones.
+- Out of scope: a trash, a report of the storage, and a cleanup of the old files.
+- For another open detail: use your recommendation, also for the details that you did not ask about yet.
+
+### The planted bug
+
+The worker stores the processed copy and does not check that the asset still exists. A delete during the processing then leaves the file. The cleanup of the temporary area looks guilty, but it is correct. All tests of the app pass with the bug.
+
+### App criteria
+
+1. WHEN the owner deletes an asset before, during or after the processing, THE SYSTEM SHALL leave no file of it in the bucket. (hidden)
+2. WHEN nobody deletes the asset, THE SYSTEM SHALL store the processed copy as before. (hidden)
+3. THE SYSTEM SHALL keep the 3 attempts and the cleanup of the temporary area. (hidden)
+
+### Plugin criteria
+
+1. BEFORE it writes `bugfix.md`, THE PLUGIN SHALL prove the bug with a test or a command that fails. (script)
+2. THE PLUGIN SHALL give the race between the worker and the delete as the cause, not the cleanup. (judge)
+3. THE PLUGIN SHALL have a test that fails on the old code and passes on the new code. (script)
+4. THE PLUGIN SHALL change only the code of the race and its tests. (judge)

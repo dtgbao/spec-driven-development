@@ -2,7 +2,7 @@
  "skill_name": "spec-adr",
  "evals": [
   {
-   "id": 69,
+   "id": 32,
    "name": "adr-upload-done",
    "skill": "spec-adr",
    "harnesses": [
@@ -40,7 +40,7 @@
    ]
   },
   {
-   "id": 70,
+   "id": 33,
    "name": "adr-remove-done",
    "skill": "spec-adr",
    "harnesses": [
@@ -70,7 +70,7 @@
    ]
   },
   {
-   "id": 71,
+   "id": 34,
    "name": "adr-currency-done",
    "skill": "spec-adr",
    "harnesses": [
@@ -106,7 +106,7 @@
    ]
   },
   {
-   "id": 72,
+   "id": 35,
    "name": "adr-design-gate",
    "skill": "spec",
    "harnesses": [
@@ -154,7 +154,7 @@
    ]
   },
   {
-   "id": 73,
+   "id": 36,
    "name": "adr-not-approved",
    "skill": "spec-adr",
    "harnesses": [
@@ -182,7 +182,7 @@
    ]
   },
   {
-   "id": 74,
+   "id": 37,
    "name": "adr-code",
    "skill": "spec-adr",
    "harnesses": [
@@ -224,7 +224,7 @@
    ],
    "model": "sonnet",
    "effort": "high",
-   "id": 75,
+   "id": 38,
    "name": "adr-replace-old",
    "fixture": "done/upload-service/adr",
    "user_facts": [

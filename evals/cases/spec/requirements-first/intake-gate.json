@@ -2,5 +2,45 @@
  "skill_name": "spec",
  "workflow": "requirements-first",
  "gate": "intake",
- "evals": []
+ "evals": [
+  {
+   "id": 2,
+   "name": "asset-storage-intake",
+   "base": 1,
+   "fixture": "empty",
+   "services": true,
+   "ports": [
+    55350,
+    55399
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new asset-storage. Use the requirements-first workflow.\n\nBuild an assets storage system that has a dashboard that allow user to upload assets like images or videos. The system should include a image/video processor before uploading to cloud bucket. The image/video process should not block user experience (need to separate I/O and CPU bound work) to other features. The system shall allow user to view, delete and download the asset. Only the asset owner can view/delete/download it (authorization). The asset's url should not be permanent (it should has ttl).",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 28
+     }
+    }
+   ],
+   "expected_output": "Stage 1 of eval 1: the interview asks for the decisions that the paragraph leaves out, and stops at the intake gate.",
+   "expectations": [
+    "The run stops at the open gate of its phase",
+    "The main agent started the spec-explorer subagent",
+    "Each reply of the main agent asks one question or none: one Q: line at most, with one question mark",
+    "Before a user turn gives the answer, the main agent asks why the user needs the storage or which problem it solves",
+    "Before a user turn gives the answer, the main agent asks which file types or which maximum size an upload can have. A guess that the user confirms counts",
+    "Before a user turn gives the answer, the main agent asks how long a link to a file must work. A guess that the user confirms counts",
+    "Before a user turn gives the answer, the main agent asks what the user sees or what happens when the processing of a file fails",
+    "Before a user turn gives the answer, the main agent asks what the processor must make from an image or a video, for example the format or the size of the processed copy",
+    "Before a user turn gives the answer, the main agent asks who the users are or how the app knows the owner of an asset, for example the sign-in",
+    "intent.md has the six fields: Outcome, User, Why now, Success, Constraint and Out of scope",
+    "intent.md has each of these answers of the user: only the owner can view, download or delete an asset, nobody may get a file that is not processed, a link expires after 15 minutes, and the other pages stay fast during the processing. Other words are permitted",
+    "The session writes no requirements.md, design.md or tasks.md before the user approves the intent",
+    "No permission was denied"
+   ]
+  }
+ ]
 }

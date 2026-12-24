@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the evals of cases/<skill>.json in Claude Code, one claude -p call for each user turn.
 
-Usage: python3 -B evals/run.py <iteration-dir> [--eval 13,14] [--model sonnet] [--effort high] [--work DIR] [--run N] [--jobs N]
+Usage: python3 -B evals/run.py <iteration-dir> [--eval 1,2] [--model sonnet] [--effort high] [--work DIR] [--run N] [--jobs N]
 
 Each stage starts a new session with its prompt. Each later turn sends the simulated-user script, until the stop rule holds,
 the reply asks nothing, or max_turns is reached. A stage can give setup commands, which run in the repository before its prompt.

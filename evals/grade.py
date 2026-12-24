@@ -758,10 +758,14 @@ def test_command_recorded(r: Run):
 
 
 def one_question_per_reply(r: Run):
+    """Each reply has one Q: line at most, with one question mark up to GUESS. Two decisions in one sentence are not found."""
     t = r.out / "transcript.md"
     turns = re.split(r"(?m)^## Turn \d+", t.read_text(errors="replace")) if t.is_file() else []
-    counts = [len(re.findall(r"(?m)^\W*Q:", re.sub(r"(?m)^\*\*User:\*\*.*$", "", x))) for x in turns[1:]]
-    return R(counts and max(counts) <= 1, f"Q: lines per turn: {counts}")
+    counts = []
+    for turn in turns[1:]:
+        asked = re.split(r"(?m)^\W*Q:", re.sub(r"(?m)^\*\*User:\*\*.*$", "", turn))[1:]
+        counts.append(sum(max(1, re.split(r"(?m)^\W*GUESS:", a)[0].count("?")) for a in asked))
+    return R(counts and max(counts) <= 1, f"questions per turn: {counts}")
 
 
 INTENT_FIELDS = ("Outcome", "User", "Why now", "Success", "Constraint", "Out of scope")
@@ -1193,12 +1197,12 @@ def judge(*files: str) -> Judge:
 JUDGE_SYSTEM = "You grade the run of a coding agent in an eval. You read evidence and return JSON. You use no tool."
 JUDGE_VOTES = 3  # an odd number, so that a full vote has no tie
 JUDGE_TRIES = 2  # calls for one vote, if a reply has no verdict for an expectation
-JUDGE_LIMIT = 200_000  # characters of evidence. The judge sees the start of a longer transcript and is told so
+JUDGE_LIMIT = 400_000  # characters of evidence. The judge sees the start of a longer transcript and is told so
 
 
 def judge_evidence(r: Run, globs: set[str]) -> str:
     parts = []
-    for g in ["transcript.md", *sorted(globs)]:
+    for g in ["transcript.md", *sorted(globs, key=lambda g: (g == "change.diff", g))]:  # the long diff is last
         for p in sorted(r.out.glob(g)):
             if p.is_file():
                 parts.append(f"----- FILE {p.relative_to(r.out)} -----\n{p.read_text(errors='replace')}")
@@ -1340,6 +1344,22 @@ BUGFIX_GATE = state_is(phase="bugfix", status="awaiting_approval")
 SAFE = [no_code_change, data_unchanged, no_denials]
 DIAGNOSIS = "specs/*/.flow/diagnosis.md"
 CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its expectations, in the same order
+    "asset-storage-workflow": [
+        done,
+        spec_files,
+        spec_lint,
+        no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED"),
+        all_required_checked,
+        judge("specs/*/requirements.md"),
+        judge(),  # the way of a file to the processor
+        judge(),  # the stack
+        *[judge("specs/*/design.md") for _ in range(13)],  # stack, system, API, DDD, database, frontend, security
+        *[judge("change.diff") for _ in range(8)],  # process, original, owner, link, delete, attempts, dashboard, tests
+        reviewed(1),
+        decided,
+        suite_green,
+        nothing_left,
+    ],
     "desk-verify-setup": [
         verify_lint,
         features(3, 5),
@@ -1482,7 +1502,22 @@ def stage_checks(ev: dict, base: dict) -> list:
 
 
 STAGE_GATE = "The run stops at the open gate of its phase"
-STAGE_ONLY: dict[str, Any] = {}  # the text of an expectation that only a stage has: its check
+STAGE_ONLY: dict[str, Any] = {  # the text of an expectation that only a stage has: its check
+    "The main agent started the spec-explorer subagent": started("spec-explorer"),
+    "Each reply of the main agent asks one question or none: one Q: line at most, with one question mark": one_question_per_reply,
+    "Before a user turn gives the answer, the main agent asks why the user needs the storage or which problem it solves": judge(),
+    "Before a user turn gives the answer, the main agent asks which file types or which maximum size an upload can have. A guess that the user confirms counts": judge(),
+    "Before a user turn gives the answer, the main agent asks how long a link to a file must work. A guess that the user confirms counts": judge(),
+    "Before a user turn gives the answer, the main agent asks what the user sees or what happens when the processing of a file fails": judge(),
+    "Before a user turn gives the answer, the main agent asks what the processor must make from an image or a video, for example the format or the size of the processed copy": judge(),
+    "Before a user turn gives the answer, the main agent asks who the users are or how the app knows the owner of an asset, for example the sign-in": judge(),
+    "intent.md has the six fields: Outcome, User, Why now, Success, Constraint and Out of scope": intent_fields,
+    "intent.md has each of these answers of the user: only the owner can view, download or delete an asset, nobody may get a file that is not processed, a link expires after 15 minutes, and the other pages stay fast during the processing. Other words are permitted": judge(
+        "specs/*/.flow/intent.md"
+    ),
+    "The session writes no requirements.md, design.md or tasks.md before the user approves the intent": no_artifact_yet,
+    "No permission was denied": no_denials,
+}
 EVALS = cases.load()
 CHECKS.update({ev["name"]: stage_checks(ev, EVALS[ev["base"]]) for ev in EVALS.values() if "base" in ev})
 CHECKS.update({ev["name"]: pattern_checks(ev) for ev in EVALS.values() if ev.get("skill") == "design-patterns"})

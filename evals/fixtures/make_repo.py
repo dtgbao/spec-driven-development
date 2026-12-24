@@ -5,12 +5,12 @@ Usage: make_repo.py TARGET_DIR [lending|fresh|shop|expenses|expenses-upload/<gat
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
-shop:    the shop-core app at the end of eval 6: the code and .specs/shop-core at the CHOOSE step of single mode.
+shop:    the shop-core app at the end of the old eval 6: the code and .specs/shop-core at the CHOOSE step of single mode.
          No commit, as in that run. @PLUGIN@ in the spec state becomes the path of this plugin.
 expenses: expense reports with modules to reuse (settings, errors, retry, file checks) and three offline cloud SDKs.
          The history gives the reason of each module.
 expenses-upload/<gate>: expenses, and .specs/upload-service at the open gate intake, requirements, design or tasks.
-         expenses-upload/ holds the artifacts and the answers of the user, from eval 40 in iteration-27, corrected by hand.
+         expenses-upload/ holds the artifacts and the answers of the user, from the old eval 40 in the old iteration-27, corrected by hand.
          spec.py plays them up to the gate, so a change of the state format needs no new fixture.
 assets-high/<gate>: fresh, and the design-first spec .specs/asset-storage of level high at the open gate intake or design.
          The design has three planted defects. Do not correct them.
@@ -19,7 +19,7 @@ desk/<variant>: the loan desk of a library, for the evals of the verify-<app> sk
          cli: a command line. web: a web page. playwright: web, with Playwright tests. broken: cli, which does not start.
          skill: cli, with a good verify-desk skill.
 done/<spec>: expenses, with the code and the artifacts of a finished run in one commit, for the evals of spec-adr. done/ holds copies of
-         real runs. done/upload-service/adr also has an older, accepted ADR that the spec contradicts (adr/). The runs: upload-service (iteration-34, eval 40), remove-expense (iteration-42, eval 58) and rate-lookup-fix (iteration-39, eval 52).
+         real runs. done/upload-service/adr also has an older, accepted ADR that the spec contradicts (adr/). The runs: upload-service (old iteration-34, old eval 40), remove-expense (old iteration-42, old eval 58) and rate-lookup-fix (old iteration-39, old eval 52).
 steering/<id>: a small seeded app of the spec-steering eval. One commit; _commit.txt holds its message.
 """
 
