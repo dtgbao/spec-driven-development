@@ -6,7 +6,7 @@ A plugin that turns a request into tested code through three artifacts: requirem
 2. Each artifact passes a lint before you see it.
 3. Each task proves its own work. A script runs the test: it must fail before the code and pass after it.
 
-Version 0.8.0. It needs Python 3.14 or later, and Git for the history and the review. The scripts use only the standard library.
+Version 0.8.1. It needs Python 3.14 or later, and Git for the history and the review. The scripts use only the standard library.
 
 ## Workflow
 
