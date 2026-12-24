@@ -65,6 +65,11 @@ def settings(services: bool, web: bool = False) -> dict:
     return {"sandbox": sandbox}
 
 
+# claude -p stops a background subagent 10 minutes after the last reply. One spec-implementer can work for more than an hour.
+ENV = {**os.environ, "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": str(2 * 60 * 60 * 1000)}
+BG_STOPPED = "Background tasks still running"
+
+
 def make_repo(repo: Path, fixture: str = "lending") -> None:
     """Make RUN/: an empty Git repository, or a fixture of make_repo.py (lending)."""
     if fixture == "empty":
@@ -93,7 +98,7 @@ def answer(questions: list, script: dict | None = None) -> dict:
 def converse(command: list[str], message: str, repo: Path, f, timeout: float | None, script: dict | None = None) -> int:
     """One turn over the control protocol. Return the number of denied tool requests."""
     p = subprocess.Popen(
-        command, cwd=repo, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        command, cwd=repo, env=ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
     )
     assert p.stdin and p.stdout  # both are PIPE
     timer = threading.Timer(timeout, p.kill) if timeout else None
@@ -225,6 +230,7 @@ def play(
             subprocess.run(
                 command + ["--", message],
                 cwd=repo,
+                env=ENV,
                 stdin=subprocess.DEVNULL,
                 stdout=f,
                 stderr=subprocess.STDOUT,
@@ -271,6 +277,8 @@ def play(
                 turn["error"] = (d.get("subtype") or "error") + ": " + str(d.get("result", ""))[:200]
     if not any('"type":"result"' in l or '"type": "result"' in l for l in log.read_text().splitlines()):
         turn["error"] = "no result event: " + log.read_text(errors="replace")[-200:]
+    if any(l.startswith(BG_STOPPED) for l in log.read_text(errors="replace").splitlines()):
+        turn["error"] = "claude stopped a background subagent before it was done"
     m["turns"].append(turn)
     meta.write_text(json.dumps(m, indent=1, ensure_ascii=False) + "\n")
     print(

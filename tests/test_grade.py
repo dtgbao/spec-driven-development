@@ -1,5 +1,7 @@
 """Tests of evals/grade.py and evals/run.py. No test calls a model."""
 
+import contextlib
+import io
 import json
 import re
 import shutil
@@ -395,6 +397,31 @@ class Stories(unittest.TestCase):
             text = grade.judge_evidence(grade.Run(Path(tmp)), {"change.diff", "specs/*/design.md"})
             files = re.findall(r"FILE (\S+)", text)
             self.assertEqual(files, ["transcript.md", "specs/x/design.md", "change.diff"])
+
+
+class BackgroundStopped(unittest.TestCase):
+    """Iteration-3: claude -p stopped the author of design.md after 10 minutes, and the eval approved a design that did not exist."""
+
+    def turn(self, last: str) -> dict:
+        import run_turn
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "bin/claude"
+            fake.parent.mkdir()
+            result = '{"type":"result","result":"ceiling $CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS","total_cost_usd":0}'
+            fake.write_text(f"#!/bin/sh\ncat <<E\n{result}\n{last}\nE\n")
+            fake.chmod(0o755)
+            path = {"PATH": f"{fake.parent}:{run_turn.ENV['PATH']}"}
+            with mock.patch.dict(run_turn.ENV, path), contextlib.redirect_stdout(io.StringIO()):
+                return run_turn.play(Path(tmp), "x", "hi", fixture="empty")
+
+    def test_a_stopped_subagent_is_an_error(self):
+        self.assertIn("stopped a background subagent", self.turn("Background tasks still running 10m after")["error"])
+
+    def test_a_long_subagent_can_finish(self):
+        turn = self.turn("")
+        self.assertIsNone(turn["error"])
+        self.assertEqual(turn["reply"], "ceiling 7200000")
 
 
 class OneQuestion(unittest.TestCase):

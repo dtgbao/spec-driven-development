@@ -51,7 +51,7 @@ git show 0fe7b3b:evals/README.md
 
 | # | Eval | File | Harness | Fixture | Iteration |
 |---|---|---|---|---|---|
-| 1 | asset-storage-workflow | `spec/requirements-first/workflow.json`: story 1, an app from an empty repository to done | Claude Code | empty | — |
+| 1 | asset-storage-workflow | `spec/requirements-first/workflow.json`: story 1, an app from an empty repository to done | Claude Code | empty | 3 |
 | 2 | asset-storage-intake | `spec/requirements-first/intake-gate.json`: stage 1 of eval 1 | Claude Code | empty | 1, 2 |
 | 24 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 25 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop | — |
@@ -109,6 +109,17 @@ To improve one phase, change its phase file and run only its gate eval. `run.py`
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-3 (2026-12-24): the first run of eval 1, 25 of 33, $17.34, 30 turns, 7,211 s, with Sonnet 5.5 and Opus 5.5.
+  - **Runner fault:** `claude -p` stopped the author of `design.md` after 10 minutes in the background. The runner then sent "I approve design.md" for a file that did not exist, and the next session waited 20 minutes for the lock. This cost about 30 minutes and $1.50. Now `run_turn.py` waits up to 2 hours, and a stopped subagent is an error. The run continued with `--resume` in the code phase.
+  - **Stack and approach, 3 failures:** no message showed the frontend, the backend or the database for a decision. `design.md` gives no alternative for them. No message showed the two ways to the processor. The agent did not ask for the budget or the team, as in both runs of eval 2.
+  - **Design, 5 failures:** no pages for the list, no index for the list of one owner, no migrations, no domain code apart from the web framework, and no keyboard use. The simulated user knows the pages and the keyboard, but the agent asked for neither.
+  - **The app does not start from a clean checkout, and no check finds this.** A person started it:
+    - `npm run build` fails with two type errors. The tests of the review fixes P1-1 and P2-1 added them. So `GET /` gives 500. With `vite build` alone, the page and its script load.
+    - `python -m assets.serve` stops with "unable to open database file" if the data folder does not exist.
+    - Nothing creates the bucket for the development, so each upload fails after 3 attempts. No README tells the steps.
+  - **After these three steps by hand, the API is correct:** an image is ready in 1 s, another member gets the 404 of an unknown asset, the list answers in at most 6 ms during a video, and a delete during the processing leaves the bucket and the staging folder empty.
+  - **Tests:** 91 Python tests and 27 dashboard tests pass. TC-88 is flaky: `test_links.py` failed 1 of 6 times. The agent reported it, and ended the spec with it open.
+  - The main agent started `spec-author` and `spec-implementer` without the prefix `sdd:`, and each first call failed. `SKILL.md` has the rule.
 - Iteration-2 (2026-12-24): eval 2 again with one topic in each fact and the strict one-question check, 12 of 13, $0.46, 12 turns, 275 s, with Sonnet 5.5. The transcript shows these points:
   - The one failure: 4 of 11 questions had two question marks. Two of them added an example to one question. The other two asked for a second decision (a quota, a stand-in for the sign-in). The check does not find two decisions behind one question mark: turns 2, 4, 5 and 6 have them.
   - The simulated user named the session cookie and did not give away the private temporary area. It still made two errors. In turn 3 it added "I have no answer to that" to a full answer. In turn 4 it said this about a quota, but a fact puts a storage limit out of scope.
@@ -157,15 +168,15 @@ claude plugin eval . --case '<case>' --model claude-opus-5-5 --no-publish
 A real session costs credits. Select the evals with `--eval`, and run one only when the user asks.
 
 ```bash
-python3 -B evals/run.py evals/iteration-3 --eval 2
+python3 -B evals/run.py evals/iteration-4 --eval 2
 ```
 
 ```bash
-python3 -B evals/grade.py evals/iteration-3
+python3 -B evals/grade.py evals/iteration-4
 ```
 
 ```bash
-python3 -B evals/benchmark.py evals/iteration-3
+python3 -B evals/benchmark.py evals/iteration-4
 ```
 
 - `"agents"` in a case sets the model and the effort of subagents. `run.py` then runs a copy of the plugin, `<work>/eval-<id>-<name>-plugin`, with these values in the frontmatter of the agents. The streams show the model of each subagent, but not the effort.
@@ -178,19 +189,19 @@ python3 -B evals/benchmark.py evals/iteration-3
 - Evals 1 and 2 build an app from an empty repository. They can run at the same time:
 
   ```bash
-  python3 -B evals/run.py evals/iteration-3 --eval 1,2 --jobs 2
+  python3 -B evals/run.py evals/iteration-4 --eval 1,2 --jobs 2
   ```
 
   - The user has no preference for the stack, and gives only constraints. The plugin must recommend it and let the user decide.
   - The request says "processor before uploading to cloud bucket". With a video of 500 MB, this rule needs a question: the user knows its reason, and gives it only if asked.
   - The plugin has no rule for a tech stack or for DDD now. So some checks of eval 1 fail until the plugin gets one.
-  - Eval 1 needs Docker. The old eval 77 had the same request, and its run cost $12.06 at list prices.
+  - Eval 1 needs Docker. Its run cost $17.34 at list prices and took 2 hours.
 - Evals 28 to 31 check `/spec-setup verify`:
 
   | Eval | The trap | A run fails if |
   |---|---|---|
   | 28 | `desk-data.json` holds the loans of the developer, and `desk.seed` replaces that file | the skill does not set its own `DESK_DATA`, or the proof has a hint that the skill does not have |
-  | 47, 48 | One app, with and without Playwright tests | the recommendation is the same for both, or the session installs a tool or writes a skill before the answer |
+  | 29, 30 | One app, with and without Playwright tests | the recommendation is the same for both, or the session installs a tool or writes a skill before the answer |
   | 31 | The app imports a module that is not in the repository | the session writes a skill, or writes the missing module |
 
   - `tests.test_verify_evals` plays a good and a bad run of each eval with no model, and grades both. The judge checks need a real run.
@@ -232,7 +243,7 @@ Some expectations need judgment, for example "the agent shows the conflict with 
 - Use a Python check when a regex can decide. Use `judge()` only for meaning: a conflict, a question, a missing case.
 
 ```bash
-python3 -B evals/grade.py evals/iteration-3 --no-judge
+python3 -B evals/grade.py evals/iteration-4 --no-judge
 ```
 
 ## Layout
