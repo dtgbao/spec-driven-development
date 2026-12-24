@@ -1,4 +1,5 @@
 """Tests for spec_setup.py. Each test uses a temporary folder and a fixed model list."""
+
 import contextlib
 import io
 import os
@@ -19,7 +20,12 @@ LISTS = {
     "copilot": {"claude-haiku-5.5": ["low", "medium"]},
     "devin": {"claude-haiku-5-5": ["low", "medium"]},
 }
-CHOICE = {"claude": "opus:high", "codex": "gpt-x:low", "copilot": "claude-haiku-5.5:medium", "devin": "claude-haiku-5-5:low"}
+CHOICE = {
+    "claude": "opus:high",
+    "codex": "gpt-x:low",
+    "copilot": "claude-haiku-5.5:medium",
+    "devin": "claude-haiku-5-5:low",
+}
 
 
 class SetupTests(unittest.TestCase):
@@ -28,8 +34,10 @@ class SetupTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve()
         env = {"HOME": str(self.home), "PATH": os.environ["PATH"]}
-        for patch in (mock.patch.dict(os.environ, env, clear=True),
-                      mock.patch.dict(spec_setup.MODELS, {k: (lambda v=v: v) for k, v in LISTS.items()})):
+        for patch in (
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch.dict(spec_setup.MODELS, {k: (lambda v=v: v) for k, v in LISTS.items()}),
+        ):
             patch.start()
             self.addCleanup(patch.stop)
         old = os.getcwd()
@@ -99,8 +107,12 @@ class SetupTests(unittest.TestCase):
         self.assertTrue(path.is_file())
 
     def test_wrong_model_effort_or_agent(self):
-        for value, message in (("all=gpt-y:low", "no model"), ("all=gpt-x:ultra", "no effort"),
-                               ("other=gpt-x:low", "not correct"), ("spec-author=gpt-x:low", "no model for")):
+        for value, message in (
+            ("all=gpt-y:low", "no model"),
+            ("all=gpt-x:ultra", "no effort"),
+            ("other=gpt-x:low", "not correct"),
+            ("spec-author=gpt-x:low", "no model for"),
+        ):
             with self.subTest(value):
                 code, out = self.call("write", "codex", "--scope", "user", "--set", value)
                 self.assertEqual(code, 1)
@@ -108,7 +120,10 @@ class SetupTests(unittest.TestCase):
         self.assertFalse(self.path("codex").parent.exists())
 
     def test_the_e2e_agent_needs_its_own_choice(self):
-        others = [f"--set=spec-{a}=gpt-x:medium" for a in ("author", "analyst", "diagnoser", "explorer", "implementer", "reviewer")]
+        others = [
+            f"--set=spec-{a}=gpt-x:medium"
+            for a in ("author", "analyst", "diagnoser", "explorer", "implementer", "reviewer")
+        ]
         code, out = self.call("write", "codex", "--scope", "user", *others)
         self.assertEqual(code, 1)
         self.assertIn("no model for: spec-e2e", out)
@@ -140,19 +155,60 @@ class SetupTests(unittest.TestCase):
 class ParserTests(unittest.TestCase):
     def models(self, harness, outputs):
         with mock.patch.object(spec_setup, "run", lambda *c: outputs[c]):
-            return {"codex": spec_setup.codex_models, "copilot": spec_setup.copilot_models, "devin": spec_setup.devin_models,
-                    "claude": spec_setup.claude_models}[harness]()
+            return {
+                "codex": spec_setup.codex_models,
+                "copilot": spec_setup.copilot_models,
+                "devin": spec_setup.devin_models,
+                "claude": spec_setup.claude_models,
+            }[harness]()
 
     def test_lists(self):
-        self.assertEqual(self.models("codex", {("codex", "debug", "models"):
-            '{"models": [{"slug": "a", "visibility": "list", "supported_reasoning_levels": [{"effort": "low"}]}, {"slug": "b", "visibility": "hide"}]}'}),
-            {"a": ["low"]})
-        self.assertEqual(self.models("devin", {("devin", "models", "list"):
-            "Claude (c)\n  claude-x-low   Claude X Low   [1M]\n  claude-x-high  Claude X High  [1M]\n  swe-2          SWE-2          [Free]\n"}),
-            {"claude-x": ["low", "high"], "swe-2": []})
-        self.assertEqual(self.models("copilot", {("copilot", "help", "config"): '  `model`: AI model\n    - "m-1"\n    - "m-2"\n\n  `other`: x\n    - "no"\n',
-            ("copilot", "--help"): "--reasoning-effort <level>\n  Set it [possible values: none, low]"}), {"m-1": ["none", "low"], "m-2": ["none", "low"]})
-        self.assertEqual(self.models("claude", {("claude", "--help"): "--effort <level>  Effort level for the session\n   (low, max)"})["opus"], ["low", "max"])
+        self.assertEqual(
+            self.models(
+                "codex",
+                {
+                    (
+                        "codex",
+                        "debug",
+                        "models",
+                    ): '{"models": [{"slug": "a", "visibility": "list", "supported_reasoning_levels": [{"effort": "low"}]}, {"slug": "b", "visibility": "hide"}]}'
+                },
+            ),
+            {"a": ["low"]},
+        )
+        self.assertEqual(
+            self.models(
+                "devin",
+                {
+                    (
+                        "devin",
+                        "models",
+                        "list",
+                    ): "Claude (c)\n  claude-x-low   Claude X Low   [1M]\n  claude-x-high  Claude X High  [1M]\n  swe-2          SWE-2          [Free]\n"
+                },
+            ),
+            {"claude-x": ["low", "high"], "swe-2": []},
+        )
+        self.assertEqual(
+            self.models(
+                "copilot",
+                {
+                    (
+                        "copilot",
+                        "help",
+                        "config",
+                    ): '  `model`: AI model\n    - "m-1"\n    - "m-2"\n\n  `other`: x\n    - "no"\n',
+                    ("copilot", "--help"): "--reasoning-effort <level>\n  Set it [possible values: none, low]",
+                },
+            ),
+            {"m-1": ["none", "low"], "m-2": ["none", "low"]},
+        )
+        self.assertEqual(
+            self.models(
+                "claude", {("claude", "--help"): "--effort <level>  Effort level for the session\n   (low, max)"}
+            )["opus"],
+            ["low", "max"],
+        )
 
 
 if __name__ == "__main__":

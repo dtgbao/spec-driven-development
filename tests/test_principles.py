@@ -11,7 +11,7 @@ MAX_LINES = 40
 
 def router(text):
     """The rows of the signal table: (file, the sections that get the result)."""
-    part = re.search(r"^## Principles\n(.*?)(?=^````)", text, re.S | re.M).group(1)
+    part = re.findall(r"^## Principles\n(.*?)(?=^````)", text, re.DOTALL | re.MULTILINE)[0]
     rows = [[c.strip() for c in line.strip("|").split("|")] for line in part.splitlines() if line.startswith("|")][2:]
     return [(file.strip("`"), goes) for _, file, goes in rows]
 
@@ -23,8 +23,10 @@ class PrinciplesTest(unittest.TestCase):
         self.rows = router(self.template)
 
     def test_router_has_each_file_one_time(self):
-        self.assertEqual(sorted(f for f, _ in self.rows),
-                         sorted([f"spec-flow/principles/{name}" for name in self.files] + ["design-patterns/SKILL.md"]))
+        self.assertEqual(
+            sorted(f for f, _ in self.rows),
+            sorted([f"spec-flow/principles/{name}" for name in self.files] + ["design-patterns/SKILL.md"]),
+        )
         self.assertTrue(all((SKILLS / f).is_file() for f, _ in self.rows))
 
     def test_result_goes_into_a_section_of_the_template(self):

@@ -8,6 +8,7 @@
 
 Each file has a marker with a hash. Setup changes or deletes a file only if the marker agrees with the content.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -43,6 +44,7 @@ def run(*command: str) -> str:
 
 # --- models: name -> efforts. An empty list means that the model has no effort setting.
 
+
 def claude_models() -> dict[str, list[str]]:
     m = re.search(r"--effort <level>.*?\(([^)]*)\)", run("claude", "--help"), re.DOTALL)
     efforts = re.findall(r"[a-z]+", m.group(1)) if m else CLAUDE_EFFORTS
@@ -51,8 +53,11 @@ def claude_models() -> dict[str, list[str]]:
 
 def codex_models() -> dict[str, list[str]]:
     data = json.loads(run("codex", "debug", "models"))
-    return {m["slug"]: [x["effort"] for x in m.get("supported_reasoning_levels", [])]
-            for m in data["models"] if m.get("visibility") == "list"}
+    return {
+        m["slug"]: [x["effort"] for x in m.get("supported_reasoning_levels", [])]
+        for m in data["models"]
+        if m.get("visibility") == "list"
+    }
 
 
 def copilot_models() -> dict[str, list[str]]:
@@ -78,6 +83,7 @@ MODELS = {"claude": claude_models, "codex": codex_models, "copilot": copilot_mod
 
 
 # --- files
+
 
 def folder(harness: str, scope: str) -> Path:
     home = Path.home()
@@ -142,6 +148,7 @@ def file_name(harness: str, agent: str) -> str:
 
 # --- commands
 
+
 def choices(items: list[str], names: list[str]) -> dict[str, tuple[str, str | None]]:
     out: dict[str, tuple[str, str | None]] = {}
     for item in sorted(items, key=lambda i: not i.startswith("all=")):
@@ -162,7 +169,9 @@ def check(harness: str, picked: dict[str, tuple[str, str | None]]) -> None:
         full_claude_id = harness == "claude" and model.startswith("claude-")
         if model not in known and not full_claude_id:
             near = difflib.get_close_matches(model, known, 3, 0.4)
-            raise Stop(f'{agent}: {harness} has no model "{model}". Near names: {", ".join(near) or "none"}. Run: spec_setup.py models {harness}')
+            raise Stop(
+                f'{agent}: {harness} has no model "{model}". Near names: {", ".join(near) or "none"}. Run: spec_setup.py models {harness}'
+            )
         efforts = known.get(model, CLAUDE_EFFORTS)
         if effort and effort not in efforts:
             raise Stop(f'{agent}: "{model}" has no effort "{effort}". It has: {", ".join(efforts) or "none"}.')
@@ -192,7 +201,9 @@ def cmd_write(a) -> None:
     if conflicts:
         for path, old, new in conflicts:
             print(f"CONFLICT {path}: setup did not write this version.")
-            print("".join(list(difflib.unified_diff(old.splitlines(True), new.splitlines(True), "now", "new", n=0))[:30]))
+            print(
+                "".join(list(difflib.unified_diff(old.splitlines(True), new.splitlines(True), "now", "new", n=0))[:30])
+            )
         raise Stop("Nothing was written. Ask the user about each file. Then use --overwrite PATH.")
     for path, old, new in plan:
         word = "SAME" if old == new else "CHANGE" if old is not None else "CREATE"
@@ -212,8 +223,12 @@ def cmd_show(a) -> None:
             print(f"{name}: absent")
             continue
         text = path.read_text(encoding="utf-8")
-        values = re.findall(r"^(?:model|effort|reasoning-effort|model_reasoning_effort)\s*[:=]\s*(.+)$", text, re.MULTILINE)
-        print(f"{name}: {' '.join(v.strip(chr(34)) for v in values)}{'' if is_ours(text) else ' (not from setup, or changed)'}")
+        values = re.findall(
+            r"^(?:model|effort|reasoning-effort|model_reasoning_effort)\s*[:=]\s*(.+)$", text, re.MULTILINE
+        )
+        print(
+            f"{name}: {' '.join(v.strip(chr(34)) for v in values)}{'' if is_ours(text) else ' (not from setup, or changed)'}"
+        )
 
 
 def cmd_remove(a) -> None:

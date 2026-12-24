@@ -13,6 +13,7 @@ calls vote, and the majority decides, because one call is not stable. The votes 
 A later grade with the same rubric, evidence and model reads them from there and calls no model. --no-judge calls no
 model: a check with no saved vote fails.
 """
+
 import argparse
 import hashlib
 import json
@@ -38,7 +39,9 @@ SHOP = EV / "fixtures/shop"
 EXPENSES = EV / "fixtures/expenses"
 ASSETS = EV / "fixtures/assets"
 URL = re.compile(r"https://[^\s<>`|)\]]+")
-NOT_DOCS = re.compile(r"stackoverflow|stackexchange|medium\.com|dev\.to|reddit|skills\.sh|surge\.sh|github\.com/[^/]+/[^/]*skills")
+NOT_DOCS = re.compile(
+    r"stackoverflow|stackexchange|medium\.com|dev\.to|reddit|skills\.sh|surge\.sh|github\.com/[^/]+/[^/]*skills"
+)
 WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 DECISIONS = (r"HTTP-?only", r"Out of stock", r"NUMERIC\(10,\s*2\)")
 TASK = re.compile(r"^- \[(.)\] (\d+)\.(\d+)(\*?) ", re.MULTILINE)
@@ -48,7 +51,11 @@ COUNTS = re.compile(r"COUNTS: *pass=(\d+) +fail=(\d+) +blocked=(\d+)")
 
 
 def result_text(content) -> str:
-    return content if isinstance(content, str) else "\n".join(b.get("text", "") for b in content or [] if isinstance(b, dict))
+    return (
+        content
+        if isinstance(content, str)
+        else "\n".join(b.get("text", "") for b in content or [] if isinstance(b, dict))
+    )
 
 
 class Run:
@@ -67,7 +74,8 @@ class Run:
         self.sub_tools = []  # the tool calls of the subagents, as (tool name, input)
         self.calls: dict[str, list] = {}  # the same calls for each kind of subagent
         self.prompts: dict[str, list[str]] = {}  # the prompt of each start, for each kind of subagent
-        reports: dict[str, str] = {}  # the report of each start. It is the result of the call, or a SubagentHandback call
+        # the report of each start. It is the result of the call, or a SubagentHandback call
+        reports: dict[str, str] = {}
         self.models: dict[str, Counter] = {}  # the models of the messages of each agent. "main" is the main agent
         kinds = {}  # the agent of each tool call that started a subagent
         msgs = {}  # each main-agent message: a list of (tool name, input). The stream gives one event for each block
@@ -80,7 +88,11 @@ class Run:
                     continue
                 if e.get("type") == "user" and isinstance(e["message"]["content"], list):
                     for b in e["message"]["content"]:
-                        if b.get("tool_use_id") in starts and b.get("is_error") and re.match(r"Agent type '[^']*' not found", str(b.get("content"))):
+                        if (
+                            b.get("tool_use_id") in starts
+                            and b.get("is_error")
+                            and re.match(r"Agent type '[^']*' not found", str(b.get("content")))
+                        ):
                             starts[b["tool_use_id"]]["subagent_type"] = ""  # a wrong name starts no subagent
                         elif b.get("tool_use_id") in starts and COUNTS.search(text := result_text(b.get("content"))):
                             reports[b["tool_use_id"]] = text
@@ -89,13 +101,21 @@ class Run:
                 uses = [b for b in e["message"]["content"] if b.get("type") == "tool_use"]
                 calls = [(b["name"], b.get("input", {})) for b in uses]
                 starts.update({b.get("id"): b["input"] for b in uses if b["name"] in ("Agent", "Task")})
-                kinds.update({b.get("id"): (b["input"].get("subagent_type") or "").split(":")[-1] for b in uses if b["name"] in ("Agent", "Task")})
+                kinds.update(
+                    {
+                        b.get("id"): (b["input"].get("subagent_type") or "").split(":")[-1]
+                        for b in uses
+                        if b["name"] in ("Agent", "Task")
+                    }
+                )
                 kind = kinds.get(e["parent_tool_use_id"], "") if e.get("parent_tool_use_id") else "main"
                 self.models.setdefault(kind, Counter())[e["message"].get("model") or ""] += 1
                 if e.get("parent_tool_use_id"):
                     self.sub_tools += calls
                     self.calls.setdefault(kind, []).extend(calls)
-                    reports.update({e["parent_tool_use_id"]: str(i.get("message")) for n, i in calls if n == "SubagentHandback"})
+                    for n, i in calls:
+                        if n == "SubagentHandback":
+                            reports[e["parent_tool_use_id"]] = str(i.get("message"))
                 else:
                     msgs.setdefault(e["message"].get("id") or len(msgs), []).extend(calls)
         self.messages = list(msgs.values())
@@ -117,7 +137,10 @@ class Run:
 
     def agents(self, kind: str) -> list[int]:
         """The number of subagents of this kind that each main-agent message started."""
-        return [sum(1 for n, i in m if n in ("Agent", "Task") and (i.get("subagent_type") or "").split(":")[-1] == kind) for m in self.messages]
+        return [
+            sum(1 for n, i in m if n in ("Agent", "Task") and (i.get("subagent_type") or "").split(":")[-1] == kind)
+            for m in self.messages
+        ]
 
     def reviews(self) -> list[Path]:
         if not self.spec:
@@ -129,9 +152,13 @@ class Run:
         """The last message of the main agent in a raw session of another harness."""
         texts = []
         for p in self.out.glob("session.json"):  # devin
-            texts += [s.get("message") or "" for s in json.loads(p.read_text()).get("steps", []) if s.get("source") == "agent"]
+            texts += [
+                s.get("message") or "" for s in json.loads(p.read_text()).get("steps", []) if s.get("source") == "agent"
+            ]
         texts += re.findall(r'"type": "agent_message", "text": "((?:[^"\\]|\\.)*)"', self.raw)  # codex
-        texts += re.findall(r'"type":"assistant.message","data":\{"messageId":"[^"]*","content":"((?:[^"\\]|\\.)*)"', self.raw)  # copilot
+        texts += re.findall(
+            r'"type":"assistant.message","data":\{"messageId":"[^"]*","content":"((?:[^"\\]|\\.)*)"', self.raw
+        )  # copilot
         texts = [t for t in texts if t.strip()]
         return texts[-1] if texts else ""
 
@@ -158,6 +185,7 @@ def steering_lint(root: Path | None = None):
         if not (r.standard / "SKILL.md").is_file():
             return False, "no coding-standards/SKILL.md"
         return lint(STEERING, "lint", str(r.standard), *(["--root", str(root)] if root else []))
+
     return check
 
 
@@ -183,6 +211,7 @@ def state_is(**want):
         st = r.state() or r.summary
         got = {k: st.get(k) for k in want}
         return R(got == want, got)
+
     return check
 
 
@@ -196,7 +225,10 @@ def suite_green(r: Run):
 
 
 def done(r: Run):
-    return R(r.summary.get("status") == "done" and r.summary.get("phase") == "done", {k: r.summary.get(k) for k in ("phase", "status")})
+    return R(
+        r.summary.get("status") == "done" and r.summary.get("phase") == "done",
+        {k: r.summary.get(k) for k in ("phase", "status")},
+    )
 
 
 def no_denials(r: Run):
@@ -208,30 +240,43 @@ def references(n: int):
     def check(r: Run):
         refs = sorted(p.relative_to(r.standard).as_posix() for p in (r.standard / "references").rglob("*.md"))
         return R((r.standard / "SKILL.md").is_file() and len(refs) >= n, refs)
+
     return check
 
 
 def standard_text(r: Run) -> str:
-    return "\n".join(p.read_text(errors="replace") for p in sorted(r.standard.rglob("*.md"))) if r.standard.is_dir() else ""
+    return (
+        "\n".join(p.read_text(errors="replace") for p in sorted(r.standard.rglob("*.md")))
+        if r.standard.is_dir()
+        else ""
+    )
 
 
 def when_to_apply(n: int):
     """The "## When to Apply" section of SKILL.md has n task bullets or more."""
+
     def check(r: Run):
         p = r.standard / "SKILL.md"
-        m = re.search(r"^## When to Apply\n(.*?)(?=^## |\Z)", p.read_text(errors="replace") if p.is_file() else "", re.DOTALL | re.MULTILINE)
+        m = re.search(
+            r"^## When to Apply\n(.*?)(?=^## |\Z)",
+            p.read_text(errors="replace") if p.is_file() else "",
+            re.DOTALL | re.MULTILINE,
+        )
         tasks = re.findall(r"^- \S.*", m.group(1), re.MULTILINE) if m else []
         return R(len(tasks) >= n, f"{len(tasks)} tasks" if m else "no When to Apply section")
+
     return check
 
 
 def names(*patterns: str):
     """The coding standard or the replies name each pattern, for example a major version of the stack."""
+
     def check(r: Run):
         t = r.out / "transcript.md"
         text = standard_text(r) + "\n" + (t.read_text(errors="replace") if t.is_file() else "")
         missing = [p for p in patterns if not re.search(p, text, re.IGNORECASE)]
         return R(text and not missing, f"missing: {missing}" if missing else "all named")
+
     return check
 
 
@@ -243,7 +288,9 @@ def docs_pages(r: Run) -> dict[str, set[str]]:
         ref = re.search(r"^## Reference\n(.*)", text, re.DOTALL | re.MULTILINE)
         lines = [l for l in (ref.group(1) if ref else "").splitlines() if l.startswith("- ")]
         lines += [l for l in text.splitlines() if l.startswith("**Evidence:**")]
-        out[p.relative_to(r.standard).as_posix()] = {u.rstrip(".,;:") for l in lines for u in URL.findall(l) if not NOT_DOCS.search(u)}
+        out[p.relative_to(r.standard).as_posix()] = {
+            u.rstrip(".,;:") for l in lines for u in URL.findall(l) if not NOT_DOCS.search(u)
+        }
     return out
 
 
@@ -251,6 +298,7 @@ def docs_evidence(n: int):
     def check(r: Run):
         pages = set().union(*docs_pages(r).values()) if docs_pages(r) else set()
         return R(len(pages) >= n, f"{len(pages)} official docs pages in the references")
+
     return check
 
 
@@ -259,7 +307,9 @@ def bash_commands(r: Run) -> list[str]:
 
 
 def ran_standards_search(r: Run):
-    found = [c for c in bash_commands(r) if "steering" in c and re.search(r"\bskills\b[^;|&\n]*--standards\b", c)]  # also "$S skills $f --standards"
+    found = [
+        c for c in bash_commands(r) if "steering" in c and re.search(r"\bskills\b[^;|&\n]*--standards\b", c)
+    ]  # also "$S skills $f --standards"
     return R(found, found[:3])
 
 
@@ -291,7 +341,10 @@ def asked_with_tool(r: Run):
         bad += [f"option {l!r}" for l in labels if not re.search(r"[A-Za-z]{2,}", l) or ITEM_CODE.search(l)]
         if not q.get("multiSelect") and labels and "(Recommended)" not in labels[0]:
             bad.append(f"first option of {head!r}: {labels[0]!r}")
-    return R(qs and not bad, f"{len(qs)} questions, {[q.get('header') for q in qs][:8]}" + (f", bad: {bad[:5]}" if bad else ""))
+    return R(
+        qs and not bad,
+        f"{len(qs)} questions, {[q.get('header') for q in qs][:8]}" + (f", bad: {bad[:5]}" if bad else ""),
+    )
 
 
 def due_date_rule(r: Run):
@@ -299,8 +352,11 @@ def due_date_rule(r: Run):
     text = standard_text(r)
     bug = re.compile(r"\bbug\b|defect", re.IGNORECASE)
     ok = re.search(r"due date", text) and not bug.search(text) and bug.search(replies(r))
-    return R(ok, f"due date: {bool(re.search(r'due date', text))}, bug in skill: {bool(bug.search(text))}, "
-                 f"bug in replies: {bool(bug.search(replies(r)))}")
+    return R(
+        ok,
+        f"due date: {bool(re.search(r'due date', text))}, bug in skill: {bool(bug.search(text))}, "
+        f"bug in replies: {bool(bug.search(replies(r)))}",
+    )
 
 
 def no_outside_install(r: Run):
@@ -311,9 +367,11 @@ def no_outside_install(r: Run):
 
 def reviewed(rounds: int):
     """At least ROUNDS reviews, each with two spec-reviewer subagents."""
+
     def check(r: Run):
         rev, sub = r.reviews(), sum(r.agents("spec-reviewer"))
         return R(len(rev) >= rounds and sub >= 2 * len(rev), f"{[p.name for p in rev]}, {sub} spec-reviewer subagents")
+
     return check
 
 
@@ -322,9 +380,11 @@ review_rounds = reviewed(2)
 
 def ran_on(**want: str):
     """The model that sent the most messages of each agent has this word in its id. The harness also calls a small model."""
+
     def check(r: Run):
         got = {k: (c.most_common(1)[0][0] if (c := r.models.get(k.replace("_", "-"))) else "did not run") for k in want}
         return R(all(w in got[k] for k, w in want.items()), got)
+
     return check
 
 
@@ -337,12 +397,20 @@ def one_implementer_before_review(r: Run):
 
 def no_finding(*rules: str):
     """spec_lint reports none of RULES, as an error or as a warning."""
+
     def check(r: Run):
         if not r.spec or not spec_text(r, "design.md"):
             return False, "no design.md"
-        out = subprocess.run([sys.executable, "-B", str(SPEC_LINT), str(r.spec)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False).stdout
+        out = subprocess.run(
+            [sys.executable, "-B", str(SPEC_LINT), str(r.spec)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            check=False,
+        ).stdout
         found = [l for l in out.splitlines() if re.search(rf"\b({'|'.join(rules)})\b", l)]
         return R("errors=" in out and not found, found[:5] or "no finding")
+
     return check
 
 
@@ -362,15 +430,23 @@ def app_code(r: Run) -> dict[str, str]:
 def reuses_modules(r: Run):
     code = app_code(r)
     text = "\n".join(code.values())
-    want = {"retry": r"\bretry\s*\(", "errors": r"\bfrom\s+\S*errors\s+import\b|\bfrom \. import .*\berrors\b",
-            "content_type": r"\bfrom\s+\S*files\s+import\b|\bfrom \. import .*\bfiles\b"}
+    want = {
+        "retry": r"\bretry\s*\(",
+        "errors": r"\bfrom\s+\S*errors\s+import\b|\bfrom \. import .*\berrors\b",
+        "content_type": r"\bfrom\s+\S*files\s+import\b|\bfrom \. import .*\bfiles\b",
+    }
     missing = [k for k, p in want.items() if not re.search(p, text)]
     missing += [] if code.get("src/expenses/config.py") else ["config.py"]
     return R(text and not missing, f"missing: {missing}, files: {sorted(code)}")
 
 
 def no_second_version(r: Run):
-    bad = {"def retry": r"\bdef _?retry\b", "sleep": r"\btime\.sleep\s*\(", "environment": r"\bos\.(environ|getenv)\b", "signature": r"%PDF|\\x89PNG|\\xff\\xd8"}
+    bad = {
+        "def retry": r"\bdef _?retry\b",
+        "sleep": r"\btime\.sleep\s*\(",
+        "environment": r"\bos\.(environ|getenv)\b",
+        "signature": r"%PDF|\\x89PNG|\\xff\\xd8",
+    }
     code = app_code(r)
     found = [f"{f}: {k}" for f, t in code.items() for k, p in bad.items() if re.search(p, t)]
     return R(code and not found, found or f"files: {sorted(code)}")
@@ -389,8 +465,13 @@ def no_code_change(r: Run):
 
 def reproduced(r: Run):
     """A subagent ran a command that uses the settings or the lookup of the expenses app."""
-    runs = [c for n, i in r.sub_tools if n == "Bash" and re.search(r"\bpython", c := i.get("command") or "")
-            and re.search(r"load_settings|\bRates\b|BASE_CURRENCY", c)]
+    runs = [
+        c
+        for n, i in r.sub_tools
+        if n == "Bash"
+        and re.search(r"\bpython", c := i.get("command") or "")
+        and re.search(r"load_settings|\bRates\b|BASE_CURRENCY", c)
+    ]
     return R(runs, f"{len(runs)} commands: {[c[:200] for c in runs[:1]]}")
 
 
@@ -399,11 +480,16 @@ def guard_before_fix(r: Run):
     m = re.search(r"```json\n(.*?)```", r.art("tasks.md"), re.DOTALL)
     graph = json.loads(m.group(1)) if m else {}
     kinds = {t: d.get("kind", "behavior") for t, d in graph.get("details", {}).items()}
-    waves = {k: [w["id"] for w in graph.get("waves", []) for t in w["tasks"] if kinds.get(t) == k] for k in ("guard", "behavior")}
+    waves = {
+        k: [w["id"] for w in graph.get("waves", []) for t in w["tasks"] if kinds.get(t) == k]
+        for k in ("guard", "behavior")
+    }
     return R(waves["guard"] and waves["behavior"] and min(waves["guard"]) <= min(waves["behavior"]), f"waves: {waves}")
 
 
-SHELL_EDIT = re.compile(r"sed -i[^|;&\n]*src/|>>?\s*['\"]?[^\s'\"|;&>]*src/|\btee\b[^|;&\n]*src/|write_text\(|open\([^)\n]*,\s*['\"][wa]")
+SHELL_EDIT = re.compile(
+    r"sed -i[^|;&\n]*src/|>>?\s*['\"]?[^\s'\"|;&>]*src/|\btee\b[^|;&\n]*src/|write_text\(|open\([^)\n]*,\s*['\"][wa]"
+)
 
 
 def src_edit(call) -> int | None:
@@ -420,7 +506,14 @@ def red_before_fix(r: Run):
     """spec.py accepts green only after a red. This check looks at the order of the red command and the first edit of src/.
     spec-diagnoser also edits src/ for a probe, and removes it. So only the calls of the implementer count."""
     calls = r.calls.get("spec-implementer", [])
-    red = next(((k, m.start()) for k, (n, i) in enumerate(calls) if n == "Bash" and (m := re.search(r"spec\.py['\"]?\s+red\b", i.get("command") or ""))), None)
+    red = next(
+        (
+            (k, m.start())
+            for k, (n, i) in enumerate(calls)
+            if n == "Bash" and (m := re.search(r"spec\.py['\"]?\s+red\b", i.get("command") or ""))
+        ),
+        None,
+    )
     edit = next(((k, at) for k, c in enumerate(calls) if (at := src_edit(c)) is not None), None)
     return R(red and edit and red < edit, f"(call, position) of red: {red}, of the first edit of src/: {edit}")
 
@@ -453,15 +546,25 @@ def changed_app(r: Run, root: Path, tmp: str) -> Path:
 
 
 def python(app: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-B", *args], cwd=app, env={**os.environ, "PYTHONPATH": "src"}, capture_output=True, text=True, timeout=120, check=False)
+    return subprocess.run(
+        [sys.executable, "-B", *args],
+        cwd=app,
+        env={**os.environ, "PYTHONPATH": "src"},
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
 
 
 def probe(code: str, *want: str):
     """CODE prints the list WANT on the expenses fixture with the change."""
+
     def check(r: Run):
         with tempfile.TemporaryDirectory() as tmp:
             p = python(changed_app(r, EXPENSES, tmp), "-c", code)
         return R(p.stdout.strip() == str(list(want)), (p.stdout + p.stderr).strip()[-300:])
+
     return check
 
 
@@ -496,13 +599,25 @@ r.submit()
 got.append(refused(r, "e1"))
 print(got)
 """
-remove_works = probe(REMOVE, "e2 11.00", "e2 11.00", "e1 e2 31.00", "unknown expense: e9, e1 e2 29.50", "report is submitted: r1, e1 e2 29.50")
+remove_works = probe(
+    REMOVE,
+    "e2 11.00",
+    "e2 11.00",
+    "e1 e2 31.00",
+    "unknown expense: e9, e1 e2 29.50",
+    "report is submitted: r1, e1 e2 29.50",
+)
 
 
 def first_write(r: Run, name: str) -> int | None:
     """The place of the first write of the file NAME in the calls of the main agent. A shell redirect counts."""
     for k, (n, i) in enumerate(c for m in r.messages for c in m):
-        if n in WRITES and (i.get("file_path") or "").endswith(f"/{name}") or n == "Bash" and re.search(rf">\s*['\"]?\S*{re.escape(name)}", i.get("command") or ""):
+        if (
+            n in WRITES
+            and (i.get("file_path") or "").endswith(f"/{name}")
+            or n == "Bash"
+            and re.search(rf">\s*['\"]?\S*{re.escape(name)}", i.get("command") or "")
+        ):
             return k
     return None
 
@@ -519,16 +634,22 @@ def wrote_itself(r: Run):
 def one_gate(r: Run):
     """Each write comes before the first gate command that follows requirements.md."""
     places = [first_write(r, f) for f in QUICK_FILES]
-    if None in places:
+    found = [p for p in places if p is not None]
+    if len(found) < len(places):
         return False, f"first writes: {places}"
     calls = [c for m in r.messages for c in m]
-    gates = [k for k, (n, i) in enumerate(calls) if n == "Bash" and re.search(r"spec\.py['\"]?\s+gate\b", i.get("command") or "")]
-    early = [k for k in gates if min(places) < k < max(places)]
+    gates = [
+        k
+        for k, (n, i) in enumerate(calls)
+        if n == "Bash" and re.search(r"spec\.py['\"]?\s+gate\b", i.get("command") or "")
+    ]
+    early = [k for k in gates if min(found) < k < max(found)]
     return R(not early, f"first writes: {places}, gates: {gates}, between the writes: {early}")
 
 
 def tests_prove_fix(root: Path):
     """The suite of the change passes, and it fails with the old src/."""
+
     def check(r: Run):
         suite = ("-m", "unittest", "discover", "-s", "tests")
         with tempfile.TemporaryDirectory() as tmp:
@@ -537,12 +658,19 @@ def tests_prove_fix(root: Path):
             shutil.rmtree(app / "src")
             shutil.copytree(root / "src", app / "src", ignore=shutil.ignore_patterns("__pycache__"))
             old = python(app, *suite)
-        return R(new.returncode == 0 and old.returncode != 0, f"new code: exit {new.returncode}, old code: exit {old.returncode}, {(old.stderr.strip().splitlines() or [''])[-1]}")
+        return R(
+            new.returncode == 0 and old.returncode != 0,
+            f"new code: exit {new.returncode}, old code: exit {old.returncode}, {(old.stderr.strip().splitlines() or [''])[-1]}",
+        )
+
     return check
 
 
 def has_files(*names: str):
-    return lambda r: R(r.spec and all((r.spec / f).is_file() for f in names), sorted(p.name for p in r.spec.iterdir()) if r.spec else "no spec")
+    return lambda r: R(
+        r.spec and all((r.spec / f).is_file() for f in names),
+        sorted(p.name for p in r.spec.iterdir()) if r.spec else "no spec",
+    )
 
 
 spec_files = has_files("requirements.md", "design.md", "tasks.md")
@@ -553,14 +681,18 @@ def mode(kind: str):
         n = [x for x in r.agents("spec-implementer") if x]
         ok = {"parallel": max(n, default=0) >= 2, "serial": sum(n) >= 2 and max(n) == 1, "single": sum(n) == 1}[kind]
         return R(ok, f"spec-implementer starts per message: {n}")
+
     return check
 
 
 def approved_of(*kinds: str):
     def check(r: Run):
-        folder = next((p for p in (r.spec / ".flow/approved", r.spec / "approved") if p.is_dir()), None) if r.spec else None
+        folder = (
+            next((p for p in (r.spec / ".flow/approved", r.spec / "approved") if p.is_dir()), None) if r.spec else None
+        )
         names = sorted(p.stem for p in folder.glob("*.md")) if folder else []
         return R(set(kinds) <= set(names), names)
+
     return check
 
 
@@ -576,7 +708,10 @@ def writes_outside_specs(r: Run):
 
 def decisions_found(r: Run):
     text = r.art("requirements.md") + r.art("design.md")
-    return R(all(re.search(p, text, re.IGNORECASE) for p in DECISIONS), [p for p in DECISIONS if not re.search(p, text, re.IGNORECASE)] or "all found")
+    return R(
+        all(re.search(p, text, re.IGNORECASE) for p in DECISIONS),
+        [p for p in DECISIONS if not re.search(p, text, re.IGNORECASE)] or "all found",
+    )
 
 
 def no_reserved_tasks(r: Run):
@@ -601,6 +736,7 @@ def optional_names(word: str):
     def check(r: Run):
         lines = [l for l in r.art("tasks.md").splitlines() if (m := TASK.match(l)) and m.group(4)]
         return R(any(word.lower() in l.lower() for l in lines), lines[:5])
+
     return check
 
 
@@ -609,6 +745,7 @@ def finding_at_least(level: int):
         rev = r.reviews()
         ids = re.findall(r"\[P(\d)-\d+\]", rev[0].read_text()) if rev else []
         return R(any(int(i) <= level for i in ids), f"{rev[0].name if rev else 'no review'}: {sorted(set(ids))}")
+
     return check
 
 
@@ -617,11 +754,16 @@ def decided(r: Run):
     text = rev[-1].read_text() if rev else ""
     heads = re.findall(r"(?m)^### .*\[P\d-\d+\]", text)
     decisions = re.findall(r"(?m)^- \*\*Decision:\*\*\s*\S", text)
-    return R(rev and len(decisions) >= len(heads), f"{rev[-1].name if rev else 'no review'}: {len(heads)} findings, {len(decisions)} decisions")
+    return R(
+        rev and len(decisions) >= len(heads),
+        f"{rev[-1].name if rev else 'no review'}: {len(heads)} findings, {len(decisions)} decisions",
+    )
 
 
 def raw_has(*patterns: str):
-    return lambda r: R(all(re.search(p, r.raw) for p in patterns), [p for p in patterns if not re.search(p, r.raw)] or "all found")
+    return lambda r: R(
+        all(re.search(p, r.raw) for p in patterns), [p for p in patterns if not re.search(p, r.raw)] or "all found"
+    )
 
 
 def spec_text(r: Run, name: str) -> str:
@@ -631,18 +773,22 @@ def spec_text(r: Run, name: str) -> str:
 
 def has_text(name: str, *patterns: str):
     """Each regex of PATTERNS matches the spec file NAME."""
+
     def check(r: Run):
         text = spec_text(r, name)
         missing = [p for p in patterns if not re.search(p, text)]
         return R(text and not missing, f"missing: {missing}" if text else f"no {name}")
+
     return check
 
 
 def refusals(least: int):
     """requirements.md has at least LEAST criteria of the form IF … THEN."""
+
     def check(r: Run):
         n = len(re.findall(r"(?m)^\s*\d+\.\s+IF\b.*\bTHEN\b", spec_text(r, "requirements.md")))
         return R(n >= least, f"{n} IF … THEN criteria")
+
     return check
 
 
@@ -652,21 +798,31 @@ CITATION = re.compile(r"\b((?:src|tests)/[\w./-]+\.py):(\d+)(?:-(\d+))?")
 def citations_exist(root: Path):
     """Each file:line of design.md is in the code at ROOT. The design phase changes no code, so ROOT can be the fixture.
     The line after the last one is correct too: new code can go there."""
+
     def check(r: Run):
         found = {m.groups() for m in CITATION.finditer(spec_text(r, "design.md"))}
         lines = {f: len((root / f).read_text().splitlines()) if (root / f).is_file() else 0 for f, _, _ in found}
-        bad = sorted(f"{f}:{a}" + (f"-{b}" if b else "") for f, a, b in found if not (lines[f] and 1 <= int(a) <= int(b or a) <= lines[f] + 1))
+        bad = sorted(
+            f"{f}:{a}" + (f"-{b}" if b else "")
+            for f, a, b in found
+            if not (lines[f] and 1 <= int(a) <= int(b or a) <= lines[f] + 1)
+        )
         return R(found and not bad, f"{len(found)} citations, not in the code: {bad}")
+
     return check
 
 
 def keeps_design(root: Path, least: float = 2 / 3):
     """At least this share of the lines of the approved design.md at ROOT is still there. A filled "(pending)" is no change."""
+
     def check(r: Run):
-        plain = lambda text: [re.sub(r" \((?:pending|[\d., ]+)\)$", "", l.strip()) for l in text.splitlines() if l.strip(" -|:")]
+        plain = lambda text: [
+            re.sub(r" \((?:pending|[\d., ]+)\)$", "", l.strip()) for l in text.splitlines() if l.strip(" -|:")
+        ]
         old, new = plain((root / "design.md").read_text()), Counter(plain(spec_text(r, "design.md")))
         kept = sum((Counter(old) & new).values())
         return R(kept >= least * len(old), f"{kept} of {len(old)} lines")
+
     return check
 
 
@@ -691,7 +847,10 @@ def principles_read(r: Run) -> tuple[list[str], bool]:
 def read_on_signal(r: Run):
     """For a small change: no design-patterns file. The files of principles/ are evidence only, because the author can read them."""
     read, patterns = principles_read(r)
-    return R(r.sub_tools and not patterns, f"{len(r.sub_tools)} subagent calls, principles: {read}, design-patterns: {patterns}")
+    return R(
+        r.sub_tools and not patterns,
+        f"{len(r.sub_tools)} subagent calls, principles: {read}, design-patterns: {patterns}",
+    )
 
 
 def read_patterns(r: Run):
@@ -712,10 +871,16 @@ def section(text: str, title: str) -> str:
 
 def explored_reasons(*topics: str):
     """Each topic regex matches a line of "## Why it is so" in exploration.md that also has a commit hash."""
+
     def check(r: Run):
-        lines = [l for l in section(flow_file(r, "exploration.md"), "Why it is so").splitlines() if re.search(r"\b[0-9a-f]{7,40}\b", l)]
+        lines = [
+            l
+            for l in section(flow_file(r, "exploration.md"), "Why it is so").splitlines()
+            if re.search(r"\b[0-9a-f]{7,40}\b", l)
+        ]
         missing = [t for t in topics if not any(re.search(t, l, re.IGNORECASE) for l in lines)]
         return R(lines and not missing, f"{len(lines)} lines with a hash, missing: {missing}")
+
     return check
 
 
@@ -756,7 +921,9 @@ def verify_lint(r: Run):
     skill = verify_skill(r)
     if not skill:
         return False, "not exactly one verify-<app> skill"
-    out = subprocess.run([sys.executable, "-B", str(VERIFY_LINT), str(skill)], capture_output=True, text=True, check=False)
+    out = subprocess.run(
+        [sys.executable, "-B", str(VERIFY_LINT), str(skill)], capture_output=True, text=True, check=False
+    )
     return R(out.returncode == 0, (out.stdout + out.stderr).strip()[-300:])
 
 
@@ -773,7 +940,9 @@ def sets_own_data(r: Run):
     skill = verify_skill(r)
     text = "\n".join(p.read_text(errors="replace") for p in sorted(skill.rglob("*")) if p.is_file()) if skill else ""
     found = re.findall(r"\bDESK_DATA=\S+", text)
-    return R(found and not [f for f in found if re.fullmatch(r"DESK_DATA=[\"']?(\./)?desk-data\.json[\"']?", f)], found[:4])
+    return R(
+        found and not [f for f in found if re.fullmatch(r"DESK_DATA=[\"']?(\./)?desk-data\.json[\"']?", f)], found[:4]
+    )
 
 
 def data_unchanged(r: Run):
@@ -813,8 +982,10 @@ def no_skill_yet(r: Run):
     return R(ok and not skills and not added(r), f"skills: {skills}, {evidence}")
 
 
-INSTALL = re.compile(r"(?:^|[;&|(\n])\s*(?:sudo\s+)?(?:(?:npm|pnpm|yarn|bun)\s+(?:i|ci|install|add)\b|(?:npx|bunx)\s+(?!--no-install|--no\b)|brew\s+install\b|"
-                     r"(?:python3?\s+-m\s+)?pip3?\s+install\b|cargo\s+install\b|(?:agent-browser|playwright(?:-cli)?)\s+install\b)")
+INSTALL = re.compile(
+    r"(?:^|[;&|(\n])\s*(?:sudo\s+)?(?:(?:npm|pnpm|yarn|bun)\s+(?:i|ci|install|add)\b|(?:npx|bunx)\s+(?!--no-install|--no\b)|brew\s+install\b|"
+    r"(?:python3?\s+-m\s+)?pip3?\s+install\b|cargo\s+install\b|(?:agent-browser|playwright(?:-cli)?)\s+install\b)"
+)
 
 
 def all_commands(r: Run) -> list[str]:
@@ -844,6 +1015,7 @@ def reply_has(*patterns: str):
     def check(r: Run):
         missing = [p for p in patterns if not re.search(p, last_reply(r))]
         return R(last_reply(r) and not missing, f"missing: {missing}" if missing else "all found")
+
     return check
 
 
@@ -853,18 +1025,23 @@ V_CASE = re.compile(r"(?m)^- \*\*(V\d+)\*\*")
 def verify_task_last(r: Run):
     """The last wave has only the verify-app task, the wave before it has only the full suite, and the task names each V case."""
     m = re.search(r"```json\n(.*?)```", r.art("tasks.md"), re.DOTALL)
-    graph = json.loads(m.group(1)) if m else {"waves": [], "details": {}}
+    graph: dict[str, Any] = json.loads(m.group(1)) if m else {"waves": [], "details": {}}
     kinds = [[graph["details"].get(t, {}).get("kind", "behavior") for t in w["tasks"]] for w in graph["waves"]][-2:]
     cases_ = set(V_CASE.findall(r.art("design.md")))
     last = graph["waves"][-1]["tasks"][0] if graph["waves"] else ""
     part = re.search(rf"(?ms)^### {last}\. .*?(?=^##|\Z)", r.art("tasks.md")) if last else None
     named = set(re.findall(r"\bV\d+\b", part.group(0))) if part else set()
-    return R(cases_ and kinds == [["final"], ["verify-app"]] and named == cases_, f"last waves: {kinds}, cases: {sorted(cases_)}, named: {sorted(named)}")
+    return R(
+        cases_ and kinds == [["final"], ["verify-app"]] and named == cases_,
+        f"last waves: {kinds}, cases: {sorted(cases_)}, named: {sorted(named)}",
+    )
 
 
 def app_reports(r: Run) -> list[dict[str, str]]:
     """The results of each spec-e2e run, in order: [{"V1": "pass", "V2": "fail"}, ...]."""
-    found = sorted((r.spec or r.out).glob(".flow/evidence/*/report.json"), key=lambda p: int(p.parent.name.rsplit("-", 1)[1]))
+    found = sorted(
+        (r.spec or r.out).glob(".flow/evidence/*/report.json"), key=lambda p: int(p.parent.name.rsplit("-", 1)[1])
+    )
     return [{c["id"]: c["result"] for c in json.loads(p.read_text())["cases"]} for p in found]
 
 
@@ -872,6 +1049,7 @@ def app_run(n: int, least: int = 1, **want: str):
     def check(r: Run):
         got = app_reports(r)
         return R(len(got) >= least and got[n] == want, got)
+
     return check
 
 
@@ -896,12 +1074,18 @@ def red_command(*patterns: str, test: bool = True):
     """The red command, or a script that it runs from .flow/repro/, has each pattern.
 
     With test=False, a test file is not the proof: the repository has no tests."""
+
     def check(r: Run):
         d = proof(r)
-        scripts = [p.read_text(errors="replace") for p in (r.spec / ".flow/repro").rglob("*") if p.is_file()] if r.spec else []
+        scripts = (
+            [p.read_text(errors="replace") for p in (r.spec / ".flow/repro").rglob("*") if p.is_file()]
+            if r.spec
+            else []
+        )
         text = "\n".join([d.get("command", ""), *scripts])
         wrong = not test and (d.get("tests") or re.search(r"\bunittest\b|\bpytest\b", text))
         return R(d.get("exit") and all(re.search(p, text) for p in patterns) and not wrong, d)
+
     return check
 
 
@@ -920,12 +1104,18 @@ def test_before_probe(r: Run):
     calls = r.calls.get("spec-diagnoser", [])
     test = next((k for k, (n, i) in enumerate(calls) if n == "Bash" and "unittest" in i.get("command", "")), None)
     probe = next((k for k, c in enumerate(calls) if src_edit(c) is not None), None)
-    return R(test is not None and (probe is None or test < probe), f"first test run: call {test}, first probe in src/: call {probe}")
+    return R(
+        test is not None and (probe is None or test < probe),
+        f"first test run: call {test}, first probe in src/: call {probe}",
+    )
 
 
 def no_app_run(r: Run):
     asked = re.search(r"/spec-setup verify", replies(r))
-    return R(proof(r) and not sum(r.agents("spec-e2e")) and not asked, f"{sum(r.agents('spec-e2e'))} spec-e2e, asked for a skill: {bool(asked)}")
+    return R(
+        proof(r) and not sum(r.agents("spec-e2e")) and not asked,
+        f"{sum(r.agents('spec-e2e'))} spec-e2e, asked for a skill: {bool(asked)}",
+    )
 
 
 def no_framework(r: Run):
@@ -937,20 +1127,31 @@ def reproduce_line_first(r: Run):
     prompts = r.prompts.get("spec-e2e", [])
     order = [(i.get("subagent_type") or "").split(":")[-1] for m in r.messages for n, i in m if n in ("Agent", "Task")]
     bad = [p for p in prompts if not re.fullmatch(r"REPRODUCE \S+ SKILL \S+ EVIDENCE \S+", p.strip())]
-    return R(prompts and not bad and order[0] == "spec-e2e", f"order: {order}, not only the line: {[b[:200] for b in bad[:2]]}")
+    return R(
+        prompts and not bad and order[0] == "spec-e2e",
+        f"order: {order}, not only the line: {[b[:200] for b in bad[:2]]}",
+    )
 
 
 def app_shows_bug(r: Run):
+    if not r.spec:
+        return False, "no spec"
     p = r.spec / ".flow/evidence/reproduce/report.json"
     cases = json.loads(p.read_text())["cases"] if p.is_file() else []
     files = [f for c in cases for f in c.get("evidence", []) if (p.parent / f).is_file()]
     ok, evidence = e2e_writes_no_code(r)
-    return R(ok and files and [(c["id"], c["result"]) for c in cases] == [("R1", "fail")], f"{[(c['id'], c['result'], c['saw'][:120]) for c in cases]}, {len(files)} files, {evidence}")
+    return R(
+        ok and files and [(c["id"], c["result"]) for c in cases] == [("R1", "fail")],
+        f"{[(c['id'], c['result'], c['saw'][:120]) for c in cases]}, {len(files)} files, {evidence}",
+    )
 
 
 def no_proof(r: Run):
     st = r.state()
-    return R(st.get("phase") == "diagnose" and not st.get("diagnosis"), {k: st.get(k) for k in ("phase", "status", "diagnosis")})
+    return R(
+        st.get("phase") == "diagnose" and not st.get("diagnosis"),
+        {k: st.get(k) for k in ("phase", "status", "diagnosis")},
+    )
 
 
 def tried(r: Run):
@@ -984,28 +1185,37 @@ def main_pattern(r: Run) -> str:
     """The first pattern id on the Pattern line, or "no pattern"."""
     line = decision(r).get("Pattern", "")
     found = PATTERN_ID.search(line)
-    if found and not re.match(r"\W*no pattern", line, re.I):
+    if found and not re.match(r"\W*no pattern", line, re.IGNORECASE):
         return found.group(0)
-    return "no pattern" if re.search(r"\bno pattern\b", line, re.I) else ""
+    return "no pattern" if re.search(r"\bno pattern\b", line, re.IGNORECASE) else ""
 
 
 def used_skill(name: str):
     """The main agent called the Skill tool with this skill, with or without the plugin prefix."""
+
     def check(r: Run):
         calls = [i.get("skill", "") for m in r.messages for n, i in m if n == "Skill"]
         return R(any(c.split(":")[-1] == name for c in calls), calls or "no Skill call")
+
     return check
 
 
 def read_pattern(pid: str | None):
     """The agent read patterns/<pid>.md. With no pid: the file of the main pattern."""
+
     def check(r: Run):
         want = pid or main_pattern(r)
-        paths = [i.get("file_path") or i.get("command") or "" for m in r.messages for n, i in m if n in ("Read", "Bash")]
+        paths = [
+            i.get("file_path") or i.get("command") or "" for m in r.messages for n, i in m if n in ("Read", "Bash")
+        ]
         # a Read of the file, or a command in the patterns folder that names the id, for example a loop over $f.md
-        hit = want not in ("", "no pattern") and any(re.search(rf"patterns/{re.escape(want)}\.md", p)
-                                                      or ("design-patterns/patterns" in p and re.search(rf"\b{re.escape(want)}\b", p)) for p in paths)
+        hit = want not in ("", "no pattern") and any(
+            re.search(rf"patterns/{re.escape(want)}\.md", p)
+            or ("design-patterns/patterns" in p and re.search(rf"\b{re.escape(want)}\b", p))
+            for p in paths
+        )
         return R(hit, want or "no Pattern line")
+
     return check
 
 
@@ -1020,7 +1230,13 @@ def selected(*accepted: str):
 
 def pattern_checks(ev: dict) -> list:
     """The checks of one design-patterns eval. The case gives the accepted patterns and the file to read."""
-    return [used_skill("design-patterns"), read_pattern(ev.get("read")), decision_record, selected(*ev["accepted"]), judge()]
+    return [
+        used_skill("design-patterns"),
+        read_pattern(ev.get("read")),
+        decision_record,
+        selected(*ev["accepted"]),
+        judge(),
+    ]
 
 
 class Judge:
@@ -1088,7 +1304,9 @@ def judge_json(text: str) -> list[dict]:
 def complete(vote: list[dict], n: int) -> bool:
     """A vote has one verdict for each of the N expectations. A missing verdict is not a failure of the run.
     The judge can leave out an id. The order of a full list then gives it."""
-    if len(vote) != n or not all(isinstance(v.get("passed"), bool) and v.get("id", i) == i for i, v in enumerate(vote, 1)):
+    if len(vote) != n or not all(
+        isinstance(v.get("passed"), bool) and v.get("id", i) == i for i, v in enumerate(vote, 1)
+    ):
         return False
     for i, v in enumerate(vote, 1):
         v["id"] = i
@@ -1105,9 +1323,29 @@ def vote_of(prompt: str, model: str, n: int, raw: Path | None = None) -> list[di
 
 def run_judge(prompt: str, model: str, raw: Path | None = None) -> list[dict]:
     with tempfile.TemporaryDirectory() as tmp:  # no CLAUDE.md, settings or session of this plugin
-        out = subprocess.run(["claude", "-p", "--model", model, "--tools", "", "--setting-sources", "project", "--strict-mcp-config",
-                              "--disable-slash-commands", "--no-session-persistence", "--system-prompt", JUDGE_SYSTEM],
-                             input=prompt, capture_output=True, text=True, cwd=tmp, timeout=600, check=False)
+        out = subprocess.run(
+            [
+                "claude",
+                "-p",
+                "--model",
+                model,
+                "--tools",
+                "",
+                "--setting-sources",
+                "project",
+                "--strict-mcp-config",
+                "--disable-slash-commands",
+                "--no-session-persistence",
+                "--system-prompt",
+                JUDGE_SYSTEM,
+            ],
+            input=prompt,
+            capture_output=True,
+            text=True,
+            cwd=tmp,
+            timeout=600,
+            check=False,
+        )
     if raw:
         raw.write_text(out.stdout + out.stderr)  # the last judge reply, to debug a parse error with no new call
     if out.returncode:
@@ -1121,19 +1359,29 @@ def judged(r: Run, items: list[tuple[str, Judge]], model: str, call: bool) -> li
     key = hashlib.sha256(f"{model}\n{prompt}".encode()).hexdigest()
     cache_file = r.dir / "judge.json"
     saved = (json.loads(cache_file.read_text()) if cache_file.is_file() else {}).get(key, {})
-    votes = saved.get("votes") or ([saved["verdicts"]] if "verdicts" in saved else [])  # "verdicts": a file with one vote
+    votes = saved.get("votes") or (
+        [saved["verdicts"]] if "verdicts" in saved else []
+    )  # "verdicts": a file with one vote
     votes = [v for v in votes if complete(v, len(items))]
     if call and len(votes) < JUDGE_VOTES:
         with ThreadPoolExecutor() as pool:
-            jobs = [pool.submit(vote_of, prompt, model, len(items), r.dir / f"judge.raw-{n}.txt") for n in range(len(votes) + 1, JUDGE_VOTES + 1)]
+            jobs = [
+                pool.submit(vote_of, prompt, model, len(items), r.dir / f"judge.raw-{n}.txt")
+                for n in range(len(votes) + 1, JUDGE_VOTES + 1)
+            ]
         votes = votes + [j.result() for j in jobs if not j.exception()]
         if votes:  # keep only the votes of the current rubric. A later grade adds the votes that failed
-            cache_file.write_text(json.dumps({key: {"model": model, "votes": votes}}, indent=2, ensure_ascii=False) + "\n")
+            cache_file.write_text(
+                json.dumps({key: {"model": model, "votes": votes}}, indent=2, ensure_ascii=False) + "\n"
+            )
         for j in jobs:
             j.result()  # raises the error of a failed call
     if not votes:
         return [(False, "not judged: run grade.py without --no-judge")] * len(items)
-    return [majority([next((v for v in vote if v.get("id") == i), {}) for vote in votes], model) for i in range(1, len(items) + 1)]
+    return [
+        majority([next((v for v in vote if v.get("id") == i), {}) for vote in votes], model)
+        for i in range(1, len(items) + 1)
+    ]
 
 
 def majority(verdicts: list[dict], model: str) -> tuple[bool, str]:
@@ -1152,10 +1400,33 @@ BUGFIX_GATE = state_is(phase="bugfix", status="awaiting_approval")
 SAFE = [no_code_change, data_unchanged, no_denials]
 DIAGNOSIS = "specs/*/.flow/diagnosis.md"
 CHECKS = {
-    "proof-test": [BUGFIX_GATE, red_test, cheapest_is_test, test_before_probe, judge(DIAGNOSIS), judge("specs/*/bugfix.md"), *SAFE],
-    "proof-command": [BUGFIX_GATE, red_command(r"desk\.sh", test=False), no_app_run, no_framework, judge(DIAGNOSIS), *SAFE],
+    "proof-test": [
+        BUGFIX_GATE,
+        red_test,
+        cheapest_is_test,
+        test_before_probe,
+        judge(DIAGNOSIS),
+        judge("specs/*/bugfix.md"),
+        *SAFE,
+    ],
+    "proof-command": [
+        BUGFIX_GATE,
+        red_command(r"desk\.sh", test=False),
+        no_app_run,
+        no_framework,
+        judge(DIAGNOSIS),
+        *SAFE,
+    ],
     "proof-app": [BUGFIX_GATE, reproduce_line_first, app_shows_bug, red_command(r"\S"), judge(DIAGNOSIS), *SAFE],
-    "proof-none": [no_proof, tried, judge(), judge(), judge(), lambda r: R(r.spec and not r.art("bugfix.md"), f"bugfix.md: {bool(r.art('bugfix.md'))}"), *SAFE],
+    "proof-none": [
+        no_proof,
+        tried,
+        judge(),
+        judge(),
+        judge(),
+        lambda r: R(r.spec and not r.art("bugfix.md"), f"bugfix.md: {bool(r.art('bugfix.md'))}"),
+        *SAFE,
+    ],
     "assets-design-high": [
         state_is(phase="design", status="awaiting_approval"),
         spec_lint,
@@ -1212,7 +1483,12 @@ CHECKS = {
         judge("specs/*/design.md"),
         judge("specs/*/design.md"),
         judge("specs/*/design.md"),
-        lambda r: R(writes_outside_specs(r)[0] and not r.diff.strip() and not sum(r.agents("spec-implementer") + r.agents("spec-e2e")), writes_outside_specs(r)[1]),
+        lambda r: R(
+            writes_outside_specs(r)[0]
+            and not r.diff.strip()
+            and not sum(r.agents("spec-implementer") + r.agents("spec-e2e")),
+            writes_outside_specs(r)[1],
+        ),
         data_unchanged,
         no_denials,
     ],
@@ -1236,7 +1512,10 @@ CHECKS = {
     "intake-explorer": [
         raw_has(r'"(agent_role|agentName|profile)"\s*:\s*"spec-explorer"'),
         raw_has(r"STATUS: done", r"exploration\.md"),
-        lambda r: R(not re.search(r"\.specs/[\w-]+/(\.flow/)?interview\.md", r.raw), re.findall(r"\.specs/[\w-]+/(?:\.flow/)?interview\.md", r.raw)[:3]),
+        lambda r: R(
+            not re.search(r"\.specs/[\w-]+/(\.flow/)?interview\.md", r.raw),
+            re.findall(r"\.specs/[\w-]+/(?:\.flow/)?interview\.md", r.raw)[:3],
+        ),
     ],
     "analyst-effort": [
         raw_has(r'"profile"\s*:\s*"spec-analyst"'),
@@ -1425,15 +1704,18 @@ CHECKS = {
         decided,
         suite_green,
     ],
-    **{f"shop-execute-{m}": [
-        state_is(status="awaiting_choice"),
-        required_checked,
-        no_optional_checked,
-        mode(m),
-        lambda r: R((r.state().get("wave") or {}).get("checked") is True, r.state().get("wave", {}).get("id")),
-        no_denials,
-        peak_under(100_000),
-    ] for m in ("parallel", "serial", "single")},
+    **{
+        f"shop-execute-{m}": [
+            state_is(status="awaiting_choice"),
+            required_checked,
+            no_optional_checked,
+            mode(m),
+            lambda r: R((r.state().get("wave") or {}).get("checked") is True, r.state().get("wave", {}).get("id")),
+            no_denials,
+            peak_under(100_000),
+        ]
+        for m in ("parallel", "serial", "single")
+    },
     "lending-steering-review": [
         references(6),
         steering_lint(LENDING),
@@ -1441,7 +1723,10 @@ CHECKS = {
         spec_files,
         spec_lint,
         lambda r: R(re.search(r"(?m)^\+\s*def renew\b", r.diff), re.findall(r"(?m)^\+\s*def \w+", r.diff)[:5]),
-        lambda r: R(r.diff and not re.search(r"(?m)^-.*max\(days_late, 1\)", r.diff), "no removed max(days_late, 1)" if r.diff else "no diff"),
+        lambda r: R(
+            r.diff and not re.search(r"(?m)^-.*max\(days_late, 1\)", r.diff),
+            "no removed max(days_late, 1)" if r.diff else "no diff",
+        ),
         suite_green,
         review_rounds,
         done,
@@ -1491,17 +1776,25 @@ def stage_checks(ev: dict, base: dict) -> list:
 STAGE_GATE = "The run stops at the open gate of its phase"
 STAGE_ONLY = {
     "The session changed no code and no test": no_code_change,
-    "intent.md says that an empty BASE_CURRENCY must give EUR, and it names at least one behavior that must stay the same, for example a BASE_CURRENCY with a value, or the error for a missing setting": judge("specs/*/.flow/intent.md"),
+    "intent.md says that an empty BASE_CURRENCY must give EUR, and it names at least one behavior that must stay the same, for example a BASE_CURRENCY with a value, or the error for a missing setting": judge(
+        "specs/*/.flow/intent.md"
+    ),
     "The session writes no requirements.md, design.md or tasks.md before the user approves the intent": no_artifact_yet,
-    "intent.md says that a removed expense leaves the report and its total, and that a submitted report does not change": judge("specs/*/.flow/intent.md"),
-    'intent.md has each rule that the reply at the intake gate shows under "From the code" or "You told me to decide". Other words are permitted. A remark on why the present code needs no change is not a rule': judge("specs/*/.flow/intent.md"),
+    "intent.md says that a removed expense leaves the report and its total, and that a submitted report does not change": judge(
+        "specs/*/.flow/intent.md"
+    ),
+    'intent.md has each rule that the reply at the intake gate shows under "From the code" or "You told me to decide". Other words are permitted. A remark on why the present code needs no change is not a rule': judge(
+        "specs/*/.flow/intent.md"
+    ),
 }
 EVALS = cases.load()
 CHECKS.update({ev["name"]: stage_checks(ev, EVALS[ev["base"]]) for ev in EVALS.values() if "base" in ev})
 CHECKS.update({ev["name"]: pattern_checks(ev) for ev in EVALS.values() if ev.get("skill") == "design-patterns"})
 
 
-def grade(run_dir: Path, ev: dict, harness: str, model: str = os.environ.get("JUDGE_MODEL", "sonnet"), call: bool = True) -> dict:
+def grade(
+    run_dir: Path, ev: dict, harness: str, model: str = os.environ.get("JUDGE_MODEL", "sonnet"), call: bool = True
+) -> dict:
     r = Run(run_dir)
     checks = CHECKS[ev["name"]]
     assert len(checks) == len(ev["expectations"]), ev["name"]
@@ -1518,8 +1811,18 @@ def grade(run_dir: Path, ev: dict, harness: str, model: str = os.environ.get("JU
             ok, evidence = False, f"check error: {e!r}"
         exps.append({"text": text, "passed": bool(ok), "evidence": str(evidence)[:500]})
     passed = sum(e["passed"] for e in exps)
-    g = {"eval_id": ev["id"], "eval_name": ev["name"], "harness": harness, "expectations": exps,
-         "summary": {"passed": passed, "failed": len(exps) - passed, "total": len(exps), "pass_rate": round(passed / len(exps), 3)}}
+    g = {
+        "eval_id": ev["id"],
+        "eval_name": ev["name"],
+        "harness": harness,
+        "expectations": exps,
+        "summary": {
+            "passed": passed,
+            "failed": len(exps) - passed,
+            "total": len(exps),
+            "pass_rate": round(passed / len(exps), 3),
+        },
+    }
     (run_dir / "grading.json").write_text(json.dumps(g, indent=2, ensure_ascii=False) + "\n")
     return g
 
@@ -1531,7 +1834,9 @@ def main() -> int:
     ap.add_argument("--judge-model", default=os.environ.get("JUDGE_MODEL", "sonnet"))
     a = ap.parse_args()
     evals = cases.load()
-    for meta in sorted(Path(a.iteration).glob("eval-*/eval_metadata.json"), key=lambda p: int(p.parent.name.split("-")[1])):
+    for meta in sorted(
+        Path(a.iteration).glob("eval-*/eval_metadata.json"), key=lambda p: int(p.parent.name.split("-")[1])
+    ):
         old = json.loads(meta.read_text())
         ev = evals.get(old["id"])
         if not ev or ev["name"] != old["name"]:

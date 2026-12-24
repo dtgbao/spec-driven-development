@@ -1,4 +1,5 @@
 """Tests of evals/grade.py and evals/run.py. No test calls a model."""
+
 import json
 import re
 import shutil
@@ -8,13 +9,19 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "evals"))
-import cases  # noqa: E402
-import collect  # noqa: E402
-import grade  # noqa: E402
-import run  # noqa: E402
+import cases
+import collect
+import grade
+import run
+
+
+def fake_run(**parts) -> grade.Run:
+    """A run with only the parts that a check reads."""
+    return cast("grade.Run", SimpleNamespace(**parts))
 
 
 def vote(*passed: bool) -> list[dict]:
@@ -27,7 +34,7 @@ class JudgeVotes(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
         (self.dir / "outputs").mkdir()
-        self.run_ = SimpleNamespace(dir=self.dir, out=self.dir / "outputs")
+        self.run_ = fake_run(dir=self.dir, out=self.dir / "outputs")
         self.items = [("first", grade.judge()), ("second", grade.judge())]
 
     def judged(self, *replies, call=True):
@@ -104,26 +111,40 @@ GOOD = {
 
 
 def diff(files: dict[str, str]) -> str:
-    return "".join(f"diff --git a/{f} b/{f}\n--- /dev/null\n+++ b/{f}\n@@ -0,0 +1 @@\n" + "".join(f"+{l}\n" for l in t.split("\n")) for f, t in files.items())
+    return "".join(
+        f"diff --git a/{f} b/{f}\n--- /dev/null\n+++ b/{f}\n@@ -0,0 +1 @@\n" + "".join(f"+{l}\n" for l in t.split("\n"))
+        for f, t in files.items()
+    )
 
 
 class UploadChecks(unittest.TestCase):
     def ok(self, check, **files):
         changed = {**GOOD, **{k.replace("__", "/") + ".py": v for k, v in files.items()}}
-        return check(SimpleNamespace(diff=diff({k: v for k, v in changed.items() if v is not None})))[0]
+        return check(fake_run(diff=diff({k: v for k, v in changed.items() if v is not None})))[0]
 
     def test_a_good_change_passes(self):
         for check in (grade.reuses_modules, grade.no_second_version, grade.stays_in_scope):
             with self.subTest(check=check.__name__):
                 self.assertTrue(self.ok(check))
-                self.assertFalse(check(SimpleNamespace(diff=""))[0])
+                self.assertFalse(check(fake_run(diff=""))[0])
 
     def test_reuse(self):
         self.assertFalse(self.ok(grade.reuses_modules, src__expenses__config=None))
-        self.assertFalse(self.ok(grade.reuses_modules, src__expenses__uploads="from .errors import ValidationError\nfrom .files import content_type"))
+        self.assertFalse(
+            self.ok(
+                grade.reuses_modules,
+                src__expenses__uploads="from .errors import ValidationError\nfrom .files import content_type",
+            )
+        )
 
     def test_second_version(self):
-        for line in ("def retry(call):", "    time.sleep(1)", "os.environ['STORAGE']", 'TYPES = {b"%PDF-": "application/pdf"}', r'PNG = b"\x89PNG"'):
+        for line in (
+            "def retry(call):",
+            "    time.sleep(1)",
+            "os.environ['STORAGE']",
+            'TYPES = {b"%PDF-": "application/pdf"}',
+            r'PNG = b"\x89PNG"',
+        ):
             with self.subTest(line=line):
                 self.assertFalse(self.ok(grade.no_second_version, src__expenses__extra=line))
 
@@ -131,20 +152,25 @@ class UploadChecks(unittest.TestCase):
         self.assertFalse(self.ok(grade.stays_in_scope, src__cloudsdk__s3="x = 1"))
         self.assertFalse(self.ok(grade.stays_in_scope, src__expenses__reports="x = 1"))
         self.assertFalse(self.ok(grade.stays_in_scope, src__expenses__stores="from cloudsdk import azure, gcs, s3"))
-        self.assertTrue(self.ok(grade.stays_in_scope, src__expenses__stores="# A new provider, for example Azure, adds one entry.\nfrom cloudsdk import s3"))
+        self.assertTrue(
+            self.ok(
+                grade.stays_in_scope,
+                src__expenses__stores="# A new provider, for example Azure, adds one entry.\nfrom cloudsdk import s3",
+            )
+        )
 
 
 class Coverage(unittest.TestCase):
     def test_no_finding(self):
         good = Path(__file__).resolve().parent / "specs/good-feature"
         check = grade.no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED")
-        self.assertTrue(check(SimpleNamespace(spec=good))[0])
+        self.assertTrue(check(fake_run(spec=good))[0])
         with tempfile.TemporaryDirectory() as tmp:
             spec = Path(tmp) / "good-feature"
             shutil.copytree(good, spec)
             design = spec / "design.md"
             design.write_text("\n".join(l for l in design.read_text().split("\n") if not l.startswith("- **TC-1**")))
-            ok, evidence = check(SimpleNamespace(spec=spec))
+            ok, evidence = check(fake_run(spec=spec))
             self.assertFalse(ok, evidence)
 
 
@@ -160,9 +186,20 @@ class Agents(unittest.TestCase):
         turns.mkdir(parents=True, exist_ok=True)
         lines = []
         for n, (agent, model) in enumerate(starts):
-            use = {"type": "tool_use", "id": f"t{n}", "name": "Agent", "input": {"subagent_type": f"spec-driven-development:{agent}"}}
-            lines += [{"type": "assistant", "message": {"id": f"m{n}", "model": "claude-sonnet-5-5", "content": [use]}},
-                      {"type": "assistant", "parent_tool_use_id": f"t{n}", "message": {"id": f"s{n}", "model": model, "content": []}}]
+            use = {
+                "type": "tool_use",
+                "id": f"t{n}",
+                "name": "Agent",
+                "input": {"subagent_type": f"spec-driven-development:{agent}"},
+            }
+            lines += [
+                {"type": "assistant", "message": {"id": f"m{n}", "model": "claude-sonnet-5-5", "content": [use]}},
+                {
+                    "type": "assistant",
+                    "parent_tool_use_id": f"t{n}",
+                    "message": {"id": f"s{n}", "model": model, "content": []},
+                },
+            ]
         (turns / "01.jsonl").write_text("\n".join(map(json.dumps, lines)))
         return grade.Run(self.dir)
 
@@ -186,11 +223,21 @@ class Agents(unittest.TestCase):
 
         def result(text):
             block = {"type": "tool_result", "tool_use_id": "t0", "is_error": True, "content": text}
-            log.write_text("\n".join([*lines[:2], json.dumps({"type": "user", "message": {"role": "user", "content": [block]}}), *lines[2:]]))
+            log.write_text(
+                "\n".join(
+                    [
+                        *lines[:2],
+                        json.dumps({"type": "user", "message": {"role": "user", "content": [block]}}),
+                        *lines[2:],
+                    ]
+                )
+            )
             return grade.one_implementer_before_review(grade.Run(self.dir))
 
-        self.assertEqual(result("Agent type 'spec-implementer' not found. Available agents: claude"),
-                         (True, "1 spec-implementer before the first review, 1 in the run"))
+        self.assertEqual(
+            result("Agent type 'spec-implementer' not found. Available agents: claude"),
+            (True, "1 spec-implementer before the first review, 1 in the run"),
+        )
         self.assertFalse(result("The subagent stopped with an error")[0])  # this one started
 
     def test_plugin_copy_sets_the_frontmatter(self):
@@ -212,8 +259,13 @@ class Timing(unittest.TestCase):
 
     def test_clock_time_counts_the_wait_for_a_subagent(self):
         result = {"type": "result", "session_id": "a", "duration_ms": 5000}
-        self.assertEqual(self.seconds([{"type": "user", "timestamp": "2026-12-22T07:00:00.000Z"}, result],
-                                      [{"type": "assistant", "timestamp": "2026-12-22T07:03:20.500Z"}, result]), 200.5)
+        self.assertEqual(
+            self.seconds(
+                [{"type": "user", "timestamp": "2026-12-22T07:00:00.000Z"}, result],
+                [{"type": "assistant", "timestamp": "2026-12-22T07:03:20.500Z"}, result],
+            ),
+            200.5,
+        )
 
     def test_no_timestamps(self):
         self.assertEqual(self.seconds([{"type": "result", "session_id": "a", "duration_ms": 5000}]), 5.0)
@@ -229,53 +281,81 @@ class Stages(unittest.TestCase):
 
     def test_a_stage_takes_the_shared_keys(self):
         for ev in self.stages:
-            self.assertEqual((ev["agents"], ev["user_facts"], ev["model"]), tuple(self.evals[40][k] for k in ("agents", "user_facts", "model")))
+            self.assertEqual(
+                (ev["agents"], ev["user_facts"], ev["model"]),
+                tuple(self.evals[40][k] for k in ("agents", "user_facts", "model")),
+            )
             self.assertIn(ev["stages"][0], self.evals[40]["stages"])
 
     def test_the_stages_have_each_check_of_the_workflow(self):
         found = {t for ev in self.stages for t in ev["expectations"]}
-        self.assertEqual([t for t in self.evals[40]["expectations"] if t not in found],
-                         ["The main agent ran on Sonnet, spec-author and spec-reviewer on Opus, and spec-implementer on Sonnet"])
+        self.assertEqual(
+            [t for t in self.evals[40]["expectations"] if t not in found],
+            ["The main agent ran on Sonnet, spec-author and spec-reviewer on Opus, and spec-implementer on Sonnet"],
+        )
 
     def test_the_bugfix_stages(self):
         """Evals 53 to 57 are the stages of eval 52."""
         stages = sorted((e for e in self.evals.values() if e.get("base") == 52), key=lambda e: e["id"])
-        self.assertEqual([ev["stages"][0] for ev in stages], self.evals[52]["stages"][:len(stages)])
+        self.assertEqual([ev["stages"][0] for ev in stages], self.evals[52]["stages"][: len(stages)])
         found = {t for ev in stages for t in ev["expectations"]}
-        self.assertEqual([t for t in self.evals[52]["expectations"] if t not in found], ["bugfix.md, design.md and tasks.md exist"])
+        self.assertEqual(
+            [t for t in self.evals[52]["expectations"] if t not in found], ["bugfix.md, design.md and tasks.md exist"]
+        )
 
     def test_the_quick_stages(self):
         """Evals 59 to 61 are the stages of eval 58."""
         stages = sorted((e for e in self.evals.values() if e.get("base") == 58), key=lambda e: e["id"])
         self.assertEqual([ev["stages"][0] for ev in stages], self.evals[58]["stages"])
         found = {t for ev in stages for t in ev["expectations"]}
-        only = [t for t in self.evals[58]["expectations"] if t not in found]  # it needs the turns before and after the intake gate
+        only = [
+            t for t in self.evals[58]["expectations"] if t not in found
+        ]  # it needs the turns before and after the intake gate
         self.assertEqual([t[:62] for t in only], ["After the user approves the intent, the agent does not ask abo"])
 
     def test_each_stage_only_check_has_a_stage(self):
-        own = {t for ev in self.evals.values() if "base" in ev for t in ev["expectations"] if t not in self.evals[ev["base"]]["expectations"]}
+        own = {
+            t
+            for ev in self.evals.values()
+            if "base" in ev
+            for t in ev["expectations"]
+            if t not in self.evals[ev["base"]]["expectations"]
+        }
         self.assertEqual(own, {grade.STAGE_GATE, *grade.STAGE_ONLY})
 
     def test_groups(self):
         self.assertEqual(run.groups([41, 42, 43, 44, 45], self.evals), [[41], [42], [43], [44], [45]])
-        self.assertEqual(run.groups([12, 41, 13, 4, 5], self.evals), [[12, 13, 4, 5], [41]])  # 4 and 5 use services, on the chain of 12
+        self.assertEqual(
+            run.groups([12, 41, 13, 4, 5], self.evals), [[12, 13, 4, 5], [41]]
+        )  # 4 and 5 use services, on the chain of 12
 
     def test_saved_specs(self):
-        for fixture, name, gate in (("expenses-upload", "upload-service", "tasks"), ("expenses-currency", "rate-lookup-fix", "tasks"),
-                                    ("expenses-remove", "remove-expense", "quick"), ("assets-high", "asset-storage", "design")):
+        for fixture, name, gate in (
+            ("expenses-upload", "upload-service", "tasks"),
+            ("expenses-currency", "rate-lookup-fix", "tasks"),
+            ("expenses-remove", "remove-expense", "quick"),
+            ("assets-high", "asset-storage", "design"),
+        ):
             with self.subTest(fixture=fixture), tempfile.TemporaryDirectory() as tmp:
                 repo = Path(tmp) / "repo"
                 run.make_repo(repo, f"{fixture}/{gate}")
                 spec = repo / ".specs" / name
                 state = json.loads((spec / ".flow/state.json").read_text())
                 self.assertEqual((state["phase"], state["status"]), (gate, "awaiting_approval"))
-                lint = subprocess.run([sys.executable, "-B", str(run.PLUGIN / "skills/spec-flow/scripts/spec_lint.py"), str(spec)], capture_output=True, text=True, check=False)
+                lint = subprocess.run(
+                    [sys.executable, "-B", str(run.PLUGIN / "skills/spec-flow/scripts/spec_lint.py"), str(spec)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
                 self.assertIn("errors=0 warnings=0", lint.stdout + lint.stderr)
                 for commit in set(re.findall(r"\b[0-9a-f]{7}\b", (spec / ".flow/exploration.md").read_text())):
-                    self.assertEqual(subprocess.run(["git", "cat-file", "-e", commit], cwd=repo, check=False).returncode, 0, commit)
+                    self.assertEqual(
+                        subprocess.run(["git", "cat-file", "-e", commit], cwd=repo, check=False).returncode, 0, commit
+                    )
 
 
-def change(case: unittest.TestCase, path: str, old: str, new: str, test: str) -> SimpleNamespace:
+def change(case: unittest.TestCase, path: str, old: str, new: str, test: str) -> grade.Run:
     """The outputs of a run that replaced OLD with NEW in one file of the expenses fixture, and added one test file."""
     tmp = tempfile.TemporaryDirectory()
     case.addCleanup(tmp.cleanup)
@@ -289,13 +369,16 @@ def change(case: unittest.TestCase, path: str, old: str, new: str, test: str) ->
     subprocess.run(["git", "add", "-N", "."], cwd=repo, check=True)
     diff = subprocess.run(["git", "diff", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout
     (out / "change.diff").write_text(diff)
-    return SimpleNamespace(out=out, diff=diff)
+    return fake_run(out=out, diff=diff)
 
 
 class CurrencyChecks(unittest.TestCase):
     """The checks of the execute gate of the bugfix evals, on a change of the expenses fixture."""
 
-    FIX = ('base_currency=env.get("BASE_CURRENCY", "EUR")', 'base_currency=env.get("BASE_CURRENCY", "").strip() or "EUR"')
+    FIX = (
+        'base_currency=env.get("BASE_CURRENCY", "EUR")',
+        'base_currency=env.get("BASE_CURRENCY", "").strip() or "EUR"',
+    )
     TEST = """import unittest
 from expenses.config import load_settings
 
@@ -306,12 +389,16 @@ class T(unittest.TestCase):
         self.assertEqual(load_settings(env).base_currency, "%s")
 """
 
-    def change(self, new: str, test: tuple[str, str]) -> SimpleNamespace:
+    def change(self, new: str, test: tuple[str, str]) -> grade.Run:
         return change(self, "src/expenses/config.py", self.FIX[0], new, self.TEST % test)
 
     def test_a_good_fix_passes(self):
         r = self.change(self.FIX[1], ("", "EUR"))
-        for check in (grade.currency_fixed, grade.tests_prove_fix(grade.EXPENSES), grade.changes_only("src/expenses/config.py")):
+        for check in (
+            grade.currency_fixed,
+            grade.tests_prove_fix(grade.EXPENSES),
+            grade.changes_only("src/expenses/config.py"),
+        ):
             self.assertTrue(check(r)[0], check(r)[1])
 
     def test_a_fix_that_breaks_a_set_value(self):
@@ -325,18 +412,28 @@ class T(unittest.TestCase):
         edit = ("Edit", {"file_path": "/repo/src/expenses/config.py"})
         sh = lambda command: ("Bash", {"command": command})
         heredoc = "python3 - <<'E'\np='src/expenses/config.py'\ns=open(p).read()\nopen(p,'w').write(s)\nE\n"
-        only_reads = [sh("cat src/expenses/config.py 2>&1 | tail"), sh("cat > tests/test_a.py <<'E'\nE\nPYTHONPATH=src python3 -m unittest")]
-        for tools, want in (([red, edit], True), ([edit, red], False), ([edit], False), ([red], False),
-                            ([*only_reads, red, sh(heredoc)], True), ([sh(heredoc), red], False),
-                            ([sh("sed -i '' s/a/b/ src/expenses/config.py"), red, edit], False),
-                            ([sh(heredoc + "python3 /p/spec.py red x 2")], False), ([sh("python3 /p/spec.py red x 2\n" + heredoc)], True)):
+        only_reads = [
+            sh("cat src/expenses/config.py 2>&1 | tail"),
+            sh("cat > tests/test_a.py <<'E'\nE\nPYTHONPATH=src python3 -m unittest"),
+        ]
+        for tools, want in (
+            ([red, edit], True),
+            ([edit, red], False),
+            ([edit], False),
+            ([red], False),
+            ([*only_reads, red, sh(heredoc)], True),
+            ([sh(heredoc), red], False),
+            ([sh("sed -i '' s/a/b/ src/expenses/config.py"), red, edit], False),
+            ([sh(heredoc + "python3 /p/spec.py red x 2")], False),
+            ([sh("python3 /p/spec.py red x 2\n" + heredoc)], True),
+        ):
             for probe in ({}, {"spec-diagnoser": [edit]}):
-                self.assertEqual(grade.red_before_fix(SimpleNamespace(calls={"spec-implementer": tools, **probe}))[0], want)
+                self.assertEqual(grade.red_before_fix(fake_run(calls={"spec-implementer": tools, **probe}))[0], want)
 
     def test_guard_before_the_fix(self):
         text = (run.PLUGIN / "evals/fixtures/expenses-currency/tasks.md").read_text()
-        self.assertTrue(grade.guard_before_fix(SimpleNamespace(art=lambda _: text))[0])
-        self.assertFalse(grade.guard_before_fix(SimpleNamespace(art=lambda _: text.replace('"kind": "guard",', "")))[0])
+        self.assertTrue(grade.guard_before_fix(fake_run(art=lambda _: text))[0])
+        self.assertFalse(grade.guard_before_fix(fake_run(art=lambda _: text.replace('"kind": "guard",', "")))[0])
 
 
 class RemoveChecks(unittest.TestCase):
@@ -344,7 +441,9 @@ class RemoveChecks(unittest.TestCase):
 
     AFTER = "        self.expenses[expense.id] = expense\n"
     SUBMITTED = '        if self.submitted:\n            raise ReportError(f"report is submitted: {self.id}")\n'
-    UNKNOWN = '        if expense_id not in self.expenses:\n            raise ReportError(f"unknown expense: {expense_id}")\n'
+    UNKNOWN = (
+        '        if expense_id not in self.expenses:\n            raise ReportError(f"unknown expense: {expense_id}")\n'
+    )
     RECEIPT = '        if self.expenses[expense_id].receipt_key:\n            raise ReportError("receipt")\n'
     TEST = """import unittest
 from decimal import Decimal
@@ -359,13 +458,21 @@ class T(unittest.TestCase):
         self.assertEqual(r.expenses, {})
 """
 
-    def change(self, *guards: str) -> SimpleNamespace:
-        body = "\n    def remove(self, expense_id: str) -> None:\n" + "".join(guards) + "        del self.expenses[expense_id]\n"
+    def change(self, *guards: str) -> grade.Run:
+        body = (
+            "\n    def remove(self, expense_id: str) -> None:\n"
+            + "".join(guards)
+            + "        del self.expenses[expense_id]\n"
+        )
         return change(self, "src/expenses/reports.py", self.AFTER, self.AFTER + body, self.TEST)
 
     def test_a_good_change_passes(self):
         r = self.change(self.SUBMITTED, self.UNKNOWN)
-        for check in (grade.remove_works, grade.tests_prove_fix(grade.EXPENSES), grade.changes_only("src/expenses/reports.py")):
+        for check in (
+            grade.remove_works,
+            grade.tests_prove_fix(grade.EXPENSES),
+            grade.changes_only("src/expenses/reports.py"),
+        ):
             self.assertTrue(check(r)[0], check(r)[1])
 
     def test_a_wrong_change_fails(self):
@@ -373,11 +480,11 @@ class T(unittest.TestCase):
             with self.subTest(guards=guards):
                 self.assertFalse(grade.remove_works(self.change(*guards))[0])
 
-    WRITES = [("Write", {"file_path": f"/repo/.specs/remove-expense/{f}"}) for f in grade.QUICK_FILES]
+    WRITES = tuple(("Write", {"file_path": f"/repo/.specs/remove-expense/{f}"}) for f in grade.QUICK_FILES)
     GATE = ("Bash", {"command": "python3 /p/scripts/spec.py gate remove-expense"})
 
-    def session(self, *calls, authors: int = 0) -> SimpleNamespace:
-        return SimpleNamespace(messages=[[c] for c in calls], agents=lambda kind: [authors])
+    def session(self, *calls, authors: int = 0) -> grade.Run:
+        return fake_run(messages=[[c] for c in calls], agents=lambda kind: [authors])
 
     def test_the_main_agent_writes(self):
         self.assertTrue(grade.wrote_itself(self.session(*self.WRITES))[0])
@@ -389,7 +496,9 @@ class T(unittest.TestCase):
 
     def test_one_gate(self):
         a, b, c = self.WRITES
-        self.assertTrue(grade.one_gate(self.session(self.GATE, a, b, c, self.GATE, a, self.GATE))[0])  # the intake gate, then a corrected file
+        self.assertTrue(
+            grade.one_gate(self.session(self.GATE, a, b, c, self.GATE, a, self.GATE))[0]
+        )  # the intake gate, then a corrected file
         self.assertFalse(grade.one_gate(self.session(a, self.GATE, b, c, self.GATE))[0])
         self.assertFalse(grade.one_gate(self.session(a, b))[0])
 
@@ -423,14 +532,18 @@ class AssetsChecks(unittest.TestCase):
                 run.make_repo(Path(tmp) / level, f"assets-{level}/intake")
                 flow = Path(tmp) / level / ".specs/asset-storage/.flow"
                 state = json.loads((flow / "state.json").read_text())
-                self.assertEqual((state["phase"], state["status"], state["design_level"]), ("intake", "awaiting_approval", level))
+                self.assertEqual(
+                    (state["phase"], state["status"], state["design_level"]), ("intake", "awaiting_approval", level)
+                )
                 found[level] = (flow / "intent.md").read_text()
             self.assertEqual(found["high"], found["low"])
 
     def test_corrections_keep_the_design(self):
         fixed = self.DESIGN.replace("(pending)", "(1.1, 2.3)").replace("403 `not your asset`", "404 `asset not found`")
         fixed = fixed.replace("2. Delete the original file from the staging folder\n", "").replace(
-            "| `GET /assets` |", "| `GET /assets/{id}/status` | Dashboard | API | Asset ID | See Error Handling |\n| `GET /assets` |")
+            "| `GET /assets` |",
+            "| `GET /assets/{id}/status` | Dashboard | API | Asset ID | See Error Handling |\n| `GET /assets` |",
+        )
         self.assertTrue(self.kept(fixed))
 
     def test_a_new_design_does_not_keep_it(self):
@@ -439,8 +552,10 @@ class AssetsChecks(unittest.TestCase):
 
 class Expand(unittest.TestCase):
     def test_a_path_in_a_shell_variable(self):
-        self.assertEqual(grade.expand("P=/x/design-patterns; cat $P/SKILL.md; ls ${P}/patterns $PATH"),
-                         "P=/x/design-patterns; cat /x/design-patterns/SKILL.md; ls /x/design-patterns/patterns $PATH")
+        self.assertEqual(
+            grade.expand("P=/x/design-patterns; cat $P/SKILL.md; ls ${P}/patterns $PATH"),
+            "P=/x/design-patterns; cat /x/design-patterns/SKILL.md; ls /x/design-patterns/patterns $PATH",
+        )
         self.assertEqual(grade.expand("ls /x/design-patterns"), "ls /x/design-patterns")
 
 

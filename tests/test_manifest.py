@@ -7,8 +7,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
-FIELDS = {"$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords",
-          "extensions"}
+FIELDS = {
+    "$schema",
+    "name",
+    "version",
+    "description",
+    "author",
+    "homepage",
+    "repository",
+    "license",
+    "keywords",
+    "extensions",
+}
 NAME = re.compile(r"^[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?$")
 
 

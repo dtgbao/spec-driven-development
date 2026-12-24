@@ -15,6 +15,7 @@ The flags turn off the user plugins for this session only, and the sandbox keeps
 run.py imports play() to run the evals of cases/<skill>.json.
 Keep WORK_DIR outside this plugin: Claude Code reads each CLAUDE.md above the working folder.
 """
+
 import json
 import os
 import re
@@ -26,16 +27,28 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
-PLUGIN = Path(os.environ.get("EVAL_PLUGIN_DIR") or REPO).resolve()  # EVAL_PLUGIN_DIR: run another copy of the plugin, for an A/B test
+PLUGIN = Path(
+    os.environ.get("EVAL_PLUGIN_DIR") or REPO
+).resolve()  # EVAL_PLUGIN_DIR: run another copy of the plugin, for an A/B test
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 SETTINGS = {"sandbox": {"enabled": True, "autoAllowBashIfSandboxed": True, "allowUnsandboxedCommands": False}}
 HOME = Path.home()
 WEB = ["skills.sh"]
 SERVICES = {  # for this eval session only
-    "network": {"allowedDomains": ["registry.npmjs.org", "pypi.org", "files.pythonhosted.org", "registry-1.docker.io", "*.docker.io"],
-                "allowLocalBinding": True,  # the tests reach Postgres on localhost
-                "allowUnixSockets": [str(HOME / ".docker/run/docker.sock"), "/var/run/docker.sock"]},  # spec.py runs docker compose
-    "filesystem": {"allowWrite": [str(HOME / ".npm"), str(HOME / ".cache"), str(HOME / "Library/Caches"), str(HOME / ".docker")]},
+    "network": {
+        "allowedDomains": [
+            "registry.npmjs.org",
+            "pypi.org",
+            "files.pythonhosted.org",
+            "registry-1.docker.io",
+            "*.docker.io",
+        ],
+        "allowLocalBinding": True,  # the tests reach Postgres on localhost
+        "allowUnixSockets": [str(HOME / ".docker/run/docker.sock"), "/var/run/docker.sock"],
+    },  # spec.py runs docker compose
+    "filesystem": {
+        "allowWrite": [str(HOME / ".npm"), str(HOME / ".cache"), str(HOME / "Library/Caches"), str(HOME / ".docker")]
+    },
 }
 
 
@@ -58,7 +71,9 @@ def make_repo(repo: Path, fixture: str = "lending") -> None:
         repo.mkdir(parents=True)
         subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
     else:
-        subprocess.run([sys.executable, str(FIXTURES / "make_repo.py"), str(repo), fixture], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(
+            [sys.executable, str(FIXTURES / "make_repo.py"), str(repo), fixture], check=True, stdout=subprocess.DEVNULL
+        )
 
 
 def answer(questions: list, script: dict | None = None) -> dict:
@@ -68,14 +83,18 @@ def answer(questions: list, script: dict | None = None) -> dict:
     for q in questions:
         labels = [o.get("label", "") for o in q.get("options") or []]
         text = f"{q.get('header', '')}\n{q.get('question', '')}"
-        out[q.get("question", "")] = next((a for k, a in (script or {}).items() if re.search(k, text, re.IGNORECASE)),
-                                          next((l for l in labels if "(Recommended)" in l), labels[0] if labels else ""))
+        out[q.get("question", "")] = next(
+            (a for k, a in (script or {}).items() if re.search(k, text, re.IGNORECASE)),
+            next((l for l in labels if "(Recommended)" in l), labels[0] if labels else ""),
+        )
     return out
 
 
 def converse(command: list[str], message: str, repo: Path, f, timeout: float | None, script: dict | None = None) -> int:
     """One turn over the control protocol. Return the number of denied tool requests."""
-    p = subprocess.Popen(command, cwd=repo, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    p = subprocess.Popen(
+        command, cwd=repo, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+    )
     assert p.stdin and p.stdout  # both are PIPE
     timer = threading.Timer(timeout, p.kill) if timeout else None
     if timer:
@@ -89,7 +108,14 @@ def converse(command: list[str], message: str, repo: Path, f, timeout: float | N
     denied = 0
     try:
         send({"type": "control_request", "request_id": "init", "request": {"subtype": "initialize", "hooks": None}})
-        send({"type": "user", "message": {"role": "user", "content": message}, "parent_tool_use_id": None, "session_id": "default"})
+        send(
+            {
+                "type": "user",
+                "message": {"role": "user", "content": message},
+                "parent_tool_use_id": None,
+                "session_id": "default",
+            }
+        )
         for line in p.stdout:
             try:
                 d = json.loads(line)
@@ -107,7 +133,12 @@ def converse(command: list[str], message: str, repo: Path, f, timeout: float | N
                 else:
                     denied += 1
                     res = {"behavior": "deny", "message": f"The eval does not allow {r.get('tool_name')}."}
-                send({"type": "control_response", "response": {"subtype": "success", "request_id": d["request_id"], "response": res}})
+                send(
+                    {
+                        "type": "control_response",
+                        "response": {"subtype": "success", "request_id": d["request_id"], "response": res},
+                    }
+                )
             if d.get("type") == "result":
                 p.stdin.close()
                 break
@@ -122,9 +153,23 @@ def converse(command: list[str], message: str, repo: Path, f, timeout: float | N
     return denied
 
 
-def play(work: Path, run: str, message: str, *, new_session: bool = False, services: bool = False, web: bool = False,
-         model: str | None = None, effort: str | None = None, allow: Sequence[str] = (), fixture: str = "lending",
-         timeout: float | None = None, ask: bool = False, answers: dict | None = None, plugin: Path = PLUGIN) -> dict:
+def play(
+    work: Path,
+    run: str,
+    message: str,
+    *,
+    new_session: bool = False,
+    services: bool = False,
+    web: bool = False,
+    model: str | None = None,
+    effort: str | None = None,
+    allow: Sequence[str] = (),
+    fixture: str = "lending",
+    timeout: float | None = None,
+    ask: bool = False,
+    answers: dict | None = None,
+    plugin: Path = PLUGIN,
+) -> dict:
     """Send one user message. Return the turn record that RUN.json keeps. After TIMEOUT seconds, raise subprocess.TimeoutExpired."""
     work.mkdir(parents=True, exist_ok=True)
     repo, meta = work / run, work / f"{run}.json"
@@ -132,9 +177,40 @@ def play(work: Path, run: str, message: str, *, new_session: bool = False, servi
         make_repo(repo, fixture)
     m = json.loads(meta.read_text()) if meta.exists() else {"turns": []}
     session = None if new_session or not m["turns"] else m["turns"][-1]["session"]
-    command = ["claude", *([] if ask else ["-p"]), "--model", model or os.environ.get("EVAL_MODEL", "sonnet"), "--plugin-dir", str(plugin), "--setting-sources", "project", "--strict-mcp-config",
-               "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits", "--settings", json.dumps(settings(services, web)),
-               "--allowedTools", ",".join(["Bash", "Read", "Write", "Edit", "Glob", "Grep", "Agent", "Task", "Skill", *(["WebFetch"] if web else []), *allow])]
+    command = [
+        "claude",
+        *([] if ask else ["-p"]),
+        "--model",
+        model or os.environ.get("EVAL_MODEL", "sonnet"),
+        "--plugin-dir",
+        str(plugin),
+        "--setting-sources",
+        "project",
+        "--strict-mcp-config",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--permission-mode",
+        "acceptEdits",
+        "--settings",
+        json.dumps(settings(services, web)),
+        "--allowedTools",
+        ",".join(
+            [
+                "Bash",
+                "Read",
+                "Write",
+                "Edit",
+                "Glob",
+                "Grep",
+                "Agent",
+                "Task",
+                "Skill",
+                *(["WebFetch"] if web else []),
+                *allow,
+            ]
+        ),
+    ]
     effort = effort or os.environ.get("EVAL_EFFORT")
     if effort:
         command += ["--effort", effort]
@@ -146,9 +222,28 @@ def play(work: Path, run: str, message: str, *, new_session: bool = False, servi
         if ask:
             denied = converse(command, message, repo, f, timeout, answers)
         else:
-            subprocess.run(command + ["--", message], cwd=repo, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, timeout=timeout, check=False)
-    turn: dict[str, Any] = {"message": message, "session": session, "peak_context": 0, "subagents": [], "cost_usd_session": 0, "denied": 0, "reply": "",
-            "error": None, "model": None, "models": {}, "questions": 0}
+            subprocess.run(
+                command + ["--", message],
+                cwd=repo,
+                stdin=subprocess.DEVNULL,
+                stdout=f,
+                stderr=subprocess.STDOUT,
+                timeout=timeout,
+                check=False,
+            )
+    turn: dict[str, Any] = {
+        "message": message,
+        "session": session,
+        "peak_context": 0,
+        "subagents": [],
+        "cost_usd_session": 0,
+        "denied": 0,
+        "reply": "",
+        "error": None,
+        "model": None,
+        "models": {},
+        "questions": 0,
+    }
     for line in log.read_text().splitlines():
         try:
             d = json.loads(line)
@@ -159,9 +254,14 @@ def play(work: Path, run: str, message: str, *, new_session: bool = False, servi
             turn["peak_context"] = max(turn["peak_context"], context(d))
             if d["message"].get("model"):
                 turn["models"][d["message"]["model"]] = turn["models"].get(d["message"]["model"], 0) + 1
-                turn["model"] = max(turn["models"], key=lambda k: turn["models"][k])  # the main model; the harness also calls a small one
-            turn["subagents"] += [b["input"].get("subagent_type") for b in d["message"]["content"]
-                                  if b["type"] == "tool_use" and b["name"] in ("Agent", "Task")]
+                turn["model"] = max(
+                    turn["models"], key=lambda k: turn["models"][k]
+                )  # the main model; the harness also calls a small one
+            turn["subagents"] += [
+                b["input"].get("subagent_type")
+                for b in d["message"]["content"]
+                if b["type"] == "tool_use" and b["name"] in ("Agent", "Task")
+            ]
         if d.get("type") == "eval_answer":
             turn["questions"] += len(d.get("answers") or {})
         if d.get("type") == "result":
@@ -173,19 +273,37 @@ def play(work: Path, run: str, message: str, *, new_session: bool = False, servi
         turn["error"] = "no result event: " + log.read_text(errors="replace")[-200:]
     m["turns"].append(turn)
     meta.write_text(json.dumps(m, indent=1, ensure_ascii=False) + "\n")
-    print(f"== {run} turn {len(m['turns'])} context={turn['peak_context']} cost={turn['cost_usd_session']} agents={turn['subagents']} denied={turn['denied']} questions={turn['questions']}", flush=True)
+    print(
+        f"== {run} turn {len(m['turns'])} context={turn['peak_context']} cost={turn['cost_usd_session']} agents={turn['subagents']} denied={turn['denied']} questions={turn['questions']}",
+        flush=True,
+    )
     return turn
 
 
 def main() -> int:
     opts = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith(("--model=", "--effort=")))
     allow = [a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--allow=")]
-    args = [a for a in sys.argv[1:] if a not in ("--new-session", "--services", "--web", "--ask") and not a.startswith(("--model=", "--effort=", "--allow="))]
+    args = [
+        a
+        for a in sys.argv[1:]
+        if a not in ("--new-session", "--services", "--web", "--ask")
+        and not a.startswith(("--model=", "--effort=", "--allow="))
+    ]
     if len(args) != 3:
         print(__doc__, file=sys.stderr)
         return 2
-    turn = play(Path(args[0]).resolve(), args[1], args[2], new_session="--new-session" in sys.argv, services="--services" in sys.argv, web="--web" in sys.argv,
-                ask="--ask" in sys.argv, model=opts.get("model"), effort=opts.get("effort"), allow=allow)
+    turn = play(
+        Path(args[0]).resolve(),
+        args[1],
+        args[2],
+        new_session="--new-session" in sys.argv,
+        services="--services" in sys.argv,
+        web="--web" in sys.argv,
+        ask="--ask" in sys.argv,
+        model=opts.get("model"),
+        effort=opts.get("effort"),
+        allow=allow,
+    )
     print(turn["reply"])
     return 0
 

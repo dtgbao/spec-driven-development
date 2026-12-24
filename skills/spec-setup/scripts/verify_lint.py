@@ -5,6 +5,7 @@
 
 Output: file:line severity RULE message. The exit code is 1 if there is an error.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -18,7 +19,9 @@ from pathlib import Path
 SECTIONS = ("Launch", "Doctor", "Drive", "Evidence", "Cleanup")
 WITH_COMMAND = ("Launch", "Doctor", "Drive", "Cleanup")
 FEATURE_SECTIONS = ("Sub-features", "How to get to it", "Driving it", "Gotchas")
-PLACEHOLDER = re.compile(r"\b(TBD|TODO|FIXME|XXX)\b|\?\?\?|<(?=\S)[^<>\n]*(?: |…)[^<>\n]*(?<=\S)>|<(?:app|App|surface)>")
+PLACEHOLDER = re.compile(
+    r"\b(TBD|TODO|FIXME|XXX)\b|\?\?\?|<(?=\S)[^<>\n]*(?: |…)[^<>\n]*(?<=\S)>|<(?:app|App|surface)>"
+)
 HTML = re.compile(r"</|/>|=[\"']")  # an element of the page, not a placeholder of the template
 KILL_BY_NAME = re.compile(r"\b(pkill|killall|taskkill\s+/im)\b", re.IGNORECASE)
 LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
@@ -62,7 +65,12 @@ def lint(folder: Path) -> list[str]:
     head = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)
     meta = dict(re.findall(r"^([\w-]+):[ \t]*(.*)$", head.group(1), re.MULTILINE)) if head else {}
     if meta.get("name") != folder.name or not re.fullmatch(r"verify-[a-z0-9]+(-[a-z0-9]+)*", folder.name):
-        add(skill, 1, "NAME", f'the name is "{meta.get("name", "")}" and the folder is "{folder.name}". Both must be the same "verify-<app>".')
+        add(
+            skill,
+            1,
+            "NAME",
+            f'the name is "{meta.get("name", "")}" and the folder is "{folder.name}". Both must be the same "verify-<app>".',
+        )
     if len(meta.get("description", "").split()) < 8:
         add(skill, 1, "DESCRIPTION", "the description must name the app, its surface and when to use the skill.")
     have = parts(skill, text, SECTIONS)
@@ -104,7 +112,12 @@ def lint(folder: Path) -> list[str]:
             if (m := PLACEHOLDER.search(line)) and not HTML.search(m.group()):
                 add(p, n, "PLACEHOLDER", f'"{m.group()}" is not final text.')
             if m := KILL_BY_NAME.search(line):
-                add(p, n, "KILL", f'"{m.group()}" stops each process with that name, also those of the user. Stop the process id that Launch started.')
+                add(
+                    p,
+                    n,
+                    "KILL",
+                    f'"{m.group()}" stops each process with that name, also those of the user. Stop the process id that Launch started.',
+                )
             for link in LINK.findall(line):
                 if not re.match(r"[a-z]+:", link) and not (p.parent / link).exists():
                     add(p, n, "LINK", f"{link} does not exist.")

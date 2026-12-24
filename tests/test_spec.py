@@ -1,4 +1,5 @@
 """Tests for spec.py through its command line, in a Git repository of the fixture app."""
+
 import json
 import re
 import shutil
@@ -21,7 +22,7 @@ INTENT = """- **Outcome:** a member keeps a book longer.
 - **Constraint:** standard library.
 - **Out of scope:** late loans.
 """
-TEST_RENEW = '''import unittest
+TEST_RENEW = """import unittest
 from datetime import date
 from lending import Book, Catalog, Library, LoanError
 
@@ -31,13 +32,13 @@ class Renew(unittest.TestCase):
         self.loan = self.lib.checkout("m", "i", date(2026, 3, 1))
     def test_renew(self):
         self.assertEqual(self.lib.renew(self.loan.id, date(2026, 3, 10)).due, date(2026, 3, 29))
-'''
-TEST_LIMIT = '''    def test_limit(self):
+"""
+TEST_LIMIT = """    def test_limit(self):
         self.lib.renew(self.loan.id, date(2026, 3, 10))
         with self.assertRaises(LoanError):
             self.lib.renew(self.loan.id, date(2026, 3, 11))
-'''
-TEST_GUARD = '''import unittest
+"""
+TEST_GUARD = """import unittest
 from datetime import date
 from decimal import Decimal
 from lending.loans import late_fee
@@ -45,8 +46,8 @@ from lending.loans import late_fee
 class Guard(unittest.TestCase):
     def test_fee(self):
         self.assertEqual(late_fee(date(2026, 3, 15), date(2026, 3, 18)), Decimal("0.75"))
-'''
-TEST_BUG = '''import unittest
+"""
+TEST_BUG = """import unittest
 from datetime import date
 from decimal import Decimal
 from lending import Book, Catalog, Library
@@ -56,7 +57,7 @@ class DueDate(unittest.TestCase):
         c = Catalog(); c.add(Book("i", "t", "a")); lib = Library(c)
         loan = lib.checkout("m", "i", date(2026, 3, 1))
         self.assertEqual(lib.return_book(loan.id, date(2026, 3, 15)), Decimal("0.00"))
-'''
+"""
 BUG_FILE = "tests/test_due_date.py"
 DIAGNOSIS = """# Diagnosis: late-fee
 
@@ -81,16 +82,16 @@ DIAGNOSIS = """# Diagnosis: late-fee
 | 2 | The due date is one day early | The due date is 2026-03-14 | Print `loan.due` | false |
 | 3 | The caller adds a fee | `late_fee` alone gives 0.00 | Call `late_fee` | false |
 """
-RENEW = '''
+RENEW = """
     def renew(self, loan_id, today):
         loan = self._loans[loan_id]
         loan.due += timedelta(days=LOAN_DAYS)
         return loan
-'''
-LIMIT = '''        if getattr(loan, "renewed", False):
+"""
+LIMIT = """        if getattr(loan, "renewed", False):
             raise LoanError("renewal limit reached")
         loan.renewed = True
-'''
+"""
 
 
 class Flow(unittest.TestCase):
@@ -102,12 +103,16 @@ class Flow(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.repo = Path(tmp.name).resolve() / "repo"
-        subprocess.run([sys.executable, str(ROOT / "evals/fixtures/make_repo.py"), str(self.repo)], check=True, capture_output=True)
+        subprocess.run(
+            [sys.executable, str(ROOT / "evals/fixtures/make_repo.py"), str(self.repo)], check=True, capture_output=True
+        )
         self.dir = self.repo / ".specs" / self.name
         self.work = self.dir / ".flow"
 
     def run_cmd(self, *args):
-        r = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True, check=False)
+        r = subprocess.run(
+            [sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True, check=False
+        )
         self.assertEqual(r.stderr, "")
         return r.returncode, r.stdout
 
@@ -143,8 +148,14 @@ class Flow(unittest.TestCase):
         p.write_text(p.read_text().replace(old, new))
 
     def intake(self):
-        self.ok("new", "--workflow", self.workflow, "--request", "renew a loan",
-                *(["--design-level", "low"] if self.workflow == "design-first" else []))
+        self.ok(
+            "new",
+            "--workflow",
+            self.workflow,
+            "--request",
+            "renew a loan",
+            *(["--design-level", "low"] if self.workflow == "design-first" else []),
+        )
         (self.work / "intent.md").write_text(INTENT)
         (self.work / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
         self.ok("gate")
@@ -201,9 +212,18 @@ class Flow(unittest.TestCase):
 
     def review(self, n, spec=(), standards=()):
         for axis, found in (("spec", spec), ("standards", standards)):
-            body = {"axis": axis, "does": f"{axis}: renew adds 14 days", "findings": list(found), "cleared": ["late_fee: no caller changed"],
-                    "safe_because": {"fact": "renew changes only the due date", "level": 4, "proof": "$ python3 check.py\nOK"},
-                    "before_merge": "python3 check.py"}
+            body = {
+                "axis": axis,
+                "does": f"{axis}: renew adds 14 days",
+                "findings": list(found),
+                "cleared": ["late_fee: no caller changed"],
+                "safe_because": {
+                    "fact": "renew changes only the due date",
+                    "level": 4,
+                    "proof": "$ python3 check.py\nOK",
+                },
+                "before_merge": "python3 check.py",
+            }
             self.put(f".specs/{self.name}/.flow/reports/review-{n}-{axis}.json", json.dumps(body))
 
 
@@ -322,7 +342,9 @@ class SuiteTests(Flow):
 
     def test_the_start_command_runs_before_each_verify_command(self):
         mark = f".specs/{self.name}/.flow/logs/started.txt"
-        self.explore(f"**Test command:** `{SUITE}` (exit 0)\n**Start:** `python3 -c \"open('{mark}', 'a').write('x')\"`\n")
+        self.explore(
+            f"**Test command:** `{SUITE}` (exit 0)\n**Start:** `python3 -c \"open('{mark}', 'a').write('x')\"`\n"
+        )
         self.assertIn("START exit=0", self.ok("gate"))
         self.plan()
         self.first_wave()
@@ -333,11 +355,12 @@ class SuiteTests(Flow):
         self.assertIn("START failed", self.stops(5, "red", "3"))
         self.assertEqual(self.state["tasks"]["3"]["attempts"], 0)
 
-
     def test_standards_reach_the_brief_and_the_extract(self):
         ref = ".claude/skills/coding-standards/references/testing-standards.md"
         self.put(ref, "# Testing standards\n")
-        self.explore(f"**Test command:** `{SUITE}` (exit 0)\n**Standards:** `{ref}`, `.claude/skills/coding-standards/references/gone.md`\n")
+        self.explore(
+            f"**Test command:** `{SUITE}` (exit 0)\n**Standards:** `{ref}`, `.claude/skills/coding-standards/references/gone.md`\n"
+        )
         self.ok("gate")
         self.assertEqual(self.state["standards"], [ref])
         self.plan()
@@ -354,6 +377,7 @@ class SuiteTests(Flow):
 
 class StartTests(Flow):
     """A setup task makes the service and gives the start command. spec.py runs it from then on."""
+
     MARK = ".specs/loan-renewal/.flow/logs/started.txt"  # the file check ignores .specs/
 
     def artifact(self, kind):
@@ -362,13 +386,20 @@ class StartTests(Flow):
             return
         p = self.dir / "tasks.md"
         text = p.read_text()
-        text = text.replace("### 4. Verify the full suite", "### 4. Add the service script\n\n- [ ] 4.1 Add `service.py`\n\n"
-                            "**Acceptance:** the service starts.\n\n### 5. Verify the full suite")
+        text = text.replace(
+            "### 4. Verify the full suite",
+            "### 4. Add the service script\n\n- [ ] 4.1 Add `service.py`\n\n"
+            "**Acceptance:** the service starts.\n\n### 5. Verify the full suite",
+        )
         text = text.replace("- [ ] 4.1 Run all tests\n- [ ] 4.2 Check", "- [ ] 5.1 Run all tests\n- [ ] 5.2 Check")
-        text = text.replace('{ "id": 2, "tasks": ["4"] }', '{ "id": 2, "tasks": ["4"] },\n    { "id": 3, "tasks": ["5"] }')
-        text = text.replace('"4": {\n      "kind": "final",',
-                            '"4": {\n      "kind": "setup",\n      "files": ["service.py"],\n      "verify": "python3 service.py",\n'
-                            '      "start": "python3 service.py --start"\n    },\n    "5": {\n      "kind": "final",')
+        text = text.replace(
+            '{ "id": 2, "tasks": ["4"] }', '{ "id": 2, "tasks": ["4"] },\n    { "id": 3, "tasks": ["5"] }'
+        )
+        text = text.replace(
+            '"4": {\n      "kind": "final",',
+            '"4": {\n      "kind": "setup",\n      "files": ["service.py"],\n      "verify": "python3 service.py",\n'
+            '      "start": "python3 service.py --start"\n    },\n    "5": {\n      "kind": "final",',
+        )
         p.write_text(text)
 
     def test_the_start_command_runs_after_the_setup_task(self):
@@ -376,13 +407,18 @@ class StartTests(Flow):
         out = self.to_setup_task()
         self.assertIn("TASK 4 kind=setup", out)
         self.assertIn("## Start command", (self.work / "extracts/task-4.md").read_text())
-        self.put("service.py", "import sys\nif '--start' in sys.argv:\n    open('.specs/loan-renewal/.flow/logs/started.txt', 'a').write('x')\n")
+        self.put(
+            "service.py",
+            "import sys\nif '--start' in sys.argv:\n    open('.specs/loan-renewal/.flow/logs/started.txt', 'a').write('x')\n",
+        )
         self.assertIn("START python3 service.py --start", self.ok("green", "4"))
         self.assertEqual(self.state["start_command"], "python3 service.py --start")
         self.assertIn("CHOOSE", self.ok("wave"))
         self.ok("optional", "none", "--quote", "none")
         self.assertIn("GREEN 5", self.ok("wave"))
-        self.assertEqual((self.repo / self.MARK).read_text(), "xxxx")  # green 4, the check of wave 2, green 5, the check of wave 3
+        self.assertEqual(
+            (self.repo / self.MARK).read_text(), "xxxx"
+        )  # green 4, the check of wave 2, green 5, the check of wave 3
 
     def test_a_failed_start_command_is_not_green(self):
         self.to_execute()
@@ -409,7 +445,11 @@ class SkipTests(Flow):
         self.put("tests/test_renew.py", TEST_RENEW)
         self.ok("red", "1")
         self.code(RENEW)
-        self.put("tests/test_renew.py", TEST_RENEW + "\n\nclass Later(unittest.TestCase):\n    @unittest.skip('later')\n    def test_later(self):\n        pass\n")
+        self.put(
+            "tests/test_renew.py",
+            TEST_RENEW
+            + "\n\nclass Later(unittest.TestCase):\n    @unittest.skip('later')\n    def test_later(self):\n        pass\n",
+        )
         self.assertIn("more tests are skipped", self.stops(1, "green", "1"))
         self.put("tests/test_renew.py", TEST_RENEW)
         self.ok("green", "1")
@@ -438,6 +478,7 @@ class E2ETests(Flow):
         super().artifact(kind)
         if kind in ("design", "tasks"):
             from tests.test_spec_lint import add_e2e
+
             add_e2e(self.dir, files=(kind,))
 
     def test_the_e2e_task_runs_only_when_selected(self):
@@ -489,6 +530,7 @@ class E2ETests(Flow):
 
 class VerifyTests(Flow):
     """The verify-app task: spec-e2e drives the running app after the full suite."""
+
     good = "good-design-first"  # the good spec with an App Verification part
     SKILL = ".claude/skills/verify-lending"
 
@@ -519,7 +561,15 @@ class VerifyTests(Flow):
         cases = []
         for case, result in ({"V1": "pass", "V2": "pass"} | results).items():
             self.put(f"{folder}/{case}.txt", f"$ desk renew 1\n{result}\n")
-            cases.append({"id": case, "result": result, "did": f"desk renew for {case}", "saw": f"the screen of {case}", "evidence": [f"{case}.txt"]})
+            cases.append(
+                {
+                    "id": case,
+                    "result": result,
+                    "did": f"desk renew for {case}",
+                    "saw": f"the screen of {case}",
+                    "evidence": [f"{case}.txt"],
+                }
+            )
         self.put(f"{folder}/report.json", json.dumps({"cases": cases}))
         return folder
 
@@ -533,7 +583,9 @@ class VerifyTests(Flow):
         return text
 
     def test_the_brief_names_the_skill_only_from_the_design_on(self):
-        self.put(".claude/skills/verify-release/SKILL.md", "---\nname: verify-release\n---\n")  # no feature map: another kind of skill
+        self.put(
+            ".claude/skills/verify-release/SKILL.md", "---\nname: verify-release\n---\n"
+        )  # no feature map: another kind of skill
         self.intake()
         self.ok("next")
         self.assertNotIn("VERIFY", self.brief)
@@ -560,7 +612,12 @@ class VerifyTests(Flow):
         self.assertLess(self.last_out.index("GREEN 4"), self.last_out.index("TASK 5 kind=verify-app"))
         self.assertIn("AGENT spec-e2e", self.last_out)
         text = (self.work / "extracts/task-5.md").read_text()
-        for part in (f"verified {self.name} 5`", f"`EVIDENCE`: `{folder}`", f"`SKILL`: `{self.SKILL}/SKILL.md`", "| V1 | verify-lending | renew loan 1"):
+        for part in (
+            f"verified {self.name} 5`",
+            f"`EVIDENCE`: `{folder}`",
+            f"`SKILL`: `{self.SKILL}/SKILL.md`",
+            "| V1 | verify-lending | renew loan 1",
+        ):
             self.assertIn(part, text)
         for part in ("`GREEN`", "Full test commands"):
             self.assertNotIn(part, text)
@@ -584,14 +641,23 @@ class VerifyTests(Flow):
         path = self.repo / folder / "report.json"
         good = json.loads(path.read_text())
         self.put("old.txt", "x")
-        for change, message in (({"evidence": []}, "V1 has no evidence"), ({"evidence": ["gone.png"]}, "gone.png is not a file"),
-                                ({"evidence": [str(self.repo / "old.txt")]}, "old.txt is not a file"), ({"evidence": ["report.json"]}, "report.json is not a file"),
-                                ({"id": "V2"}, "V1 has no results"), ({"id": "V9"}, "V9 is not a case"), ({"saw": " "}, "must be"), ({"result": "ok"}, "must be")):
+        for change, message in (
+            ({"evidence": []}, "V1 has no evidence"),
+            ({"evidence": ["gone.png"]}, "gone.png is not a file"),
+            ({"evidence": [str(self.repo / "old.txt")]}, "old.txt is not a file"),
+            ({"evidence": ["report.json"]}, "report.json is not a file"),
+            ({"id": "V2"}, "V1 has no results"),
+            ({"id": "V9"}, "V9 is not a case"),
+            ({"saw": " "}, "must be"),
+            ({"result": "ok"}, "must be"),
+        ):
             with self.subTest(message):
                 path.write_text(json.dumps({"cases": [good["cases"][0] | change, good["cases"][1]]}))
                 self.assertIn(message, self.stops(1, "verified", "5"))
         path.write_text(json.dumps(good))
-        self.assertIn("UNDECLARED old.txt", self.stops(1, "verified", "5"))  # the app must not leave files in the repository
+        self.assertIn(
+            "UNDECLARED old.txt", self.stops(1, "verified", "5")
+        )  # the app must not leave files in the repository
         (self.repo / "old.txt").unlink()
         self.assertEqual(self.state["tasks"]["5"]["attempts"], 0)
         self.ok("verified", "5")
@@ -602,7 +668,9 @@ class VerifyTests(Flow):
         out = self.stops(1, "verified", "5")
         self.assertIn("VERIFY FAILED 5 attempt 1 of 3", out)
         self.assertIn("REWORK task 1", out)  # V1 covers 1.1, and task 1 owns 1.1
-        self.assertEqual([self.state["tasks"][t]["status"] for t in "12345"], ["pending", "done", "done", "pending", "pending"])
+        self.assertEqual(
+            [self.state["tasks"][t]["status"] for t in "12345"], ["pending", "done", "done", "pending", "pending"]
+        )
         text = self.rework("1")
         for part in ("The running app failed", "Saw: the screen of V1", "Expected: the report shows the due date"):
             self.assertIn(part, text)
@@ -675,7 +743,7 @@ class VerifyTests(Flow):
         self.report()
         self.ok("verified", "5")
         self.ok("wave")
-        self.review(1, spec=[ReviewTests.P3 | {"task": "5", "where": "src/lending/loans.py:5"}])
+        self.review(1, spec=[ReviewFlow.P3 | {"task": "5", "where": "src/lending/loans.py:5"}])
         self.ok("gate")
         self.assertIn("REWORK task", self.ok("decide", "--fix", "P3-1", "--quote", "fix it"))
         self.assertEqual([self.state["tasks"][t]["status"] for t in "45"], ["pending", "pending"])
@@ -694,7 +762,9 @@ class VerifyTests(Flow):
         self.ok("approve", "--quote", "finish")
         self.assertFalse(self.work.exists())
         subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True)
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], cwd=self.repo, check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], cwd=self.repo, check=True
+        )
         self.change("tasks", "the due date is 14 days later.", "the due date is 14 days after the old one.")
         self.assertIn("NEXT tasks", self.ok("sync"))
         self.assertEqual(self.state["verify_skills"], [f"{self.SKILL}/SKILL.md"])
@@ -740,15 +810,20 @@ class ExecuteTests(Flow):
         self.review(1)
         self.assertIn("TASKS 4/4 FULL SUITE exit=0", self.ok("gate"))
         self.assertIn("DONE", self.ok("approve", "--quote", "ship it"))
-        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["design.md", "requirements.md", "reviews", "tasks.md"])
+        self.assertEqual(
+            sorted(p.name for p in self.dir.iterdir()), ["design.md", "requirements.md", "reviews", "tasks.md"]
+        )
         self.assertEqual([p.name for p in (self.dir / "reviews").iterdir()], ["review-1.md"])
         self.assertEqual((self.repo / ".specs/.gitignore").read_text(), "*/.flow/\n")
         self.assertIn("There is no open spec", self.run_cmd("status")[1])
         # a later change: the committed spec is the approved one
         git = lambda *c: subprocess.run(["git", *c], cwd=self.repo, check=True, capture_output=True)
-        git("add", "-A"); git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "spec")
+        git("add", "-A")
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "spec")
         self.assertIn("IN SYNC", self.ok("sync"))
-        self.change("requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on")
+        self.change(
+            "requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on"
+        )
         out = self.ok("sync")
         self.assertIn("STALE requirements design tasks", out)
         self.assertEqual(self.state["test_commands"], [SUITE])
@@ -759,7 +834,10 @@ class ExecuteTests(Flow):
         self.assertIn("NO CHANGE design", self.ok("gate"))
         self.ok("next")
         self.assertIn("NO CHANGE tasks", self.ok("gate"))
-        self.assertEqual({t: v["status"] for t, v in self.state["tasks"].items()}, {"1": "pending", "2": "done", "3": "done", "4": "pending"})
+        self.assertEqual(
+            {t: v["status"] for t, v in self.state["tasks"].items()},
+            {"1": "pending", "2": "done", "3": "done", "4": "pending"},
+        )
 
     def test_extract_has_only_the_parts_of_the_task(self):
         self.to_execute()
@@ -857,7 +935,10 @@ class ExecuteTests(Flow):
         p.write_text(good.replace('Decimal("0.25")', 'Decimal("0.30")'))
         out = self.stops(1, "wave-check")
         self.assertIn("REGRESSION task 2", out)
-        self.assertIn("SUSPECT TASK 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-3.md AGENT spec-implementer (changed src/lending/extra.py; changed src/lending/loans.py; changed tests/test_renew.py)", out)
+        self.assertIn(
+            "SUSPECT TASK 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-3.md AGENT spec-implementer (changed src/lending/extra.py; changed src/lending/loans.py; changed tests/test_renew.py)",
+            out,
+        )
         p.write_text(good.replace('Decimal("0.25")', 'Decimal("0.25") + undefined_name'))
         out = self.stops(1, "wave-check")  # the traceback names loans.py
         self.assertIn("(src/lending/loans.py is in the log)", out)
@@ -903,6 +984,7 @@ class ExecuteTests(Flow):
 
 class ChainTests(Flow):
     """Task 3 changes the files of task 1 in the next wave, so one implementer does both."""
+
     waves = '{ "id": 0, "tasks": ["1"] },\n    { "id": 1, "tasks": ["3"] },\n    { "id": 2, "tasks": ["2"] },\n    { "id": 3, "tasks": ["4"] }'
     extra_file = None
 
@@ -912,8 +994,10 @@ class ChainTests(Flow):
             p = self.dir / "tasks.md"
             text = re.sub(r'\{ "id": 0.*?"tasks": \["4"\] \}', self.waves, p.read_text(), flags=re.DOTALL)
             if self.extra_file:
-                text = text.replace('"design": ["Error Handling"],\n      "files": ["src/lending/loans.py"',
-                                    f'"design": ["Error Handling"],\n      "files": ["{self.extra_file}", "src/lending/loans.py"')
+                text = text.replace(
+                    '"design": ["Error Handling"],\n      "files": ["src/lending/loans.py"',
+                    f'"design": ["Error Handling"],\n      "files": ["{self.extra_file}", "src/lending/loans.py"',
+                )
             p.write_text(text)
 
     def limit(self):
@@ -925,7 +1009,9 @@ class ChainTests(Flow):
     def test_one_line_starts_the_chain_with_the_first_extract_only(self):
         self.to_execute()
         out = self.ok("wave")
-        self.assertIn("CHAIN 1 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-1.md AGENT spec-implementer", out)
+        self.assertIn(
+            "CHAIN 1 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-1.md AGENT spec-implementer", out
+        )
         self.assertNotIn("TASK 1", out)
         self.assertFalse((self.work / "extracts/task-3.md").exists())
         self.put("tests/test_renew.py", TEST_RENEW)
@@ -1002,6 +1088,7 @@ class NoChainTests(ChainTests):
 
 class SerialTests(Flow):
     """In serial mode, one implementer does up to 5 tasks in wave order."""
+
     def to_tasks_gate(self):
         self.intake()
         for kind in ("requirements", "design"):
@@ -1031,7 +1118,10 @@ class SerialTests(Flow):
         self.ok("approve", "--quote", "approved, one at a time")
         self.ok("next")
         out = self.ok("wave")
-        self.assertIn("WAVE 0-1\nCHAIN 1 2 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-1.md AGENT spec-implementer", out)
+        self.assertIn(
+            "WAVE 0-1\nCHAIN 1 2 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-1.md AGENT spec-implementer",
+            out,
+        )
         self.assertNotIn("TASK", out)
         self.put("tests/test_renew.py", TEST_RENEW)
         self.ok("red", "1")
@@ -1056,10 +1146,17 @@ class SerialTests(Flow):
 
 class BatchTests(unittest.TestCase):
     """Serial mode takes up to 5 tasks for one implementer. Single mode takes all, up to the e2e or final task."""
+
     def test_the_batch_limit_of_each_mode(self):
         sys.path.insert(0, str(SCRIPT.parent))
         import spec
-        self.assertEqual(spec.serial_batch({"tasks": {"1": {"kind": "behavior"}, "2": {"kind": "verify-app"}}}, [(0, ["1"]), (1, ["2"])], None), ["1"])
+
+        self.assertEqual(
+            spec.serial_batch(
+                {"tasks": {"1": {"kind": "behavior"}, "2": {"kind": "verify-app"}}}, [(0, ["1"]), (1, ["2"])], None
+            ),
+            ["1"],
+        )
         kinds = {str(i): "behavior" for i in range(1, 8)} | {"8": "e2e", "9": "final"}
         state = {"tasks": {t: {"kind": k} for t, k in kinds.items()}}
         todo = [(0, ["1", "2"]), (1, ["3", "4", "5"]), (2, ["6", "7"]), (3, ["8"]), (4, ["9"])]
@@ -1067,20 +1164,49 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(spec.serial_batch(state, todo, spec.BATCH["single"]), ["1", "2", "3", "4", "5", "6", "7"])
 
 
-class ReviewTests(Flow):
-    P1: ClassVar[dict] = {"severity": "P1", "title": "Second renewal keeps the old due date", "task": "3", "where": "src/lending/loans.py:80",
-          "description": [{"where": "src/lending/loans.py:80", "note": "trigger: second renewal"},
-                          {"where": "src/lending/loans.py:82-84", "note": "no error; breaks criterion 1.2"}],
-          "impact": "A member keeps a book for ever.", "level": 2,
-          "ran": "read loans.py:80", "proof": "loans.py:80 has no check", "fix": "// src/lending/loans.py:80-81\n+    check()"}
-    P3: ClassVar[dict] = dict(P1, severity="P3", title="Possible Mysterious Name", task="1", where="src/lending/catalog.py:5",
-              description=[{"where": "src/lending/catalog.py:5", "note": "name `x` with no meaning"}], impact="Slower reading.")
-    P4: ClassVar[dict] = dict(P1, severity="P4", title="Typo in a comment", task="1", where="src/lending/report.py:2", description=[{"where": "src/lending/report.py:2", "note": "`renwal` in a comment"}], impact="None.")
+class ReviewFlow(Flow):
+    """The findings and the finished tasks that the review tests share."""
+
+    P1: ClassVar[dict] = {
+        "severity": "P1",
+        "title": "Second renewal keeps the old due date",
+        "task": "3",
+        "where": "src/lending/loans.py:80",
+        "description": [
+            {"where": "src/lending/loans.py:80", "note": "trigger: second renewal"},
+            {"where": "src/lending/loans.py:82-84", "note": "no error; breaks criterion 1.2"},
+        ],
+        "impact": "A member keeps a book for ever.",
+        "level": 2,
+        "ran": "read loans.py:80",
+        "proof": "loans.py:80 has no check",
+        "fix": "// src/lending/loans.py:80-81\n+    check()",
+    }
+    P3: ClassVar[dict] = dict(
+        P1,
+        severity="P3",
+        title="Possible Mysterious Name",
+        task="1",
+        where="src/lending/catalog.py:5",
+        description=[{"where": "src/lending/catalog.py:5", "note": "name `x` with no meaning"}],
+        impact="Slower reading.",
+    )
+    P4: ClassVar[dict] = dict(
+        P1,
+        severity="P4",
+        title="Typo in a comment",
+        task="1",
+        where="src/lending/report.py:2",
+        description=[{"where": "src/lending/report.py:2", "note": "`renwal` in a comment"}],
+        impact="None.",
+    )
 
     def done(self):
         self.to_execute()
         self.all_waves()
 
+
+class ReviewTests(ReviewFlow):
     def test_two_briefs_with_their_sources(self):
         self.put("CLAUDE.md", "# Rules\n")
         self.put("CODING_STANDARDS.md", "# Rules\n")
@@ -1092,7 +1218,10 @@ class ReviewTests(Flow):
         self.assertRegex(spec, r"IN \S*intent.md \S*requirements.md \S*design.md \S*tasks.md")
         self.assertIn(f"DIFF git diff --merge-base {self.state['base_commit']}", spec)
         self.assertNotIn("SOURCES", spec)
-        self.assertIn("SOURCES .claude/skills/coding-standards/SKILL.md .claude/skills/coding-standards/references/api-standards.md CLAUDE.md CODING_STANDARDS.md", standards)
+        self.assertIn(
+            "SOURCES .claude/skills/coding-standards/SKILL.md .claude/skills/coding-standards/references/api-standards.md CLAUDE.md CODING_STANDARDS.md",
+            standards,
+        )
         self.assertRegex(standards, r"SOURCES .* README\.md")
         self.assertIn("templates/smells.md", standards)
         self.assertNotIn("PREVIOUS", standards)
@@ -1100,32 +1229,39 @@ class ReviewTests(Flow):
     def test_sources_take_the_old_skill_name(self):
         self.put(".claude/skills/coding-standard/SKILL.md", "---\n")
         self.done()
-        self.assertIn("SOURCES .claude/skills/coding-standard/SKILL.md", (self.work / "brief-review-standards.md").read_text())
+        self.assertIn(
+            "SOURCES .claude/skills/coding-standard/SKILL.md", (self.work / "brief-review-standards.md").read_text()
+        )
 
     def test_gate_needs_both_axes_in_the_right_form(self):
         self.done()
         self.review(1)
         (self.work / "reports/review-1-standards.json").unlink()
         self.assertIn("MISSING", self.stops(1, "gate"))
-        self.put(f".specs/{self.name}/.flow/reports/review-1-standards.json", '{"axis": "standards", "findings": [{"severity": "high"}]}')
+        self.put(
+            f".specs/{self.name}/.flow/reports/review-1-standards.json",
+            '{"axis": "standards", "findings": [{"severity": "high"}]}',
+        )
         self.assertIn('"severity": "P0-P4"', self.stops(1, "gate"))
 
     def test_gate_checks_the_form_of_each_finding(self):
         self.done()
         place, long = "src/lending/loans.py:80", " ".join(["word"] * 21)
-        bad = (({"description": []}, "0 locations"),
-               ({"description": [{"where": place, "note": "x"}] * 5}, "5 locations"),
-               ({"description": [{"where": "src/lending/loans.py", "note": "x"}]}, "is not <path>:<line>"),
-               ({"description": [{"where": "/repo/loans.py:80", "note": "x"}]}, "is not <path>:<line>"),
-               ({"description": [{"where": "~/.gitignore_global:2", "note": "x"}]}, "is not <path>:<line>"),
-               ({"description": [{"where": "./loans.py:80", "note": "x"}]}, "is not <path>:<line>"),
-               ({"description": [{"where": place, "note": long}]}, "has 21 words"),
-               ({"description": [{"where": place, "note": "a\nb"}]}, "one line of text"),
-               ({"description": [{"where": place, "note": ""}]}, "one line of text"),
-               ({"impact": long}, "impact has 21 words"),
-               ({"fix": "+    check()"}, "fix has no line //"),
-               ({"description": "A second renewal raises no error."}, "must be {"),
-               ({"description": [{"where": place}]}, "must be {"))
+        bad = (
+            ({"description": []}, "0 locations"),
+            ({"description": [{"where": place, "note": "x"}] * 5}, "5 locations"),
+            ({"description": [{"where": "src/lending/loans.py", "note": "x"}]}, "is not <path>:<line>"),
+            ({"description": [{"where": "/repo/loans.py:80", "note": "x"}]}, "is not <path>:<line>"),
+            ({"description": [{"where": "~/.gitignore_global:2", "note": "x"}]}, "is not <path>:<line>"),
+            ({"description": [{"where": "./loans.py:80", "note": "x"}]}, "is not <path>:<line>"),
+            ({"description": [{"where": place, "note": long}]}, "has 21 words"),
+            ({"description": [{"where": place, "note": "a\nb"}]}, "one line of text"),
+            ({"description": [{"where": place, "note": ""}]}, "one line of text"),
+            ({"impact": long}, "impact has 21 words"),
+            ({"fix": "+    check()"}, "fix has no line //"),
+            ({"description": "A second renewal raises no error."}, "must be {"),
+            ({"description": [{"where": place}]}, "must be {"),
+        )
         for change, message in bad:
             with self.subTest(message=message, change=change):
                 self.review(1, spec=[self.P1 | change])
@@ -1136,7 +1272,10 @@ class ReviewTests(Flow):
         self.assertIn("review-1-standards.json", out)
         self.review(1, spec=[self.P1 | {"fix": "git add -f a.md"}])
         self.assertIn("not a $ <command>", self.stops(1, "gate"))
-        good = [{"where": ".github/ci.yml:3", "note": " ".join(["word"] * 20)}, {"where": "app/[id]/my page.tsx:1-9", "note": "a; b"}]
+        good = [
+            {"where": ".github/ci.yml:3", "note": " ".join(["word"] * 20)},
+            {"where": "app/[id]/my page.tsx:1-9", "note": "a; b"},
+        ]
         self.review(1, spec=[self.P1 | {"description": good, "fix": "$ git add -f a.md"}])
         out = self.ok("gate")
         self.assertIn("  - `app/[id]/my page.tsx:1-9` - a; b", out)
@@ -1146,18 +1285,41 @@ class ReviewTests(Flow):
         self.done()
         self.review(1, spec=[self.P1], standards=[self.P3, self.P4])
         out = self.ok("gate")
-        for part in ("## 🛑 Changes Required", "- 🟠 [P1-1] [High] Second renewal keeps the old due date", "### 🔵 [P3-1] [Low]",
-                     "**Proof:** level 2 (pointed at the line): read loans.py:80\n```\nloans.py:80 has no check\n```", f"## Report: {self.name}\n",
-                     "- **Description:**\n  - `src/lending/loans.py:80` - trigger: second renewal\n  - `src/lending/loans.py:82-84` - no error; breaks criterion 1.2\n- **Impact:** A member",
-                     "AXIS spec P0=0 P1=1", "AXIS standards P0=0 P1=0 P2=0 P3=1 P4=1", "Safe because: renew changes only the due date (level 4"):
+        for part in (
+            "## 🛑 Changes Required",
+            "- 🟠 [P1-1] [High] Second renewal keeps the old due date",
+            "### 🔵 [P3-1] [Low]",
+            "**Proof:** level 2 (pointed at the line): read loans.py:80\n```\nloans.py:80 has no check\n```",
+            f"## Report: {self.name}\n",
+            "- **Description:**\n  - `src/lending/loans.py:80` - trigger: second renewal\n  - `src/lending/loans.py:82-84` - no error; breaks criterion 1.2\n- **Impact:** A member",
+            "AXIS spec P0=0 P1=1",
+            "AXIS standards P0=0 P1=0 P2=0 P3=1 P4=1",
+            "Safe because: renew changes only the due date (level 4",
+        ):
             self.assertIn(part, out)
         report = (self.dir / "reviews/review-1.md").read_text()
         self.assertNotIn("**Proof:**", report)
         self.assertIn("```diff", report)
         self.assertIn("decide each finding", self.stops(2, "approve", "--quote", "ship it"))
-        self.assertIn("no decision for P4-1", self.stops(2, "decide", "--fix", "P1-1", "--wontfix", "P3-1=team style", "--quote", "x"))
-        self.assertIn("needs ID=reason", self.stops(2, "decide", "--fix", "P1-1", "--wontfix", "P3-1", "--later", "P4-1", "--quote", "x"))
-        out = self.ok("decide", "--fix", "P1-1", "--wontfix", "P3-1=team style", "--later", "P4-1", "--quote", "fix the first, skip the name")
+        self.assertIn(
+            "no decision for P4-1",
+            self.stops(2, "decide", "--fix", "P1-1", "--wontfix", "P3-1=team style", "--quote", "x"),
+        )
+        self.assertIn(
+            "needs ID=reason",
+            self.stops(2, "decide", "--fix", "P1-1", "--wontfix", "P3-1", "--later", "P4-1", "--quote", "x"),
+        )
+        out = self.ok(
+            "decide",
+            "--fix",
+            "P1-1",
+            "--wontfix",
+            "P3-1=team style",
+            "--later",
+            "P4-1",
+            "--quote",
+            "fix the first, skip the name",
+        )
         self.assertIn("REWORK task 3", out)
         tasks = (self.dir / "tasks.md").read_text()
         self.assertIn("- [ ] 3.3 Fix [R1 P1-1] Second renewal keeps the old due date", tasks)
@@ -1188,7 +1350,9 @@ class ReviewTests(Flow):
         self.assertIn("[P3-1] [Low] Possible Mysterious Name · New", out)
         self.ok("decide", "--wontfix", "P3-1=team style", "--quote", "no")
         self.assertIn("DONE", self.ok("approve", "--quote", "ship it"))
-        self.assertEqual(sorted(p.name for p in (self.dir / "reviews").glob("review-*.md")), ["review-1.md", "review-2.md"])
+        self.assertEqual(
+            sorted(p.name for p in (self.dir / "reviews").glob("review-*.md")), ["review-1.md", "review-2.md"]
+        )
 
     def test_proven_p1_reworks_once(self):
         self.done()
@@ -1214,12 +1378,21 @@ class ReviewTests(Flow):
 
     def test_one_bug_of_two_axes_is_one_finding(self):
         self.done()
-        twin = dict(self.P3, severity="P2", title="Renew raises no error twice", where="src/lending/loans.py:79-81", description=[{"where": "src/lending/loans.py:79-81", "note": "breaks err-loan-error"}])
+        twin = dict(
+            self.P3,
+            severity="P2",
+            title="Renew raises no error twice",
+            where="src/lending/loans.py:79-81",
+            description=[{"where": "src/lending/loans.py:79-81", "note": "breaks err-loan-error"}],
+        )
         other = dict(self.P4, where="src/lending/catalog.py:3")
         self.review(1, spec=[self.P1], standards=[twin, other])
         out = self.ok("gate")
         self.assertIn("AXIS standards P0=0 P1=0 P2=1 P3=0 P4=1 WORST P1-1", out)
-        self.assertIn("- **Also found by the Standards axis (P2):** Renew raises no error twice\n  - `src/lending/loans.py:79-81` - breaks err-loan-error\n", out)
+        self.assertIn(
+            "- **Also found by the Standards axis (P2):** Renew raises no error twice\n  - `src/lending/loans.py:79-81` - breaks err-loan-error\n",
+            out,
+        )
         self.assertNotIn("[P2-1]", out)
         self.assertEqual([f["id"] for f in self.state["review"]["findings"]], ["P1-1", "P4-1"])
         self.assertIn("REWORK task 3", self.ok("decide", "--fix", "P1-1", "--later", "P4-1", "--quote", "fix the bug"))
@@ -1230,9 +1403,14 @@ class ReviewTests(Flow):
         self.review(1, spec=[dict(self.P1, fix=fix)])
         self.ok("gate")
         self.ok("decide", "--fix", "P1-1", "--quote", "fix it")
-        self.assertEqual([(d["task"], d["file"]) for d in self.state["deviations"]], [("3", "README.md"), ("3", "docs/loan rules.md")])
+        self.assertEqual(
+            [(d["task"], d["file"]) for d in self.state["deviations"]],
+            [("3", "README.md"), ("3", "docs/loan rules.md")],
+        )
         self.ok("wave")
-        self.assertIn("You may also change: README.md, docs/loan rules.md.", (self.work / "extracts/task-3.md").read_text())
+        self.assertIn(
+            "You may also change: README.md, docs/loan rules.md.", (self.work / "extracts/task-3.md").read_text()
+        )
 
     def test_fix_of_the_final_task_goes_to_the_owner_of_the_file(self):
         self.done()
@@ -1264,12 +1442,13 @@ class ReviewTests(Flow):
         self.assertIn(f"BASE {head}", (self.work / "brief-review-spec.md").read_text())
 
 
-class ReviewSyncTests(Flow):
+class ReviewSyncTests(ReviewFlow):
     """A plan change during the review or during its fixes."""
-    P1, P4, done = ReviewTests.P1, ReviewTests.P4, ReviewTests.done
 
     def edit(self):
-        self.change("requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on")
+        self.change(
+            "requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on"
+        )
 
     def sync(self):
         self.edit()
@@ -1346,7 +1525,9 @@ class SyncTests(Flow):
         self.first_wave()
         self.assertIn("IN SYNC", self.ok("sync"))
         # the meaning of 1.1 changes; task 1 cites it and task 2 does not
-        self.change("requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on")
+        self.change(
+            "requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on"
+        )
         self.assertIn("CHANGED requirements.md", self.stops(4, "wave"))
         self.stops(4, "next")
         out = self.ok("sync", "--take")
@@ -1417,7 +1598,7 @@ class Quick(Flow):
         self.assertIn("PHASE quick", out)
         self.assertIn("phases/quick.md", out)  # the main agent writes the artifacts
         self.assertIn("templates/rules.md", self.brief)
-        folder = Path(re.search(r"^PRINCIPLES (.+)$", self.brief, re.MULTILINE).group(1))
+        folder = Path(re.findall(r"^PRINCIPLES (.+)$", self.brief, re.MULTILINE)[0])
         self.assertTrue((folder / "spec-flow/principles/modules.md").is_file())  # the folder only, not a list of files
         self.assertTrue((folder / "design-patterns/SKILL.md").is_file())
         self.assertNotIn("REPORT", self.brief)
@@ -1440,7 +1621,9 @@ class Quick(Flow):
             self.artifact(kind)
         self.ok("gate")
         self.ok("approve", "--quote", "yes")
-        self.change("requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on")
+        self.change(
+            "requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on"
+        )
         self.assertIn("NEXT requirements", self.ok("sync"))
         self.ok("next")
         self.assertNotIn("design.md", self.ok("gate"))
@@ -1503,7 +1686,15 @@ class Diagnose(Flow):
     def test_next_gives_the_brief(self):
         self.assertIn("phases/diagnose.md", self.out)
         self.assertNotIn("REPRODUCE", self.out)  # the repository has no verify skill
-        for part in ("templates/diagnosis.md", "request.md", "intent.md", "exploration.md", "OUT .specs/late-fee/.flow/diagnosis.md", "CHECK python3", "diagnosed late-fee"):
+        for part in (
+            "templates/diagnosis.md",
+            "request.md",
+            "intent.md",
+            "exploration.md",
+            "OUT .specs/late-fee/.flow/diagnosis.md",
+            "CHECK python3",
+            "diagnosed late-fee",
+        ):
             self.assertIn(part, self.brief)
         self.assertNotIn("LINT", self.brief)
 
@@ -1566,7 +1757,11 @@ class Diagnose(Flow):
             ("loans.py:32", "loans.py:9999", "file:line"),
             ("| confirmed |", "| false |", "confirmed"),
             ("| confirmed |", "| maybe |", "maybe"),
-            ("| 3 | The caller adds a fee | `late_fee` alone gives 0.00 | Call `late_fee` | false |\n", "", "3 hypotheses"),
+            (
+                "| 3 | The caller adds a fee | `late_fee` alone gives 0.00 | Call `late_fee` | false |\n",
+                "",
+                "3 hypotheses",
+            ),
         ):
             with self.subTest(old=old, new=new):
                 self.diagnosis(old, new)
@@ -1576,7 +1771,10 @@ class Diagnose(Flow):
         self.verify_skill()
         out = self.ok("next", "--take")
         folder = ".specs/late-fee/.flow/evidence/reproduce"
-        self.assertIn(f"REPRODUCE .specs/late-fee/.flow/repro/app.md SKILL .claude/skills/verify-desk/SKILL.md EVIDENCE {folder}", out)
+        self.assertIn(
+            f"REPRODUCE .specs/late-fee/.flow/repro/app.md SKILL .claude/skills/verify-desk/SKILL.md EVIDENCE {folder}",
+            out,
+        )
         self.diagnosis()
         (self.repo / BUG_FILE).unlink()
         text = re.sub(r"(?m)^\*\*Red output.*\n", "", DIAGNOSIS)
@@ -1584,8 +1782,23 @@ class Diagnose(Flow):
         text = re.sub(r"(?m)^\*\*Test:.*$", "**Test:** none", text)
         (self.work / "diagnosis.md").write_text(text)
         self.put(".claude/skills/verify-desk/SKILL.md", "x")
-        self.assertIn("MISSING", self.stops(1, "diagnosed", "--allow", ".claude/skills/verify-desk/SKILL.md", "--allow", ".claude/skills/verify-desk/features/README.md"))
-        allow = ("--allow", ".claude/skills/verify-desk/SKILL.md", "--allow", ".claude/skills/verify-desk/features/README.md")
+        self.assertIn(
+            "MISSING",
+            self.stops(
+                1,
+                "diagnosed",
+                "--allow",
+                ".claude/skills/verify-desk/SKILL.md",
+                "--allow",
+                ".claude/skills/verify-desk/features/README.md",
+            ),
+        )
+        allow = (
+            "--allow",
+            ".claude/skills/verify-desk/SKILL.md",
+            "--allow",
+            ".claude/skills/verify-desk/features/README.md",
+        )
         case = {"id": "R1", "result": "pass", "did": "return a book", "saw": "fee 0.25", "evidence": ["R1.txt"]}
         self.put(f"{folder}/R1.txt", "fee 0.25")
         self.put(f"{folder}/report.json", json.dumps({"cases": [case]}))

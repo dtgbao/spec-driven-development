@@ -3,6 +3,7 @@
 Good case: the rule gives no finding on the complete good spec.
 Bad case: one small change to that spec makes the rule report.
 """
+
 import json
 import re
 import shutil
@@ -26,19 +27,83 @@ DECISION = "### Key Decisions\n\n| Decision | Choice | Rationale |\n|---|---|---
 BAD = [
     ("LEVEL_PART", "warning", H, "design.md", "```mermaid\nflowchart LR", "```text\nflowchart LR", "no diagram"),
     ("LEVEL_PART", "warning", H, "design.md", "| Component | Responsibility |", "| Name | Text |", "component table"),
-    ("LEVEL_PART", "warning", H, "design.md", "| Message | From | To |", "| Message | From | Target |", "message table"),
-    ("LEVEL_PART", "warning", D, "design.md", "### `Library.renew(loan_id: int, today: date) -> Loan`\n\n```python\ndef renew(self, loan_id: int, today: date) -> Loan: ...\n```", "### Library\n\nIt renews a loan.", '"Library" has no signature'),
-    ("LEVEL_PART", "warning", D, "design.md", "`Loan.renewals: int = 0`. `Library` is the only writer.", "The loan counts its renewals.", "no exact type"),
-    ("MESSAGE_LOST", "warning", H, "design.md", "| `mail.sent` | Mail Worker | Library |", "| `mail.sent` | Mail Worker | Audit Log |", "Audit Log"),
-    ("MESSAGE_LOST", "warning", H, "design.md", "| `mail.sent` | Mail Worker | Library |", "| `mail.sent` | Mail Worker | |", "no receiver"),
+    (
+        "LEVEL_PART",
+        "warning",
+        H,
+        "design.md",
+        "| Message | From | To |",
+        "| Message | From | Target |",
+        "message table",
+    ),
+    (
+        "LEVEL_PART",
+        "warning",
+        D,
+        "design.md",
+        "### `Library.renew(loan_id: int, today: date) -> Loan`\n\n```python\ndef renew(self, loan_id: int, today: date) -> Loan: ...\n```",
+        "### Library\n\nIt renews a loan.",
+        '"Library" has no signature',
+    ),
+    (
+        "LEVEL_PART",
+        "warning",
+        D,
+        "design.md",
+        "`Loan.renewals: int = 0`. `Library` is the only writer.",
+        "The loan counts its renewals.",
+        "no exact type",
+    ),
+    (
+        "MESSAGE_LOST",
+        "warning",
+        H,
+        "design.md",
+        "| `mail.sent` | Mail Worker | Library |",
+        "| `mail.sent` | Mail Worker | Audit Log |",
+        "Audit Log",
+    ),
+    (
+        "MESSAGE_LOST",
+        "warning",
+        H,
+        "design.md",
+        "| `mail.sent` | Mail Worker | Library |",
+        "| `mail.sent` | Mail Worker | |",
+        "no receiver",
+    ),
     ("SECTION_MISSING", "error", F, "requirements.md", "## Glossary", "## Words", "Glossary"),
     ("SECTION_MISSING", "error", F, "design.md", "### Blast Radius", "### Danger", "Blast Radius"),
     ("SECTION_MISSING", "error", B, "design.md", "## Root Cause", "## Reason", "Root Cause"),
     ("SECTION_MISSING", "error", D, "design.md", "## Introduction", "## Start", "Introduction"),
-    ("SECTION_EMPTY", "error", F, "design.md", "`Loan.renewals: int = 0`. `Library` is the only writer.", "", "Data Models"),
-    ("REQ_HEADING", "error", F, "requirements.md", "### Requirement 2: Keep", "### Requirement 3: Keep", "Requirement 2"),
+    (
+        "SECTION_EMPTY",
+        "error",
+        F,
+        "design.md",
+        "`Loan.renewals: int = 0`. `Library` is the only writer.",
+        "",
+        "Data Models",
+    ),
+    (
+        "REQ_HEADING",
+        "error",
+        F,
+        "requirements.md",
+        "### Requirement 2: Keep",
+        "### Requirement 3: Keep",
+        "Requirement 2",
+    ),
     ("REQ_STORY", "error", F, "requirements.md", ", so that I can finish the book", "", "requirement 1"),
-    ("CRIT_NONE", "error", F, "requirements.md", "1. WHEN a member returns a renewed loan, THE Library SHALL calculate the late fee from the new due date", "", "requirement 2"),
+    (
+        "CRIT_NONE",
+        "error",
+        F,
+        "requirements.md",
+        "1. WHEN a member returns a renewed loan, THE Library SHALL calculate the late fee from the new due date",
+        "",
+        "requirement 2",
+    ),
     ("CRIT_ID", "error", F, "requirements.md", DUP, "1. IF the loan has one renewal", "1.1"),
     ("CRIT_ID", "error", F, "requirements.md", DUP, "3. IF the loan has one renewal", "must be 1.2"),
     ("CRIT_EARS", "error", F, "requirements.md", "THE Library SHALL raise", "the library will raise", "1.2"),
@@ -49,15 +114,47 @@ BAD = [
     ("CASE_NONE", "error", B, "design.md", "- **TC-", "- **Case ", "no test case"),
     ("CASE_FIELD", "error", F, "design.md", "→ due is 2026-03-29", "", "TC-1"),
     ("CASE_REF", "error", F, "design.md", "(1.2)", "(9.9)", "9.9"),
-    ("CASE_REF", "error", F, "design.md", "Test one operation at a time through `Library` (S1)", "Test through `Library` (S7)", "S7"),
-    ("CRIT_UNTESTED", "error", F, "design.md", '- **TC-2**: second renewal → LoanError "renewal limit reached" (1.2)\n', "", "1.2"),
+    (
+        "CASE_REF",
+        "error",
+        F,
+        "design.md",
+        "Test one operation at a time through `Library` (S1)",
+        "Test through `Library` (S7)",
+        "S7",
+    ),
+    (
+        "CRIT_UNTESTED",
+        "error",
+        F,
+        "design.md",
+        '- **TC-2**: second renewal → LoanError "renewal limit reached" (1.2)\n',
+        "",
+        "1.2",
+    ),
     ("PROP_FORM", "error", F, "design.md", "**Validates: Requirements 1.1**", "", "P1"),
-    ("PROP_NONE", "error", B, "design.md", "**No property:** the rule has two exact cases, and the table covers each of them.", "None.", "no reason"),
+    (
+        "PROP_NONE",
+        "error",
+        B,
+        "design.md",
+        "**No property:** the rule has two exact cases, and the table covers each of them.",
+        "None.",
+        "no reason",
+    ),
     ("ALT_SHAPE", "error", F, "design.md", "**Reason:** two modules own the due date in Shape B.", "", "Reason"),
     ("ALT_SHAPE", "error", F, "design.md", "#### Shape B: a Renewals module", "Other idea:", "Shape B"),
     ("BLAST_FACT", "error", F, "design.md", "**Proof:** TC-4", "**Proof:** trust me", "Proof"),
     ("TASK_FORMAT", "error", F, "tasks.md", "### 2. Keep the fee", "### 2 Keep the fee", "period"),
-    ("TASK_FIELD", "error", F, "tasks.md", ',\n      "verify": "PYTHONPATH=src python3 -m unittest tests.test_fee_guard"', "", "_Verify_"),
+    (
+        "TASK_FIELD",
+        "error",
+        F,
+        "tasks.md",
+        ',\n      "verify": "PYTHONPATH=src python3 -m unittest tests.test_fee_guard"',
+        "",
+        "_Verify_",
+    ),
     ("TASK_FIELD", "error", F, "tasks.md", "**Acceptance:** the due date is 14 days later.\n", "", "Acceptance"),
     ("TASK_REF", "error", F, "tasks.md", "_Requirements: 1.2, 1.3, 2.1_", "_Requirements: 1.2, 1.3, 2.1, 7.1_", "7.1"),
     ("TASK_REF", "error", F, "tasks.md", '["Error Handling"]', '["Retry Policy"]', "Retry Policy"),
@@ -66,87 +163,440 @@ BAD = [
     ("CASE_UNUSED", "error", F, "tasks.md", "TC-2, TC-3", "TC-2", "TC-3"),
     ("CASE_UNUSED", "error", F, "tasks.md", "(P1)", "(none)", "P1"),
     ("TEST_SLICE", "error", F, "tasks.md", '"kind": "guard"', '"kind": "behavior"', "only tests"),
-    ("TEST_SLICE", "error", B, "tasks.md", '"src/lending/loans.py", "tests/test_due_date.py"', '"src/lending/loans.py"', "no test"),
+    (
+        "TEST_SLICE",
+        "error",
+        B,
+        "tasks.md",
+        '"src/lending/loans.py", "tests/test_due_date.py"',
+        '"src/lending/loans.py"',
+        "no test",
+    ),
     ("GRAPH_MISSING", "error", F, "tasks.md", "## Task Dependency Graph", "## Order", "Dependency Graph"),
     ("GRAPH_JSON", "error", F, "tasks.md", '{ "id": 2, "tasks": ["4"] }\n', '{ "id": 2, "tasks": ["4"] },\n', "JSON"),
     ("GRAPH_ID", "error", F, "tasks.md", '"tasks": ["3"]', '"tasks": ["3. Reject a second renewal"]', 'Use "3"'),
     ("GRAPH_ID", "error", F, "tasks.md", '["1", "2"]', '["1.1", "1", "2"]', "subtask"),
     ("GRAPH_COVER", "error", F, "tasks.md", '["1", "2"]', '["1"]', "task 2"),
-    ("TASK_FIELD", "error", F, "tasks.md", '"files": ["src/lending/loans.py", "tests/test_renew.py"],', '"depends_on": ["1"], "files": ["src/lending/loans.py", "tests/test_renew.py"],', "unknown keys: depends_on"),
-    ("WAVE_FILE", "error", F, "tasks.md", '["tests/test_fee_guard.py"]', '["tests/test_renew.py"]', "tests/test_renew.py"),
+    (
+        "TASK_FIELD",
+        "error",
+        F,
+        "tasks.md",
+        '"files": ["src/lending/loans.py", "tests/test_renew.py"],',
+        '"depends_on": ["1"], "files": ["src/lending/loans.py", "tests/test_renew.py"],',
+        "unknown keys: depends_on",
+    ),
+    (
+        "WAVE_FILE",
+        "error",
+        F,
+        "tasks.md",
+        '["tests/test_fee_guard.py"]',
+        '["tests/test_renew.py"]',
+        "tests/test_renew.py",
+    ),
     ("FACT_TASK", "error", F, "tasks.md", "before the change (TC-4)", "before the change", "safety fact"),
     ("LAST_TASK", "error", F, "tasks.md", '"kind": "final"', '"kind": "guard"', "final"),
-    ("LAST_TASK", "error", F, "tasks.md", 'unittest discover -s tests"', 'unittest tests.test_renew"', "full test command"),
+    (
+        "LAST_TASK",
+        "error",
+        F,
+        "tasks.md",
+        'unittest discover -s tests"',
+        'unittest tests.test_renew"',
+        "full test command",
+    ),
     ("PLACEHOLDER", "warning", F, "design.md", "A second renewal raises", "TBD. A second renewal raises", "TBD"),
     ("CRIT_VAGUE", "warning", F, "requirements.md", "set the due date to", "quickly set the due date to", "quickly"),
-    ("CRIT_COMPOUND", "warning", F, "requirements.md", "14 days after the old due date\n2.", "14 days after the old due date and SHALL count it\n2.", "1.1"),
-    ("CRIT_NONGOAL", "warning", F, "requirements.md", "THE Library SHALL calculate the late fee from the new due date", "THE Library SHALL NOT support refunds", "2.1"),
-    ("CRIT_NO_FAILURE", "warning", F, "requirements.md", '2. IF the loan has one renewal, THEN THE Library SHALL raise a LoanError with the message "renewal limit reached"\n' + KEPT, "2. THE Library SHALL count each renewal", "fails"),
-    ("REFUSAL_MIXED", "warning", F, "requirements.md", KEPT, KEPT + "\n4. IF the loan is returned, THEN THE Library SHALL raise a LoanError", "requirement 1"),
-    ("REFUSAL_STATE", "warning", F, "requirements.md", KEPT, "3. WHEN the Library renews a loan, THE Library SHALL keep the loan active", "refusal of 1.2"),
+    (
+        "CRIT_COMPOUND",
+        "warning",
+        F,
+        "requirements.md",
+        "14 days after the old due date\n2.",
+        "14 days after the old due date and SHALL count it\n2.",
+        "1.1",
+    ),
+    (
+        "CRIT_NONGOAL",
+        "warning",
+        F,
+        "requirements.md",
+        "THE Library SHALL calculate the late fee from the new due date",
+        "THE Library SHALL NOT support refunds",
+        "2.1",
+    ),
+    (
+        "CRIT_NO_FAILURE",
+        "warning",
+        F,
+        "requirements.md",
+        '2. IF the loan has one renewal, THEN THE Library SHALL raise a LoanError with the message "renewal limit reached"\n'
+        + KEPT,
+        "2. THE Library SHALL count each renewal",
+        "fails",
+    ),
+    (
+        "REFUSAL_MIXED",
+        "warning",
+        F,
+        "requirements.md",
+        KEPT,
+        KEPT + "\n4. IF the loan is returned, THEN THE Library SHALL raise a LoanError",
+        "requirement 1",
+    ),
+    (
+        "REFUSAL_STATE",
+        "warning",
+        F,
+        "requirements.md",
+        KEPT,
+        "3. WHEN the Library renews a loan, THE Library SHALL keep the loan active",
+        "refusal of 1.2",
+    ),
     ("STORY_ACTOR", "warning", F, "requirements.md", "As a desk clerk", "As a system", "requirement 2"),
-    ("BUG_OVERLAP", "warning", B, "bugfix.md", "returns a book 3 days late, THEN the system SHALL CONTINUE TO charge 0.75", "returns a book on its due date, THEN the system SHALL CONTINUE TO charge a late fee of 0.00", "2.1 and 3.1"),
+    (
+        "BUG_OVERLAP",
+        "warning",
+        B,
+        "bugfix.md",
+        "returns a book 3 days late, THEN the system SHALL CONTINUE TO charge 0.75",
+        "returns a book on its due date, THEN the system SHALL CONTINUE TO charge a late fee of 0.00",
+        "2.1 and 3.1",
+    ),
     ("CASE_VAGUE", "warning", F, "design.md", "→ fee 0.75", "→ works correctly", "TC-4"),
-    ("CASE_VAGUE", "warning", F, "design.md", '→ LoanError "renewal limit reached" (1.2)', "→ `renew` raises, and the due date stays `2026-03-29` (1.2)", "TC-2"),
-    ("PATTERN_COST", "warning", F, "design.md", "---\n\n## Architecture", DECISION % ("Adapter: one class for each vendor", "The vendor classes differ"), "Adapter"),
-    ("PATTERN_COST", "warning", F, "design.md", "---\n\n## Architecture", DECISION % ("One class for each rule (`behavioral-strategy`)", "The rules differ"), "behavioral-strategy"),
-    ("CASE_ATTEMPTS", "warning", F, "requirements.md", "2. IF the loan has one renewal", "2. IF all 3 attempts fail and the loan has one renewal", "TC-2"),
+    (
+        "CASE_VAGUE",
+        "warning",
+        F,
+        "design.md",
+        '→ LoanError "renewal limit reached" (1.2)',
+        "→ `renew` raises, and the due date stays `2026-03-29` (1.2)",
+        "TC-2",
+    ),
+    (
+        "PATTERN_COST",
+        "warning",
+        F,
+        "design.md",
+        "---\n\n## Architecture",
+        DECISION % ("Adapter: one class for each vendor", "The vendor classes differ"),
+        "Adapter",
+    ),
+    (
+        "PATTERN_COST",
+        "warning",
+        F,
+        "design.md",
+        "---\n\n## Architecture",
+        DECISION % ("One class for each rule (`behavioral-strategy`)", "The rules differ"),
+        "behavioral-strategy",
+    ),
+    (
+        "CASE_ATTEMPTS",
+        "warning",
+        F,
+        "requirements.md",
+        "2. IF the loan has one renewal",
+        "2. IF all 3 attempts fail and the loan has one renewal",
+        "TC-2",
+    ),
     ("BLAST_CITE", "warning", F, "design.md", "| `src/lending/loans.py:70` |", "| The code |", "file:line"),
-    ("PLAN_DUPLICATE", "warning", F, "design.md", "## Correctness Properties", "## Implementation Plan\n\n1. Write it.\n\n## Correctness Properties", "tasks.md"),
-    ("TASK_SIZE", "warning", F, "tasks.md", '["src/lending/loans.py", "tests/test_renew.py"]', '["a.py", "b.py", "c.py", "d.py", "e.py", "tests/test_renew.py"]', "6 files"),
+    (
+        "PLAN_DUPLICATE",
+        "warning",
+        F,
+        "design.md",
+        "## Correctness Properties",
+        "## Implementation Plan\n\n1. Write it.\n\n## Correctness Properties",
+        "tasks.md",
+    ),
+    (
+        "TASK_SIZE",
+        "warning",
+        F,
+        "tasks.md",
+        '["src/lending/loans.py", "tests/test_renew.py"]',
+        '["a.py", "b.py", "c.py", "d.py", "e.py", "tests/test_renew.py"]',
+        "6 files",
+    ),
     ("TASK_TITLE", "warning", F, "tasks.md", "1. Renew an active loan", "1. Implement renewal", "Implement"),
-    ("TEST_FIRST", "warning", F, "tasks.md", "1.1 Write failing tests (TC-1)", "1.1 Add the method (TC-1)", "failing test first"),
+    (
+        "TEST_FIRST",
+        "warning",
+        F,
+        "tasks.md",
+        "1.1 Write failing tests (TC-1)",
+        "1.1 Add the method (TC-1)",
+        "failing test first",
+    ),
     ("LAYOUT", "warning", F, "requirements.md", DUP, "1.2 IF the loan has one renewal", "numbered list"),
-    ("LAYOUT", "warning", F, "requirements.md", "---\n\n### Requirement 2", "### Requirement 2", "between two requirements"),
-    ("LAYOUT", "warning", F, "requirements.md", "\n\n---\n\n### Requirement 2", "\n---\n\n### Requirement 2", 'before "---"'),
+    (
+        "LAYOUT",
+        "warning",
+        F,
+        "requirements.md",
+        "---\n\n### Requirement 2",
+        "### Requirement 2",
+        "between two requirements",
+    ),
+    (
+        "LAYOUT",
+        "warning",
+        F,
+        "requirements.md",
+        "\n\n---\n\n### Requirement 2",
+        "\n---\n\n### Requirement 2",
+        'before "---"',
+    ),
     ("LAYOUT", "warning", F, "design.md", "\n\n**Proof:**", "\n**Proof:**", "bold label"),
     ("LAYOUT", "warning", F, "design.md", "## Overview\n\n", "## Overview\n", "after the heading"),
     ("LAYOUT", "warning", F, "design.md", "\n---\n\n## Data Models", "\n## Data Models", "## parts"),
-    ("TASK_FORMAT", "error", F, "tasks.md", "- [ ] 3.1 Write failing tests (TC-2, TC-3, TC-5)\n- [ ] 3.2 Add the smallest code that passes\n", "Do the work (TC-2, TC-3).\n", "no checkbox"),
-    ("TASK_FIELD", "error", F, "tasks.md", '"verify": "PYTHONPATH=src python3 -m unittest tests.test_fee_guard"', '"verify": "PYTHONPATH=src python3 -m unittest tests.test_fee_guard", "owner": "me"', "owner"),
+    (
+        "TASK_FORMAT",
+        "error",
+        F,
+        "tasks.md",
+        "- [ ] 3.1 Write failing tests (TC-2, TC-3, TC-5)\n- [ ] 3.2 Add the smallest code that passes\n",
+        "Do the work (TC-2, TC-3).\n",
+        "no checkbox",
+    ),
+    (
+        "TASK_FIELD",
+        "error",
+        F,
+        "tasks.md",
+        '"verify": "PYTHONPATH=src python3 -m unittest tests.test_fee_guard"',
+        '"verify": "PYTHONPATH=src python3 -m unittest tests.test_fee_guard", "owner": "me"',
+        "owner",
+    ),
     ("TASK_REF", "error", F, "tasks.md", '"details": {', '"details": {\n    "9": {"verify": "x"},', "task 9"),
-    ("LAYOUT", "warning", F, "tasks.md", "_Requirements: 1.1_\n", "_Requirements: 1.1_\n\n_Files: src/lending/loans.py_\n", "Move it"),
-    ("LAYOUT", "warning", F, "tasks.md", "the due date is 14 days later.", "the due date is 14 days later. The count goes up.", "one sentence"),
-    ("LAYOUT", "warning", F, "design.md", "loan due 2026-03-15, renew on 2026-03-10 → due is 2026-03-29", "`lib.renew(1, d)` → `loan.due == date(2026, 3, 29)`", "has code"),
+    (
+        "LAYOUT",
+        "warning",
+        F,
+        "tasks.md",
+        "_Requirements: 1.1_\n",
+        "_Requirements: 1.1_\n\n_Files: src/lending/loans.py_\n",
+        "Move it",
+    ),
+    (
+        "LAYOUT",
+        "warning",
+        F,
+        "tasks.md",
+        "the due date is 14 days later.",
+        "the due date is 14 days later. The count goes up.",
+        "one sentence",
+    ),
+    (
+        "LAYOUT",
+        "warning",
+        F,
+        "design.md",
+        "loan due 2026-03-15, renew on 2026-03-10 → due is 2026-03-29",
+        "`lib.renew(1, d)` → `loan.due == date(2026, 3, 29)`",
+        "has code",
+    ),
     ("LAYOUT", "warning", F, "design.md", "### Unit Tests", "### Happy Paths", "not a test group"),
-    ("LAYOUT", "warning", F, "design.md", "- **TC-1**: loan due 2026-03-15, renew on 2026-03-10 → due is 2026-03-29 (1.1)", "| TC-1 | S1 | loan due 2026-03-15 | due is 2026-03-29 | 1.1 |", "as a list"),
-    ("TASK_FORMAT", "error", F, "tasks.md", "- [ ] 1.2 Add the smallest", "- [ ] 1.2* Add the smallest", "step 1.2 is optional"),
-    ("CRIT_UNTESTED", "error", F, "design.md", "→ due is 2026-03-29 (1.1)", "→ due is 2026-03-29 (2.1)", "only a property or an end-to-end case covers criterion 1.1"),
-    ("TASK_WIDE", "warning", F, "tasks.md", '"design": ["Error Handling"]', '"design": ["Error Handling", "Testing Strategy"]', "Testing Strategy"),
+    (
+        "LAYOUT",
+        "warning",
+        F,
+        "design.md",
+        "- **TC-1**: loan due 2026-03-15, renew on 2026-03-10 → due is 2026-03-29 (1.1)",
+        "| TC-1 | S1 | loan due 2026-03-15 | due is 2026-03-29 | 1.1 |",
+        "as a list",
+    ),
+    (
+        "TASK_FORMAT",
+        "error",
+        F,
+        "tasks.md",
+        "- [ ] 1.2 Add the smallest",
+        "- [ ] 1.2* Add the smallest",
+        "step 1.2 is optional",
+    ),
+    (
+        "CRIT_UNTESTED",
+        "error",
+        F,
+        "design.md",
+        "→ due is 2026-03-29 (1.1)",
+        "→ due is 2026-03-29 (2.1)",
+        "only a property or an end-to-end case covers criterion 1.1",
+    ),
+    (
+        "TASK_WIDE",
+        "warning",
+        F,
+        "tasks.md",
+        '"design": ["Error Handling"]',
+        '"design": ["Error Handling", "Testing Strategy"]',
+        "Testing Strategy",
+    ),
     ("TASK_FIELD", "error", F, "tasks.md", '"kind": "guard"', '"kind": "setup"', "is a setup task"),
-    ("VERIFY_START", "warning", F, ".flow/state.json", '"workflow": "requirements-first"', '"workflow": "requirements-first", "start_command": "PYTHONPATH=src"', "runs the start command"),
+    (
+        "VERIFY_START",
+        "warning",
+        F,
+        ".flow/state.json",
+        '"workflow": "requirements-first"',
+        '"workflow": "requirements-first", "start_command": "PYTHONPATH=src"',
+        "runs the start command",
+    ),
     ("SEAM_SIZE", "warning", F, "design.md", "- **S1** (small):", "- **S1**:", "S1 has no size"),
     ("TASK_FORMAT", "error", F, "design.md", "- **S1** (small):", "- **S1** (large):", "which use a large seam"),
     ("SEAM_TOOL", "warning", F, "design.md", "- **S1** (small):", "- **S1** (large):", "names no framework"),
-    ("TASK_FIELD", "error", F, "tasks.md", '"design": ["Library.renew"],', '"design": ["Library.renew"], "start": "docker compose up -d --wait db",', "Only the setup task that makes the service"),
-    ("START_MISSING", "warning", F, "tasks.md", '"files": ["tests/test_fee_guard.py"]', '"files": ["tests/test_fee_guard.py", "docker-compose.yml"]', "no task gives the start command"),
-    ("LONG", "warning", F, "requirements.md", "Keep the late fee correct", "Keep the late fee correct for each loan that a member renews", "Requirement 2"),
+    (
+        "TASK_FIELD",
+        "error",
+        F,
+        "tasks.md",
+        '"design": ["Library.renew"],',
+        '"design": ["Library.renew"], "start": "docker compose up -d --wait db",',
+        "Only the setup task that makes the service",
+    ),
+    (
+        "START_MISSING",
+        "warning",
+        F,
+        "tasks.md",
+        '"files": ["tests/test_fee_guard.py"]',
+        '"files": ["tests/test_fee_guard.py", "docker-compose.yml"]',
+        "no task gives the start command",
+    ),
+    (
+        "LONG",
+        "warning",
+        F,
+        "requirements.md",
+        "Keep the late fee correct",
+        "Keep the late fee correct for each loan that a member renews",
+        "Requirement 2",
+    ),
     ("LONG", "warning", F, "requirements.md", "This feature lets", "word " * 60 + "This feature lets", "introduction"),
-    ("LONG", "warning", F, "requirements.md", "to 14 days after the old due date", "to 14 days after the old due date" + " word" * 20, "criterion 1.1"),
+    (
+        "LONG",
+        "warning",
+        F,
+        "requirements.md",
+        "to 14 days after the old due date",
+        "to 14 days after the old due date" + " word" * 20,
+        "criterion 1.1",
+    ),
     ("LONG", "warning", F, "requirements.md", "to 14 days later.", "to 14 days later." + " word" * 20, "glossary term"),
-    ("LONG", "warning", F, "design.md", "`Library` owns all loans.", "`Library` owns all loans." + " word" * 55, "paragraph"),
-    ("LONG", "warning", F, "design.md", "| New field and method |", "| New field and method" + " word" * 30 + " |", "table cell"),
+    (
+        "LONG",
+        "warning",
+        F,
+        "design.md",
+        "`Library` owns all loans.",
+        "`Library` owns all loans." + " word" * 55,
+        "paragraph",
+    ),
+    (
+        "LONG",
+        "warning",
+        F,
+        "design.md",
+        "| New field and method |",
+        "| New field and method" + " word" * 30 + " |",
+        "table cell",
+    ),
     ("LONG", "warning", F, "tasks.md", "1. Renew an active loan", "1. Renew an active loan" + " word" * 10, "task 1"),
-    ("LONG", "warning", F, "tasks.md", "the due date is 14 days later", "the due date is 14 days later" + " word" * 20, "acceptance point"),
+    (
+        "LONG",
+        "warning",
+        F,
+        "tasks.md",
+        "the due date is 14 days later",
+        "the due date is 14 days later" + " word" * 20,
+        "acceptance point",
+    ),
     ("LONG", "warning", F, "tasks.md", "1.1 Write failing tests", "1.1 Write failing tests" + " word" * 20, "subtask"),
     ("OPTIONAL", "info", F, "tasks.md", "## Notes", "## Other", "Notes"),
-    ("VERIFY_MISSING", "error", D, "design.md", "### App Verification", "### Manual Checks", "no case for the running app"),
-    ("VERIFY_MISSING", "error", D, "tasks.md", '"kind": "verify-app"', '"kind": "guard"', "no task drives the running app"),
+    (
+        "VERIFY_MISSING",
+        "error",
+        D,
+        "design.md",
+        "### App Verification",
+        "### Manual Checks",
+        "no case for the running app",
+    ),
+    (
+        "VERIFY_MISSING",
+        "error",
+        D,
+        "tasks.md",
+        '"kind": "verify-app"',
+        '"kind": "guard"',
+        "no task drives the running app",
+    ),
     ("VERIFY_CASE", "error", D, "design.md", "→ the report shows the due date 2026-03-29", "", "V1 is not complete"),
-    ("VERIFY_CASE", "error", D, "design.md", '"renewal limit reached" (1.2)\n\n### Blast', '"renewal limit reached" (9.9)\n\n### Blast', "V2 covers 9.9"),
-    ("VERIFY_CASE", "error", D, "design.md", '"renewal limit reached" (1.2)\n\n### Blast', '"renewal limit reached"\n\n### Blast', "V2 covers no criterion"),
+    (
+        "VERIFY_CASE",
+        "error",
+        D,
+        "design.md",
+        '"renewal limit reached" (1.2)\n\n### Blast',
+        '"renewal limit reached" (9.9)\n\n### Blast',
+        "V2 covers 9.9",
+    ),
+    (
+        "VERIFY_CASE",
+        "error",
+        D,
+        "design.md",
+        '"renewal limit reached" (1.2)\n\n### Blast',
+        '"renewal limit reached"\n\n### Blast',
+        "V2 covers no criterion",
+    ),
     ("VERIFY_CASE", "error", D, "design.md", "with `verify-lending`", "with `verify-shop`", "V1 uses verify-shop"),
     ("CASE_VAGUE", "warning", D, "design.md", "the report shows the due date 2026-03-29", "it works", "V1"),
     ("CASE_UNUSED", "error", D, "tasks.md", "(V1, V2)", "(V1)", "case V2"),
     ("TASK_REF", "error", D, "tasks.md", "(V1, V2)", "(V1, V2, V7)", "V7"),
-    ("TASK_FORMAT", "error", D, "tasks.md", "- [ ] 4.1 Run all tests", "- [ ] 4.1 Run all tests (V1)", "task 4 names V1"),
+    (
+        "TASK_FORMAT",
+        "error",
+        D,
+        "tasks.md",
+        "- [ ] 4.1 Run all tests",
+        "- [ ] 4.1 Run all tests (V1)",
+        "task 4 names V1",
+    ),
     ("TASK_FORMAT", "error", D, "tasks.md", "- [ ] 5.1 Drive", "- [ ] 5.1* Drive", "step 5.1 is optional"),
-    ("TASK_FIELD", "error", D, "tasks.md", '"kind": "verify-app"', '"kind": "verify-app",\n      "verify": "true"', "has a verify command"),
-    ("TASK_FIELD", "error", D, "tasks.md", '"kind": "verify-app"', '"kind": "verify-app",\n      "files": ["src/lending/loans.py"]', "only feature files"),
+    (
+        "TASK_FIELD",
+        "error",
+        D,
+        "tasks.md",
+        '"kind": "verify-app"',
+        '"kind": "verify-app",\n      "verify": "true"',
+        "has a verify command",
+    ),
+    (
+        "TASK_FIELD",
+        "error",
+        D,
+        "tasks.md",
+        '"kind": "verify-app"',
+        '"kind": "verify-app",\n      "files": ["src/lending/loans.py"]',
+        "only feature files",
+    ),
     ("TASK_FIELD", "error", D, "tasks.md", "(V1, V2)", "(TC-1)", "Those cases are tests"),
     ("TASK_FIELD", "error", D, "tasks.md", " (V1, V2)", "", "names no case"),
     ("TASK_FIELD", "error", D, "tasks.md", "_Requirements: 1.1, 1.2_\n", "", "task 5 does not have"),
-    ("LAST_TASK", "error", D, "tasks.md", '"tasks": ["4"] },\n    { "id": 3, "tasks": ["5"] }', '"tasks": ["4", "5"] }', "alone in the last wave"),
+    (
+        "LAST_TASK",
+        "error",
+        D,
+        "tasks.md",
+        '"tasks": ["4"] },\n    { "id": 3, "tasks": ["5"] }',
+        '"tasks": ["4", "5"] }',
+        "alone in the last wave",
+    ),
 ]
 
 
@@ -160,10 +610,18 @@ def add_e2e(folder, required=False, group="End-to-End Tests", files=("design", "
 
 def add_e2e_design(folder, group):
     d = folder / "design.md"
-    text = d.read_text().replace("Misses: report totals.\n", "Misses: report totals.\n- **S2** (large): the app in a browser. Framework: Playwright. Catches: broken wiring. Misses: the fee rules.\n", 1)
+    text = d.read_text().replace(
+        "Misses: report totals.\n",
+        "Misses: report totals.\n- **S2** (large): the app in a browser. Framework: Playwright. Catches: broken wiring. Misses: the fee rules.\n",
+        1,
+    )
     case = "- **TC-6**: renew in the browser → due is 2026-03-29 (1.1)\n\n"
     if group == "End-to-End Tests":
-        text = text.replace("### Blast Radius", f"### End-to-End Tests\n\nTest the renewal in the browser (S2):\n\n{case}### Blast Radius", 1)
+        text = text.replace(
+            "### Blast Radius",
+            f"### End-to-End Tests\n\nTest the renewal in the browser (S2):\n\n{case}### Blast Radius",
+            1,
+        )
     else:
         tc4 = "- **TC-4**: loan with no renewal, return on 2026-03-18 → fee 0.75 (2.1)\n"
         text = text.replace(tc4, f"{tc4}\nTest the renewal in the browser (S2):\n\n{case}", 1)
@@ -173,13 +631,17 @@ def add_e2e_design(folder, group):
 def add_e2e_tasks(folder, required):
     t = folder / "tasks.md"
     star = "" if required else "*"
-    text = t.read_text().replace("### 4. Verify the full suite\n\n- [ ] 4.1 Run all tests\n- [ ] 4.2 Check",
+    text = t.read_text().replace(
+        "### 4. Verify the full suite\n\n- [ ] 4.1 Run all tests\n- [ ] 4.2 Check",
         f"### 4. Check the renewal end to end\n\n_Requirements: 1.1_\n\n- [ ] 4.1{star} Write end-to-end tests (TC-6)\n\n**Acceptance:** the browser shows the new due date.\n\n"
-        "### 5. Verify the full suite\n\n- [ ] 5.1 Run all tests\n- [ ] 5.2 Check")
+        "### 5. Verify the full suite\n\n- [ ] 5.1 Run all tests\n- [ ] 5.2 Check",
+    )
     text = text.replace('{ "id": 2, "tasks": ["4"] }', '{ "id": 2, "tasks": ["4"] },\n    { "id": 3, "tasks": ["5"] }')
-    text = text.replace('"4": {\n      "kind": "final",\n      "design": ["Blast Radius"],',
+    text = text.replace(
+        '"4": {\n      "kind": "final",\n      "design": ["Blast Radius"],',
         '"4": {\n      "kind": "e2e",\n      "files": ["tests/test_e2e.py"],\n'
-        '      "verify": "PYTHONPATH=src python3 -m unittest tests.test_e2e"\n    },\n    "5": {\n      "kind": "final",\n      "design": ["Blast Radius"],')
+        '      "verify": "PYTHONPATH=src python3 -m unittest tests.test_e2e"\n    },\n    "5": {\n      "kind": "final",\n      "design": ["Blast Radius"],',
+    )
     t.write_text(text)
 
 
@@ -205,8 +667,13 @@ class RuleTests(LintCase):
         for n, (rule, severity, spec, file, old, new, subject) in enumerate(BAD):
             with self.subTest(f"{n} {rule}"):
                 # good case: the rule is silent for this subject
-                self.assertFalse([f for f in spec_lint.lint(SPECS / spec)
-                                  if f.rule == rule and f.file == file and subject in f.message])
+                self.assertFalse(
+                    [
+                        f
+                        for f in spec_lint.lint(SPECS / spec)
+                        if f.rule == rule and f.file == file and subject in f.message
+                    ]
+                )
                 folder = self.copy(spec)
                 text = (folder / file).read_text()
                 self.assertIn(old, text)
@@ -217,8 +684,10 @@ class RuleTests(LintCase):
                 shutil.rmtree(folder)
 
     def test_table_has_each_rule_of_the_script(self):
-        rules = set(re.findall(r'"(?:error|warning|info)", "([A-Z_]+)"', SCRIPT.read_text()))
-        self.assertEqual(rules, {b[0] for b in BAD} | {"CRIT_NEW_NAME"})  # NewNameTests has this one, because it needs a repository
+        rules = set(re.findall(r'"(?:error|warning|info)",\s+"([A-Z_]+)"', SCRIPT.read_text()))
+        self.assertEqual(
+            rules, {b[0] for b in BAD} | {"CRIT_NEW_NAME"}
+        )  # NewNameTests has this one, because it needs a repository
 
 
 class NewNameTests(LintCase):
@@ -230,7 +699,12 @@ class NewNameTests(LintCase):
         r = folder / "requirements.md"
         text = r.read_text()
         self.assertIn("raise a LoanError", text)
-        r.write_text(text.replace("raise a LoanError", "raise `RenewalError`, a `LoanError` and not a `ValueError` or `NotImplementedError`,"))
+        r.write_text(
+            text.replace(
+                "raise a LoanError",
+                "raise `RenewalError`, a `LoanError` and not a `ValueError` or `NotImplementedError`,",
+            )
+        )
         (repo / "loans.py").write_text("class LoanError(Exception):\n    pass\n")
         if git:
             subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
@@ -239,7 +713,9 @@ class NewNameTests(LintCase):
     def test_a_class_that_the_code_does_not_have(self):
         repo, found = self.names()
         self.assertEqual(found(), ["RenewalError"])
-        (repo / "loans.py").write_text("class LoanError(Exception):\n    pass\nclass RenewalError(LoanError):\n    pass\n")
+        (repo / "loans.py").write_text(
+            "class LoanError(Exception):\n    pass\nclass RenewalError(LoanError):\n    pass\n"
+        )
         self.assertEqual(found(), [])
 
     def test_a_class_of_another_package_of_the_repository(self):
@@ -271,7 +747,7 @@ class RulesFileTests(unittest.TestCase):
 
     def test_task_title_verbs(self):
         text = (Path(spec_lint.__file__).parents[1] / "templates" / "tasks.md").read_text()
-        verbs = re.split(r", | or ", re.search(r"the verb of a code step: ([^.]+)\.", text).group(1))
+        verbs = re.split(r", | or ", re.findall(r"the verb of a code step: ([^.]+)\.", text)[0])
         self.assertEqual([v for v in verbs if not spec_lint.STEP_TITLE.match(v)], [])
         self.assertEqual(len(verbs), spec_lint.STEP_TITLE.pattern.count("|") + 1)
 
@@ -279,26 +755,48 @@ class RulesFileTests(unittest.TestCase):
 class FormatTests(LintCase):
     def test_refusals_with_one_message_or_an_inline_state_are_complete(self):
         """Two sides of one boundary have the same message. A refusal can also state in its own text what it keeps."""
-        for extra in ('4. IF the loan has two renewals, THEN THE Library SHALL raise a LoanError with the message "renewal limit reached"',
-                      "4. IF the loan is returned, THEN THE Library SHALL refuse the renewal and leave the loan unchanged"):
+        for extra in (
+            '4. IF the loan has two renewals, THEN THE Library SHALL raise a LoanError with the message "renewal limit reached"',
+            "4. IF the loan is returned, THEN THE Library SHALL refuse the renewal and leave the loan unchanged",
+        ):
             folder = self.copy(F)
             p = folder / "requirements.md"
             p.write_text(p.read_text().replace(KEPT, KEPT + "\n" + extra))
-            self.assertFalse([str(f) for f in spec_lint.lint(folder, "requirements") if f.rule.startswith("REFUSAL")], extra)
+            self.assertFalse(
+                [str(f) for f in spec_lint.lint(folder, "requirements") if f.rule.startswith("REFUSAL")], extra
+            )
         folder = self.copy(F)  # an example value and its placeholder are one message
         p = folder / "requirements.md"
-        p.write_text(p.read_text().replace('"renewal limit reached"', "`loan already renewed: 1`").replace(KEPT, KEPT + "\n4. IF a late loan also has one renewal, THEN THE Library SHALL raise `LoanError` with the message `loan already renewed: <id>`"))
+        p.write_text(
+            p.read_text()
+            .replace('"renewal limit reached"', "`loan already renewed: 1`")
+            .replace(
+                KEPT,
+                KEPT
+                + "\n4. IF a late loan also has one renewal, THEN THE Library SHALL raise `LoanError` with the message `loan already renewed: <id>`",
+            )
+        )
         self.assertFalse([str(f) for f in spec_lint.lint(folder, "requirements") if f.rule.startswith("REFUSAL")])
         folder = self.copy(F)  # different messages are different refusals
         p = folder / "requirements.md"
-        p.write_text(p.read_text().replace(KEPT, KEPT + "\n4. IF the loan is returned, THEN THE Library SHALL raise `LoanError` with the message `loan already returned: <id>`"))
+        p.write_text(
+            p.read_text().replace(
+                KEPT,
+                KEPT
+                + "\n4. IF the loan is returned, THEN THE Library SHALL raise `LoanError` with the message `loan already returned: <id>`",
+            )
+        )
         self.assertTrue([f for f in spec_lint.lint(folder, "requirements") if f.rule == "REFUSAL_MIXED"])
 
     def test_dotted_criterion_numbers_keep_their_ids(self):
         folder = self.copy(F)
         p = folder / "requirements.md"
         first, second = p.read_text().split("\n---\n")
-        p.write_text("\n---\n".join(re.sub(r"^(\d)\. ", rf"{n}.\1 ", t, flags=re.MULTILINE) for n, t in ((1, first), (2, second))))
+        p.write_text(
+            "\n---\n".join(
+                re.sub(r"^(\d)\. ", rf"{n}.\1 ", t, flags=re.MULTILINE) for n, t in ((1, first), (2, second))
+            )
+        )
         self.assertEqual([c.id for c in spec_lint.Spec(folder).criteria], ["1.1", "1.2", "1.3", "2.1"])
         self.assertFalse([f for f in spec_lint.lint(folder) if f.severity == "error"])
 
@@ -320,14 +818,39 @@ class FormatTests(LintCase):
         old = []
         for t in spec_lint.Spec(folder).tasks:
             old += [f"- [ ] {t.id}. {t.title}"] + [f"  - Acceptance: {a}" for a in t.acceptance]
-            old += [f"  - _{k.capitalize()}: {v}_" for k, v in t.fields.items()] + [f"  - [ ] {i} {x}" for i, x, _ in t.subtasks] + [""]
+            old += (
+                [f"  - _{k.capitalize()}: {v}_" for k, v in t.fields.items()]
+                + [f"  - [ ] {i} {x}" for i, x, _ in t.subtasks]
+                + [""]
+            )
         waves = '{"waves": [{"id": 0, "tasks": ["1", "2"]}, {"id": 1, "tasks": ["3"]}, {"id": 2, "tasks": ["4"]}]}'
-        (folder / "tasks.md").write_text("\n".join(["# Plan", "", "## Overview", "", "Order.", "", "## Tasks", "", *old,
-                                                    "## Task Dependency Graph", "", "```json", waves, "```", ""]))
+        (folder / "tasks.md").write_text(
+            "\n".join(
+                [
+                    "# Plan",
+                    "",
+                    "## Overview",
+                    "",
+                    "Order.",
+                    "",
+                    "## Tasks",
+                    "",
+                    *old,
+                    "## Task Dependency Graph",
+                    "",
+                    "```json",
+                    waves,
+                    "```",
+                    "",
+                ]
+            )
+        )
         design = (folder / "design.md").read_text()
         rows = "".join(f"| {c} | {' | '.join(v)} |\n" for c, (_, v) in spec_lint.Spec(folder).cases.items())
         head, tail = design.split("### Unit Tests")[0], design.split("### Blast Radius")[1]
-        (folder / "design.md").write_text(f"{head}### Test Cases\n\n| ID | Seam | Input | Expected | Criteria |\n|---|---|---|---|---|\n{rows}\n### Blast Radius{tail}")
+        (folder / "design.md").write_text(
+            f"{head}### Test Cases\n\n| ID | Seam | Input | Expected | Criteria |\n|---|---|---|---|---|\n{rows}\n### Blast Radius{tail}"
+        )
         found = [f for f in spec_lint.lint(folder) if f.severity != "info"]
         self.assertEqual([(f.rule, f.severity, f.file) for f in found], [("LAYOUT", "warning", "design.md")])
 
@@ -343,7 +866,10 @@ class FormatTests(LintCase):
         p = folder / "tasks.md"
         text = re.sub(r"^### (\d+)\. ", r"- [ ] \1. ", p.read_text(), flags=re.MULTILINE)
         text = re.sub(r"^(- \[ \] \d+\.\d+)", r"  \1", text, flags=re.MULTILINE).replace("_Requirements: 1.1_\n\n", "")
-        text = text.replace("  - [ ] 1.1 Write failing tests (TC-1)\n", "  - [ ] 1.1 Write failing tests (TC-1)\n    - _Requirements: 1.1_\n")
+        text = text.replace(
+            "  - [ ] 1.1 Write failing tests (TC-1)\n",
+            "  - [ ] 1.1 Write failing tests (TC-1)\n    - _Requirements: 1.1_\n",
+        )
         p.write_text(text)
         self.assertEqual([f.rule for f in spec_lint.lint(folder) if f.severity != "info"], [])
         self.assertEqual(spec_lint.Spec(folder).tasks[0].requirements, ["1.1"])
@@ -352,8 +878,14 @@ class FormatTests(LintCase):
         folder = self.copy(F)
         p = folder / "tasks.md"
         files = ", ".join(f'"cfg/{n}.toml"' for n in range(7))
-        text = p.read_text().replace('"kind": "guard"', '"kind": "setup"').replace("(TC-4)\n\n**Acceptance:** the fee", "\n\n**Acceptance:** the fee")
-        text = text.replace('"tests/test_fee_guard.py"', files).replace("_Requirements: 1.2, 1.3, 2.1_", "_Requirements: 1.2_")
+        text = (
+            p.read_text()
+            .replace('"kind": "guard"', '"kind": "setup"')
+            .replace("(TC-4)\n\n**Acceptance:** the fee", "\n\n**Acceptance:** the fee")
+        )
+        text = text.replace('"tests/test_fee_guard.py"', files).replace(
+            "_Requirements: 1.2, 1.3, 2.1_", "_Requirements: 1.2_"
+        )
         p.write_text(text)
         found = spec_lint.lint(folder)
         self.assertNotIn("TASK_SIZE", [f.rule for f in found])
@@ -363,12 +895,22 @@ class FormatTests(LintCase):
         folder = self.copy(F)
         suite = "PYTHONPATH=src python3 -m unittest discover -s tests"
         start = "docker compose up -d --wait db"
-        (folder / ".flow" / "state.json").write_text(json.dumps({"test_commands": [suite, "npx vitest run"], "start_command": start}))
+        (folder / ".flow" / "state.json").write_text(
+            json.dumps({"test_commands": [suite, "npx vitest run"], "start_command": start})
+        )
         p = folder / "tasks.md"
-        p.write_text(p.read_text().replace('"verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"', f'"verify": "{start} && PYTHONPATH=src python3 -m unittest tests.test_renew"', 1))
+        p.write_text(
+            p.read_text().replace(
+                '"verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"',
+                f'"verify": "{start} && PYTHONPATH=src python3 -m unittest tests.test_renew"',
+                1,
+            )
+        )
         found = spec_lint.lint(folder)
         self.assertTrue([f for f in found if f.rule == "VERIFY_START" and f.severity == "warning"])
-        self.assertTrue([f for f in found if f.rule == "LAST_TASK" and "npx vitest run" in f.message and suite not in f.message])
+        self.assertTrue(
+            [f for f in found if f.rule == "LAST_TASK" and "npx vitest run" in f.message and suite not in f.message]
+        )
         (folder / ".flow" / "state.json").write_text(json.dumps({"test_command": "npx vitest run"}))  # an older state
         self.assertTrue([f for f in spec_lint.lint(folder) if f.rule == "LAST_TASK"])
 
@@ -378,38 +920,59 @@ class FormatTests(LintCase):
         self.assertEqual([str(f) for f in spec_lint.lint(folder) if f.severity != "info"], [])
         folder = self.copy(F)
         add_e2e(folder, required=True)
-        self.assertTrue([f for f in spec_lint.lint(folder) if f.rule == "TASK_FORMAT" and "e2e task is required" in f.message])
+        self.assertTrue(
+            [f for f in spec_lint.lint(folder) if f.rule == "TASK_FORMAT" and "e2e task is required" in f.message]
+        )
         folder = self.copy(F)
         add_e2e(folder, group="Integration Tests")
-        self.assertTrue([f for f in spec_lint.lint(folder) if f.rule == "LAYOUT" and "goes in End-to-End Tests" in f.message])
+        self.assertTrue(
+            [f for f in spec_lint.lint(folder) if f.rule == "LAYOUT" and "goes in End-to-End Tests" in f.message]
+        )
 
     def test_a_verify_skill_makes_the_verify_task_necessary(self):
         skills = {"workflow": "requirements-first", "verify_skills": [".claude/skills/verify-lending/SKILL.md"]}
         folder = self.copy(F)
         (folder / ".flow" / "state.json").write_text(json.dumps(skills))
-        self.assertEqual([(f.rule, f.file) for f in spec_lint.lint(folder) if f.severity == "error"], [("VERIFY_MISSING", "design.md"), ("VERIFY_MISSING", "tasks.md")])
+        self.assertEqual(
+            [(f.rule, f.file) for f in spec_lint.lint(folder) if f.severity == "error"],
+            [("VERIFY_MISSING", "design.md"), ("VERIFY_MISSING", "tasks.md")],
+        )
 
     def test_a_complete_spec_with_a_verify_task_needs_no_state(self):
         """The approval of the review deletes .flow/, so the lint does not know the skills."""
         folder = self.copy(D)
         shutil.rmtree(folder / ".flow")
-        self.assertEqual([str(f) for f in spec_lint.lint(folder) if "VERIFY" in f.rule or f.rule in ("LAST_TASK", "TASK_FIELD")], [])
+        self.assertEqual(
+            [str(f) for f in spec_lint.lint(folder) if "VERIFY" in f.rule or f.rule in ("LAST_TASK", "TASK_FIELD")], []
+        )
 
     def test_the_verify_task_can_change_feature_files(self):
         folder = self.copy(D)
         p = folder / "tasks.md"
-        p.write_text(p.read_text().replace('"kind": "verify-app"', '"kind": "verify-app",\n      "files": [".claude/skills/verify-lending/features/renew.md"]'))
+        p.write_text(
+            p.read_text().replace(
+                '"kind": "verify-app"',
+                '"kind": "verify-app",\n      "files": [".claude/skills/verify-lending/features/renew.md"]',
+            )
+        )
         self.assertEqual([str(f) for f in spec_lint.lint(folder) if f.severity != "info"], [])
 
     def test_a_version_in_another_task_is_not_a_verify_case(self):
         folder = self.copy(F)
         p = folder / "tasks.md"
-        p.write_text(p.read_text().replace("- [ ] 3.2 Add the smallest code that passes", "- [ ] 3.2 Add the smallest code to the V2 route"))
+        p.write_text(
+            p.read_text().replace(
+                "- [ ] 3.2 Add the smallest code that passes", "- [ ] 3.2 Add the smallest code to the V2 route"
+            )
+        )
         self.assertEqual([str(f) for f in spec_lint.lint(folder) if f.severity != "info"], [])
 
     def test_details_are_fields_of_the_task(self):
         t = spec_lint.Spec(SPECS / F).tasks[2]
-        self.assertEqual((t.files, t.verify), (["src/lending/loans.py", "tests/test_renew.py"], "PYTHONPATH=src python3 -m unittest tests.test_renew"))
+        self.assertEqual(
+            (t.files, t.verify),
+            (["src/lending/loans.py", "tests/test_renew.py"], "PYTHONPATH=src python3 -m unittest tests.test_renew"),
+        )
         self.assertEqual(t.fields["design"], "Error Handling; TC-2; TC-3; TC-5")
         folder = self.copy(F)  # a task with no "design" key gets the case IDs of its steps
         p = folder / "tasks.md"
@@ -432,12 +995,16 @@ class FormatTests(LintCase):
 
 class CommandTests(LintCase):
     def run_script(self, *args):
-        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, check=False)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, check=False
+        )
 
     def test_the_level_checks_need_a_level(self):
         """Only a design-first spec has a level. A complete spec has no state, so it gets no finding."""
         for name in (F, B):
-            self.assertFalse([f for f in spec_lint.lint(SPECS / name) if f.rule in ("LEVEL_PART", "MESSAGE_LOST")], name)
+            self.assertFalse(
+                [f for f in spec_lint.lint(SPECS / name) if f.rule in ("LEVEL_PART", "MESSAGE_LOST")], name
+            )
         folder = self.copy(H)
         shutil.rmtree(folder / ".flow")
         (folder / "design.md").write_text((folder / "design.md").read_text().replace("```mermaid", "```text"))
@@ -446,13 +1013,19 @@ class CommandTests(LintCase):
     def test_one_message_can_name_more_receivers(self):
         folder = self.copy(H)
         p = folder / "design.md"
-        p.write_text(p.read_text().replace("| Mail Worker | Library | Loan ID, result", "| Mail Worker | `Library`, Daily Job | Loan ID, result"))
+        p.write_text(
+            p.read_text().replace(
+                "| Mail Worker | Library | Loan ID, result", "| Mail Worker | `Library`, Daily Job | Loan ID, result"
+            )
+        )
         self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "MESSAGE_LOST"])
 
     def test_a_low_design_with_no_new_data_needs_no_type(self):
         folder = self.copy(D)
         p = folder / "design.md"
-        p.write_text(p.read_text().replace("`Loan.renewals: int = 0`. `Library` is the only writer.", "No stored data changes."))
+        p.write_text(
+            p.read_text().replace("`Loan.renewals: int = 0`. `Library` is the only writer.", "No stored data changes.")
+        )
         self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "LEVEL_PART"])
 
     def test_exit_codes(self):

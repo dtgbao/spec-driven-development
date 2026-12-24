@@ -9,8 +9,15 @@ SKILL = ROOT / "skills" / "design-patterns"
 LEVELS = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
 CATEGORIES = {"creational": 5, "structural": 7, "behavioral": 10}
 KEYS = ["title", "category", "impact", "popularity", "complexity", "tags"]
-HEADINGS = ["What problems does it solve?", "When to use it?", "How to use it?", "Pseudocode", "Pros and cons",
-            "Relations with other patterns", "References"]
+HEADINGS = [
+    "What problems does it solve?",
+    "When to use it?",
+    "How to use it?",
+    "Pseudocode",
+    "Pros and cons",
+    "Relations with other patterns",
+    "References",
+]
 
 
 def impact(popularity, complexity):
@@ -20,13 +27,12 @@ def impact(popularity, complexity):
 
 
 def front(text):
-    match = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    match = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)
     return dict(line.split(": ", 1) for line in match.group(1).splitlines()) if match else {}
 
 
 def section(text, heading):
-    match = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", text, re.S | re.M)
-    return match.group(1)
+    return re.findall(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", text, re.DOTALL | re.MULTILINE)[0]
 
 
 def table(text):
@@ -50,7 +56,7 @@ class DesignPatternTest(unittest.TestCase):
             self.assertTrue(pid.startswith(meta["category"] + "-"), pid)
             self.assertEqual(meta["impact"], impact(int(meta["popularity"]), int(meta["complexity"])), pid)
             self.assertIn(f"\n# {meta['title']}\n", text, pid)
-            self.assertEqual(re.findall(r"^## (.+)$", text, re.M), HEADINGS, pid)
+            self.assertEqual(re.findall(r"^## (.+)$", text, re.MULTILINE), HEADINGS, pid)
             self.assertRegex(section(text, "Pros and cons"), r"- Pro: .+\n(- Pro: .+\n)*(- Con: .+\n)+", pid)
             self.assertIn(f"design-patterns/{pid.split('-', 1)[1]}\n", section(text, "References"), pid)
 
@@ -78,11 +84,11 @@ class DesignPatternTest(unittest.TestCase):
 
     def test_quick_reference(self):
         quick = section(self.skill, "Quick Reference")
-        heads = re.findall(r"^### (\d)\. (\w+)$", quick, re.M)
+        heads = re.findall(r"^### (\d)\. (\w+)$", quick, re.MULTILINE)
         self.assertEqual(heads, [(str(i), level) for i, level in enumerate(LEVELS, 1)])
         seen = []
-        for level, body in zip(LEVELS, re.split(r"^### .+$", quick, flags=re.M)[1:]):
-            for pid in re.findall(r"^- `([a-z-]+)` - .+$", body, re.M):
+        for level, body in zip(LEVELS, re.split(r"^### .+$", quick, flags=re.MULTILINE)[1:]):
+            for pid in re.findall(r"^- `([a-z-]+)` - .+$", body, re.MULTILINE):
                 self.assertIn(pid, self.files, pid)
                 self.assertEqual(self.meta[pid]["impact"], level, pid)
                 seen.append(pid)

@@ -37,6 +37,7 @@ Then run grade.py and benchmark.py.
 Only Claude Code has a runner. The codex, copilot and devin runs of iteration-0 were played by hand.
 A real session costs credits: select the evals with --eval.
 """
+
 import argparse
 import json
 import os
@@ -53,8 +54,10 @@ import cases
 from collect import collect
 from run_turn import PLUGIN, REPO, make_repo, play
 
-REPLY = ("(Simulated user.) Reply to your last question with this script. "
-         "Answer only what you asked. If you asked nothing, continue the work. Script: {script}")
+REPLY = (
+    "(Simulated user.) Reply to your last question with this script. "
+    "Answer only what you asked. If you asked nothing, continue the work. Script: {script}"
+)
 
 
 NO_ANSWER = "I have no answer to that. Decide it, and tell me your choice."
@@ -88,9 +91,29 @@ Write only the reply of the user."""
 
 def llm_user(facts: list[str], reply: str, model: str) -> str:
     with tempfile.TemporaryDirectory() as tmp:  # no CLAUDE.md, settings or session of this plugin
-        out = subprocess.run(["claude", "-p", "--model", model, "--tools", "", "--setting-sources", "project", "--strict-mcp-config",
-                              "--disable-slash-commands", "--no-session-persistence", "--system-prompt", USER_SYSTEM],
-                             input=user_prompt(facts, reply), capture_output=True, text=True, cwd=tmp, timeout=300, check=False)
+        out = subprocess.run(
+            [
+                "claude",
+                "-p",
+                "--model",
+                model,
+                "--tools",
+                "",
+                "--setting-sources",
+                "project",
+                "--strict-mcp-config",
+                "--disable-slash-commands",
+                "--no-session-persistence",
+                "--system-prompt",
+                USER_SYSTEM,
+            ],
+            input=user_prompt(facts, reply),
+            capture_output=True,
+            text=True,
+            cwd=tmp,
+            timeout=300,
+            check=False,
+        )
     text = out.stdout.strip()
     return text if out.returncode == 0 and text else NO_ANSWER
 
@@ -114,7 +137,13 @@ def state(repo: Path) -> dict | None:
 
 def waiting(text: str) -> bool:
     tail = text[-1500:]
-    return bool(re.search(r"\?|`(CONTINUE|CHOOSE|GATE|BLOCKED)\b|\b(reply|choose|pick|select|answer|approve|options?|confirm|which|decide|tell me|let me know|waiting for)\b", tail, re.IGNORECASE))
+    return bool(
+        re.search(
+            r"\?|`(CONTINUE|CHOOSE|GATE|BLOCKED)\b|\b(reply|choose|pick|select|answer|approve|options?|confirm|which|decide|tell me|let me know|waiting for)\b",
+            tail,
+            re.IGNORECASE,
+        )
+    )
 
 
 def stopped(stop: dict, repo: Path, reply: str) -> bool:
@@ -173,8 +202,15 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
         shutil.rmtree(run_dir)
     run_dir.mkdir(parents=True)
     (iteration / name(ev) / "eval_metadata.json").write_text(json.dumps(ev, indent=1, ensure_ascii=False) + "\n")
-    kw: dict[str, Any] = {"services": ev.get("services", False), "web": ev.get("web", False), "model": opts.model or ev.get("model"), "effort": opts.effort or ev.get("effort"),
-          "allow": ev.get("allow", []), "ask": ev.get("ask", False), "answers": ev.get("answers")}
+    kw: dict[str, Any] = {
+        "services": ev.get("services", False),
+        "web": ev.get("web", False),
+        "model": opts.model or ev.get("model"),
+        "effort": opts.effort or ev.get("effort"),
+        "allow": ev.get("allow", []),
+        "ask": ev.get("ask", False),
+        "answers": ev.get("answers"),
+    }
     if ev.get("agents"):
         kw["plugin"] = plugin_copy(ev["agents"], work / f"{name(ev)}-plugin")
     ran, n = [], 0
@@ -183,7 +219,9 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
             stage = {"user_facts": ev["user_facts"], **stage}
         for cmd in stage.get("setup", []):
             subprocess.run(cmd, shell=True, cwd=repo, check=True)
-        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True, check=False).stdout.strip()
+        head = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=repo, capture_output=True, text=True, check=False
+        ).stdout.strip()
         prompt, first = stage["prompt"].replace("{head}", head), n
         reply = play(work, name(ev), prompt, new_session=True, **kw)["reply"]
         n += 1
@@ -196,10 +234,12 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
 
 def groups(ids: list[int], evals: dict) -> list[list[int]]:
     """Evals that cannot run at the same time are in one group: a chain of {"from": ID}, and the chains with services."""
+
     def first(i: int) -> int:
         while isinstance(evals[i]["fixture"], dict):
             i = evals[i]["fixture"]["from"]
         return i
+
     services = {first(i) for i in ids if evals[i].get("services")}
     found: dict[int, list[int]] = {}
     for i in ids:
@@ -218,7 +258,9 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=1, help="the number of evals that run at the same time")
     a = ap.parse_args()
     iteration = Path(a.iteration).resolve()
-    work = (Path(a.work).resolve() if a.work else Path(tempfile.gettempdir()) / "spec-evals" / iteration.name) / (f"run-{a.run}" if a.run > 1 else "")
+    work = (Path(a.work).resolve() if a.work else Path(tempfile.gettempdir()) / "spec-evals" / iteration.name) / (
+        f"run-{a.run}" if a.run > 1 else ""
+    )
     if work.is_relative_to(REPO) or work.is_relative_to(PLUGIN):
         sys.exit(f"{work} is inside the plugin. Give a --work folder outside it.")
     evals = cases.load()

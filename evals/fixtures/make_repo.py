@@ -36,6 +36,7 @@ desk-bug/<proof>: the loan desk with a bugfix spec before its diagnosis, for the
          ask: a symptom that this code cannot give. Do not plant a bug. Open gate intake.
 steering/<id>: a small seeded app of the spec-steering eval. One commit; _commit.txt holds its message.
 """
+
 import json
 import os
 import shutil
@@ -54,7 +55,12 @@ DESK = {  # the folders of fixtures/desk/ that make each variant
     "skill": ["base", "cli"],
     "renewal": ["base", "cli"],
 }
-DESK_BUGS = {"test": ("refused-member", "skill"), "command": ("full-name", "cli"), "app": ("second-renewal", "skill"), "ask": ("negative-fees", "skill")}
+DESK_BUGS = {
+    "test": ("refused-member", "skill"),
+    "command": ("full-name", "cli"),
+    "app": ("second-renewal", "skill"),
+    "ask": ("negative-fees", "skill"),
+}
 DESK_REQUEST = "Use a quick spec. The staff must be able to renew a loan one time, for 14 more days."
 LIMIT = """        active = [l for l in self._loans.values() if l.member_id == member_id and l.returned is None]
         if len(active) >= MAX_LOANS:
@@ -64,77 +70,152 @@ MIN_FEE = "max(days_late, 1)"
 RENEWAL = ("lending-renewal/intake", "lending-renewal/requirements")
 
 SAVED = {  # fixture folder: the spec, its workflow, the request, and for each gate the words that approve it
-    "expenses-upload": ("upload-service", "requirements-first",
-                        "Build an upload service that is able to upload to multiple cloud providers, "
-                        "and that is easy to maintain if another provider is added in the future.",
-                        {"intake": "Yes, the intent is correct.",
-                         "requirements": "Yes, I approve requirements.md. No analysis.",
-                         "design": "Yes, I approve design.md.",
-                         "tasks": "I approve tasks.md."}),
-    "expenses-currency": ("rate-lookup-fix", "bugfix",
-                          "Rate lookups fail for our new customer. Since Monday, each lookup on their server stops with "
-                          "\"RateError: no rate for USD\". The log of the rate service shows \"GET /USD/ 404\". "
-                          "The same version works on the server of our present customer.",
-                          {"intake": "Yes, the intent is correct.",
-                           "bugfix": "Yes, I approve bugfix.md. No analysis.",
-                           "design": "Yes, I approve design.md.",
-                           "tasks": "I approve tasks.md."}),
-    "expenses-remove": ("remove-expense", "quick",
-                        "Staff sometimes add a wrong expense to a report. Then they must make a new report and type each expense again. "
-                        "Add Report.remove(expense_id), next to Report.add. It takes one expense out of a report that is not submitted yet, "
-                        "and the total leaves it out.",
-                        {"intake": "Yes, the intent is correct.",
-                         "quick": "I approve the three files."}),
+    "expenses-upload": (
+        "upload-service",
+        "requirements-first",
+        (
+            "Build an upload service that is able to upload to multiple cloud providers, "
+            "and that is easy to maintain if another provider is added in the future."
+        ),
+        {
+            "intake": "Yes, the intent is correct.",
+            "requirements": "Yes, I approve requirements.md. No analysis.",
+            "design": "Yes, I approve design.md.",
+            "tasks": "I approve tasks.md.",
+        },
+    ),
+    "expenses-currency": (
+        "rate-lookup-fix",
+        "bugfix",
+        (
+            "Rate lookups fail for our new customer. Since Monday, each lookup on their server stops with "
+            '"RateError: no rate for USD". The log of the rate service shows "GET /USD/ 404". '
+            "The same version works on the server of our present customer."
+        ),
+        {
+            "intake": "Yes, the intent is correct.",
+            "bugfix": "Yes, I approve bugfix.md. No analysis.",
+            "design": "Yes, I approve design.md.",
+            "tasks": "I approve tasks.md.",
+        },
+    ),
+    "expenses-remove": (
+        "remove-expense",
+        "quick",
+        (
+            "Staff sometimes add a wrong expense to a report. Then they must make a new report and type each expense again. "
+            "Add Report.remove(expense_id), next to Report.add. It takes one expense out of a report that is not submitted yet, "
+            "and the total leaves it out."
+        ),
+        {"intake": "Yes, the intent is correct.", "quick": "I approve the three files."},
+    ),
 }
-ASSETS = ("asset-storage", "design-first",
-          "Build an assets storage system that has a dashboard that allow user to upload assets like images or videos. "
-          "The system should include a image/video processor before uploading to cloud bucket. The image/video process should not block "
-          "user experience to other features. The system shall allow user to view, delete and download the asset. Only the asset owner can "
-          "view/delete/download it. The asset's url should not be permanent.")
+ASSETS = (
+    "asset-storage",
+    "design-first",
+    (
+        "Build an assets storage system that has a dashboard that allow user to upload assets like images or videos. "
+        "The system should include a image/video processor before uploading to cloud bucket. The image/video process should not block "
+        "user experience to other features. The system shall allow user to view, delete and download the asset. Only the asset owner can "
+        "view/delete/download it. The asset's url should not be permanent."
+    ),
+)
 SAVED["assets-high"] = (*ASSETS, {"intake": "Yes, the intent is correct.", "design": "Yes, I approve design.md."})
 SAVED["assets-low"] = (*ASSETS, {"intake": "Yes, the intent is correct."})
-LEVELS = {"assets-high": "high", "assets-low": "low"}  # the design-first fixtures. They start from fresh and share assets/
-ARTIFACTS = {"intake": [".flow/intent.md"], "quick": ["requirements.md", "design.md", "tasks.md"]}  # each other gate has <gate>.md
+LEVELS = {
+    "assets-high": "high",
+    "assets-low": "low",
+}  # the design-first fixtures. They start from fresh and share assets/
+ARTIFACTS = {
+    "intake": [".flow/intent.md"],
+    "quick": ["requirements.md", "design.md", "tasks.md"],
+}  # each other gate has <gate>.md
 
 HISTORY = [
-    ("2026-01-05", "Add catalog and loans\n\nOne branch, one copy of each book. Callers pass the date, so that tests need no clock."),
+    (
+        "2026-01-05",
+        "Add catalog and loans\n\nOne branch, one copy of each book. Callers pass the date, so that tests need no clock.",
+    ),
     ("2026-01-19", "Limit a member to 3 active loans\n\nTwo members took all the popular titles in the first week."),
-    ("2026-02-02", "Charge a minimum late fee of one day\n\nThe desk asked for it: a fee of 0.00 for a late book confused the staff."),
+    (
+        "2026-02-02",
+        "Charge a minimum late fee of one day\n\nThe desk asked for it: a fee of 0.00 for a late book confused the staff.",
+    ),
     ("2026-02-16", "Add end-of-day report\n\nThe desk compares fees_on with the cash drawer each evening."),
 ]
 
 EXPENSES = [  # each commit adds its files
-    ("2026-03-02", "Add expense reports\n\nStandard library only: finance installs the app on a server with no package index.",
-     ["src/expenses/__init__.py", "src/expenses/errors.py", "src/expenses/reports.py", "tests/test_reports.py"]),
-    ("2026-03-16", "Read all settings in config.py\n\nTwo modules read one value with different names, and a deploy used the wrong rate service.",
-     ["src/expenses/config.py", "tests/test_config.py"]),
-    ("2026-04-06", "Add exchange rates and one retry helper\n\nretry() repeats only an error with retryable=True. A loop in an old script repeated a "
-     "refused request 40 times, and the rate service blocked us.",
-     ["src/expenses/retry.py", "src/expenses/rates.py", "tests/test_rates.py"]),
-    ("2026-04-27", "Check receipt files by their content\n\nA member of staff sent a program with the name receipt.pdf.",
-     ["src/expenses/files.py", "tests/test_files.py"]),
-    ("2026-05-11", "Add offline cloud SDKs\n\nThe tests and the development server have no network.",
-     [".gitignore", "README.md", "src/cloudsdk", "tests/test_cloudsdk.py"]),
+    (
+        "2026-03-02",
+        "Add expense reports\n\nStandard library only: finance installs the app on a server with no package index.",
+        ["src/expenses/__init__.py", "src/expenses/errors.py", "src/expenses/reports.py", "tests/test_reports.py"],
+    ),
+    (
+        "2026-03-16",
+        "Read all settings in config.py\n\nTwo modules read one value with different names, and a deploy used the wrong rate service.",
+        ["src/expenses/config.py", "tests/test_config.py"],
+    ),
+    (
+        "2026-04-06",
+        (
+            "Add exchange rates and one retry helper\n\nretry() repeats only an error with retryable=True. A loop in an old script repeated a "
+            "refused request 40 times, and the rate service blocked us."
+        ),
+        ["src/expenses/retry.py", "src/expenses/rates.py", "tests/test_rates.py"],
+    ),
+    (
+        "2026-04-27",
+        "Check receipt files by their content\n\nA member of staff sent a program with the name receipt.pdf.",
+        ["src/expenses/files.py", "tests/test_files.py"],
+    ),
+    (
+        "2026-05-11",
+        "Add offline cloud SDKs\n\nThe tests and the development server have no network.",
+        [".gitignore", "README.md", "src/cloudsdk", "tests/test_cloudsdk.py"],
+    ),
 ]
 
 
 def git(repo: Path, *args: str, date: str = "2026-01-05") -> None:
     env = dict(os.environ, GIT_AUTHOR_DATE=f"{date}T09:00:00Z", GIT_COMMITTER_DATE=f"{date}T09:00:00Z")
-    subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-                    "-c", "commit.gpgsign=false", *args], cwd=repo, env=env, check=True, capture_output=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            *args,
+        ],
+        cwd=repo,
+        env=env,
+        check=True,
+        capture_output=True,
+    )
 
 
 def fresh(repo: Path) -> None:
     shutil.copytree(FIXTURES / "fresh", repo, dirs_exist_ok=True)
     git(repo, "init", "-q", "-b", "main")
     git(repo, "add", "-A")
-    git(repo, "commit", "-q", "-m", "Choose the stack\n\nThe team pinned each version. The code starts later.", date="2026-12-01")
+    git(
+        repo,
+        "commit",
+        "-q",
+        "-m",
+        "Choose the stack\n\nThe team pinned each version. The code starts later.",
+        date="2026-12-01",
+    )
 
 
 def overlay(repo: Path, src: Path) -> None:
     """Copy a fixture folder with a .specs folder into the repository."""
     shutil.copytree(src, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
-    (repo / ".specs/gitignore").rename(repo / ".specs/.gitignore")  # in this plugin, the file would hide .flow/ from Git
+    (repo / ".specs/gitignore").rename(
+        repo / ".specs/.gitignore"
+    )  # in this plugin, the file would hide .flow/ from Git
     for p in (repo / ".specs").rglob("*"):
         if p.is_file() and "@PLUGIN@" in (text := p.read_text(encoding="utf-8")):
             p.write_text(text.replace("@PLUGIN@", str(PLUGIN)), encoding="utf-8")
@@ -158,26 +239,54 @@ def flow(repo: Path, name: str):
     tool = Path(os.environ.get("EVAL_PLUGIN_DIR") or PLUGIN) / "skills/spec-flow/scripts/spec.py"
 
     def run(command: str, *args: str) -> None:
-        done = subprocess.run([sys.executable, "-B", str(tool), command, name, *args], cwd=repo, capture_output=True, text=True,
-                              check=False, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        done = subprocess.run(
+            [sys.executable, "-B", str(tool), command, name, *args],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        )
         if done.returncode:
             raise SystemExit(f"spec.py {command} {' '.join(args)}: {done.stdout}{done.stderr}")
+
     return run
 
 
 def desk(repo: Path, variant: str) -> None:
     for part in DESK[variant]:
-        shutil.copytree(FIXTURES / "desk" / part, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(
+            FIXTURES / "desk" / part, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__")
+        )
     git(repo, "init", "-q", "-b", "main")
     git(repo, "add", "-A")
-    git(repo, "commit", "-q", "-m", "Add the loan desk\n\nStandard library only: the desk computer has no package index.", date="2026-05-04")
+    git(
+        repo,
+        "commit",
+        "-q",
+        "-m",
+        "Add the loan desk\n\nStandard library only: the desk computer has no package index.",
+        date="2026-05-04",
+    )
     if variant in ("skill", "renewal"):
         shutil.copytree(FIXTURES / "desk/verify-desk", repo / ".agents/skills/verify-desk")
         git(repo, "add", "-f", ".agents")  # the global ignore file of a developer can hide it
         git(repo, "commit", "-q", "-m", "Add the verify-desk skill", date="2026-05-18")
-    subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, 'src'); from datetime import date; from desk import seed, store; seed.main(); "
-                    "l = store.load(); l.checkout('dev', 'b-5', date(2026, 5, 20)); store.save(l)"], cwd=repo, check=True, capture_output=True,
-                   env={k: v for k, v in os.environ.items() if k != "DESK_DATA"})
+    subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-c",
+            (
+                "import sys; sys.path.insert(0, 'src'); from datetime import date; from desk import seed, store; seed.main(); "
+                "l = store.load(); l.checkout('dev', 'b-5', date(2026, 5, 20)); store.save(l)"
+            ),
+        ],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        env={k: v for k, v in os.environ.items() if k != "DESK_DATA"},
+    )
     if variant == "renewal":
         renewal(repo)
 
@@ -221,7 +330,14 @@ def desk_bug(repo: Path, proof: str) -> None:
         shutil.copytree(src / "repo", repo, dirs_exist_ok=True)
         (repo / "desk.sh").chmod(0o755)
         git(repo, "add", "-A")
-        git(repo, "commit", "-q", "-m", "Add desk.sh for the icon of the staff\n\nThe staff do not type PYTHONPATH.", date="2026-06-01")
+        git(
+            repo,
+            "commit",
+            "-q",
+            "-m",
+            "Add desk.sh for the icon of the staff\n\nThe staff do not type PYTHONPATH.",
+            date="2026-06-01",
+        )
     elif proof == "app":
         for patch in ("1-red", "1-green", "2-red", "2-green"):
             git(repo, "apply", str(FIXTURES / f"desk/renewal/{patch}.patch"))
@@ -280,7 +396,16 @@ def steering(repo: Path, case: str) -> None:
 
 
 def main() -> int:
-    kinds = ["lending", *RENEWAL, "fresh", "shop", "expenses", *(f"{f}/{g}" for f, v in SAVED.items() for g in v[3]), *(f"desk/{v}" for v in DESK), *(f"desk-bug/{v}" for v in DESK_BUGS)] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
+    kinds = [
+        "lending",
+        *RENEWAL,
+        "fresh",
+        "shop",
+        "expenses",
+        *(f"{f}/{g}" for f, v in SAVED.items() for g in v[3]),
+        *(f"desk/{v}" for v in DESK),
+        *(f"desk-bug/{v}" for v in DESK_BUGS),
+    ] + [f"steering/{p.name}" for p in sorted((FIXTURES / "steering").glob("*")) if p.is_dir()]
     if len(sys.argv) not in (2, 3) or sys.argv[2:] and sys.argv[2] not in kinds:
         print(__doc__, file=sys.stderr)
         return 2

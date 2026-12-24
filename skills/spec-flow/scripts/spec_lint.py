@@ -5,6 +5,7 @@ Usage: spec_lint.py SPEC_DIR [--only requirements|bugfix|design|tasks] [--json]
 Output: file:line severity RULE message
 Exit code: 0 no error, 1 one or more errors, 2 wrong usage.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -60,12 +61,20 @@ MANDATORY = {
         ("Architecture", r"architecture", "It shows where the change is."),
         ("Systems Touched", r"systems touched", "It shows that you traced each system that the change touches."),
         ("Alternatives Considered", r"alternatives considered", "It records the rejected shape and the reason."),
-        ("Components and Interfaces", r"components and interfaces", "It holds the signatures that the tasks implement."),
+        (
+            "Components and Interfaces",
+            r"components and interfaces",
+            "It holds the signatures that the tasks implement.",
+        ),
         ("Data Models", r"data models?", "It names the owner of each piece of state."),
         ("Error Handling", r"error handling", "It states the response to each failure."),
         ("Blast Radius", r"blast radius", "It names what the change can break and why it is safe."),
         ("Testing Strategy", r"testing strategy", "It holds the seams and the test cases."),
-        ("Correctness Properties", r"correctness properties", "It holds the universal rules, or the reason why there is none."),
+        (
+            "Correctness Properties",
+            r"correctness properties",
+            "It holds the universal rules, or the reason why there is none.",
+        ),
     ],
     "design-bugfix": [
         ("Bug Details", r"bug details", "It locates the defect."),
@@ -86,15 +95,26 @@ E2E_GROUP = "End-to-End Tests"
 VERIFY_GROUP = "App Verification"  # the V cases that spec-e2e does in the running app
 VERIFY_SKILL = re.compile(r"\bverify-[a-z0-9][a-z0-9-]*")
 # A task that names one of these parts gets each test case of the spec in its extract.
-WIDE_PARTS = {"testing strategy", "test cases", "unit tests", "integration tests", "edge cases",
-              "exploration tests", "preservation tests", "correctness properties"}
+WIDE_PARTS = {
+    "testing strategy",
+    "test cases",
+    "unit tests",
+    "integration tests",
+    "edge cases",
+    "exploration tests",
+    "preservation tests",
+    "correctness properties",
+}
 NOT_IN_BUGFIX = {"Architecture", "Components and Interfaces", "Data Models", "Error Handling"}
 OPTIONAL = {
     "bugfix": [("Glossary", r"glossary", "the bug uses terms of the domain")],
     "design": [
         ("Key Decisions", r"key (design )?decisions", "you made more than one real choice"),
-        ("Migration and Compatibility", r"migration and compatibility",
-         "the change alters a public interface or stored data"),
+        (
+            "Migration and Compatibility",
+            r"migration and compatibility",
+            "the change alters a public interface or stored data",
+        ),
         ("Glossary", r"glossary", "the design uses terms that the requirements do not define"),
     ],
     "tasks": [("Notes", r"notes", "one constraint applies to many tasks")],
@@ -102,26 +122,45 @@ OPTIONAL = {
 
 VAGUE = re.compile(
     r"\b(fast|quick(ly)?|slow|easy|easily|simple|simply|user[- ]friendly|intuitive|appropriate(ly)?|proper(ly)?|"
-    r"reasonabl[ey]|robust|seamless(ly)?|efficient(ly)?|gracefully|as needed|if necessary|etc\.?|and so on)\b", re.IGNORECASE)
-VAGUE_RESULT = re.compile(r"^(it |the )?(result )?(is |are )?(works?|correct(ly)?|right|ok|okay|success(ful)?|pass(es)?|as expected|valid|proper)( (correctly|result|output|value|as expected|fine))?\.?$", re.IGNORECASE)
+    r"reasonabl[ey]|robust|seamless(ly)?|efficient(ly)?|gracefully|as needed|if necessary|etc\.?|and so on)\b",
+    re.IGNORECASE,
+)
+VAGUE_RESULT = re.compile(
+    r"^(it |the )?(result )?(is |are )?(works?|correct(ly)?|right|ok|okay|success(ful)?|pass(es)?|as expected|valid|proper)( (correctly|result|output|value|as expected|fine))?\.?$",
+    re.IGNORECASE,
+)
 RAISES = re.compile(r"\braise[sd]?\b(.*?)(?:,|;|\.\s|$)")  # the words after "raises", up to the end of the clause
 EXACT = re.compile(r"[`\"“\d]|\w(Error|Exception)\b|\b(no|not|nothing)\b")
-LAST_TRY = re.compile(r"\b(all|both|after)( the)?( \w+)? (attempts|tries|retries)\b|\blast (attempt|try|retry)\b", re.IGNORECASE)  # each permitted attempt failed
-COUNTED = re.compile(r"\b(calls?|called|attempts?|tries|retries|delays?|sleeps?|slept|waits?|faults?|failures?)\b", re.IGNORECASE)  # a result that shows the number
-PATTERN = re.compile(r"\b(?:structural|creational|behavioral)-[a-z]+|^\W*(?:adapter|bridge|composite|decorator|facade|flyweight|proxy|abstract factory|builder|factory method|prototype|"
-                     r"singleton|chain of responsibility|command|iterator|mediator|memento|observer|state|strategy|template method|visitor)\b(?=\W*:| pattern)", re.IGNORECASE)  # a choice that is a design pattern
+LAST_TRY = re.compile(
+    r"\b(all|both|after)( the)?( \w+)? (attempts|tries|retries)\b|\blast (attempt|try|retry)\b", re.IGNORECASE
+)  # each permitted attempt failed
+COUNTED = re.compile(
+    r"\b(calls?|called|attempts?|tries|retries|delays?|sleeps?|slept|waits?|faults?|failures?)\b", re.IGNORECASE
+)  # a result that shows the number
+PATTERN = re.compile(
+    r"\b(?:structural|creational|behavioral)-[a-z]+|^\W*(?:adapter|bridge|composite|decorator|facade|flyweight|proxy|abstract factory|builder|factory method|prototype|"
+    r"singleton|chain of responsibility|command|iterator|mediator|memento|observer|state|strategy|template method|visitor)\b(?=\W*:| pattern)",
+    re.IGNORECASE,
+)  # a choice that is a design pattern
 REFUSES = re.compile(r"\b(raise|reject|refuse|deny|decline)\b", re.IGNORECASE)  # the result of a refusal
-KEEPS = re.compile(r"\b(unchanged|keep|leave|not (change|store|save|create|add|send|write|record|charge)|"
-                   r"(change|store|save|create|add|send|write|record|charge) (no|nothing)|CONTINUE TO)\b", re.IGNORECASE)
+KEEPS = re.compile(
+    r"\b(unchanged|keep|leave|not (change|store|save|create|add|send|write|record|charge)|"
+    r"(change|store|save|create|add|send|write|record|charge) (no|nothing)|CONTINUE TO)\b",
+    re.IGNORECASE,
+)
 QUOTED = re.compile(r'"([^"]+)"|`([^`]+)`|“([^”]+)”')
 CLASS_NAME = re.compile(r"\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+\b")
-ERROR_NAME = re.compile(r"\b(?:[A-Z][a-z0-9]+)+(?:Error|Exception)\b")  # a class also with no backticks. "GitHub" is not
+ERROR_NAME = re.compile(
+    r"\b(?:[A-Z][a-z0-9]+)+(?:Error|Exception)\b"
+)  # a class also with no backticks. "GitHub" is not
 PLACEHOLDER = re.compile(r"\b(TBD|TODO|FIXME|XXX)\b|\?\?\?|<(describe|name|fill|your|insert)[^>]*>", re.IGNORECASE)
 CITE = re.compile(r"[\w./-]+\.\w+:\d+")
 TEST_WORD = re.compile(r"\btests?\b", re.IGNORECASE)
 TEST_FILE = re.compile(r"(^|/)(tests?|__tests__|spec|specs)/|(^|/)test_[^/]*$|[._-](test|spec)\.[^/]+$", re.IGNORECASE)
 COMPOSE = re.compile(r"(^|/)(docker-)?compose\.ya?ml$")
-STEP_TITLE = re.compile(r"^(implement|create|add|write|set ?up|define|extend|update|refactor|build|modify)\b", re.IGNORECASE)
+STEP_TITLE = re.compile(
+    r"^(implement|create|add|write|set ?up|define|extend|update|refactor|build|modify)\b", re.IGNORECASE
+)
 FULL_RUN_TITLE = re.compile(r"\b(run|verify|prove)\b.*\b(all|full|tests?|suite|implementation)\b", re.IGNORECASE)
 ID = r"\d+\.\d+"
 TASK_ID = re.compile(r"^\d+(\.\d+)?$")
@@ -145,7 +184,7 @@ class Section:
     level: int
     title: str
     line: int  # 1-based line of the heading
-    end: int   # last line of the section, sub-sections included
+    end: int  # last line of the section, sub-sections included
 
 
 @dataclass
@@ -169,7 +208,9 @@ class Task:
     acceptance: list[str] = field(default_factory=list)
     subtasks: list[tuple[str, str, int]] = field(default_factory=list)
     loose: list[tuple[int, str]] = field(default_factory=list)
-    optional_steps: list[str] = field(default_factory=list)  # steps marked "*", such as "- [ ] 2.3* …"  # fields in the text that belong in details
+    optional_steps: list[str] = field(
+        default_factory=list
+    )  # steps marked "*", such as "- [ ] 2.3* …"  # fields in the text that belong in details
 
     def ids(self, key: str) -> list[str]:
         return re.findall(ID, self.fields.get(key, ""))
@@ -225,7 +266,7 @@ class Doc:
             if m:
                 self.sections.append(Section(len(m.group(1)), m.group(2), n, len(self.lines)))
         for i, s in enumerate(self.sections):
-            for later in self.sections[i + 1:]:
+            for later in self.sections[i + 1 :]:
                 if later.level <= s.level:
                     s.end = later.line - 1
                     break
@@ -242,7 +283,7 @@ class Doc:
         return None
 
     def body(self, s: Section) -> str:
-        return re.sub(r"\n\s*---\s*$", "\n", "\n".join(self.lines[s.line:s.end]))
+        return re.sub(r"\n\s*---\s*$", "\n", "\n".join(self.lines[s.line : s.end]))
 
     def children(self, s: Section) -> list[Section]:
         return [c for c in self.sections if s.line < c.line <= s.end]
@@ -312,7 +353,12 @@ def parse_tasks(doc: Doc) -> list[Task]:
             continue
         if not line.strip():
             continue
-        if not sub and not cur.heading and not line.startswith((" ", "\t", "_")) and not re.match(r"\**Acceptance", line, re.IGNORECASE):
+        if (
+            not sub
+            and not cur.heading
+            and not line.startswith((" ", "\t", "_"))
+            and not re.match(r"\**Acceptance", line, re.IGNORECASE)
+        ):
             continue  # a checkpoint line between two tasks
         if line.strip() == "---":
             continue
@@ -476,7 +522,7 @@ def graph_json(doc: Doc):
         return s, s.line, None, "has no ```json block"
     stop = next((n for n in range(start + 1, s.end + 1) if re.match(r"\s*```", doc.lines[n - 1])), s.end + 1)
     try:
-        return s, start, json.loads("\n".join(doc.lines[start:stop - 1])), None
+        return s, start, json.loads("\n".join(doc.lines[start : stop - 1])), None
     except ValueError as e:
         return s, start, None, f"is not correct JSON ({e})"
 
@@ -489,7 +535,12 @@ def parse_graph(doc: Doc):
     try:
         waves = [(int(w["id"]), [str(t) for t in w["tasks"]]) for w in data["waves"]]
     except (ValueError, KeyError, TypeError) as e:
-        return s, start, None, f"is not correct JSON of the form {{\"waves\": [{{\"id\": 0, \"tasks\": [\"1\"]}}]}} ({type(e).__name__})"
+        return (
+            s,
+            start,
+            None,
+            f'is not correct JSON of the form {{"waves": [{{"id": 0, "tasks": ["1"]}}]}} ({type(e).__name__})',
+        )
     return s, start, waves, None
 
 
@@ -499,8 +550,13 @@ class Spec:
         self.docs = {k: Doc(folder / f"{k}.md") for k in ORDER if (folder / f"{k}.md").is_file()}
         self.bugfix = "bugfix" in self.docs
         self.workflow = self._workflow()
-        self.first = ("bugfix" if self.bugfix or self.workflow == "bugfix"
-                      else "design" if self.workflow == "design-first" else "requirements")
+        self.first = (
+            "bugfix"
+            if self.bugfix or self.workflow == "bugfix"
+            else "design"
+            if self.workflow == "design-first"
+            else "requirements"
+        )
         source = self.docs.get("bugfix") or self.docs.get("requirements")
         self.criteria = parse_criteria(source, self.bugfix) if source else []
         self.tasks = parse_tasks(self.docs["tasks"]) if "tasks" in self.docs else []
@@ -511,8 +567,11 @@ class Spec:
         sizes = seam_sizes(design) if design else {}
         self.seam_sizes = sizes
         # End-to-end cases. Like properties, they run only in an optional step.
-        self.large_cases = {c for c, (_, cells) in self.cases.items() if cells
-                            and any(sizes.get(s) == "large" for s in re.findall(r"S\d+", cells[0]))}
+        self.large_cases = {
+            c
+            for c, (_, cells) in self.cases.items()
+            if cells and any(sizes.get(s) == "large" for s in re.findall(r"S\d+", cells[0]))
+        }
         self.properties = parse_properties(design) if design else {}
         self.proof = parse_proof(design) if design else []
 
@@ -578,38 +637,70 @@ class Linter:
         for n, line in doc.prose():
             m = PLACEHOLDER.search(re.sub(r"`[^`]*`", "", line))
             if m:
-                self.add(doc, n, "warning", "PLACEHOLDER", f'"{m.group(0)}" is not final text. Write the content or remove it.', m.group(0))
+                self.add(
+                    doc,
+                    n,
+                    "warning",
+                    "PLACEHOLDER",
+                    f'"{m.group(0)}" is not final text. Write the content or remove it.',
+                    m.group(0),
+                )
 
     def layout(self, kind: str, doc: Doc) -> None:
         """The look of a spec: empty lines, a line between large parts, numbered criteria."""
+
         def first(key: str, hits: list[int], message: str) -> None:
             if hits:
                 more = f" {len(hits) - 1} more in this file." if len(hits) > 1 else ""
                 self.add(doc, hits[0], "warning", "LAYOUT", message + more, key)
 
         before = lambda n: doc.lines[n - 2].strip() if n > 1 and n - 1 not in doc.code else ""
-        first("heading", [s.line for s in doc.sections if s.line < len(doc.lines) and doc.lines[s.line].strip()],
-              "put an empty line after the heading.")
-        first("label", [n for n, l in doc.prose() if re.match(r"\*\*[^*]+\*\*", l) and before(n) and not before(n).startswith("#")],
-              "put an empty line before the bold label. Markdown joins it to the line before.")
-        first("rule", [n for n, l in doc.prose() if l.strip() == "---" and before(n)],
-              'put an empty line before "---". Markdown makes a heading of the line before.')
+        first(
+            "heading",
+            [s.line for s in doc.sections if s.line < len(doc.lines) and doc.lines[s.line].strip()],
+            "put an empty line after the heading.",
+        )
+        first(
+            "label",
+            [
+                n
+                for n, l in doc.prose()
+                if re.match(r"\*\*[^*]+\*\*", l) and before(n) and not before(n).startswith("#")
+            ],
+            "put an empty line before the bold label. Markdown joins it to the line before.",
+        )
+        first(
+            "rule",
+            [n for n, l in doc.prose() if l.strip() == "---" and before(n)],
+            'put an empty line before "---". Markdown makes a heading of the line before.',
+        )
         if kind == "requirements":
-            first("list", [c.line for c in self.spec.criteria if re.match(r"\W*\d+\.\d+", doc.lines[c.line - 1])],
-                  'write the criteria as a numbered list: "1. WHEN …". Other files cite item 1 of Requirement 2 as 2.1.')
+            first(
+                "list",
+                [c.line for c in self.spec.criteria if re.match(r"\W*\d+\.\d+", doc.lines[c.line - 1])],
+                'write the criteria as a numbered list: "1. WHEN …". Other files cite item 1 of Requirement 2 as 2.1.',
+            )
             area = doc.find(r"requirements", (2,))
             parts = [s for s in doc.children(area) if s.level == 3] if area else []
         else:
             parts = [s for s in doc.sections if s.level == 2] if kind == "design" else []
-        open_ends = [s.line for s in parts[:-1] if [l for l in doc.lines[s.line:s.end] if l.strip()][-1:] != ["---"]]
+        open_ends = [s.line for s in parts[:-1] if [l for l in doc.lines[s.line : s.end] if l.strip()][-1:] != ["---"]]
         first("parts", open_ends, f'put "---" between two {"requirements" if kind == "requirements" else "## parts"}.')
 
     def length(self, kind: str, doc: Doc) -> None:
         """Brief text: report each item that has more words than LIMIT."""
+
         def check(n: int, what: str, text: str, name: str = "") -> None:
             words = len(text.split())
             if words > LIMIT[what]:
-                self.add(doc, n, "warning", "LONG", f"{name or 'this ' + what} has {words} words. The limit is {LIMIT[what]}. Make it shorter or divide it.", name or what)
+                self.add(
+                    doc,
+                    n,
+                    "warning",
+                    "LONG",
+                    f"{name or 'this ' + what} has {words} words. The limit is {LIMIT[what]}. Make it shorter or divide it.",
+                    name or what,
+                )
 
         for c in self.spec.criteria if kind in ("requirements", "bugfix") else []:
             check(c.line, "criterion", c.text, f"criterion {c.id}")
@@ -623,10 +714,16 @@ class Linter:
         intro, terms = doc.find(r"introduction"), doc.find(r"glossary")
         first = next((c.line for c in doc.children(intro)), intro.end + 1) if intro else 0
         if intro:
-            check(intro.line, "introduction", " ".join(doc.lines[intro.line:first - 1]))
+            check(intro.line, "introduction", " ".join(doc.lines[intro.line : first - 1]))
         for n, line in doc.prose():
             text = line.strip()
-            if not text or n in owned or text.startswith(("#", "---")) or re.match(r"[|\s:-]+$", text) or (intro and intro.line < n < first):
+            if (
+                not text
+                or n in owned
+                or text.startswith(("#", "---"))
+                or re.match(r"[|\s:-]+$", text)
+                or (intro and intro.line < n < first)
+            ):
                 continue
             if terms and terms.line < n <= terms.end:
                 check(n, "glossary term", text.replace("|", " "))
@@ -648,18 +745,46 @@ class Linter:
         seen: dict[str, int] = {}
         for c in self.spec.criteria:
             if c.id in seen:
-                self.add(doc, c.line, "error", "CRIT_ID", f"criterion {c.id} is already on line {seen[c.id]}. Give it a new number.", c.id)
+                self.add(
+                    doc,
+                    c.line,
+                    "error",
+                    "CRIT_ID",
+                    f"criterion {c.id} is already on line {seen[c.id]}. Give it a new number.",
+                    c.id,
+                )
             seen.setdefault(c.id, c.line)
 
     def wording(self, doc: Doc) -> None:
         for c in self.spec.criteria:
             m = VAGUE.search(c.text)
             if m:
-                self.add(doc, c.line, "warning", "CRIT_VAGUE", f'criterion {c.id}: a test cannot measure "{m.group(0)}". Give a number or an exact result.', c.id)
+                self.add(
+                    doc,
+                    c.line,
+                    "warning",
+                    "CRIT_VAGUE",
+                    f'criterion {c.id}: a test cannot measure "{m.group(0)}". Give a number or an exact result.',
+                    c.id,
+                )
             if len(re.findall(r"\bSHALL\b", c.text)) > 1:
-                self.add(doc, c.line, "warning", "CRIT_COMPOUND", f"criterion {c.id} has more than one SHALL. Divide it, so that one test covers one criterion.", c.id)
+                self.add(
+                    doc,
+                    c.line,
+                    "warning",
+                    "CRIT_COMPOUND",
+                    f"criterion {c.id} has more than one SHALL. Divide it, so that one test covers one criterion.",
+                    c.id,
+                )
             if re.search(r"\bSHALL NOT (implement|use|include|support|provide)\b", c.text):
-                self.add(doc, c.line, "warning", "CRIT_NONGOAL", f'criterion {c.id} states something that you do not build. Move it to "Out of scope" or "Constraint".', c.id)
+                self.add(
+                    doc,
+                    c.line,
+                    "warning",
+                    "CRIT_NONGOAL",
+                    f'criterion {c.id} states something that you do not build. Move it to "Out of scope" or "Constraint".',
+                    c.id,
+                )
 
     def new_names(self, doc: Doc) -> None:
         """A criterion names no class that the change adds. The code of the repository shows which classes exist."""
@@ -672,7 +797,14 @@ class Linter:
         for name, used in names.items():
             if not hasattr(builtins, name) and in_code(self.spec.folder, name) is False:
                 ids = ", ".join(c.id for c in used)
-                self.add(doc, used[0].line, "warning", "CRIT_NEW_NAME", f"criteria {ids}: `{name}` is not in the code. Write what the caller sees. For a new error, give its present base class, its code and its message.", name)
+                self.add(
+                    doc,
+                    used[0].line,
+                    "warning",
+                    "CRIT_NEW_NAME",
+                    f"criteria {ids}: `{name}` is not in the code. Write what the caller sees. For a new error, give its present base class, its code and its message.",
+                    name,
+                )
 
     def requirements(self, doc: Doc) -> None:
         self.ids(doc)
@@ -685,14 +817,39 @@ class Linter:
         for number, s in enumerate(heads, 1):
             m = re.fullmatch(r"Requirement (\d+): \S.*", s.title)
             if not m or int(m.group(1)) != number:
-                self.add(doc, s.line, "error", "REQ_HEADING", f'"{s.title}" is not correct. Use "### Requirement {number}: Title".', str(number))
+                self.add(
+                    doc,
+                    s.line,
+                    "error",
+                    "REQ_HEADING",
+                    f'"{s.title}" is not correct. Use "### Requirement {number}: Title".',
+                    str(number),
+                )
             num = m.group(1) if m else str(number)
             body = doc.body(s)
             story = re.search(r"\*\*User Story:?\*\*:?\s*(.*)", body)
-            if not story or not re.search(r"\bas\b.*\bI (want|need)\b.*\bso that\b|\b(when|if)\b.*\bI (want|expect|need)\b", story.group(1), re.IGNORECASE):
-                self.add(doc, s.line, "error", "REQ_STORY", f'requirement {num} has no complete user story. Use "**User Story:** As a …, I want …, so that …".', num)
+            if not story or not re.search(
+                r"\bas\b.*\bI (want|need)\b.*\bso that\b|\b(when|if)\b.*\bI (want|expect|need)\b",
+                story.group(1),
+                re.IGNORECASE,
+            ):
+                self.add(
+                    doc,
+                    s.line,
+                    "error",
+                    "REQ_STORY",
+                    f'requirement {num} has no complete user story. Use "**User Story:** As a …, I want …, so that …".',
+                    num,
+                )
             elif re.match(r"as (a |an |the )?system\b", story.group(1), re.IGNORECASE):
-                self.add(doc, s.line, "warning", "STORY_ACTOR", f"requirement {num}: the system is not a user. Name the person who gets the benefit.", num)
+                self.add(
+                    doc,
+                    s.line,
+                    "warning",
+                    "STORY_ACTOR",
+                    f"requirement {num}: the system is not a user. Name the person who gets the benefit.",
+                    num,
+                )
             own = [c for c in self.spec.criteria if s.line < c.line <= s.end]
             if not own:
                 self.add(doc, s.line, "error", "CRIT_NONE", f"requirement {num} has no acceptance criterion.", num)
@@ -702,11 +859,27 @@ class Linter:
             self.refusals(doc, s, num, own)
         for c in self.spec.criteria:
             if not re.match(r"(WHEN|WHILE|IF|WHERE|THE)\b", c.text) or not re.search(r"\bSHALL\b", c.text):
-                self.add(doc, c.line, "error", "CRIT_EARS", f"criterion {c.id} is not in EARS form. Start with WHEN, WHILE, IF, WHERE or THE, and use SHALL.", c.id)
+                self.add(
+                    doc,
+                    c.line,
+                    "error",
+                    "CRIT_EARS",
+                    f"criterion {c.id} is not in EARS form. Start with WHEN, WHILE, IF, WHERE or THE, and use SHALL.",
+                    c.id,
+                )
         if self.spec.criteria and not any(
-                re.match(r"IF\b", c.text) or re.search(r"\b(reject|error|fail|raise|refuse|invalid|empty|unknown|not exist)", c.text, re.IGNORECASE)
-                for c in self.spec.criteria):
-            self.add(doc, area.line if area else 1, "warning", "CRIT_NO_FAILURE", "no criterion states what occurs when an input is wrong or an operation fails.", "failure")
+            re.match(r"IF\b", c.text)
+            or re.search(r"\b(reject|error|fail|raise|refuse|invalid|empty|unknown|not exist)", c.text, re.IGNORECASE)
+            for c in self.spec.criteria
+        ):
+            self.add(
+                doc,
+                area.line if area else 1,
+                "warning",
+                "CRIT_NO_FAILURE",
+                "no criterion states what occurs when an input is wrong or an operation fails.",
+                "failure",
+            )
 
     def refusals(self, doc: Doc, head: Section, num: str, own: list[Criterion]) -> None:
         """A refusal is an IF criterion whose result refuses the action. It needs its own requirement and its unchanged state."""
@@ -716,32 +889,75 @@ class Linter:
         if not bare:
             return
         # Two criteria with the same quoted message are two sides of one refusal. `loan is late: 1` and `loan is late: <id>` are the same.
-        kinds = {tuple(re.sub(r"<[^<>]*>|\d+", "#", m) for q in QUOTED.findall(r) if " " in (m := "".join(q))) or c.id for c, r in bare}
+        kinds = {
+            tuple(re.sub(r"<[^<>]*>|\d+", "#", m) for q in QUOTED.findall(r) if " " in (m := "".join(q))) or c.id
+            for c, r in bare
+        }
         if len(kinds) > 1:
-            self.add(doc, head.line, "warning", "REFUSAL_MIXED", f"requirement {num} has more than one refusal ({', '.join(c.id for c, _ in bare)}). Give each refusal its own requirement.", num)
+            self.add(
+                doc,
+                head.line,
+                "warning",
+                "REFUSAL_MIXED",
+                f"requirement {num} has more than one refusal ({', '.join(c.id for c, _ in bare)}). Give each refusal its own requirement.",
+                num,
+            )
         if not any(KEEPS.search(r) and not REFUSES.search(r) for _, r in results):
-            self.add(doc, bare[0][0].line, "warning", "REFUSAL_STATE", f"requirement {num}: no IF criterion states what stays unchanged after the refusal of {bare[0][0].id}.", num)
+            self.add(
+                doc,
+                bare[0][0].line,
+                "warning",
+                "REFUSAL_STATE",
+                f"requirement {num}: no IF criterion states what stays unchanged after the refusal of {bare[0][0].id}.",
+                num,
+            )
 
     def bugfix(self, doc: Doc) -> None:
         self.ids(doc)
         self.wording(doc)
         intro = doc.find(r"introduction")
         if intro:
-            m = re.search(r"(\*\*|### )Reproduction( Steps)?:?(\*\*)?:?.*\n+\s*1[.)]\s+\S", doc.body(intro), re.IGNORECASE)
+            m = re.search(
+                r"(\*\*|### )Reproduction( Steps)?:?(\*\*)?:?.*\n+\s*1[.)]\s+\S", doc.body(intro), re.IGNORECASE
+            )
             if not m:
-                self.add(doc, intro.line, "error", "BUG_REPRO", 'no numbered list below "### Reproduction Steps" in the Introduction.', "repro")
+                self.add(
+                    doc,
+                    intro.line,
+                    "error",
+                    "BUG_REPRO",
+                    'no numbered list below "### Reproduction Steps" in the Introduction.',
+                    "repro",
+                )
         forms = {
-            "current": ("1", lambda t: re.match(r"(WHEN|WHILE|IF)\b", t) and "THEN" in t and "SHALL" not in t,
-                        "WHEN … THEN the system <wrong behavior>, with no SHALL"),
-            "expected": ("2", lambda t: re.match(r"(WHEN|WHILE|IF|THE)\b", t) and re.search(r"\bSHALL\b(?! CONTINUE TO)", t),
-                         "WHEN … THEN the system SHALL <correct behavior>"),
-            "unchanged": ("3", lambda t: "SHALL CONTINUE TO" in t, "WHEN … THEN the system SHALL CONTINUE TO <behavior>"),
+            "current": (
+                "1",
+                lambda t: re.match(r"(WHEN|WHILE|IF)\b", t) and "THEN" in t and "SHALL" not in t,
+                "WHEN … THEN the system <wrong behavior>, with no SHALL",
+            ),
+            "expected": (
+                "2",
+                lambda t: re.match(r"(WHEN|WHILE|IF|THE)\b", t) and re.search(r"\bSHALL\b(?! CONTINUE TO)", t),
+                "WHEN … THEN the system SHALL <correct behavior>",
+            ),
+            "unchanged": (
+                "3",
+                lambda t: "SHALL CONTINUE TO" in t,
+                "WHEN … THEN the system SHALL CONTINUE TO <behavior>",
+            ),
         }
         for group, (prefix, ok, form) in forms.items():
             own = [c for c in self.spec.criteria if c.group == group]
             section = doc.find(rf"{group} behavior")
             if section and not own:
-                self.add(doc, section.line, "error", "CRIT_NONE", f"the {group} behavior has no criterion {prefix}.1.", prefix)
+                self.add(
+                    doc,
+                    section.line,
+                    "error",
+                    "CRIT_NONE",
+                    f"the {group} behavior has no criterion {prefix}.1.",
+                    prefix,
+                )
             for k, c in enumerate(own, 1):
                 if c.id != f"{prefix}.{k}":
                     self.add(doc, c.line, "error", "CRIT_ID", f"criterion {c.id} must be {prefix}.{k}.", c.id)
@@ -750,7 +966,14 @@ class Linter:
         for e in (c for c in self.spec.criteria if c.group == "expected"):
             for u in (c for c in self.spec.criteria if c.group == "unchanged"):
                 if overlap(e.text, u.text) >= 0.6:
-                    self.add(doc, e.line, "warning", "BUG_OVERLAP", f"criteria {e.id} and {u.id} state almost the same rule. A behavior is expected or unchanged, not both.", e.id)
+                    self.add(
+                        doc,
+                        e.line,
+                        "warning",
+                        "BUG_OVERLAP",
+                        f"criteria {e.id} and {u.id} state almost the same rule. A behavior is expected or unchanged, not both.",
+                        e.id,
+                    )
 
     # --- design
     def design(self, doc: Doc) -> None:
@@ -759,77 +982,226 @@ class Linter:
         testing = doc.find(r"testing strategy", (2,))
         at = testing.line if testing else 1
         if testing and not spec.seams:
-            self.add(doc, at, "error", "SEAM_NONE", 'the Testing Strategy names no seam. Add "- **S1**: <interface>. Catches: … Misses: …".', "seams")
+            self.add(
+                doc,
+                at,
+                "error",
+                "SEAM_NONE",
+                'the Testing Strategy names no seam. Add "- **S1**: <interface>. Catches: … Misses: …".',
+                "seams",
+            )
         if testing and not spec.cases:
-            self.add(doc, at, "error", "CASE_NONE", 'the Testing Strategy has no test case. Add "- **TC-1**: <scenario> → <expected> (1.1)".', "cases")
+            self.add(
+                doc,
+                at,
+                "error",
+                "CASE_NONE",
+                'the Testing Strategy has no test case. Add "- **TC-1**: <scenario> → <expected> (1.1)".',
+                "cases",
+            )
         covered: set[str] = set()
         tables = [line for line, _ in spec.cases.values() if doc.lines[line - 1].lstrip().startswith("|")]
         if tables:
-            self.add(doc, tables[0], "warning", "LAYOUT", 'write the test cases as a list: "- **TC-1**: <scenario> → <expected> (1.1)", in the groups Unit Tests, Integration Tests and Edge Cases.', "case table")
-        names = ("Unit Tests", "Integration Tests", "Edge Cases", E2E_GROUP) + (("Exploration Tests", "Preservation Tests") if spec.bugfix else ())
+            self.add(
+                doc,
+                tables[0],
+                "warning",
+                "LAYOUT",
+                'write the test cases as a list: "- **TC-1**: <scenario> → <expected> (1.1)", in the groups Unit Tests, Integration Tests and Edge Cases.',
+                "case table",
+            )
+        names = ("Unit Tests", "Integration Tests", "Edge Cases", E2E_GROUP) + (
+            ("Exploration Tests", "Preservation Tests") if spec.bugfix else ()
+        )
         groups = [s for s in doc.children(testing) if s.level == 3] if testing else []
         for s in groups:
-            if s.title.lower() not in {g.lower() for g in names} and any(s.line < line <= s.end and line not in tables for line, _ in spec.cases.values()):
-                self.add(doc, s.line, "warning", "LAYOUT", f'"{s.title}" is not a test group. Use {", ".join(names)}.', f"group {s.title}")
+            if s.title.lower() not in {g.lower() for g in names} and any(
+                s.line < line <= s.end and line not in tables for line, _ in spec.cases.values()
+            ):
+                self.add(
+                    doc,
+                    s.line,
+                    "warning",
+                    "LAYOUT",
+                    f'"{s.title}" is not a test group. Use {", ".join(names)}.',
+                    f"group {s.title}",
+                )
         for case, (line, _) in spec.cases.items():
             group = next((s.title for s in groups if s.line < line <= s.end), "")
             in_e2e = group.lower() == E2E_GROUP.lower()
             if in_e2e != (case in spec.large_cases):
-                self.add(doc, line, "warning", "LAYOUT", f"{case} is in {group or 'no group'}. A case at a large seam goes in {E2E_GROUP}, and only such a case." , f"e2e {case}")
+                self.add(
+                    doc,
+                    line,
+                    "warning",
+                    "LAYOUT",
+                    f"{case} is in {group or 'no group'}. A case at a large seam goes in {E2E_GROUP}, and only such a case.",
+                    f"e2e {case}",
+                )
         for case, (line, cells) in spec.cases.items():
-            if not doc.lines[line - 1].lstrip().startswith("|") and re.search(r"`[^`]*[(=][^`]*`", " ".join(cells[1:3])):
-                self.add(doc, line, "warning", "LAYOUT", f"{case} has code. Write the scenario and the result in plain words, with the exact values.", case)
+            if not doc.lines[line - 1].lstrip().startswith("|") and re.search(
+                r"`[^`]*[(=][^`]*`", " ".join(cells[1:3])
+            ):
+                self.add(
+                    doc,
+                    line,
+                    "warning",
+                    "LAYOUT",
+                    f"{case} has code. Write the scenario and the result in plain words, with the exact values.",
+                    case,
+                )
             if len(cells) != 4 or not all(cells):
-                self.add(doc, line, "error", "CASE_FIELD", f'{case} is not complete. Write "- **{case}**: <scenario> → <expected> (<criteria>)", below a line that names the seam, such as "(S1)".', case)
+                self.add(
+                    doc,
+                    line,
+                    "error",
+                    "CASE_FIELD",
+                    f'{case} is not complete. Write "- **{case}**: <scenario> → <expected> (<criteria>)", below a line that names the seam, such as "(S1)".',
+                    case,
+                )
                 continue
             seam, _, expected, crits = cells
             if not set(re.findall(r"S\d+", seam)) & set(spec.seams):
-                self.add(doc, line, "error", "CASE_REF", f'{case} names the seam "{seam}", which the design does not define.', case)
+                self.add(
+                    doc,
+                    line,
+                    "error",
+                    "CASE_REF",
+                    f'{case} names the seam "{seam}", which the design does not define.',
+                    case,
+                )
             ids = re.findall(ID, crits)
             unknown = [i for i in ids if i not in known] if known else []
             if unknown or (not ids and not (case in spec.proof)) and known:
-                self.add(doc, line, "error", "CASE_REF", f"{case} covers {', '.join(unknown) or 'no criterion'}. Name criteria that exist.", case)
+                self.add(
+                    doc,
+                    line,
+                    "error",
+                    "CASE_REF",
+                    f"{case} covers {', '.join(unknown) or 'no criterion'}. Name criteria that exist.",
+                    case,
+                )
             covered |= set(ids)
             if VAGUE_RESULT.match(expected.strip("`* ")):
-                self.add(doc, line, "warning", "CASE_VAGUE", f'{case}: "{expected}" is not an expected result. Write the exact value or message.', case)
+                self.add(
+                    doc,
+                    line,
+                    "warning",
+                    "CASE_VAGUE",
+                    f'{case}: "{expected}" is not an expected result. Write the exact value or message.',
+                    case,
+                )
             elif any(not EXACT.search(m) for m in RAISES.findall(expected)):
-                self.add(doc, line, "warning", "CASE_VAGUE", f"{case} says that the code raises, but not what. Write the error and its message.", case)
+                self.add(
+                    doc,
+                    line,
+                    "warning",
+                    "CASE_VAGUE",
+                    f"{case} says that the code raises, but not what. Write the error and its message.",
+                    case,
+                )
         self.app_checks(doc, at, known)
         if spec.first == "design":
             self.level(doc, spec.state_value("design_level"))
         limit = {c.id for c in spec.criteria if LAST_TRY.search(c.text)}
-        tries = [(case, line, cells[2]) for case, (line, cells) in spec.cases.items() if len(cells) == 4 and limit & set(re.findall(ID, cells[3]))]
+        tries = [
+            (case, line, cells[2])
+            for case, (line, cells) in spec.cases.items()
+            if len(cells) == 4 and limit & set(re.findall(ID, cells[3]))
+        ]
         if tries and not any(COUNTED.search(result) for _, _, result in tries):
             case, line, _ = tries[0]
-            self.add(doc, line, "warning", "CASE_ATTEMPTS", f"{', '.join(c for c, _, _ in tries)}: no result shows the number of attempts, so code with fewer attempts passes. Give one failure more than the limit, and write which failures are left or the number of calls.", case)
+            self.add(
+                doc,
+                line,
+                "warning",
+                "CASE_ATTEMPTS",
+                f"{', '.join(c for c, _, _ in tries)}: no result shows the number of attempts, so code with fewer attempts passes. Give one failure more than the limit, and write which failures are left or the number of calls.",
+                case,
+            )
         for pid, (s, ids) in spec.properties.items():
             unknown = [i for i in ids if i not in known] if known else []
             if not ids and known:
-                self.add(doc, s.line, "error", "PROP_FORM", f'{pid} has no "**Validates: Requirements X.Y**" line.', pid)
+                self.add(
+                    doc, s.line, "error", "PROP_FORM", f'{pid} has no "**Validates: Requirements X.Y**" line.', pid
+                )
             elif unknown:
-                self.add(doc, s.line, "error", "PROP_FORM", f"{pid} validates {', '.join(unknown)}, which do not exist.", pid)
+                self.add(
+                    doc, s.line, "error", "PROP_FORM", f"{pid} validates {', '.join(unknown)}, which do not exist.", pid
+                )
             covered |= set(ids)
         props = doc.find(r"correctness properties", (2,))
         if props and not spec.properties and len(re.sub(r"\W+", " ", doc.body(props)).split()) < 8:
-            self.add(doc, props.line, "error", "PROP_NONE", 'no property and no reason. Add "### Property 1: …" or "**No property:** <reason>".', "properties")
+            self.add(
+                doc,
+                props.line,
+                "error",
+                "PROP_NONE",
+                'no property and no reason. Add "### Property 1: …" or "**No property:** <reason>".',
+                "properties",
+            )
         for sid, n in spec.seams.items():
             if spec.seam_sizes.get(sid) == "large" and not re.search(r"Framework:\**\s*\S", doc.lines[n - 1]):
-                self.add(doc, n, "warning", "SEAM_TOOL", f'{sid} is a large seam and names no framework. Add "Framework: <name>". Ask the user if the request does not name it.', sid)
+                self.add(
+                    doc,
+                    n,
+                    "warning",
+                    "SEAM_TOOL",
+                    f'{sid} is a large seam and names no framework. Add "Framework: <name>". Ask the user if the request does not name it.',
+                    sid,
+                )
             if not spec.seam_sizes.get(sid):
-                self.add(doc, n, "warning", "SEAM_SIZE", f'{sid} has no size. Write "- **{sid}** (small): …". Small: no I/O. Medium: localhost, a database. Large: a browser or external services.', sid)
-        by_case = {i for c, (_, cells) in spec.cases.items() if len(cells) == 4 and c not in spec.large_cases for i in re.findall(ID, cells[3])}
+                self.add(
+                    doc,
+                    n,
+                    "warning",
+                    "SEAM_SIZE",
+                    f'{sid} has no size. Write "- **{sid}** (small): …". Small: no I/O. Medium: localhost, a database. Large: a browser or external services.',
+                    sid,
+                )
+        by_case = {
+            i
+            for c, (_, cells) in spec.cases.items()
+            if len(cells) == 4 and c not in spec.large_cases
+            for i in re.findall(ID, cells[3])
+        }
         if spec.cases:
             for c in spec.criteria:
                 if c.id in covered and c.id not in by_case:
-                    self.add(doc, at, "error", "CRIT_UNTESTED", f"only a property or an end-to-end case covers criterion {c.id}. Those steps are optional, so add a test case at a small or medium seam.", c.id)
+                    self.add(
+                        doc,
+                        at,
+                        "error",
+                        "CRIT_UNTESTED",
+                        f"only a property or an end-to-end case covers criterion {c.id}. Those steps are optional, so add a test case at a small or medium seam.",
+                        c.id,
+                    )
                 elif c.id not in covered:
-                    self.add(doc, at, "error", "CRIT_UNTESTED", f"no test case and no property covers criterion {c.id}.", c.id)
+                    self.add(
+                        doc,
+                        at,
+                        "error",
+                        "CRIT_UNTESTED",
+                        f"no test case and no property covers criterion {c.id}.",
+                        c.id,
+                    )
         choices = doc.find(r"key (design )?decisions")
         for n, line in doc.prose(choices.line, choices.end) if choices else ():
             cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
-            if len(cells) == 3 and (m := PATTERN.search(cells[1])) and not re.search(r"\bcosts?\b", cells[2], re.IGNORECASE):
+            if (
+                len(cells) == 3
+                and (m := PATTERN.search(cells[1]))
+                and not re.search(r"\bcosts?\b", cells[2], re.IGNORECASE)
+            ):
                 name = m.group().strip("*`_ ")
-                self.add(doc, n, "warning", "PATTERN_COST", f'"{name}" has no cost. Read the file of the pattern. Then write the condition that the facts meet, and "Cost: …".', name)
+                self.add(
+                    doc,
+                    n,
+                    "warning",
+                    "PATTERN_COST",
+                    f'"{name}" has no cost. Read the file of the pattern. Then write the condition that the facts meet, and "Cost: …".',
+                    name,
+                )
         alt = doc.find(r"alternatives considered")
         if alt:
             shapes = [s for s in doc.children(alt) if re.match(r"Shape\b", s.title, re.IGNORECASE)]
@@ -837,28 +1209,65 @@ class Linter:
             body = doc.body(alt)
             problems = []
             if len(shapes) < 2:
-                problems.append("it needs two headings, \"Shape A: …\" and \"Shape B: …\"")
+                problems.append('it needs two headings, "Shape A: …" and "Shape B: …"')
             if no_code:
                 problems.append(f"no signatures in a code block for: {', '.join(no_code)}")
             if not re.search(r"\*\*Reason:?\*\*:?\s*\S", body):
-                problems.append("no \"**Reason:**\" for the rejected shape")
+                problems.append('no "**Reason:**" for the rejected shape')
             if problems:
-                self.add(doc, alt.line, "error", "ALT_SHAPE", f"Alternatives Considered is not complete: {'. '.join(problems)}.", "alternatives")
+                self.add(
+                    doc,
+                    alt.line,
+                    "error",
+                    "ALT_SHAPE",
+                    f"Alternatives Considered is not complete: {'. '.join(problems)}.",
+                    "alternatives",
+                )
         blast = doc.find(r"blast radius")
         if blast:
             body = doc.body(blast)
-            if not re.search(r"\*\*Safety fact:?\*\*:?\s*\S", body, re.IGNORECASE) or not spec.proof or any(p not in spec.cases for p in spec.proof):
-                self.add(doc, blast.line, "error", "BLAST_FACT", 'the Blast Radius needs "**Safety fact:** <one fact>" and "**Proof:** TC-n", where TC-n is a test case.', "fact")
-            risks = next((s for s in doc.children(blast) if re.match(r"risks?\b|confirmed risks?\b", s.title, re.IGNORECASE)), None)
+            if (
+                not re.search(r"\*\*Safety fact:?\*\*:?\s*\S", body, re.IGNORECASE)
+                or not spec.proof
+                or any(p not in spec.cases for p in spec.proof)
+            ):
+                self.add(
+                    doc,
+                    blast.line,
+                    "error",
+                    "BLAST_FACT",
+                    'the Blast Radius needs "**Safety fact:** <one fact>" and "**Proof:** TC-n", where TC-n is a test case.',
+                    "fact",
+                )
+            risks = next(
+                (s for s in doc.children(blast) if re.match(r"risks?\b|confirmed risks?\b", s.title, re.IGNORECASE)),
+                None,
+            )
             rows = [(n, l) for n, l in doc.prose(blast.line + 1, blast.end) if l.startswith("|")][2:]
             if risks:
-                rows += [(n, l) for n, l in doc.prose(risks.line + 1, risks.end) if re.match(r"\s*([-*]|\d+\.)\s+\S", l)]
+                rows += [
+                    (n, l) for n, l in doc.prose(risks.line + 1, risks.end) if re.match(r"\s*([-*]|\d+\.)\s+\S", l)
+                ]
             for n, line in rows:
                 if not CITE.search(line) and not re.match(r"\s*[-*]\s+none\b", line, re.IGNORECASE):
-                    self.add(doc, n, "warning", "BLAST_CITE", "this risk cites no file:line. Cite the code that can break.", f"risk@{line.strip()[:40]}")
+                    self.add(
+                        doc,
+                        n,
+                        "warning",
+                        "BLAST_CITE",
+                        "this risk cites no file:line. Cite the code that can break.",
+                        f"risk@{line.strip()[:40]}",
+                    )
         plan = doc.find(r"implementation (plan|approach|phases)", (2,))
         if plan:
-            self.add(doc, plan.line, "warning", "PLAN_DUPLICATE", f'"{plan.title}" repeats tasks.md. Remove it, so that the plan has one place.', "plan")
+            self.add(
+                doc,
+                plan.line,
+                "warning",
+                "PLAN_DUPLICATE",
+                f'"{plan.title}" repeats tasks.md. Remove it, so that the plan has one place.',
+                "plan",
+            )
 
     def level(self, doc: Doc, level: str | None) -> None:
         """The parts that a design-first design needs at its level. A complete spec has no state, so it has no level."""
@@ -869,29 +1278,83 @@ class Linter:
         if level == "high":
             area, alt = doc.find(r"architecture", (2,)), doc.find(r"alternatives considered")
             lines = range(area.line + 1, area.end + 1) if area else ()
-            if area and not any(re.match(r"\s*```+\s*mermaid|!\[", doc.lines[n - 1]) for n in lines if not (alt and alt.line <= n <= alt.end)):
-                self.add(doc, area.line, "warning", "LEVEL_PART", "level high: the Architecture has no diagram. Add a ```mermaid block with the systems and the data flow.", "diagram")
+            if area and not any(
+                re.match(r"\s*```+\s*mermaid|!\[", doc.lines[n - 1])
+                for n in lines
+                if not (alt and alt.line <= n <= alt.end)
+            ):
+                self.add(
+                    doc,
+                    area.line,
+                    "warning",
+                    "LEVEL_PART",
+                    "level high: the Architecture has no diagram. Add a ```mermaid block with the systems and the data flow.",
+                    "diagram",
+                )
             known = parse_table(doc, parts, "component", "responsibility")
             messages = parse_table(doc, parts, "message", "from", "to")
             if known is None:
-                self.add(doc, parts.line, "warning", "LEVEL_PART", 'level high: there is no component table. Add "| Component | Responsibility |".', "component table")
+                self.add(
+                    doc,
+                    parts.line,
+                    "warning",
+                    "LEVEL_PART",
+                    'level high: there is no component table. Add "| Component | Responsibility |".',
+                    "component table",
+                )
             if messages is None:
-                self.add(doc, parts.line, "warning", "LEVEL_PART", 'level high: there is no message table. Add "| Message | From | To | Data | On failure |".', "message table")
+                self.add(
+                    doc,
+                    parts.line,
+                    "warning",
+                    "LEVEL_PART",
+                    'level high: there is no message table. Add "| Message | From | To | Data | On failure |".',
+                    "message table",
+                )
             plain = lambda text: text.strip("*` ").lower()
             names = {plain(row["component"]) for _, row in known or []}
             for n, row in messages or []:
                 receivers = [r for r in re.split(r"\s*,\s*", row.get("to", "")) if plain(r)]
                 lost = [r for r in receivers if known is not None and plain(r) not in names]
                 if lost or not receivers:
-                    what = f"goes to {', '.join(lost)}, which the component table does not have" if lost else "has no receiver"
-                    self.add(doc, n, "warning", "MESSAGE_LOST", f"the message {row['message']} {what}. Name the component that handles it.", plain(row["message"]))
+                    what = (
+                        f"goes to {', '.join(lost)}, which the component table does not have"
+                        if lost
+                        else "has no receiver"
+                    )
+                    self.add(
+                        doc,
+                        n,
+                        "warning",
+                        "MESSAGE_LOST",
+                        f"the message {row['message']} {what}. Name the component that handles it.",
+                        plain(row["message"]),
+                    )
         elif level == "low":
             for s in [c for c in doc.children(parts) if c.level == 3]:
                 if "(" not in "".join(re.findall(r"`([^`]*)`", s.title)) and not has_code(s):
-                    self.add(doc, s.line, "warning", "LEVEL_PART", f'level low: "{s.title}" has no signature. Write it in the heading or in a code block, with types.', s.title)
+                    self.add(
+                        doc,
+                        s.line,
+                        "warning",
+                        "LEVEL_PART",
+                        f'level low: "{s.title}" has no signature. Write it in the heading or in a code block, with types.',
+                        s.title,
+                    )
             data = doc.find(r"data models?", (2,))
-            if data and not has_code(data) and not re.search(r"^\s*\||`[^`]+:[^`]+`|\b(no|none)\b", doc.body(data), re.IGNORECASE | re.MULTILINE):
-                self.add(doc, data.line, "warning", "LEVEL_PART", "level low: Data Models has no exact type. Write the type or the schema in a code block, with each constraint.", "data")
+            if (
+                data
+                and not has_code(data)
+                and not re.search(r"^\s*\||`[^`]+:[^`]+`|\b(no|none)\b", doc.body(data), re.IGNORECASE | re.MULTILINE)
+            ):
+                self.add(
+                    doc,
+                    data.line,
+                    "warning",
+                    "LEVEL_PART",
+                    "level low: Data Models has no exact type. Write the type or the schema in a code block, with each constraint.",
+                    "data",
+                )
 
     def app_checks(self, doc: Doc, at: int, known: set[str]) -> None:
         """The cases that spec-e2e does in the running app. They do not replace a test case."""
@@ -899,18 +1362,53 @@ class Linter:
         skills = spec.state_value("verify_skills")  # None: a complete spec, or one from before this rule
         names = [Path(s).parent.name for s in skills or []]
         if names and not spec.checks:
-            self.add(doc, at, "error", "VERIFY_MISSING", f'the repository has {", ".join(names)}, and the design has no case for the running app. Add "### {VERIFY_GROUP}" with "- **V1**: <user flow> → <what the user sees> (1.1)".', "checks")
+            self.add(
+                doc,
+                at,
+                "error",
+                "VERIFY_MISSING",
+                f'the repository has {", ".join(names)}, and the design has no case for the running app. Add "### {VERIFY_GROUP}" with "- **V1**: <user flow> → <what the user sees> (1.1)".',
+                "checks",
+            )
         for case, (line, (skill, flow, expected, crits)) in spec.checks.items():
             ids = re.findall(ID, crits)
             unknown = [i for i in ids if i not in known]
             if not flow or not expected:
-                self.add(doc, line, "error", "VERIFY_CASE", f'{case} is not complete. Write "- **{case}**: <user flow> → <what the user sees> (<criteria>)".', case)
+                self.add(
+                    doc,
+                    line,
+                    "error",
+                    "VERIFY_CASE",
+                    f'{case} is not complete. Write "- **{case}**: <user flow> → <what the user sees> (<criteria>)".',
+                    case,
+                )
             elif known and (unknown or not ids):
-                self.add(doc, line, "error", "VERIFY_CASE", f"{case} covers {', '.join(unknown) or 'no criterion'}. Name criteria that exist.", case)
+                self.add(
+                    doc,
+                    line,
+                    "error",
+                    "VERIFY_CASE",
+                    f"{case} covers {', '.join(unknown) or 'no criterion'}. Name criteria that exist.",
+                    case,
+                )
             elif not skill or skills is not None and skill not in names:
-                self.add(doc, line, "error", "VERIFY_CASE", f"{case} uses {skill or 'no skill'}. Name a skill of the repository in the line above the list: {', '.join(names) or 'there is none'}.", case)
+                self.add(
+                    doc,
+                    line,
+                    "error",
+                    "VERIFY_CASE",
+                    f"{case} uses {skill or 'no skill'}. Name a skill of the repository in the line above the list: {', '.join(names) or 'there is none'}.",
+                    case,
+                )
             elif VAGUE_RESULT.match(expected.strip("`* ")):
-                self.add(doc, line, "warning", "CASE_VAGUE", f'{case}: "{expected}" is not an expected result. Write what the user sees.', case)
+                self.add(
+                    doc,
+                    line,
+                    "warning",
+                    "CASE_VAGUE",
+                    f'{case}: "{expected}" is not an expected result. Write what the user sees.',
+                    case,
+                )
 
     # --- tasks
     def tasks(self, doc: Doc) -> None:
@@ -923,9 +1421,25 @@ class Linter:
         known = {c.id for c in spec.criteria}
         for n, line in doc.prose():
             if re.match(r"### (Task )?\d+ ", line):
-                self.add(doc, n, "error", "TASK_FORMAT", f'"{line.strip()[:50]}" has no period after the number. Use "### 1. <behavior>".', line.strip()[:20])
-            if re.match(r"\s*- \[.\]\*? \d+(\.\d+)?\*? [^.]", line) and not re.match(r"\s*- \[.\]\*? \d+(\.\d+\*?|\.)\s", line):
-                self.add(doc, n, "error", "TASK_FORMAT", f'"{line.strip()[:50]}" has no period after the number. Use "- [ ] 1. <behavior>".', line.strip()[:20])
+                self.add(
+                    doc,
+                    n,
+                    "error",
+                    "TASK_FORMAT",
+                    f'"{line.strip()[:50]}" has no period after the number. Use "### 1. <behavior>".',
+                    line.strip()[:20],
+                )
+            if re.match(r"\s*- \[.\]\*? \d+(\.\d+)?\*? [^.]", line) and not re.match(
+                r"\s*- \[.\]\*? \d+(\.\d+\*?|\.)\s", line
+            ):
+                self.add(
+                    doc,
+                    n,
+                    "error",
+                    "TASK_FORMAT",
+                    f'"{line.strip()[:50]}" has no period after the number. Use "- [ ] 1. <behavior>".',
+                    line.strip()[:20],
+                )
         numbers: dict[str, int] = {}
         for t in tasks:
             if t.id in numbers:
@@ -934,65 +1448,196 @@ class Linter:
         _, json_line, data, json_error = graph_json(doc)
         allowed = {"kind", "design", "files", "verify", "start"}  # the waves give the order
         details = data.get("details", {}) if isinstance(data, dict) else {}
-        for tid, info in (details.items() if isinstance(details, dict) else []):
+        for tid, info in details.items() if isinstance(details, dict) else []:
             if tid not in numbers:
-                self.add(doc, json_line, "error", "TASK_REF", f'"details" has task {tid}, which tasks.md does not have.', f"details {tid}")
+                self.add(
+                    doc,
+                    json_line,
+                    "error",
+                    "TASK_REF",
+                    f'"details" has task {tid}, which tasks.md does not have.',
+                    f"details {tid}",
+                )
             extra = sorted(set(info) - allowed) if isinstance(info, dict) else []
             if extra:
-                self.add(doc, json_line, "error", "TASK_FIELD", f'the details of task {tid} have unknown keys: {", ".join(extra)}. The keys are {", ".join(sorted(allowed))}.', f"details {tid}")
+                self.add(
+                    doc,
+                    json_line,
+                    "error",
+                    "TASK_FIELD",
+                    f"the details of task {tid} have unknown keys: {', '.join(extra)}. The keys are {', '.join(sorted(allowed))}.",
+                    f"details {tid}",
+                )
         for t in tasks:
             if t.heading and not t.subtasks:
-                self.add(doc, t.line, "error", "TASK_FORMAT", f'task {t.id} has no checkbox. Add its steps: "- [ ] {t.id}.1 Write failing tests (TC-1)".', t.id)
+                self.add(
+                    doc,
+                    t.line,
+                    "error",
+                    "TASK_FORMAT",
+                    f'task {t.id} has no checkbox. Add its steps: "- [ ] {t.id}.1 Write failing tests (TC-1)".',
+                    t.id,
+                )
             steps = {sid: title for sid, title, _ in t.subtasks}
+
             def may_skip(i: str) -> bool:
                 return i.startswith("P") or i in spec.large_cases
-            wrong = [sid for sid in t.optional_steps if not (ids := re.findall(r"\b(?:TC-\d+|P\d+)\b", steps[sid])) or not all(map(may_skip, ids))]
+
+            wrong = [
+                sid
+                for sid in t.optional_steps
+                if not (ids := re.findall(r"\b(?:TC-\d+|P\d+)\b", steps[sid])) or not all(map(may_skip, ids))
+            ]
             if t.optional or wrong:
-                self.add(doc, t.line, "error", "TASK_FORMAT", f'{"task " + t.id if t.optional else "step " + wrong[0]} is optional. Only a step of property tests or end-to-end tests can be optional: "- [ ] {t.id}.3* Write property tests (P1)".', f"optional {t.id}")
+                self.add(
+                    doc,
+                    t.line,
+                    "error",
+                    "TASK_FORMAT",
+                    f'{"task " + t.id if t.optional else "step " + wrong[0]} is optional. Only a step of property tests or end-to-end tests can be optional: "- [ ] {t.id}.3* Write property tests (P1)".',
+                    f"optional {t.id}",
+                )
             e2e = self.kind(t, None) == "e2e"
-            if self.kind(t, None) != "verify-app" and (early := [i for i in re.findall(r"\bV\d+\b", " ".join(steps.values())) if i in spec.checks]):
-                self.add(doc, t.line, "error", "TASK_FORMAT", f"task {t.id} names {', '.join(early)}. Put the cases of {VERIFY_GROUP} in the verify-app task after the final task.", f"checks {t.id}")
+            if self.kind(t, None) != "verify-app" and (
+                early := [i for i in re.findall(r"\bV\d+\b", " ".join(steps.values())) if i in spec.checks]
+            ):
+                self.add(
+                    doc,
+                    t.line,
+                    "error",
+                    "TASK_FORMAT",
+                    f"task {t.id} names {', '.join(early)}. Put the cases of {VERIFY_GROUP} in the verify-app task after the final task.",
+                    f"checks {t.id}",
+                )
             for sid, title, n in t.subtasks:
                 large = [i for i in re.findall(r"\bTC-\d+\b", title) if i in spec.large_cases]
                 if large and not e2e:
-                    self.add(doc, n, "error", "TASK_FORMAT", f"step {sid} names {', '.join(large)}, which use a large seam. Put end-to-end cases in the e2e task before the final task.", f"large {sid}")
+                    self.add(
+                        doc,
+                        n,
+                        "error",
+                        "TASK_FORMAT",
+                        f"step {sid} names {', '.join(large)}, which use a large seam. Put end-to-end cases in the e2e task before the final task.",
+                        f"large {sid}",
+                    )
                 elif e2e and sid not in t.optional_steps:
-                    self.add(doc, n, "error", "TASK_FORMAT", f'step {sid} of the e2e task is required. End-to-end tests are optional: "- [ ] {sid}* Write end-to-end tests (TC-9)".', f"large {sid}")
+                    self.add(
+                        doc,
+                        n,
+                        "error",
+                        "TASK_FORMAT",
+                        f'step {sid} of the e2e task is required. End-to-end tests are optional: "- [ ] {sid}* Write end-to-end tests (TC-9)".',
+                        f"large {sid}",
+                    )
             for n, key in (t.loose if details else [])[:1]:
-                self.add(doc, n, "warning", "LAYOUT", f'task {t.id} has "_{key.capitalize()}_" in the text. Move it to "details" in the JSON block. The scripts read "details" first.', f"loose {t.id}")
+                self.add(
+                    doc,
+                    n,
+                    "warning",
+                    "LAYOUT",
+                    f'task {t.id} has "_{key.capitalize()}_" in the text. Move it to "details" in the JSON block. The scripts read "details" first.',
+                    f"loose {t.id}",
+                )
             for a in t.acceptance:
                 if len(re.findall(r"[.!?](?:\s+(?=[A-Z])|$)", a.strip())) > 1:
-                    self.add(doc, t.line, "warning", "LAYOUT", f"the acceptance of task {t.id} has more than one sentence. Write one sentence.", f"acceptance {t.id}")
+                    self.add(
+                        doc,
+                        t.line,
+                        "warning",
+                        "LAYOUT",
+                        f"the acceptance of task {t.id} has more than one sentence. Write one sentence.",
+                        f"acceptance {t.id}",
+                    )
         last = final_task(tasks)
         code_ids = [int(t.id) for t in tasks if not self.only_tests(t) and self.kind(t, last) == "behavior"]
         starters = [t for t in tasks if t.start]
         for t in starters[1:]:
-            self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} has a start command, and task {starters[0].id} has one too. Use one command for all services.", t.id)
+            self.add(
+                doc,
+                t.line,
+                "error",
+                "TASK_FIELD",
+                f"task {t.id} has a start command, and task {starters[0].id} has one too. Use one command for all services.",
+                t.id,
+            )
         compose = [t for t in tasks if any(COMPOSE.search(f) for f in t.files)]
         if compose and not starters and not spec.state_value("start_command"):
             t = compose[0]
-            self.add(doc, t.line, "warning", "START_MISSING", f'task {t.id} makes a service file, and no task gives the start command. Add "start" to its details, for example "docker compose up -d --wait db".', t.id)
+            self.add(
+                doc,
+                t.line,
+                "warning",
+                "START_MISSING",
+                f'task {t.id} makes a service file, and no task gives the start command. Add "start" to its details, for example "docker compose up -d --wait db".',
+                t.id,
+            )
         covered: set[str] = set()
         for t in tasks:
             kind = self.kind(t, last)
             self.task_fields(doc, t, kind)
             if re.search(r"\ball\b", t.fields.get("requirements", "") + t.fields.get("bugfix", ""), re.IGNORECASE):
-                self.add(doc, t.line, "error", "REQ_ALL", f'task {t.id} cites "All". Name each criterion, so that a gap is visible.', t.id)
+                self.add(
+                    doc,
+                    t.line,
+                    "error",
+                    "REQ_ALL",
+                    f'task {t.id} cites "All". Name each criterion, so that a gap is visible.',
+                    t.id,
+                )
             unknown = [i for i in t.requirements if i not in known]
             if unknown and known:
-                self.add(doc, t.line, "error", "TASK_REF", f"task {t.id} cites criteria that do not exist: {', '.join(dict.fromkeys(unknown))}.", t.id)
-            if kind not in ("setup", "e2e", "verify-app"):  # a setup task has no behavior, the e2e steps are optional, and verify-app has no code
+                self.add(
+                    doc,
+                    t.line,
+                    "error",
+                    "TASK_REF",
+                    f"task {t.id} cites criteria that do not exist: {', '.join(dict.fromkeys(unknown))}.",
+                    t.id,
+                )
+            if kind not in (
+                "setup",
+                "e2e",
+                "verify-app",
+            ):  # a setup task has no behavior, the e2e steps are optional, and verify-app has no code
                 covered |= set(t.requirements)
             self.task_slice(doc, t, kind, code_ids)
             if t.start and kind != "setup":
-                self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} has a start command, but it is a {kind} task. Only the setup task that makes the service gives it.", t.id)
+                self.add(
+                    doc,
+                    t.line,
+                    "error",
+                    "TASK_FIELD",
+                    f"task {t.id} has a start command, but it is a {kind} task. Only the setup task that makes the service gives it.",
+                    t.id,
+                )
             start = spec.state_value("start_command") or (starters[0].start if starters else "")
             if start and start in t.verify:
-                self.add(doc, t.line, "warning", "VERIFY_START", f"task {t.id} runs the start command in _Verify_. spec.py runs `{start}` before each verify command. Remove it.", t.id)
+                self.add(
+                    doc,
+                    t.line,
+                    "warning",
+                    "VERIFY_START",
+                    f"task {t.id} runs the start command in _Verify_. spec.py runs `{start}` before each verify command. Remove it.",
+                    t.id,
+                )
             if kind != "setup" and (len(t.files) > 5 or len(t.acceptance) > 3):
-                self.add(doc, t.line, "warning", "TASK_SIZE", f"task {t.id} has {len(t.files)} files and {len(t.acceptance)} acceptance points. The limits are 5 and 3. Divide it.", t.id)
+                self.add(
+                    doc,
+                    t.line,
+                    "warning",
+                    "TASK_SIZE",
+                    f"task {t.id} has {len(t.files)} files and {len(t.acceptance)} acceptance points. The limits are 5 and 3. Divide it.",
+                    t.id,
+                )
             if kind == "behavior" and (STEP_TITLE.match(t.title) or re.search(r"\band\b", t.title)):
-                self.add(doc, t.line, "warning", "TASK_TITLE", f'task {t.id}: "{t.title[:60]}" is a step or has two behaviors. Name one behavior that a user can observe.', t.id)
+                self.add(
+                    doc,
+                    t.line,
+                    "warning",
+                    "TASK_TITLE",
+                    f'task {t.id}: "{t.title[:60]}" is a step or has two behaviors. Name one behavior that a user can observe.',
+                    t.id,
+                )
         if tasks:
             for c in spec.criteria:
                 if c.id not in covered:
@@ -1003,16 +1648,37 @@ class Linter:
         self.design_links(doc, tasks, at)
         self.verify_task(doc, tasks, last)
         if last and (self.kind(last, None) != "final" or last.fields.get("kind", "").lower() != "final"):
-            self.add(doc, last.line, "error", "LAST_TASK", f'the last task ({last.id}) must have the kind final. It runs the full test suite and the blast-radius checks.', last.id)
+            self.add(
+                doc,
+                last.line,
+                "error",
+                "LAST_TASK",
+                f"the last task ({last.id}) must have the kind final. It runs the full test suite and the blast-radius checks.",
+                last.id,
+            )
         elif last:
             fulls = spec.state_value("test_commands")
             if fulls is None:  # an older state
                 fulls = [spec.state_value("test_command")] if spec.state_value("test_command") else []
             absent = [f for f in fulls if f not in last.verify]
             if absent:
-                self.add(doc, last.line, "error", "LAST_TASK", f"task {last.id} must verify with each full test command: {', '.join(f'`{f}`' for f in absent)}.", last.id)
+                self.add(
+                    doc,
+                    last.line,
+                    "error",
+                    "LAST_TASK",
+                    f"task {last.id} must verify with each full test command: {', '.join(f'`{f}`' for f in absent)}.",
+                    last.id,
+                )
             if spec.proof and not set(spec.proof) & set(re.findall(r"TC-\d+", last.fields.get("design", ""))):
-                self.add(doc, last.line, "error", "LAST_TASK", f"task {last.id} must name the blast-radius proof in _Design_: {', '.join(spec.proof)}.", last.id)
+                self.add(
+                    doc,
+                    last.line,
+                    "error",
+                    "LAST_TASK",
+                    f"task {last.id} must name the blast-radius proof in _Design_: {', '.join(spec.proof)}.",
+                    last.id,
+                )
 
     def verify_task(self, doc: Doc, tasks: list[Task], last: Task | None) -> None:
         """One verify-app task comes directly after the final task, in the last wave."""
@@ -1020,12 +1686,33 @@ class Linter:
         own = [t for t in tasks if self.kind(t, None) == "verify-app"]
         if not own:
             if last and (spec.checks or spec.state_value("verify_skills")):
-                self.add(doc, last.line, "error", "VERIFY_MISSING", f'no task drives the running app. Add a task with the kind verify-app after task {last.id}, for the cases of {VERIFY_GROUP}.', "verify-app")
+                self.add(
+                    doc,
+                    last.line,
+                    "error",
+                    "VERIFY_MISSING",
+                    f"no task drives the running app. Add a task with the kind verify-app after task {last.id}, for the cases of {VERIFY_GROUP}.",
+                    "verify-app",
+                )
             return
         t = own[0]
         waves = [ids for _, ids in parse_graph(doc)[2] or []]
-        if len(own) > 1 or t is not tasks[-1] or waves and t.id in {i for ids in waves[:-1] for i in ids} or waves and len(waves[-1]) > 1:
-            self.add(doc, t.line, "error", "LAST_TASK", f"task {t.id} is a verify-app task. Write one such task, directly after the final task and alone in the last wave.", t.id)
+        if (
+            len(own) > 1
+            or t is not tasks[-1]
+            or waves
+            and t.id in {i for ids in waves[:-1] for i in ids}
+            or waves
+            and len(waves[-1]) > 1
+        ):
+            self.add(
+                doc,
+                t.line,
+                "error",
+                "LAST_TASK",
+                f"task {t.id} is a verify-app task. Write one such task, directly after the final task and alone in the last wave.",
+                t.id,
+            )
 
     @staticmethod
     def kind(t: Task, last: Task | None) -> str:
@@ -1052,17 +1739,33 @@ class Linter:
             need = ["requirements"]
             cases = re.findall(r"\b(?:TC-\d+|P\d+)\b", " ".join(title for _, title, _ in t.subtasks))
             outside = [f for f in t.files if not re.search(r"(^|/)verify-[^/]+/features/", f)]
-            problem = ("has a verify command. spec-e2e drives the app, and spec.py checks its report. Remove the command" if t.verify
-                       else f"names {', '.join(cases)}. Those cases are tests. Name the cases of {VERIFY_GROUP}, such as V1" if cases
-                       else f"names no case of {VERIFY_GROUP}. Name each one in its step, such as (V1)" if not re.search(r"\bV\d+\b", t.fields.get("design", ""))
-                       else f"declares {', '.join(outside)}. It can change only feature files of the verify skill" if outside else "")
+            problem = (
+                "has a verify command. spec-e2e drives the app, and spec.py checks its report. Remove the command"
+                if t.verify
+                else f"names {', '.join(cases)}. Those cases are tests. Name the cases of {VERIFY_GROUP}, such as V1"
+                if cases
+                else f"names no case of {VERIFY_GROUP}. Name each one in its step, such as (V1)"
+                if not re.search(r"\bV\d+\b", t.fields.get("design", ""))
+                else f"declares {', '.join(outside)}. It can change only feature files of the verify skill"
+                if outside
+                else ""
+            )
             if problem:
-                self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} is a verify-app task, but it {problem}.", t.id)
+                self.add(
+                    doc, t.line, "error", "TASK_FIELD", f"task {t.id} is a verify-app task, but it {problem}.", t.id
+                )
         if kind == "setup":
             need.remove("requirements")
             cases = re.findall(r"\b(?:TC-\d+|P\d+)\b", t.text + " " + t.fields.get("design", ""))
             if cases:
-                self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} is a setup task, but it names {', '.join(dict.fromkeys(cases))}. A test case belongs in a behavior or guard task.", t.id)
+                self.add(
+                    doc,
+                    t.line,
+                    "error",
+                    "TASK_FIELD",
+                    f"task {t.id} is a setup task, but it names {', '.join(dict.fromkeys(cases))}. A test case belongs in a behavior or guard task.",
+                    t.id,
+                )
         have = dict(t.fields)
         if "bugfix" in have:
             have["requirements"] = have["bugfix"]
@@ -1070,20 +1773,48 @@ class Linter:
         if missing:
             self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} does not have: {', '.join(missing)}.", t.id)
         if t.fields.get("kind") and t.fields["kind"].lower() not in KINDS:
-            self.add(doc, t.line, "error", "TASK_FIELD", f'task {t.id}: kind "{t.fields["kind"]}" is not behavior, guard, setup, e2e, final or verify-app.', t.id)
+            self.add(
+                doc,
+                t.line,
+                "error",
+                "TASK_FIELD",
+                f'task {t.id}: kind "{t.fields["kind"]}" is not behavior, guard, setup, e2e, final or verify-app.',
+                t.id,
+            )
 
     def task_slice(self, doc: Doc, t: Task, kind: str, code_ids: list[int]) -> None:
         if kind != "behavior":
             return
         if self.only_tests(t):
             late = " after all the code" if code_ids and int(t.id) > max(code_ids) else ""
-            self.add(doc, t.line, "error", "TEST_SLICE", f"task {t.id} has only tests{late}. Put each test in the slice that makes it pass. Use _Kind: guard_ for a test that passes before the change.", t.id)
+            self.add(
+                doc,
+                t.line,
+                "error",
+                "TEST_SLICE",
+                f"task {t.id} has only tests{late}. Put each test in the slice that makes it pass. Use _Kind: guard_ for a test that passes before the change.",
+                t.id,
+            )
             return
         has_test = any(TEST_FILE.search(f) for f in t.files) if t.files else bool(TEST_WORD.search(t.text))
         if not has_test:
-            self.add(doc, t.line, "error", "TEST_SLICE", f"task {t.id} has code and no test. Start the slice with a failing test.", t.id)
+            self.add(
+                doc,
+                t.line,
+                "error",
+                "TEST_SLICE",
+                f"task {t.id} has code and no test. Start the slice with a failing test.",
+                t.id,
+            )
         elif t.subtasks and not TEST_WORD.search(t.subtasks[0][1]):
-            self.add(doc, t.subtasks[0][2], "warning", "TEST_FIRST", f'task {t.id} starts with "{t.subtasks[0][1][:50]}". Put the failing test first.', t.id)
+            self.add(
+                doc,
+                t.subtasks[0][2],
+                "warning",
+                "TEST_FIRST",
+                f'task {t.id} starts with "{t.subtasks[0][1][:50]}". Put the failing test first.',
+                t.id,
+            )
 
     def design_links(self, doc: Doc, tasks: list[Task], at: int) -> None:
         spec = self.spec
@@ -1098,29 +1829,65 @@ class Linter:
                 if re.fullmatch(rf"TC-\d+|P\d+|S\d+{check}", ref):
                     used.add(ref)
                     if not any(ref in x for x in (spec.cases, spec.properties, spec.seams, spec.checks)):
-                        self.add(doc, t.line, "error", "TASK_REF", f"task {t.id} names {ref}, which design.md does not have.", t.id)
+                        self.add(
+                            doc,
+                            t.line,
+                            "error",
+                            "TASK_REF",
+                            f"task {t.id} names {ref}, which design.md does not have.",
+                            t.id,
+                        )
                 elif not (section := match_section(design, ref)):
-                    self.add(doc, t.line, "error", "TASK_REF", f'task {t.id} names the design part "{ref}", which is not a heading in design.md.', t.id)
+                    self.add(
+                        doc,
+                        t.line,
+                        "error",
+                        "TASK_REF",
+                        f'task {t.id} names the design part "{ref}", which is not a heading in design.md.',
+                        t.id,
+                    )
                 elif section.title.lower() in WIDE_PARTS:
-                    self.add(doc, t.line, "warning", "TASK_WIDE", f'task {t.id} names "{section.title}". The implementer then gets all of it. Name its test cases and properties by ID instead.', f"{t.id} {section.title}")
+                    self.add(
+                        doc,
+                        t.line,
+                        "warning",
+                        "TASK_WIDE",
+                        f'task {t.id} names "{section.title}". The implementer then gets all of it. Name its test cases and properties by ID instead.',
+                        f"{t.id} {section.title}",
+                    )
             used |= {f"P{n}" for n in re.findall(r"\bProperty (\d+)", t.text)}
         for case in spec.cases:
             if case not in used:
                 self.add(doc, at, "error", "CASE_UNUSED", f"no task implements the test case {case}.", case)
-        for case in spec.checks if any(self.kind(t, None) == "verify-app" for t in tasks) else ():  # with no such task, VERIFY_MISSING reports it
+        for case in (
+            spec.checks if any(self.kind(t, None) == "verify-app" for t in tasks) else ()
+        ):  # with no such task, VERIFY_MISSING reports it
             if case not in used:
                 self.add(doc, at, "error", "CASE_UNUSED", f"the verify-app task does not name the case {case}.", case)
         for pid in spec.properties:
             if pid not in used:
                 self.add(doc, at, "error", "CASE_UNUSED", f"no task implements the property {pid}.", pid)
-        owners = [t for t in tasks if t is not final_task(tasks) and set(spec.proof) & set(re.findall(r"TC-\d+", t.fields.get("design", "")))]
+        owners = [
+            t
+            for t in tasks
+            if t is not final_task(tasks) and set(spec.proof) & set(re.findall(r"TC-\d+", t.fields.get("design", "")))
+        ]
         if design.find(r"blast radius") and not owners:
-            self.add(doc, at, "error", "FACT_TASK", "no task before the last one implements the blast-radius proof. Add a task that proves the safety fact with code that runs.", "fact")
+            self.add(
+                doc,
+                at,
+                "error",
+                "FACT_TASK",
+                "no task before the last one implements the blast-radius proof. Add a task that proves the safety fact with code that runs.",
+                "fact",
+            )
 
     def graph(self, doc: Doc, tasks: list[Task]) -> None:
         s, start, waves, error = parse_graph(doc)
         if not s:
-            self.add(doc, 1, "error", "GRAPH_MISSING", 'no "Task Dependency Graph" section. The waves need it.', "graph")
+            self.add(
+                doc, 1, "error", "GRAPH_MISSING", 'no "Task Dependency Graph" section. The waves need it.', "graph"
+            )
             return
         if waves is None:
             self.add(doc, start, "error", "GRAPH_JSON", f"the Task Dependency Graph {error}.", "graph")
@@ -1129,13 +1896,24 @@ class Linter:
         by_id = {t.id: t for t in tasks}
         wave_of: dict[str, int] = {}
         for index, (wid, entries) in enumerate(waves):
-            line = next((n for n in range(start, s.end + 1) if re.search(rf'"id"\s*:\s*{wid}\b', doc.lines[n - 1])), start)
+            line = next(
+                (n for n in range(start, s.end + 1) if re.search(rf'"id"\s*:\s*{wid}\b', doc.lines[n - 1])), start
+            )
             for e in entries:
-                at = next((n for n in range(line, s.end + 1) if json.dumps(e, ensure_ascii=False) in doc.lines[n - 1]), line)
+                at = next(
+                    (n for n in range(line, s.end + 1) if json.dumps(e, ensure_ascii=False) in doc.lines[n - 1]), line
+                )
                 short = e if len(e) <= 24 else e[:20].rstrip() + "…"
                 if e in valid:
                     if "." in e and by_id[e.split(".")[0]].fields.get("verify"):
-                        self.add(doc, at, "error", "GRAPH_ID", f'wave {wid} entry "{e}" is a subtask. One run does the full slice. Use "{e.split(".")[0]}".', e)
+                        self.add(
+                            doc,
+                            at,
+                            "error",
+                            "GRAPH_ID",
+                            f'wave {wid} entry "{e}" is a subtask. One run does the full slice. Use "{e.split(".")[0]}".',
+                            e,
+                        )
                     if e in wave_of:
                         self.add(doc, at, "error", "GRAPH_COVER", f"task {e} is in two waves.", e)
                     wave_of[e] = index
@@ -1143,7 +1921,14 @@ class Linter:
                 m = re.match(r"(\d+(?:\.\d+)?)", e)
                 if m and m.group(1) in valid:
                     wave_of[m.group(1)] = index
-                    self.add(doc, at, "error", "GRAPH_ID", f'wave {wid} entry "{short}" is not a task ID. Use "{m.group(1)}".', e)
+                    self.add(
+                        doc,
+                        at,
+                        "error",
+                        "GRAPH_ID",
+                        f'wave {wid} entry "{short}" is not a task ID. Use "{m.group(1)}".',
+                        e,
+                    )
                 else:
                     self.add(doc, at, "error", "GRAPH_ID", f'wave {wid} entry "{short}" is not a task in this file.', e)
         for t in tasks:
@@ -1151,15 +1936,29 @@ class Linter:
             if t.id not in wave_of:
                 absent = [x for x in subs if x not in wave_of]
                 if not subs or absent:
-                    self.add(doc, t.line, "error", "GRAPH_COVER", f"no wave has {'task ' + t.id if not subs or len(absent) == len(subs) else ', '.join(absent)}.", t.id)
+                    self.add(
+                        doc,
+                        t.line,
+                        "error",
+                        "GRAPH_COVER",
+                        f"no wave has {'task ' + t.id if not subs or len(absent) == len(subs) else ', '.join(absent)}.",
+                        t.id,
+                    )
         for wid, entries in waves:
             parents = dict.fromkeys(e.split(".")[0] for e in entries if e in valid)
             group = [by_id[e] for e in parents if e in by_id]
             for i, a in enumerate(group):
-                for b in group[i + 1:]:
+                for b in group[i + 1 :]:
                     same = sorted(set(a.files) & set(b.files))
                     if same:
-                        self.add(doc, b.line, "error", "WAVE_FILE", f"tasks {a.id} and {b.id} are both in wave {wid} and edit {', '.join(same)}. Move one to a later wave.", b.id)
+                        self.add(
+                            doc,
+                            b.line,
+                            "error",
+                            "WAVE_FILE",
+                            f"tasks {a.id} and {b.id} are both in wave {wid} and edit {', '.join(same)}. Move one to a later wave.",
+                            b.id,
+                        )
 
 
 def in_code(folder: Path, name: str) -> bool | None:
@@ -1168,15 +1967,37 @@ def in_code(folder: Path, name: str) -> bool | None:
     if specs.name != ".specs":
         return None
     try:
-        code = subprocess.run(["git", "grep", "--untracked", "-qwF", "-e", name, "--", ":/", ":(top,exclude,glob)**/.specs/**"],
-                              cwd=specs.parent, capture_output=True, check=False).returncode
+        code = subprocess.run(
+            ["git", "grep", "--untracked", "-qwF", "-e", name, "--", ":/", ":(top,exclude,glob)**/.specs/**"],
+            cwd=specs.parent,
+            capture_output=True,
+            check=False,
+        ).returncode
     except OSError:
         return None
     return {0: True, 1: False}.get(code)
 
 
 def overlap(a: str, b: str) -> float:
-    stop = {"when", "then", "the", "a", "an", "is", "its", "of", "to", "system", "shall", "continue", "where", "as", "or", "and", "on"}
+    stop = {
+        "when",
+        "then",
+        "the",
+        "a",
+        "an",
+        "is",
+        "its",
+        "of",
+        "to",
+        "system",
+        "shall",
+        "continue",
+        "where",
+        "as",
+        "or",
+        "and",
+        "on",
+    }
     wa, wb = ({w for w in re.findall(r"[a-z0-9.$]+", t.lower()) if w not in stop} for t in (a, b))
     return len(wa & wb) / max(1, len(wa | wb))
 
@@ -1185,8 +2006,9 @@ def match_section(doc: Doc, ref: str) -> Section | None:
     """Find the heading that a _Design_ reference names. Backticks and case do not matter."""
     want = ref.replace("`", "").strip().lower()
     heads = [(s, s.title.replace("`", "").strip().lower()) for s in doc.sections if s.level > 1]
-    return (next((s for s, t in heads if t == want), None)
-            or (next((s for s, t in heads if want in t), None) if len(want) > 2 else None))
+    return next((s for s, t in heads if t == want), None) or (
+        next((s for s, t in heads if want in t), None) if len(want) > 2 else None
+    )
 
 
 def lint(folder: Path, only: str | None = None) -> list[Finding]:

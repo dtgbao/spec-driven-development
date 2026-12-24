@@ -1,4 +1,5 @@
 """One good skill, and one bad case for each rule of verify_lint.py."""
+
 import re
 import shutil
 import subprocess
@@ -21,7 +22,13 @@ BAD = [
     ("DESCRIPTION", "SKILL.md", "description: Start", "description: Verify.\nnote: Start", "the description"),
     ("SECTION", "SKILL.md", "## Doctor", "## Health", 'no "## Doctor"'),
     ("SECTION", "features/place-order.md", "## Gotchas", "## Notes", 'no "## Gotchas"'),
-    ("COMMAND", "SKILL.md", "```bash\n$SKILL/scripts/cleanup.sh $RUN\n```", "Stop the app.", '"## Cleanup" has no code block'),
+    (
+        "COMMAND",
+        "SKILL.md",
+        "```bash\n$SKILL/scripts/cleanup.sh $RUN\n```",
+        "Stop the app.",
+        '"## Cleanup" has no code block',
+    ),
     ("READY", "SKILL.md", "**Ready:**", "Then:", "**Ready:**"),
     ("READY", "SKILL.md", "**Good:**", "Then:", "**Good:**"),
     ("FEATURES", "features/README.md", "[place-order.md](place-order.md)", "place-order", "no link to place-order.md"),
@@ -49,10 +56,13 @@ class VerifyLintTests(unittest.TestCase):
                 p = folder / file
                 self.assertIn(old, p.read_text())
                 p.write_text(p.read_text().replace(old, new))
-                self.assertTrue([f for f in verify_lint.lint(folder) if f" error {rule} " in f and message in f], verify_lint.lint(folder))
+                self.assertTrue(
+                    [f for f in verify_lint.lint(folder) if f" error {rule} " in f and message in f],
+                    verify_lint.lint(folder),
+                )
 
     def test_table_has_each_rule_of_the_script(self):
-        self.assertEqual(set(re.findall(r'"([A-Z]{4,})", (?:f?["\'])', SCRIPT.read_text())), {b[0] for b in BAD})
+        self.assertEqual(set(re.findall(r'"([A-Z]{4,})",\s+(?:f?["\'])', SCRIPT.read_text())), {b[0] for b in BAD})
 
     def test_absent_files(self):
         folder = self.copy()
@@ -69,7 +79,10 @@ class VerifyLintTests(unittest.TestCase):
     def test_commands_and_html_are_not_placeholders(self):
         folder = self.copy()
         p = folder / "SKILL.md"
-        p.write_text(p.read_text() + '\n`psql < seed.sql > out.txt`, `<button type="submit">` and `<case>` are not placeholders.\n')
+        p.write_text(
+            p.read_text()
+            + '\n`psql < seed.sql > out.txt`, `<button type="submit">` and `<case>` are not placeholders.\n'
+        )
         self.assertEqual(verify_lint.lint(folder), [])
 
     def test_the_templates_have_each_section_and_are_not_final(self):
@@ -78,13 +91,15 @@ class VerifyLintTests(unittest.TestCase):
             for name in names:
                 self.assertIn(f"\n## {name}\n", text)
         folder = self.copy()
-        (folder / "SKILL.md").write_text(re.search(r"````markdown\n(.*?)````", skill, re.DOTALL).group(1))
+        (folder / "SKILL.md").write_text(re.findall(r"````markdown\n(.*?)````", skill, re.DOTALL)[0])
         rules = {f.split()[2] for f in verify_lint.lint(folder)}
         self.assertLessEqual({"NAME", "PLACEHOLDER"}, rules)
         self.assertNotIn("SECTION", rules)
 
     def test_exit_codes(self):
-        run = lambda p: subprocess.run([sys.executable, str(SCRIPT), str(p)], capture_output=True, text=True, check=False)
+        run = lambda p: subprocess.run(
+            [sys.executable, str(SCRIPT), str(p)], capture_output=True, text=True, check=False
+        )
         self.assertEqual((run(GOOD).returncode, run(GOOD).stdout), (0, "errors=0\n"))
         self.assertEqual(run(ROOT / "tests").returncode, 1)
 

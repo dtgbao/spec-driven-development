@@ -1,0 +1,22 @@
+# The settings of the Python tools. The plugin is not a Python package: its version is in plugin.json.
+[project]
+name = "spec-driven-development"
+dynamic = ["version"]
+requires-python = ">=3.14"
+
+[tool.ruff]
+line-length = 120
+# The fixtures have planted defects, and the evals copy them as they are.
+extend-exclude = ["evals/fixtures/*/**", "evals/iteration-*/**"]
+
+[tool.ty.environment]
+root = [
+  ".",
+  "evals",
+  "skills/spec-flow/scripts",
+  "skills/spec-setup/scripts",
+  "skills/spec-steering/scripts",
+]
+
+[tool.ty.src]
+exclude = ["evals/fixtures/*/**", "evals/iteration-*/**"]
