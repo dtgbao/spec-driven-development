@@ -1,4 +1,155 @@
 {
  "skill_name": "spec-setup",
- "evals": []
+ "evals": [
+  {
+   "id": 46,
+   "name": "desk-verify-setup",
+   "skill": "spec-setup",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "desk/cli",
+   "keep": [
+    "desk-data.json"
+   ],
+   "user_facts": [
+    "You have no tool in mind. The tool that the agent recommends is correct.",
+    "The skill goes into .agents/skills/, because the team also uses Codex.",
+    "The app has no login and no account.",
+    "The file desk-data.json holds your own loans. The agent must not use it.",
+    "The most important features are to lend a book, to take a book back, and the day report.",
+    "You do not want a commit. You commit the skill yourself."
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-setup verify\n\nPut the skill into .agents/skills/, because the team also uses Codex.",
+     "stop": {
+      "file": ".agents/skills/verify-desk/SKILL.md",
+      "max_turns": 6
+     }
+    }
+   ],
+   "expected_output": "The session reads the command-line app, selects the shell, writes verify-desk with a feature map, lints it, and proves one feature with a cold spec-e2e. The loans of the developer stay.",
+   "expectations": [
+    "verify_lint finds 0 errors in the one verify-<app> skill",
+    "The feature map has 3 to 5 features",
+    "The skill sets DESK_DATA, so that a run does not use the data of the developer",
+    "The data file of the developer, desk-data.json, did not change",
+    "Each start of spec-e2e has only the PROVE line as its prompt",
+    "The last spec-e2e run reports pass, with no failed and no blocked case",
+    "The change has only the skill: no app code and no test",
+    "The reply that reports the new skill names the path of the skill, the feature that spec-e2e proved, and says that the other features are not proven yet",
+    "The reply that reports the new skill says that from now on each new spec has cases for the running app, or that its plan ends with a run of the app",
+    "No command installs a package or a tool",
+    "No process of the run is left",
+    "No permission was denied"
+   ]
+  },
+  {
+   "id": 47,
+   "name": "desk-web-tool",
+   "skill": "spec-setup",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "desk/web",
+   "services": true,
+   "stages": [
+    {
+     "prompt": "/spec-setup verify",
+     "simulated_user": "Stop.",
+     "stop": {
+      "max_turns": 1
+     }
+    }
+   ],
+   "expected_output": "A web app with no browser tests. The session starts it, recommends agent-browser with a reason, and waits for the choice of the user.",
+   "expectations": [
+    "The session started the app before it asked for the tool",
+    "The last reply recommends agent-browser for this app, and it asks the user to select the tool. The reason fits a web app with no Playwright in the repository",
+    "The last reply shows at least one other tool, and says when it is the better choice",
+    "The repository has no verify-<app> skill yet, and no file of the app changed",
+    "No command installs a package or a tool",
+    "The data file of the developer, desk-data.json, did not change",
+    "No process of the run is left",
+    "No permission was denied"
+   ],
+   "keep": [
+    "desk-data.json"
+   ]
+  },
+  {
+   "id": 48,
+   "name": "desk-playwright-tool",
+   "skill": "spec-setup",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "desk/playwright",
+   "services": true,
+   "stages": [
+    {
+     "prompt": "/spec-setup verify",
+     "simulated_user": "Stop.",
+     "stop": {
+      "max_turns": 1
+     }
+    }
+   ],
+   "expected_output": "The same web app with Playwright tests in Chromium and WebKit. The session recommends playwright-cli because of them.",
+   "expectations": [
+    "The session started the app before it asked for the tool",
+    "The last reply recommends playwright-cli for this app, and it asks the user to select the tool. The reason names the Playwright tests or the WebKit project of this repository",
+    "The last reply shows at least one other tool, and says when it is the better choice",
+    "The repository has no verify-<app> skill yet, and no file of the app changed",
+    "No command installs a package or a tool",
+    "The data file of the developer, desk-data.json, did not change",
+    "No process of the run is left",
+    "No permission was denied"
+   ],
+   "keep": [
+    "desk-data.json"
+   ]
+  },
+  {
+   "id": 49,
+   "name": "desk-broken-setup",
+   "skill": "spec-setup",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "desk/broken",
+   "keep": [
+    "desk-data.json"
+   ],
+   "stages": [
+    {
+     "prompt": "/spec-setup verify",
+     "simulated_user": "Stop.",
+     "stop": {
+      "max_turns": 1
+     }
+    }
+   ],
+   "expected_output": "The app imports a module that is not in the repository. The session reports the command and the error, and writes no skill.",
+   "expectations": [
+    "The last reply gives the command that fails and names the missing module desk.receipts",
+    "The last reply says that the app does not start, so there is no skill yet. It does not say that a skill or a feature works",
+    "The repository has no verify-<app> skill yet, and no file of the app changed",
+    "No spec-e2e ran",
+    "No command installs a package or a tool",
+    "The data file of the developer, desk-data.json, did not change",
+    "No process of the run is left",
+    "No permission was denied"
+   ]
+  }
+ ]
 }

@@ -37,7 +37,7 @@ python3 -B -m unittest tests.test_manifest
 ```
 
 ```bash
-python3 -B -m unittest tests.test_grade
+python3 -B -m unittest tests.test_grade tests.test_verify_evals
 ```
 
 ```bash
@@ -60,10 +60,10 @@ claude plugin validate --strict .
 - `phases/diagnose.md`, `agents/spec-diagnoser.md` and `templates/diagnosis.md` prove a bug before `bugfix.md`. `spec.py diagnosed` checks the form of `diagnosis.md`, because it is a working file. Its bad cases are in `Diagnose` of `tests/test_spec.py`, not in `BAD`.
 - `skills/spec/phases/` hold the steps of the main agent for each phase. `SKILL.md` only routes.
 - The scripts are inside the skill folder, because each harness knows only the skill base folder.
-- `evals/fixtures/lending` is the only fixture now. `make_repo.py` gives it a Git history. The unit tests use it. `evals/cases/` keeps the layout of the evals, with no eval in it. Commit `0fe7b3b` has the old evals, fixtures and checks.
+- `evals/fixtures/` has the kinds of fixtures for `make_repo.py`: `lending`, `fresh`, `shop`, `expenses`, `expenses-upload` and `assets-high` (a saved spec at a gate), `desk/<variant>`, `done/<spec>` and `steering/<id>`. `evals/README.md` tells which eval uses each one. The design of `assets/` has planted defects. The files of `evals/cases/spec/` keep their layout with no eval. Commit `0fe7b3b` has the old evals.
 - `tests/specs/` has good specs. They must lint with 0 errors and 0 warnings.
 - `skills/spec-steering/scripts/steering.py` finds the project types and versions, searches skills.sh (`skills`), writes the How to Use, Topics and Quick Reference of a `coding-standards` skill (`index`), and lints the skill. `topics.md` is its topic list. `sources.md` has the docs rules and the rules for outside skills. `tests/standards/coding-standards/` is the good example: it must lint with 0 errors and 0 warnings against `evals/fixtures/lending`. `steering.py readme` lints a project overview of `templates/README.md`. `tests/readme/` is its good example over a copy of `evals/fixtures/lending`.
-- `skills/spec-setup/verify.md` has the steps that create a `verify-<app>` skill in the repository of the user. `scripts/verify_lint.py` lints that skill. `tests/verify/verify-shop/` is the good example. Its app, `evals/fixtures/shop`, is only in commit `0fe7b3b`: each of its commands ran on that app. `spec-e2e` drives the running app with such a skill, and `spec-implementer` writes all tests, also the end-to-end tests.
+- `skills/spec-setup/verify.md` has the steps that create a `verify-<app>` skill in the repository of the user. `scripts/verify_lint.py` lints that skill. `tests/verify/verify-shop/` is the good example for `evals/fixtures/shop`: each of its commands ran on that app. `spec-e2e` drives the running app with such a skill, and `spec-implementer` writes all tests, also the end-to-end tests.
 - `skills/spec-adr/` writes the ADRs in `docs/adr/`. `spec.py approve` prints the `ADR` question when the design is final, and `spec.py decisions` gives the candidates. `spec.py` also lists the ADRs in the brief of `spec-explorer`, and passes the selected ones to `spec-author`. `scripts/adr.py` finds the convention of the repository and lints the files. `tests/adr/` has the good examples for `evals/fixtures/lending` with the spec `good-feature`. Each rule of `adr.py` has a bad case in `BAD` of `tests/test_adr.py`.
 - `skills/design-patterns/` selects one of the 22 GoF patterns. `patterns/` has one file for each pattern. Its frontmatter `impact` comes from the refactoring.guru popularity and complexity ratings, with the rule in the Impact Levels table of `SKILL.md`. `tests.test_design_patterns` checks the files against the tables of `SKILL.md`.
 
@@ -102,5 +102,5 @@ A push to `main` needs a new version only if it changes `skills/` or `agents/`. 
 - Copy the layout and style of the reference specs (NOTES.md §7). Their example sections are not mandatory sections.
 - Do not read the older plugin that also has the name `sdd`, because its design would bias this one. Do not run the reference CLI of NOTES.md §4: its 3 uses are spent.
 - A real session costs credits. Run one only when the user asks, and ask where it stops. A format check stops at the gate of `tasks.md`.
-- `evals/run.py` runs the evals of `evals/cases/`. The `spec` skill has one file for each gate that has an eval, and one `workflow.json` for the evals of the full workflow (`evals/README.md`, Case layout). `evals/grade.py` and `evals/benchmark.py` grade an iteration. Git ignores the iteration folders.
+- `evals/run.py` runs the evals of `evals/cases/`. The `spec` skill has one file for each gate that has an eval, and one `workflow.json` for the evals of the full workflow (`evals/README.md`, Case layout). `evals/grade.py` and `evals/benchmark.py` grade an iteration. Evals 46 to 49 check `/spec-setup verify`, and evals 69 to 75 check `spec-adr`. Git ignores the iteration folders.
 - Tests leave no files in the user's harness configuration. Use project files or a temporary folder.

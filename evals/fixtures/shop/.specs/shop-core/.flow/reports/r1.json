@@ -1,0 +1,10 @@
+{
+  "run": "r1",
+  "phase": "intake",
+  "result": "awaiting_approval",
+  "at": "2026-12-15T04:59:29Z",
+  "paths": [
+    ".specs/shop-core/intent.md"
+  ],
+  "baseline_exit": null
+}

@@ -1,0 +1,3 @@
+Format money only in lib/money.ts
+
+Two pages showed 24.990 and $24.99 for the same lamp. One formatter keeps the format the same on each page.

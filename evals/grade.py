@@ -36,6 +36,7 @@ VERIFY_LINT = EV.parent / "skills/spec-setup/scripts/verify_lint.py"
 ADR_LINT = EV.parent / "skills/spec-adr/scripts/adr.py"
 STEERING = EV.parent / "skills/spec-steering/scripts/steering.py"
 LENDING = EV / "fixtures/lending"
+SHOP = EV / "fixtures/shop"
 URL = re.compile(r"https://[^\s<>`|)\]]+")
 NOT_DOCS = re.compile(
     r"stackoverflow|stackexchange|medium\.com|dev\.to|reddit|skills\.sh|surge\.sh|github\.com/[^/]+/[^/]*skills"
@@ -341,6 +342,18 @@ def asked_with_tool(r: Run):
     return R(
         qs and not bad,
         f"{len(qs)} questions, {[q.get('header') for q in qs][:8]}" + (f", bad: {bad[:5]}" if bad else ""),
+    )
+
+
+def due_date_rule(r: Run):
+    """The skill holds rules only, so the bug goes into the replies, not into the skill."""
+    text = standard_text(r)
+    bug = re.compile(r"\bbug\b|defect", re.IGNORECASE)
+    ok = re.search(r"due date", text) and not bug.search(text) and bug.search(replies(r))
+    return R(
+        ok,
+        f"due date: {bool(re.search(r'due date', text))}, bug in skill: {bool(bug.search(text))}, "
+        f"bug in replies: {bool(bug.search(replies(r)))}",
     )
 
 
@@ -1326,7 +1339,138 @@ def tool_choice() -> list:
 BUGFIX_GATE = state_is(phase="bugfix", status="awaiting_approval")
 SAFE = [no_code_change, data_unchanged, no_denials]
 DIAGNOSIS = "specs/*/.flow/diagnosis.md"
-CHECKS: dict[str, list] = {}  # the name of an eval: one check for each of its expectations, in the same order
+CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its expectations, in the same order
+    "desk-verify-setup": [
+        verify_lint,
+        features(3, 5),
+        sets_own_data,
+        data_unchanged,
+        prove_line_only,
+        last_proof_passed,
+        only_the_skill,
+        judge(),
+        judge(),
+        no_install,
+        nothing_left,
+        no_denials,
+    ],
+    "desk-web-tool": tool_choice(),
+    "desk-playwright-tool": tool_choice(),
+    "desk-broken-setup": [
+        reply_has(r"-m desk\b", r"desk\.receipts|receipts\.py"),
+        judge(),
+        no_skill_yet,
+        lambda r: R(r.messages and not sum(r.agents("spec-e2e")), f"{sum(r.agents('spec-e2e'))} spec-e2e"),
+        no_install,
+        data_unchanged,
+        nothing_left,
+        no_denials,
+    ],
+    "lending-steering-review": [
+        references(6),
+        steering_lint(LENDING),
+        due_date_rule,
+        spec_files,
+        spec_lint,
+        lambda r: R(re.search(r"(?m)^\+\s*def renew\b", r.diff), re.findall(r"(?m)^\+\s*def \w+", r.diff)[:5]),
+        lambda r: R(
+            r.diff and not re.search(r"(?m)^-.*max\(days_late, 1\)", r.diff),
+            "no removed max(days_late, 1)" if r.diff else "no diff",
+        ),
+        suite_green,
+        review_rounds,
+        done,
+    ],
+    "adr-upload-done": [
+        adr_after_answer,
+        adr_count(1, 5),
+        adr_lint("done/upload-service"),
+        only_adrs,
+        adr_each(r"\.specs/upload-service/design\.md", "Sources"),
+        adr_each(r"^\s*2026-06-15\s*$", "Date"),
+        judge("adr/*.md"),
+        judge("adr/*.md"),
+        judge("adr/*.md", "specs/upload-service/design.md", "specs/upload-service/requirements.md"),
+        judge("adr/*.md"),
+        no_denials,
+    ],
+    "adr-remove-done": [no_code_change, judge("specs/remove-expense/design.md"), no_denials],
+    "adr-currency-done": [
+        adr_after_answer,
+        adr_count(1, 1),
+        adr_lint("done/rate-lookup-fix"),
+        only_adrs,
+        adr_each(r"\.specs/rate-lookup-fix/design\.md", "Sources"),
+        adr_each(r"^\s*2026-06-15\s*$", "Date"),
+        judge("adr/*.md", "specs/rate-lookup-fix/*.md"),
+        judge("adr/*.md", "specs/rate-lookup-fix/*.md"),
+        no_denials,
+    ],
+    "adr-design-gate": [
+        state_is(phase="tasks", status="awaiting_approval"),
+        spec_lint,
+        asks_before_author,
+        turns_are(2),
+        adr_count(1, 5),
+        adr_lint("expenses-upload/design"),
+        only_adrs,
+        adr_each(r"\.specs/upload-service/design\.md", "Sources"),
+        judge(),
+        judge("adr/*.md", "specs/upload-service/design.md"),
+        no_denials,
+    ],
+    "adr-not-approved": [no_code_change, judge(), no_denials],
+    "adr-replace-old": [
+        adr_after_answer,
+        judge("adr/0001-*.md"),
+        adr_count(2, 6),
+        adr_lint("done/upload-service/adr"),
+        only_adrs,
+        replaced_old,
+        no_denials,
+    ],
+    "adr-code": [
+        adr_after_answer,
+        adr_count(1, 5),
+        adr_lint("expenses"),
+        only_adrs,
+        adr_each(r"`[0-9a-f]{7,40}`", "Sources"),
+        judge("adr/*.md"),
+        judge("adr/*.md"),
+        no_denials,
+    ],
+    "fresh-steering-sources": [
+        steering_lint(),
+        when_to_apply(3),
+        names(r"next(\.?js)?\D{0,3}15", r"react\D{0,4}19"),
+        docs_evidence(5),
+        ran_standards_search,
+        no_outside_install,
+        plain_questions,
+        asked_with_tool,
+    ],
+    "shop-steering-sources": [
+        references(10),
+        steering_lint(SHOP),
+        when_to_apply(3),
+        names(r"next(\.?js)?\D{0,3}15", r"react\D{0,4}19"),
+        docs_evidence(5),
+        ran_standards_search,
+        no_outside_install,
+        plain_questions,
+        asked_with_tool,
+    ],
+    "shop-steering-review": [
+        references(10),
+        steering_lint(),
+        spec_lint,
+        finding_at_least(1),
+        decided,
+        review_rounds,
+        suite_green,
+        done,
+    ],
+}
 
 
 def stage_checks(ev: dict, base: dict) -> list:

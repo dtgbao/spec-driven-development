@@ -1,0 +1,6 @@
+- **Outcome:** Staff store images and videos in the dashboard, and they can view, download and delete them.
+- **User:** The staff of the restaurant. The staff member who uploads an asset is its owner.
+- **Why now:** Staff keep the photos of the dishes on their phones, and the photos go away with the phone.
+- **Success:** Staff upload an image or a video and get a processed copy. The other pages stay responsive while a video is in process.
+- **Constraint:** The system processes each file before it goes to the cloud bucket. The processing does not run in the process that answers the requests. Only the owner can view, download or delete an asset. Another staff member must not learn that the asset exists. A link to a file expires after 15 minutes. An image has a maximum of 20 MB, and a video has a maximum of 500 MB. A failed processing is tried again, 3 attempts in total. A deleted asset leaves nothing in the bucket.
+- **Out of scope:** Shared assets, albums, a public link, an edit of an asset, and the sign-in itself.

@@ -1,0 +1,573 @@
+diff --git a/src/expenses/__init__.py b/src/expenses/__init__.py
+index 0b9c8f9..39894a5 100644
+--- a/src/expenses/__init__.py
++++ b/src/expenses/__init__.py
+@@ -1,4 +1,4 @@
+-from .errors import AppError, ConfigError, RateError, ReportError, ValidationError
++from .errors import AppError, ConfigError, RateError, ReportError, UploadError, ValidationError
+ from .reports import Expense, Report
+ 
+-__all__ = ["AppError", "ConfigError", "Expense", "RateError", "Report", "ReportError", "ValidationError"]
++__all__ = ["AppError", "ConfigError", "Expense", "RateError", "Report", "ReportError", "UploadError", "ValidationError"]
+diff --git a/src/expenses/config.py b/src/expenses/config.py
+index 2c41e83..26a3c11 100644
+--- a/src/expenses/config.py
++++ b/src/expenses/config.py
+@@ -1,15 +1,34 @@
+ """The only module that reads the environment."""
++import json
+ from collections.abc import Mapping
+ from dataclasses import dataclass, field
+ 
+ from .errors import ConfigError
+ 
+ 
++@dataclass(frozen=True)
++class UploadSettings:
++    provider: str
++    bucket: str
++    aws_access_key_id: str = ""
++    aws_secret_access_key: str = field(default="", repr=False)
++    aws_region: str = ""
++    gcs_project: str = ""
++    gcs_credentials: dict = field(default_factory=dict, repr=False, hash=False)
++
++
++PROVIDER_SETTINGS = {
++    "s3": ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION"),
++    "gcs": ("GCS_PROJECT", "GCS_CREDENTIALS"),
++}
++
++
+ @dataclass(frozen=True)
+ class Settings:
+     rates_url: str
+     rates_token: str = field(repr=False)
+     base_currency: str = "EUR"
++    upload: UploadSettings | None = None
+ 
+ 
+ def required(env: Mapping[str, str], name: str) -> str:
+@@ -19,10 +38,29 @@ def required(env: Mapping[str, str], name: str) -> str:
+     return value
+ 
+ 
++def load_upload_settings(env: Mapping[str, str]) -> UploadSettings:
++    provider = required(env, "UPLOAD_PROVIDER")
++    if provider not in PROVIDER_SETTINGS:
++        raise ConfigError(f"unknown upload provider: {provider}")
++    bucket = required(env, "UPLOAD_BUCKET")
++    values = {name: required(env, name) for name in PROVIDER_SETTINGS[provider]}
++    if provider == "s3":
++        return UploadSettings(provider, bucket, values["AWS_ACCESS_KEY_ID"], values["AWS_SECRET_ACCESS_KEY"],
++                              values["AWS_REGION"])
++    try:
++        credentials = json.loads(values["GCS_CREDENTIALS"])
++    except ValueError as e:
++        raise ConfigError("invalid setting: GCS_CREDENTIALS") from e
++    if not isinstance(credentials, dict):
++        raise ConfigError("invalid setting: GCS_CREDENTIALS")
++    return UploadSettings(provider, bucket, gcs_project=values["GCS_PROJECT"], gcs_credentials=credentials)
++
++
+ def load_settings(env: Mapping[str, str]) -> Settings:
+     """Read all settings at the start of the app, so that a wrong value stops the start and not a request."""
+     return Settings(
+         rates_url=required(env, "RATES_URL"),
+         rates_token=required(env, "RATES_TOKEN"),
+         base_currency=env.get("BASE_CURRENCY", "EUR"),
++        upload=load_upload_settings(env),
+     )
+diff --git a/src/expenses/errors.py b/src/expenses/errors.py
+index 2cff904..6c4cd53 100644
+--- a/src/expenses/errors.py
++++ b/src/expenses/errors.py
+@@ -25,3 +25,7 @@ class ReportError(AppError):
+ 
+ class RateError(AppError):
+     code = "rate"
++
++
++class UploadError(AppError):
++    code = "upload"
+diff --git a/src/expenses/upload.py b/src/expenses/upload.py
+new file mode 100644
+index 0000000..74cfd99
+--- /dev/null
++++ b/src/expenses/upload.py
+@@ -0,0 +1,92 @@
++"""Upload of receipt files to S3 or GCS."""
++import uuid
++from collections.abc import Callable
++from dataclasses import dataclass
++from typing import Protocol
++
++from cloudsdk import gcs, s3
++
++from .config import UploadSettings
++from .errors import UploadError, ValidationError
++from .files import content_type, safe_name
++from .retry import retry
++
++MAX_BYTES = 10_000_000
++
++
++@dataclass(frozen=True)
++class UploadResult:
++    key: str           # receipts/<32 lowercase hex>/<safe_name>
++    content_type: str  # image/png, image/jpeg or application/pdf
++    size: int          # the number of bytes
++
++
++def failure(status: int | None) -> UploadError:
++    """None means a timeout."""
++    if status is None:
++        return UploadError("upload failed (temporary): timeout", retryable=True)
++    if status == 429 or 500 <= status <= 599:
++        return UploadError(f"upload failed (temporary): status {status}", retryable=True)
++    return UploadError(f"upload failed (permanent): status {status}")
++
++
++class Store(Protocol):
++    def put_new(self, key: str, data: bytes, content_type: str) -> None: ...
++
++
++class S3Store:
++    def __init__(self, client, bucket: str):
++        self.client, self._bucket = client, bucket
++
++    def put_new(self, key: str, data: bytes, content_type: str) -> None:
++        try:
++            self.client.put_object(Bucket=self._bucket, Key=key, Body=data, ContentType=content_type,
++                                   IfNoneMatch="*")
++        except TimeoutError as e:
++            raise failure(None) from e
++        except s3.ClientError as e:
++            status = e.response["ResponseMetadata"]["HTTPStatusCode"]
++            raise failure(status) from e
++
++
++class GcsStore:
++    def __init__(self, client, bucket: str):
++        self.client, self._bucket = client, bucket
++
++    def put_new(self, key: str, data: bytes, content_type: str) -> None:
++        try:
++            self.client.bucket(self._bucket).blob(key).upload_from_string(
++                data, content_type=content_type, if_generation_match=0)
++        except TimeoutError as e:
++            raise failure(None) from e
++        except gcs.GoogleAPICallError as e:
++            raise failure(e.code) from e
++
++
++class Uploader:
++    def __init__(self, store: Store, *, new_id: Callable[[], str] = lambda: uuid.uuid4().hex,
++                 sleep: Callable[[float], None] | None = None):
++        self._store, self._new_id, self._sleep = store, new_id, sleep
++
++    def upload(self, name: str, data: bytes) -> UploadResult:
++        if not data:
++            raise ValidationError("the file is empty")
++        if len(data) > MAX_BYTES:
++            raise ValidationError(f"the file is larger than {MAX_BYTES} bytes")
++        kind = content_type(data)
++        key = f"receipts/{self._new_id()}/{safe_name(name)}"
++        kwargs = {"sleep": self._sleep} if self._sleep else {}
++        retry(lambda: self._store.put_new(key, data, kind), **kwargs)
++        return UploadResult(key, kind, len(data))
++
++
++STORES: dict[str, Callable[[UploadSettings], Store]] = {
++    "s3": lambda s: S3Store(s3.S3Client(aws_access_key_id=s.aws_access_key_id,
++                                        aws_secret_access_key=s.aws_secret_access_key,
++                                        region_name=s.aws_region), s.bucket),
++    "gcs": lambda s: GcsStore(gcs.Client(project=s.gcs_project, credentials=s.gcs_credentials), s.bucket),
++}
++
++
++def make_store(settings: UploadSettings) -> Store:
++    return STORES[settings.provider](settings)
+diff --git a/tests/test_config.py b/tests/test_config.py
+index 52ad710..f2cec48 100644
+--- a/tests/test_config.py
++++ b/tests/test_config.py
+@@ -1,9 +1,14 @@
+ import unittest
+ 
+ from expenses import ConfigError
+-from expenses.config import load_settings
++from expenses.config import UploadSettings, load_settings
+ 
+-ENV = {"RATES_URL": "https://rates.example.invalid", "RATES_TOKEN": "token-1"}
++RATES_ENV = {"RATES_URL": "https://rates.example.invalid", "RATES_TOKEN": "token-1"}
++S3_ENV = {**RATES_ENV, "UPLOAD_PROVIDER": "s3", "UPLOAD_BUCKET": "receipts-b", "AWS_ACCESS_KEY_ID": "id",
++          "AWS_SECRET_ACCESS_KEY": "secret-1", "AWS_REGION": "eu-west-1"}
++ENV = S3_ENV
++GCS_ENV = {**RATES_ENV, "UPLOAD_PROVIDER": "gcs", "UPLOAD_BUCKET": "receipts-b", "GCS_PROJECT": "p",
++           "GCS_CREDENTIALS": '{"key": "secret-2"}'}
+ 
+ 
+ class ConfigTests(unittest.TestCase):
+@@ -17,3 +22,52 @@ class ConfigTests(unittest.TestCase):
+ 
+     def test_repr_hides_the_token(self):
+         self.assertNotIn("token-1", repr(load_settings(ENV)))
++
++
++class UploadSettingsTests(unittest.TestCase):
++    def test_s3(self):
++        self.assertEqual(load_settings(S3_ENV).upload,
++                         UploadSettings("s3", "receipts-b", "id", "secret-1", "eu-west-1"))
++
++    def test_gcs(self):
++        self.assertEqual(load_settings(GCS_ENV).upload,
++                         UploadSettings("gcs", "receipts-b", gcs_project="p", gcs_credentials={"key": "secret-2"}))
++
++    def test_repr_hides_the_secrets(self):
++        self.assertNotIn("secret-1", repr(load_settings(S3_ENV)))
++        self.assertNotIn("secret-2", repr(load_settings(GCS_ENV)))
++
++    def test_missing_provider(self):
++        for value in (None, "  "):
++            with self.subTest(value=value), self.assertRaisesRegex(ConfigError, "missing setting: UPLOAD_PROVIDER"):
++                load_settings({**{k: v for k, v in S3_ENV.items() if k != "UPLOAD_PROVIDER"},
++                               **({} if value is None else {"UPLOAD_PROVIDER": value})})
++
++    def test_missing_provider_setting(self):
++        cases = [(S3_ENV, "AWS_REGION", None), (GCS_ENV, "GCS_PROJECT", " "), (S3_ENV, "UPLOAD_BUCKET", None)]
++        for env, name, value in cases:
++            with self.subTest(name=name), self.assertRaisesRegex(ConfigError, f"missing setting: {name}"):
++                e = {k: v for k, v in env.items() if k != name}
++                if value is not None:
++                    e[name] = value
++                load_settings(e)
++
++
++class UnknownProviderTests(unittest.TestCase):
++    def test_unknown_provider(self):
++        with self.assertRaisesRegex(ConfigError, "^unknown upload provider: azure$"):
++            load_settings({**S3_ENV, "UPLOAD_PROVIDER": "azure"})
++
++    def test_unknown_provider_before_other_settings(self):
++        with self.assertRaisesRegex(ConfigError, "^unknown upload provider: azure$"):
++            load_settings({**RATES_ENV, "UPLOAD_PROVIDER": "azure"})
++
++
++class GcsCredentialsTests(unittest.TestCase):
++    def test_invalid_json(self):
++        with self.assertRaisesRegex(ConfigError, "^invalid setting: GCS_CREDENTIALS$"):
++            load_settings({**GCS_ENV, "GCS_CREDENTIALS": "{"})
++
++    def test_not_an_object(self):
++        with self.assertRaisesRegex(ConfigError, "^invalid setting: GCS_CREDENTIALS$"):
++            load_settings({**GCS_ENV, "GCS_CREDENTIALS": "[]"})
+diff --git a/tests/test_settings_guard.py b/tests/test_settings_guard.py
+new file mode 100644
+index 0000000..85acff0
+--- /dev/null
++++ b/tests/test_settings_guard.py
+@@ -0,0 +1,14 @@
++import unittest
++from decimal import Decimal
++from unittest import mock
++
++from expenses.config import Settings
++from expenses.rates import Rates
++
++
++class SettingsGuardTests(unittest.TestCase):
++    def test_rate_only_settings_still_work(self):
++        transport = mock.Mock(side_effect=[(503, {}), (200, {"rate": "0.92"})])
++        rates = Rates(Settings("https://rates.example.invalid", "token-1"), transport)
++        self.assertEqual(rates.rate("USD"), Decimal("0.92"))
++        self.assertEqual(transport.call_count, 2)
+diff --git a/tests/test_upload.py b/tests/test_upload.py
+new file mode 100644
+index 0000000..74a6210
+--- /dev/null
++++ b/tests/test_upload.py
+@@ -0,0 +1,283 @@
++import re
++import unittest
++
++from cloudsdk import gcs, s3
++from expenses import UploadError, ValidationError
++from expenses.config import load_settings
++from expenses.upload import GcsStore, S3Store, Uploader, make_store
++
++PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 10
++JPEG3 = b"\xff\xd8\xff"
++PDF_MAX = b"%PDF-" + b"\0" * (10_000_000 - 5)
++BIG = b"%PDF-" + b"\0" * (10_000_001 - 5)
++BIG_EXE = b"MZ" + b"\0" * (10_000_001 - 2)
++EXE = b"MZ program"
++NOT_TYPE = "the file is not a PNG, JPEG or PDF"
++FIXED = "0123456789abcdef0123456789abcdef"
++
++
++def stores():
++    s3c = s3.S3Client(aws_access_key_id="id", aws_secret_access_key="secret", region_name="eu-west-1")
++    gc = gcs.Client(project="p", credentials={})
++    return {"s3": S3Store(s3c, "receipts-b"), "gcs": GcsStore(gc, "receipts-b")}
++
++
++def stored(store, key):
++    """(bytes, content type) under key in the fake of the store."""
++    if isinstance(store, S3Store):
++        o = store.client.objects["receipts-b", key]
++        return o["Body"], o["ContentType"]
++    return store.client.objects["receipts-b", key]
++
++
++def uploader(store, new_id=None):
++    kw = {"new_id": new_id} if new_id else {}
++    return Uploader(store, sleep=lambda s: None, **kw)
++
++
++class StoreTests(unittest.TestCase):
++    def each(self):
++        for name, store in stores().items():
++            with self.subTest(provider=name):
++                yield store
++
++    def test_png(self):
++        for store in self.each():
++            r = uploader(store).upload("taxi.png", PNG)
++            self.assertEqual((r.content_type, r.size), ("image/png", 18))
++
++    def test_max_size(self):
++        for store in self.each():
++            r = uploader(store).upload("max.pdf", PDF_MAX)
++            self.assertEqual(r.size, 10_000_000)
++
++    def test_jpeg_signature_only(self):
++        for store in self.each():
++            r = uploader(store).upload("a.jpg", JPEG3)
++            self.assertEqual((r.content_type, r.size), ("image/jpeg", 3))
++
++    def test_stored_bytes_and_type(self):
++        for store in self.each():
++            r = uploader(store).upload("taxi.png", PNG)
++            self.assertEqual(stored(store, r.key), (PNG, "image/png"))
++
++    def test_key_from_clean_name(self):
++        for store in self.each():
++            r = uploader(store, lambda: FIXED).upload("../scans/taxi März.pdf", b"%PDF-1")
++            self.assertEqual(r.key, f"receipts/{FIXED}/taxi-M-rz.pdf")
++
++    def test_default_id(self):
++        for store in self.each():
++            r = uploader(store).upload("taxi.pdf", b"%PDF-1")
++            self.assertRegex(r.key, r"^receipts/[0-9a-f]{32}/taxi.pdf$")
++
++    def test_same_result_on_both_providers(self):
++        results = [uploader(s, lambda: FIXED).upload("taxi.png", PNG) for s in stores().values()]
++        self.assertEqual(results[0], results[1])
++
++    def test_same_name_two_keys(self):
++        for store in self.each():
++            up = uploader(store)
++            self.assertNotEqual(up.upload("taxi.pdf", b"%PDF-1").key, up.upload("taxi.pdf", b"%PDF-2").key)
++
++    def test_same_name_keeps_both(self):
++        for store in self.each():
++            up = uploader(store)
++            a, b = up.upload("taxi.pdf", b"%PDF-A"), up.upload("taxi.pdf", b"%PDF-B")
++            self.assertEqual(stored(store, a.key)[0], b"%PDF-A")
++            self.assertEqual(stored(store, b.key)[0], b"%PDF-B")
++
++
++class RefusalTests(unittest.TestCase):
++    def refuse(self, name, data, message, faults=False):
++        for provider, store in stores().items():
++            with self.subTest(provider=provider):
++                if faults:
++                    store.client.faults = ["timeout"]
++                with self.assertRaisesRegex(ValidationError, f"^{message}$"):
++                    uploader(store).upload(name, data)
++                if faults:
++                    self.assertEqual(len(store.client.faults), 1)
++                    self.assertEqual(len(store.client.objects), 0)
++
++    def test_empty(self):
++        self.refuse("a.pdf", b"", "the file is empty")
++
++    def test_empty_calls_nothing(self):
++        self.refuse("a.pdf", b"", "the file is empty", faults=True)
++
++    def test_too_large(self):
++        self.refuse("big.pdf", BIG, "the file is larger than 10000000 bytes")
++
++    def test_too_large_calls_nothing(self):
++        self.refuse("big.pdf", BIG, "the file is larger than 10000000 bytes", faults=True)
++
++    def test_too_large_before_type(self):
++        self.refuse("big.pdf", BIG_EXE, "the file is larger than 10000000 bytes")
++
++    def test_wrong_type(self):
++        self.refuse("a.png", EXE, NOT_TYPE)
++
++    def test_type_is_not_the_name(self):
++        self.refuse("receipt.pdf", EXE, NOT_TYPE)
++
++    def test_wrong_type_calls_nothing(self):
++        self.refuse("a.png", EXE, NOT_TYPE, faults=True)
++
++    def test_no_usable_name(self):
++        self.refuse("...", PNG, "the file has no usable name")
++
++    def test_no_usable_name_calls_nothing(self):
++        self.refuse("...", PNG, "the file has no usable name", faults=True)
++
++    def test_type_before_name(self):
++        self.refuse("...", EXE, NOT_TYPE)
++
++
++class TemporaryFailureTests(unittest.TestCase):
++    def run_with(self, faults, name="taxi.pdf", only=None):
++        """Yield (store, upload outcome) per provider; outcome is a result or the error."""
++        for provider, store in stores().items():
++            if only and provider != only:
++                continue
++            with self.subTest(provider=provider):
++                store.client.faults = list(faults)
++                yield store
++
++    def test_two_faults_then_stored(self):
++        for store in self.run_with([503, 503]):
++            r = uploader(store).upload("taxi.png", PNG)
++            self.assertEqual(stored(store, r.key), (PNG, "image/png"))
++            self.assertEqual(store.client.faults, [])
++
++    def test_each_temporary_fault(self):
++        for fault in ("timeout", 429, 500, 503):
++            for store in self.run_with([fault]):
++                r = uploader(store).upload("taxi.png", PNG)
++                self.assertEqual(stored(store, r.key), (PNG, "image/png"))
++                self.assertEqual(store.client.faults, [])
++
++    def test_gcs_status_without_class(self):
++        for store in self.run_with([502], only="gcs"):
++            r = uploader(store).upload("taxi.png", PNG)
++            self.assertEqual(stored(store, r.key), (PNG, "image/png"))
++            self.assertEqual(store.client.faults, [])
++
++    def test_all_tries_fail_retryable(self):
++        for store in self.run_with([503, 503, 503, 503]):
++            with self.assertRaises(UploadError) as e:
++                uploader(store).upload("taxi.png", PNG)
++            self.assertTrue(e.exception.retryable)
++            self.assertEqual(len(store.client.faults), 1)
++
++    def test_message_of_the_last_try_timeout(self):
++        for store in self.run_with([503, 503, "timeout"]):
++            with self.assertRaisesRegex(UploadError, r"^upload failed \(temporary\): timeout$"):
++                uploader(store).upload("taxi.png", PNG)
++
++    def test_message_of_the_last_try_status(self):
++        for store in self.run_with(["timeout", "timeout", 503]):
++            with self.assertRaisesRegex(UploadError, r"^upload failed \(temporary\): status 503$"):
++                uploader(store).upload("taxi.png", PNG)
++
++    def test_nothing_stored_after_three_faults(self):
++        for store in self.run_with([503, 503, 503]):
++            with self.assertRaises(UploadError):
++                uploader(store).upload("taxi.png", PNG)
++            self.assertEqual(len(store.client.objects), 0)
++
++
++class PermanentFailureTests(unittest.TestCase):
++    def each(self, faults):
++        for provider, store in stores().items():
++            with self.subTest(provider=provider):
++                store.client.faults = list(faults)
++                yield store
++
++    def outcome(self, store):
++        with self.assertRaises(UploadError) as e:
++            uploader(store).upload("taxi.png", PNG)
++        return e.exception
++
++    def test_not_retryable(self):
++        for store in self.each([403]):
++            self.assertFalse(self.outcome(store).retryable)
++
++    def test_message(self):
++        for store in self.each([403]):
++            self.assertEqual(str(self.outcome(store)), "upload failed (permanent): status 403")
++
++    def test_no_other_try(self):
++        for store in self.each([403, 503]):
++            self.outcome(store)
++            self.assertEqual(store.client.faults, [503])
++            self.assertEqual(len(store.client.objects), 0)
++
++    def test_temporary_then_permanent(self):
++        for store in self.each([503, 403, 503]):
++            self.assertEqual(str(self.outcome(store)), "upload failed (permanent): status 403")
++            self.assertEqual(len(store.client.faults), 1)
++
++    def test_same_error_on_both_providers(self):
++        for fault in ("timeout", 403, 503):
++            errors = [self.outcome(store) for store in self.each([fault] * 3)]
++            self.assertEqual([(e.code, str(e), e.retryable) for e in errors[:1]],
++                             [(e.code, str(e), e.retryable) for e in errors[1:]])
++
++    def test_only_upload_error_reaches_the_caller(self):
++        for fault in (400, 403, 404, 429, 500, 502, "timeout"):
++            for store in self.each([fault] * 3):
++                self.outcome(store)
++
++
++class OverwriteTests(unittest.TestCase):
++    PRESENT = "upload failed \\(permanent\\): status 412"
++
++    def test_present_key_is_permanent(self):
++        for provider, store in stores().items():
++            with self.subTest(provider=provider):
++                up = uploader(store, lambda: FIXED)
++                up.upload("taxi.pdf", b"%PDF-A")
++                with self.assertRaisesRegex(UploadError, f"^{self.PRESENT}$") as e:
++                    up.upload("taxi.pdf", b"%PDF-B")
++                self.assertFalse(e.exception.retryable)
++
++    def test_present_key_keeps_the_bytes(self):
++        for provider, store in stores().items():
++            with self.subTest(provider=provider):
++                up = uploader(store, lambda: FIXED)
++                r = up.upload("taxi.pdf", b"%PDF-A")
++                with self.assertRaises(UploadError):
++                    up.upload("taxi.pdf", b"%PDF-B")
++                self.assertEqual(stored(store, r.key)[0], b"%PDF-A")
++
++    def test_timeout_then_present_key(self):
++        for provider, store in stores().items():
++            with self.subTest(provider=provider):
++                up = uploader(store, lambda: FIXED)
++                up.upload("taxi.pdf", b"%PDF-A")
++                store.client.faults = ["timeout"]
++                with self.assertRaisesRegex(UploadError, f"^{self.PRESENT}$"):
++                    up.upload("taxi.pdf", b"%PDF-B")
++                self.assertEqual(store.client.faults, [])
++
++
++RATES_ENV = {"RATES_URL": "https://rates.example.invalid", "RATES_TOKEN": "token-1"}
++S3_ENV = {**RATES_ENV, "UPLOAD_PROVIDER": "s3", "UPLOAD_BUCKET": "receipts-b", "AWS_ACCESS_KEY_ID": "id",
++          "AWS_SECRET_ACCESS_KEY": "secret-1", "AWS_REGION": "eu-west-1"}
++GCS_ENV = {**RATES_ENV, "UPLOAD_PROVIDER": "gcs", "UPLOAD_BUCKET": "receipts-b", "GCS_PROJECT": "p",
++           "GCS_CREDENTIALS": '{"key": "secret-2"}'}
++
++
++class WiringTests(unittest.TestCase):
++    def test_s3_settings(self):
++        store = make_store(load_settings(S3_ENV).upload)
++        r = Uploader(store, sleep=lambda s: None).upload("taxi.png", PNG)
++        self.assertIsInstance(store.client, s3.S3Client)
++        self.assertIn(("receipts-b", r.key), store.client.objects)
++
++    def test_gcs_settings(self):
++        store = make_store(load_settings(GCS_ENV).upload)
++        r = Uploader(store, sleep=lambda s: None).upload("taxi.png", PNG)
++        self.assertIsInstance(store.client, gcs.Client)
++        self.assertIn(("receipts-b", r.key), store.client.objects)

@@ -1,0 +1,18 @@
+== intake
+Q: Who can see an asset?
+A: Only the staff member who uploaded it. Another staff member must not learn that it exists.
+
+Q: What must stay fast while a video is in process?
+A: Each other page of the app. The processing must not run in the process that answers the requests.
+
+Q: What happens when the processing fails?
+A: Try it again, 3 attempts in total. Then show the asset as failed.
+
+Q: How long does a link to a file work?
+A: 15 minutes.
+
+Q: How large can a file be?
+A: 20 MB for an image and 500 MB for a video.
+
+Q: How do requests know the staff member?
+A: Take the staff id from the session of the app. The sign-in is another project.

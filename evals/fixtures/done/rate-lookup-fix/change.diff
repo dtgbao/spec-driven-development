@@ -1,0 +1,125 @@
+diff --git a/src/expenses/config.py b/src/expenses/config.py
+index 2c41e83..ebf8a9c 100644
+--- a/src/expenses/config.py
++++ b/src/expenses/config.py
+@@ -21,8 +21,9 @@ def required(env: Mapping[str, str], name: str) -> str:
+ 
+ def load_settings(env: Mapping[str, str]) -> Settings:
+     """Read all settings at the start of the app, so that a wrong value stops the start and not a request."""
++    base_currency = env.get("BASE_CURRENCY", "")
+     return Settings(
+         rates_url=required(env, "RATES_URL"),
+         rates_token=required(env, "RATES_TOKEN"),
+-        base_currency=env.get("BASE_CURRENCY", "EUR"),
++        base_currency=base_currency if base_currency.strip() else "EUR",
+     )
+diff --git a/tests/test_base_currency_guard.py b/tests/test_base_currency_guard.py
+new file mode 100644
+index 0000000..7c87058
+--- /dev/null
++++ b/tests/test_base_currency_guard.py
+@@ -0,0 +1,22 @@
++import unittest
++from unittest import mock
++
++from expenses.config import load_settings
++from expenses.rates import Rates
++
++ENV = {"RATES_URL": "https://rates.example.invalid", "RATES_TOKEN": "token-1"}
++
++
++class BaseCurrencyGuardTests(unittest.TestCase):
++    def test_absent_value_is_eur(self):
++        self.assertEqual(load_settings(ENV).base_currency, "EUR")
++
++    def test_non_blank_value_is_unchanged(self):
++        for value in ("GBP", " GBP "):
++            with self.subTest(value=value):
++                self.assertEqual(load_settings({**ENV, "BASE_CURRENCY": value}).base_currency, value)
++
++    def test_absent_value_requests_eur(self):
++        transport = mock.Mock(return_value=(200, {"rate": "0.92"}))
++        Rates(load_settings(ENV), transport).rate("USD")
++        self.assertEqual(transport.call_args_list[0].args[0], "https://rates.example.invalid/USD/EUR")
+diff --git a/tests/test_config.py b/tests/test_config.py
+index 52ad710..bf50ecd 100644
+--- a/tests/test_config.py
++++ b/tests/test_config.py
+@@ -11,6 +11,11 @@ class ConfigTests(unittest.TestCase):
+         s = load_settings(ENV)
+         self.assertEqual((s.rates_url, s.rates_token, s.base_currency), ("https://rates.example.invalid", "token-1", "EUR"))
+ 
++    def test_blank_base_currency_is_eur(self):
++        for blank in ("", "   ", "\t"):
++            with self.subTest(blank=blank):
++                self.assertEqual(load_settings({**ENV, "BASE_CURRENCY": blank}).base_currency, "EUR")
++
+     def test_missing_setting(self):
+         with self.assertRaisesRegex(ConfigError, "missing setting: RATES_TOKEN"):
+             load_settings({**ENV, "RATES_TOKEN": " "})
+diff --git a/tests/test_rates.py b/tests/test_rates.py
+index 775f6e6..839da08 100644
+--- a/tests/test_rates.py
++++ b/tests/test_rates.py
+@@ -3,7 +3,7 @@ from decimal import Decimal
+ from unittest import mock
+ 
+ from expenses import RateError
+-from expenses.config import Settings
++from expenses.config import Settings, load_settings
+ from expenses.rates import Rates
+ from expenses.retry import retry
+ 
+@@ -17,6 +17,14 @@ class RateTests(unittest.TestCase):
+         self.assertEqual(self.rates((503, {}), (200, {"rate": "0.92"})).rate("USD"), Decimal("0.92"))
+         self.assertEqual(self.transport.call_count, 2)
+ 
++    def test_blank_base_currency_requests_eur(self):
++        env = {"RATES_URL": "https://rates.example.invalid", "RATES_TOKEN": "token-1"}
++        for blank in ("", "   "):
++            with self.subTest(blank=blank):
++                transport = mock.Mock(return_value=(200, {"rate": "0.92"}))
++                Rates(load_settings({**env, "BASE_CURRENCY": blank}), transport).rate("USD")
++                self.assertEqual(transport.call_args_list[0].args[0], "https://rates.example.invalid/USD/EUR")
++
+     def test_refused_request_runs_once(self):
+         with self.assertRaisesRegex(RateError, "no rate for XXX"):
+             self.rates((404, {})).rate("XXX")
+diff --git a/tests/test_settings_guard.py b/tests/test_settings_guard.py
+new file mode 100644
+index 0000000..eaa22f0
+--- /dev/null
++++ b/tests/test_settings_guard.py
+@@ -0,0 +1,32 @@
++import unittest
++from unittest import mock
++
++from expenses import ConfigError, RateError
++from expenses.config import load_settings
++from expenses.rates import Rates
++from expenses.retry import retry
++
++ENV = {"RATES_URL": "https://rates.example.invalid", "RATES_TOKEN": "token-1"}
++
++
++class SettingsGuardTests(unittest.TestCase):
++    def test_blank_url_is_missing(self):
++        with self.assertRaisesRegex(ConfigError, "missing setting: RATES_URL"):
++            load_settings({**ENV, "RATES_URL": ""})
++
++    def test_blank_token_is_missing(self):
++        with self.assertRaisesRegex(ConfigError, "missing setting: RATES_TOKEN"):
++            load_settings({**ENV, "RATES_TOKEN": " "})
++
++    def test_404_runs_once(self):
++        transport = mock.Mock(return_value=(404, {}))
++        with self.assertRaisesRegex(RateError, "no rate for XXX"):
++            Rates(load_settings(ENV), transport).rate("XXX")
++        self.assertEqual(transport.call_count, 1)
++
++    def test_retryable_error_gives_three_attempts(self):
++        call, sleep = mock.Mock(side_effect=RateError("down", retryable=True)), mock.Mock()
++        with self.assertRaisesRegex(RateError, "down"):
++            retry(call, sleep=sleep)
++        self.assertEqual(call.call_count, 3)
++        self.assertEqual([c.args[0] for c in sleep.call_args_list], [0.2, 0.4])

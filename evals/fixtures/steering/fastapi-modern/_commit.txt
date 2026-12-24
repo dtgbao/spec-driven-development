@@ -1,0 +1,3 @@
+Keep prices in integer cents
+
+A float price showed 19.990000001 on a receipt. Cents in an int never round. The API sends cents, and the desk app formats them.
