@@ -1,0 +1,14 @@
+create table customers (id bigint unsigned auto_increment primary key, tenant_id bigint unsigned not null, name varchar(200) not null, email varchar(320));
+create table products (id bigint unsigned auto_increment primary key, name varchar(200) not null, price decimal(12, 2) not null, attributes json);
+create table orders (id bigint unsigned auto_increment primary key, customer_id bigint unsigned not null, status varchar(20) not null default 'open', total decimal(12, 2) not null default 0, created_at datetime(6) not null default (utc_timestamp(6)));
+create table articles (id bigint unsigned auto_increment primary key, title varchar(200) not null, content text not null);
+create table events (id bigint unsigned auto_increment primary key, user_id bigint unsigned not null, action varchar(40) not null, created_at datetime(6) not null default (utc_timestamp(6)));
+create table settings (user_id bigint unsigned, name varchar(80), value varchar(400) not null, primary key (user_id, name));
+create table accounts (id bigint unsigned primary key, balance decimal(12, 2) not null);
+create table jobs (id bigint unsigned auto_increment primary key, status varchar(20) not null default 'ready', run_at datetime(6) not null default (utc_timestamp(6)));
+insert into customers (tenant_id, name, email) values (7, 'Ann', 'a@example.com'), (8, 'Bob', 'b@example.com');
+insert into products (name, price, attributes) values ('Shoe', 80, '{"brand": "Nike", "tags": ["red"]}');
+insert into orders (customer_id) values (1), (2);
+insert into articles (title, content) values ('An index', 'A database has an index');
+insert into accounts values (1, 500), (2, 500);
+insert into jobs (status) values ('ready'), ('ready');

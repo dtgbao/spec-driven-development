@@ -45,6 +45,7 @@ spec-driven-development/
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
   skills/spec-adr/             SKILL.md, templates/adr.md, scripts/adr.py (find, lint)
   skills/design-patterns/      SKILL.md, patterns/ (one file for each of the 22 GoF patterns)
+  skills/database-design/      SKILL.md, references/<engine>/ (one file for each rule), LICENSE of the Postgres copy
   tests/                       unit tests, good specs in tests/specs/, a good coding standard in tests/standards/, a good verify skill in tests/verify/, good ADRs in tests/adr/
   evals/                       cases/ (spec/: one file for each workflow gate), run, grade and benchmark scripts, fixtures, runs in iteration-N/ (not in Git)
   CLAUDE.md                    commands, and the steps for a change of the format
@@ -79,6 +80,7 @@ The approval of the review gate deletes `.flow/`. Then only the artifacts and th
 | `spec-steering` | `new`, `update`, `readme` | User only |
 | `spec-adr` | `<spec name>`, `code [<path or topic>]` | Model and user |
 | `design-patterns` | None. `spec-author` also reads it by its path | Model and user |
+| `database-design` | None. `spec-author` also reads it by its path | Model and user |
 
 The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The docs and the output of `spec.py` use the full command, because another plugin can also have a skill named `spec`. The names of the other skills are less common, so the docs use the short form, for example `/spec-adr`.
 
@@ -461,6 +463,7 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
   - `spec-reviewer`: the Standards axis proves that the change obeys the rule when it runs.
 - `design-patterns` stays a skill, because it also works alone. `spec-author` has no Skill tool, so it reads the file by its path. If the skill is not installed, the author continues without it.
 - The brief gives the folder, not the files. With a list of paths, `spec-author` opens all of them. With the folder, it leaves out `design-patterns`. It can open the eight small principle files, because they have only about 4,900 tokens. The tables of `stack/` are in their own folder, and an agent reads only the ones of the change. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
+- `database-design` is a skill for the same reason. See The database rules below.
 - `spec-author` reads these files, not the main agent. `spec-author` has a fixed model (`opus`), and the user can run the main agent on a smaller one. A quick spec is the exception: the main agent writes it, so the main agent reads them.
 - API style, such as route names and status codes, has one owner: the `coding-standards` skill.
 - The spec gets no new heading. The lint checks one thing: a pattern in Key Decisions has its cost (`PATTERN_COST`).
@@ -470,6 +473,24 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
   - `modules.md`: known variants are in one list in the code.
   - `templates/design.md`: a rationale cites a criterion only if its text asks for the choice.
   - `spec-reviewer`: a structure for cases that do not exist is scope creep, P3.
+
+### The database rules
+
+`skills/database-design/` has the rules of PostgreSQL, MySQL, SQL Server and Oracle. The signal table opens it for a new or changed table, key, index, query or access rule. Of the 31 rules of the source skill, 9 are correct on all four engines, 16 need a different answer, and 6 are only for Postgres.
+
+| Shape | Result |
+|---|---|
+| Chosen: one folder for each engine, and one file for each rule. The Postgres folder is a copy of `supabase-postgres-best-practices` | The user asked for this structure. An agent reads only the rules of its change, and a new version of the source is easy to compare |
+| Rejected: one file for each engine, in our own words | The first draft. Its Postgres text had no link to its source, and each reader paid for all rules |
+| Rejected: only the Postgres skill | On another engine, an agent uses a partial index, `RETURNING` or a policy that does not exist there |
+| Rejected: one skill for each engine | Four always-loaded descriptions (§1) |
+
+- A rule has the same file name for each engine. If an engine does not have the feature, it has no file, and `SKILL.md` gives the reason. `tests.test_database_design` compares the two.
+- The copy keeps the words of its source, so ASD-STE100 does not apply to it. Four files have corrections (NOTES.md §3).
+- An engine with no folder, for example SQLite, gets no answer of another engine. The agent runs the statement or asks the user.
+- A rule names the version or the edition that it needs. A feature that costs more is a decision of the user.
+- `tests/sql_check.py` runs the SQL on the real engines, because three engines do not have the syntax of the source.
+- Only the author of a design reads the skill. `backend.md` keeps the layers, and the skill has what depends on the engine.
 
 ### The stack question
 

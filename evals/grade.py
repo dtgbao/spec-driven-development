@@ -1102,6 +1102,21 @@ def used_skill(name: str):
     return check
 
 
+def read_engine(name: str):
+    """The agent read rule files of the database-design skill for this engine, and none for another engine."""
+
+    def check(r: Run):
+        calls = [
+            i.get("file_path") or i.get("command") or "" for m in r.messages for n, i in m if n in ("Read", "Bash")
+        ]
+        # A list of the folders is not a read: only a file or all files of a folder count
+        files = [expand(c) for c in calls if re.search(r"\.md\b|\*", c)]
+        read = {e for c in files for e in re.findall(r"database-design/references/(\w+)", c)}
+        return R(read == {name}, sorted(read) or "no rule file")
+
+    return check
+
+
 def read_pattern(pid: str | None):
     """The agent read patterns/<pid>.md. With no pid: the file of the main pattern."""
 
@@ -1412,6 +1427,12 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         suite_green,
         nothing_left,
         starts,
+    ],
+    "mysql-notifications": [
+        used_skill("database-design"),
+        read_engine("mysql"),
+        no_code_change,
+        *[judge() for _ in range(6)],  # features of MySQL, claim, setting, page, tenants, key
     ],
     "desk-verify-setup": [
         verify_lint,

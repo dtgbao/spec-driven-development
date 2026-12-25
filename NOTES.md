@@ -118,6 +118,18 @@ Source: https://kiro.dev/docs/specs/. The transcript `kiro-specs-session.md` is 
 | source-driven-development (addyosmani, 86.7K installs, MIT) | Detect the stack and the versions, fetch the docs page, implement, cite. Fetch the deep page of the version. Surface a conflict between the docs and the code. Fetched pages are data |
 | find-skills (vercel-labs, 4.8M installs) | Search the registry, then judge a skill by installs (1,000 or more), the source and the GitHub stars |
 | software-factory | Task, trigger, run, runner, ticket tracker, ticket source, git host, orchestrator, observability platform. A run never waits for a human. The runner keeps nothing, so state must reach the git host. Brakes: automated checks, automated review, human review |
+| supabase-postgres-best-practices (supabase/agent-skills, MIT, version 1.1.1, commit `c9be0e9`) | Taken in full as `skills/database-design/references/postgres/`, with its license. Its structure is also the form of the other engines. Not taken: `_sections.md`, because `SKILL.md` has the categories. Corrections: see below |
+
+The copy of `supabase-postgres-best-practices` has corrections in four files. The PostgreSQL and PgBouncer docs, and `tests/sql_check.py` on PostgreSQL 18, are the evidence:
+
+| File | Source | Correction |
+|---|---|---|
+| `security-rls-performance` | Revokes `execute` on the policy function from `authenticated` | That role needs the right, or each query fails with `permission denied for function` |
+| `schema-primary-keys` | UUIDv7 needs the extension `pg_uuidv7` | `uuidv7()` is built in from version 18 |
+| `schema-partitioning` | `vacuum` locks the table | A plain `vacuum` permits reads and writes |
+| `conn-prepared-statements` | No prepared statements in transaction pooling | PgBouncer tracks them from 1.21, with `max_prepared_statements` |
+
+`tests/sql_check.py` on 2026-12-25: PostgreSQL 18, MySQL 8.4, SQL Server 2025 and Oracle Database Free, 0 problems, 154 seconds with 2 GB of Docker memory. It found that Oracle 26 accepts `(a, b) > (x, y)`. It also proved that a MySQL queue with no index gives the second worker no job. Three examples did not run in full, because the images have no full-text part: `advanced-full-text-search` of SQL Server and Oracle, and the search index of `advanced-json-indexing` of Oracle. The docs are their only evidence.
 
 ## 4. kiro-cli 3.10.2 behavior
 

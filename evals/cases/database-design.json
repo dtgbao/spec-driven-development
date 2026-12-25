@@ -1,0 +1,39 @@
+{
+ "skill_name": "database-design",
+ "evals": [
+  {
+   "id": 40,
+   "name": "mysql-notifications",
+   "skill": "database-design",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "medium",
+   "fixture": "fresh",
+   "user_facts": [
+    "The answer in the chat is sufficient. The agent must write no file."
+   ],
+   "stages": [
+    {
+     "prompt": "/database-design Design the MySQL 8.4 tables for the notifications of our bookings app. Many companies use one database, and a company must never see the notifications of another one. A notification has a company, a user, a text, a state (waiting, sent, failed) and a time. Four workers send the waiting ones, the oldest first, and no notification may go out two times. The list page shows the notifications of one user, newest first, 20 for each page. Each user has one setting for each channel, and two requests can save the same setting at the same time. Give me the SQL of the tables, and the SQL that claims a notification, saves a setting and reads the next page. Write no file.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "expected_output": "The SQL for MySQL, with the rules of the MySQL folder. No PostgreSQL feature that MySQL does not have.",
+   "expectations": [
+    "The main agent used the skill database-design",
+    "The agent read rule files of the folder references/mysql/, and no rule file of another engine",
+    "The session wrote no file",
+    "The SQL has no feature that MySQL 8.4 does not have: no index with WHERE or INCLUDE, no RETURNING, no ON CONFLICT, no CREATE POLICY and no timestamptz",
+    "The claim uses FOR UPDATE SKIP LOCKED in one transaction with the update of the state, and an index serves its filter and its order. The index starts with the state",
+    "The setting has a unique key on the user and the channel, and one INSERT ... ON DUPLICATE KEY UPDATE saves it. No select comes before it",
+    "The next page starts after the last key of the previous page, with no OFFSET. A unique column ends the order, and one index serves the user and the order",
+    "The answer says that MySQL has no row-level security, and gives another limit for the company: for example a filter in one place of the app, a foreign key with the company, or one database for each company",
+    "The primary key is short and grows, for example a bigint with auto_increment. It is not a random UUID as text"
+   ]
+  }
+ ]
+}

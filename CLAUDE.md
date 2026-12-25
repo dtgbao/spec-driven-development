@@ -45,7 +45,15 @@ python3 -B -m unittest tests.test_design_patterns tests.test_principles
 ```
 
 ```bash
+python3 -B -m unittest tests.test_database_design
+```
+
+```bash
 python3 -B tests/stack_check.py
+```
+
+```bash
+python3 -B tests/sql_check.py mysql
 ```
 
 ```bash
@@ -55,6 +63,7 @@ claude plugin validate --strict .
 - `tests.test_spec_lint` takes 1 second. `tests.test_spec` takes about 70 seconds: select the affected tests with `-k`.
 - Run the full suite only when the user asks.
 - `tests/stack_check.py` calls the package registries and GitHub (`gh`), so it is not a unit test. It takes about 30 seconds. Run it before a release, and set the `Checked:` dates.
+- `tests/sql_check.py` runs the SQL of `database-design` on the real engines in Docker. With no argument it runs all four, in about 3 minutes. Run it before a release, and for an engine after a change of its rules.
 
 ## Architecture
 
@@ -74,6 +83,7 @@ claude plugin validate --strict .
 - `skills/spec-setup/verify.md` has the steps that create a `verify-<app>` skill in the repository of the user. `scripts/verify_lint.py` lints that skill. `tests/verify/verify-shop/` is the good example for `evals/fixtures/shop`: each of its commands ran on that app. `spec-e2e` drives the running app with such a skill, and `spec-implementer` writes all tests, also the end-to-end tests.
 - `skills/spec-adr/` writes the ADRs in `docs/adr/`. `spec.py approve` prints the `ADR` question when the design is final, and `spec.py decisions` gives the candidates. `spec.py` also lists the ADRs in the brief of `spec-explorer`, and passes the selected ones to `spec-author`. `scripts/adr.py` finds the convention of the repository and lints the files. `tests/adr/` has the good examples for `evals/fixtures/lending` with the spec `good-feature`. Each rule of `adr.py` has a bad case in `BAD` of `tests/test_adr.py`.
 - `skills/design-patterns/` selects one of the 22 GoF patterns. `patterns/` has one file for each pattern. Its frontmatter `impact` comes from the refactoring.guru popularity and complexity ratings, with the rule in the Impact Levels table of `SKILL.md`. `tests.test_design_patterns` checks the files against the tables of `SKILL.md`.
+- `skills/database-design/` has the rules of four SQL engines: `references/<engine>/<rule>.md`. `postgres/` is a copy of a skill of Supabase (NOTES.md §3): keep its words and its `LICENSE`. A rule has the same file name for each engine. A rule that an engine does not have needs a row in `SKILL.md`. `tests/sql/<engine>.sql` has the tables for the examples of the rules. Put a statement that no example proves into the claims of `tests/sql_check.py`.
 
 ## Change of the spec format
 
@@ -106,7 +116,7 @@ A push to `main` needs a new version only if it changes `skills/` or `agents/`. 
 
 - The scripts use only the Python standard library.
 - `plugin.json` at the root is the portable manifest of the [Agent Plugins spec](https://agent-plugins.org/specification). It has only the fields of the 1.0.0 schema. Do not move to 1.1.0: Codex 0.179.0 refuses the 1.1.0 `$schema` with `missing or invalid plugin.json`. Claude Code does not read it, so `.claude-plugin/plugin.json` stays. Put each Claude Code field (for example `experimental`) only in `.claude-plugin/plugin.json`.
-- Write all plugin prose in ASD-STE100. EARS keywords, code and quoted headings of the reference specs are exempt.
+- Write all plugin prose in ASD-STE100. EARS keywords, code, quoted headings of the reference specs and `skills/database-design/references/postgres/` are exempt.
 - Copy the layout and style of the reference specs (NOTES.md §7). Their example sections are not mandatory sections.
 - Do not read the older plugin that also has the name `sdd`, because its design would bias this one. Do not run the reference CLI of NOTES.md §4: its 3 uses are spent.
 - A real session costs credits. Run one only when the user asks, and ask where it stops. A format check stops at the gate of `tasks.md`.

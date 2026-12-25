@@ -21,6 +21,7 @@ Two kinds of eval exist:
 | `cases/spec-setup.json` | The evals of `/spec-setup verify`, in the same format. |
 | `cases/spec-adr.json` | The evals of spec-adr, in the same format. |
 | `cases/design-patterns.json` | One eval for each pattern-selection problem. `accepted` lists the patterns that solve the problem, and `read` names a file that the agent must read. `grade.py` reads the Pattern line of the decision record of the reply: its first pattern must be in `accepted`. |
+| `cases/database-design.json` | The evals of the database-design skill, in the same format. |
 | `cases.py` | Loads the evals of each JSON file under `cases/`. `run.py` and `grade.py` import it. An eval id is unique over all files. |
 | `fixtures/lending/` | The lending library app. Eval 24, `tests/test_spec.py`, `tests/test_adr.py` and `tests/test_steering.py` use it. |
 | `fixtures/fresh/` | A new bookings project: a README and two manifests with pinned versions. No code. |
@@ -45,7 +46,7 @@ Two kinds of eval exist:
 
 ## Evals
 
-On 2026-12-24, the evals of the `spec` and `design-patterns` skills, their fixtures and all iteration folders were removed. The other evals got new numbers: 1 to 23 are the `spec` evals, 24 to 27 `spec-steering`, 28 to 31 `spec-setup`, and 32 to 38 `spec-adr`. The iterations start again at 1. [STORIES.md](STORIES.md) has the stories of the `spec` evals, also for the evals that do not exist yet. A file in `cases/` with an empty list has no eval yet.
+On 2026-12-24, the evals of the `spec` and `design-patterns` skills, their fixtures and all iteration folders were removed. The other evals got new numbers: 1 to 23 are the `spec` evals, 24 to 27 `spec-steering`, 28 to 31 `spec-setup`, and 32 to 38 `spec-adr`. Later, eval 39 came for `spec`, and eval 40 for `database-design`. The iterations start again at 1. [STORIES.md](STORIES.md) has the stories of the `spec` evals, also for the evals that do not exist yet. A file in `cases/` with an empty list has no eval yet.
 
 Commit `0fe7b3b` is the last commit that has the old evals 1 to 80 and their results. An "old eval" or an "old iteration" in the docs has its number from that commit. `DESIGN.md` and `NOTES.md` cite them as evidence:
 
@@ -74,6 +75,7 @@ git show 0fe7b3b:evals/README.md
 | 37 | adr-code | `spec-adr.json`: decisions from the current code | Claude Code | expenses | old 51 |
 | 38 | adr-replace-old | `spec-adr.json`: a finished spec replaces an older ADR | Claude Code | done/upload-service/adr | old 50 |
 | 39 | invoice-email-research | `spec/requirements-first/design-gate.json`: a Go service, so no stack table fits. The research, the stack question and the design | Claude Code | invoices-go/requirements | 4 |
+| 40 | mysql-notifications | `database-design.json`: tenants, a queue, an upsert and pages on MySQL 8.4 | Claude Code | fresh | — |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
@@ -220,6 +222,7 @@ python3 -B evals/benchmark.py evals/iteration-5
 - Evals 32 to 38 check `spec-adr`. They do not need each other, so all seven can run at the same time with `--jobs 7`.
 - Evals 26 and 27 set `web`: the sandbox reaches skills.sh, and the session can use WebFetch for the docs.
 - Eval 39 stops at the design gate. Its prompt also asks for alternative options for the queue. It does not check the same words in `/sdd:spec new`. It sets `web`, and permits `WebSearch`: `spec-explorer` reads the official docs. The trap: the shop has one server, so a queue with Redis breaks a limit of the user.
+- Eval 40 checks `database-design`. The trap: an answer from memory uses PostgreSQL features that MySQL does not have, for example a partial index, `RETURNING` or row-level security.
 - Evals 26 and 27 set `ask`. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. It answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
 - Evals 1, 2 and 25 set `services`, so Docker must run.
 

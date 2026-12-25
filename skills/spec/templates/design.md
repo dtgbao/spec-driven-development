@@ -15,7 +15,7 @@ Work in this order:
 
 ## Principles
 
-The `PRINCIPLES` line of the brief has the folder of these files. You can read each file of `spec/principles/`: they are small. Of its folder `stack/`, read only the tables of the change. Open `design-patterns/SKILL.md` only after its signal matches, and then only the file of the selected pattern. If a file is not there, continue without it.
+The `PRINCIPLES` line of the brief has the folder of these files. You can read each file of `spec/principles/`: they are small. Of its folder `stack/`, read only the tables of the change. Open `design-patterns/SKILL.md` and `database-design/SKILL.md` only after their signal matches. Then open only the file of the selected pattern, and only the rule files that the change touches, from the folder of the engine. If a file is not there, continue without it.
 
 | Signal in the change | File | The result goes into |
 |---|---|---|
@@ -27,6 +27,7 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | Something that a user sees or operates: a screen, a view, a component, a window | `spec/principles/frontend.md` | User Interface, Error Handling, Testing Strategy |
 | An app on a phone or a tablet, or a sync with one | `spec/principles/mobile.md` | User Interface, Data Models, Error Handling |
 | A desktop app: its windows, its files, its updates | `spec/principles/desktop.md` | User Interface, Components and Interfaces, Error Handling |
+| A new or changed table, key, index, query or access rule in an SQL database | `database-design/SKILL.md` | Data Models, Migration and Compatibility, Key Decisions |
 | Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
 - When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
@@ -36,6 +37,7 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 - If a rationale cites a criterion, the text of that criterion asks for the choice. If it does not, select the simpler structure.
 - Read the file of a pattern before you select it, also if you know the pattern.
 - For a selected pattern, write one row in Key Decisions: the problem, the pattern, and the condition that the facts meet with its cost. Do not write the decision record of that skill. For no pattern, write nothing.
+- For a table, Data Models has its SQL, or the model of the library that the repository uses, with the keys, the constraints and the indexes. A comment on each index names its query.
 
 ## Missing practices
 

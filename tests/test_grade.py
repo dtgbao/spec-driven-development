@@ -470,6 +470,25 @@ class OpenedPages(unittest.TestCase):
         self.assertTrue(self.check("https://pkg.go.dev/x", self.OPENED[0], curl))
 
 
+class ReadEngine(unittest.TestCase):
+    """The check of eval 40: only the rule files of one engine."""
+
+    ROOT = "/p/skills/database-design/references"
+
+    def check(self, *calls):
+        run = SimpleNamespace(messages=[list(calls)])
+        return grade.read_engine("mysql")(run)[0]
+
+    def test_only_the_rule_files_of_the_engine(self):
+        good = ("Read", {"file_path": f"{self.ROOT}/mysql/data-upsert.md"})
+        self.assertTrue(self.check(good))
+        self.assertTrue(self.check(("Bash", {"command": f"cd {self.ROOT}/mysql && cat data-upsert.md"})))
+        self.assertTrue(self.check(good, ("Bash", {"command": f"ls {self.ROOT}/postgres"})))  # a list is not a read
+        self.assertFalse(self.check(good, ("Read", {"file_path": f"{self.ROOT}/postgres/data-upsert.md"})))
+        self.assertFalse(self.check(good, ("Bash", {"command": f"cat {self.ROOT}/postgres/*"})))
+        self.assertFalse(self.check())
+
+
 class Expand(unittest.TestCase):
     def test_a_path_in_a_shell_variable(self):
         self.assertEqual(

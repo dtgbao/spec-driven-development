@@ -1,0 +1,18 @@
+create table customers (id number(19) generated always as identity primary key, tenant_id number(19) not null, name varchar2(200 char) not null, email varchar2(320 char));
+create table products (id number(19) generated always as identity primary key, name varchar2(200 char) not null, price number(12, 2) not null, attributes clob check (attributes is json));
+create table orders (id number(19) generated always as identity primary key, customer_id number(19) not null, status varchar2(20 char) default 'open' not null, total number(12, 2) default 0 not null, created_at timestamp default sys_extract_utc(systimestamp) not null);
+create table articles (id number(19) generated always as identity primary key, title varchar2(200 char) not null, content clob not null);
+create table events (id number(19) generated always as identity primary key, user_id number(19) not null, action varchar2(40 char) not null, created_at timestamp default sys_extract_utc(systimestamp) not null);
+create table settings (user_id number(19), name varchar2(80 char), value varchar2(400 char) not null, primary key (user_id, name));
+create table accounts (id number(19) primary key, balance number(12, 2) not null);
+create table jobs (id number(19) generated always as identity primary key, status varchar2(20 char) default 'ready' not null, run_at timestamp default sys_extract_utc(systimestamp) not null);
+insert into customers (tenant_id, name, email) values (7, 'Ann', 'a@example.com');
+insert into customers (tenant_id, name, email) values (8, 'Bob', 'b@example.com');
+insert into products (name, price, attributes) values ('Shoe', 80, '{"brand": "Nike"}');
+insert into orders (customer_id) values (1);
+insert into orders (customer_id) values (2);
+insert into accounts values (1, 500);
+insert into accounts values (2, 500);
+insert into jobs (status) values ('ready');
+insert into jobs (status) values ('ready');
+commit;

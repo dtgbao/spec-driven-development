@@ -30,7 +30,10 @@ class PrinciplesTest(unittest.TestCase):
     def test_router_has_each_file_one_time(self):
         self.assertEqual(
             sorted(f for f, _ in self.rows),
-            sorted([f"spec/principles/{name}" for name in self.files] + ["design-patterns/SKILL.md"]),
+            sorted(
+                [f"spec/principles/{name}" for name in self.files]
+                + ["database-design/SKILL.md", "design-patterns/SKILL.md"]
+            ),
         )
         self.assertTrue(all((SKILLS / f).is_file() for f, _ in self.rows))
 
@@ -46,16 +49,17 @@ class PrinciplesTest(unittest.TestCase):
             self.assertIn("\n## Rules\n", text, name)
 
     def test_files_know_no_other_file_and_no_phase(self):
-        words = r"\.md\b|\]\(|design-patterns|principles/|sdd:|spec skill|\.specs|\bOPEN\b|\bSTANDARDS\b|\bTC-|\bgate\b"
+        words = r"\.md\b|\]\(|design-patterns|database-design|principles/|sdd:|spec skill|\.specs|\bOPEN\b|\bSTANDARDS\b|\bTC-|\bgate\b"
         headings = {n for _, goes in self.rows for n in goes.split(", ")} - {"a test case", "Seams"}
         for name, text in self.files.items():
             self.assertNotRegex(text, words, name)
             for heading in headings:
                 self.assertNotIn(heading, text, name)
 
-    def test_design_patterns_does_not_know_the_spec_skill(self):
-        for path in (SKILLS / "design-patterns").rglob("*.md"):
-            self.assertNotRegex(path.read_text(encoding="utf-8"), r"sdd:|spec skill|\.specs|principles/", path.name)
+    def test_the_other_skills_do_not_know_the_spec_skill(self):
+        for skill in ("design-patterns", "database-design"):
+            for path in (SKILLS / skill).rglob("*.md"):
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"sdd:|spec skill|\.specs|principles/", path.name)
 
 
 class StackTables(unittest.TestCase):
