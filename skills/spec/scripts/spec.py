@@ -40,6 +40,9 @@ FLOWS = {
     "quick": ["intake", "quick", "execute", "review"],
 }
 QUICK = ["requirements", "design", "tasks"]
+STACK_PHASES = ("design", "quick")  # the user selects the new parts of the stack before these phases
+STACK = SKILL / "principles" / "stack.md"  # its rules, its signs and the index of the tables in stack/
+OPTION_FIELDS = ("Recommendation", "Alternative", "Cost", "Source")
 NOT_ARTIFACTS = ("intake", "diagnose", "execute", "review")  # the phases that write no artifact
 LEASE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
@@ -370,6 +373,7 @@ def cmd_new(store: Store, a) -> None:
         "reviews": 0,
         "runs": [],
         "created": stamp(now()),
+        **({"stack": None} if a.workflow != "bugfix" else {}),  # a fix adds no library
     }
     (store.work / "request.md").write_text(request + "\n", encoding="utf-8")
     store.path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
@@ -409,6 +413,15 @@ def cmd_next(store: Store, a) -> None:
                 if v["status"] == "blocked":
                     print(f"BLOCKED task {t} after {v['attempts']} attempts. LOG {v.get('log')}")
             print(f"Ask the user. Then run: spec.py unblock {store.name} TASK")
+        if phase in STACK_PHASES and needs_stack(state):
+            print(f"READ {PHASE_DIR / 'stack.md'}")
+            known = [store.artifact(k) for k in ("intent", "exploration", "interview")]
+            print(f"IN {' '.join(store.rel(f) for f in known if f.is_file())}")
+            print(f"STACK {STACK}")
+            for asked in state.get("asked", []):
+                print(f"ASKED {asked}")
+            print(f"The brief of this phase comes after: spec.py stack {store.name} …")
+            return
         print(f"READ {phase_file(phase)}")
         if phase == "review":
             print_review_briefs(store, state)
@@ -420,6 +433,98 @@ def cmd_next(store: Store, a) -> None:
             print(f"SYNC an earlier artifact changed. READ {PHASE_DIR / 'sync.md'}")
 
 
+def needs_stack(state: dict) -> bool:
+    """The stack question has no answer yet. A spec from before this rule has no key. A bugfix has one only after `asked`."""
+    return "stack" in state and state["stack"] is None
+
+
+def cmd_asked(store: Store, a) -> None:
+    """The request asks for options. The stack question then answers it, also in a bugfix."""
+    asked = [w for w in map(words, a.words) if w]
+    if not asked:
+        raise Stop("give the exact words of the user.", 2)
+    with store.edit() as state:
+        if state["phase"] != "intake":
+            raise Stop(f"this is only for the request. Answer a later question now. READ {PHASE_DIR / 'options.md'}", 2)
+        state["asked"] = list(dict.fromkeys([*state.get("asked", []), *asked]))
+        state.setdefault("stack", None)
+    print("ASKED. The options come with the stack question, before the design.")
+
+
+def cmd_research(store: Store, a) -> None:
+    """Write the brief of spec-explorer for the needs that no table of the stack answers."""
+    needs = [n for n in map(words, a.need) if n]
+    if not needs:
+        raise Stop("give the need.", 2)
+    with store.edit() as state:
+        state["research"] = list(dict.fromkeys([*state.get("research", []), *needs]))
+        needs = [n for n in state["research"] if n in needs or option_gaps(store, [n])]
+        files = [store.work / "request.md", *(store.artifact(k) for k in ("intent", "exploration", "interview"))]
+        known = [f for f in files if f.is_file()]
+        lines = [
+            f"SPEC {store.name} WORKFLOW {state['workflow']} PHASE {state['phase']}",
+            "JOB options",
+            *(f"NEED {n}" for n in needs),
+            f"STACK {STACK}",
+            f"IN {' '.join(store.rel(f) for f in known)}",
+            f"OUT {store.rel(store.artifact('options'))}",
+            *([f"STANDARDS {' '.join(state['standards'])}"] if state.get("standards") else []),
+            *([f"ADRS {' '.join(state['adrs'])}"] if state.get("adrs") else []),
+            "REPORT Your last message is the four report lines of your instructions, and no other text.",
+        ]
+        path = store.work / "options-brief.md"  # the brief of the phase stays, because this can run at each time
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"BRIEF {store.rel(path)}")
+
+
+def option_gaps(store: Store, needs: list[str]) -> list[str]:
+    """What options.md does not have: a part for each need, its fields, and an official page or "not checked"."""
+    file = store.artifact("options")
+    text = file.read_text(encoding="utf-8") if file.is_file() else ""
+    parts = {m[1].strip(): m[2] for m in re.finditer(r"(?ms)^## (.+?)$(.*?)(?=^## |\Z)", text)}
+    gaps = []
+    for need in needs:
+        if need not in parts:
+            gaps.append(f'no part "## {need}"')
+            continue
+        found = {m[1]: m[2] for m in re.finditer(r"(?m)^\*\*(\w+):\*\* *(\S.*)$", parts[need])}
+        gaps += [f'"{need}" has no {f}' for f in OPTION_FIELDS if f not in found]
+        if "Source" in found and not re.search(r"https?://|not checked", found["Source"]):
+            gaps.append(f'the Source of "{need}" has no page and does not say "not checked"')
+        if not re.search(r"(?m)^- \S", parts[need]):
+            gaps.append(f'"{need}" has no practice')
+    return gaps
+
+
+def cmd_stack(store: Store, a) -> None:
+    """Record the answer to the stack question, or why the change needs no new library or server."""
+    text, reason = words(a.text or ""), words(a.none or "")
+    if bool(text) == bool(reason):
+        raise Stop('give the question and the exact answer, or --none "<reason>".', 2)
+    if text and not (re.search(r"^Q:", text, re.MULTILINE) and re.search(r"^A:\s*\S", text, re.MULTILINE)):
+        raise Stop(
+            'the text must have the lines "Q: <the table that you showed>" and "A: <exact words of the user>".', 2
+        )
+    with store.edit() as state:
+        if reason and "stack" not in state:  # an answer can come without the question: the user asked for options
+            raise Stop("this spec has no stack question.", 2)
+        if reason and state.get("asked"):
+            raise Stop("the user asked for options: " + "; ".join(state["asked"]) + ". Show them.", 2)
+        if text and (gaps := option_gaps(store, state.get("research", []))):
+            raise Stop("options.md is not complete: " + "; ".join(gaps) + ". Start spec-explorer again.", 2)
+        state["stack"] = {"none": reason} if reason else {"answer": re.split(r"^A:\s*", text, flags=re.MULTILINE)[-1]}
+        state["stack"]["at"] = stamp(now())
+        lease = state["lease"] if state["phase"] in STACK_PHASES and state["status"] == "running" else None
+    cmd_log(
+        store,
+        argparse.Namespace(
+            text=text or f"Q: Which new parts of the stack does the change need?\nA: no new need. {reason}"
+        ),
+    )
+    if lease:  # next stopped for this answer, so the same run continues
+        cmd_next(store, argparse.Namespace(run=lease["run"], take=False))
+
+
 def write_brief(store: Store, state: dict) -> Path:
     """The prompt of the subagent, as a file. The main agent gives only the path."""
     phase = state["phase"]
@@ -428,6 +533,8 @@ def write_brief(store: Store, state: dict) -> Path:
     if phase == "intake":
         files, out = [store.work / "request.md"], [store.artifact("exploration")]
         lines += [f"ADR {a}" for a in find_adrs(store)]
+        if "stack" in state:
+            lines.append(f"STACK {STACK}")
     elif phase == "diagnose":
         files, out = (
             [store.work / "request.md", store.artifact("intent"), store.artifact("exploration")],
@@ -444,6 +551,8 @@ def write_brief(store: Store, state: dict) -> Path:
         lines.append(f"RULES {SKILL / 'templates' / 'rules.md'}")
         if phase in ("design", "quick"):  # the folder only: with a list of files, the author opens each one
             lines.append(f"PRINCIPLES {SKILL.parent}")
+            if store.artifact("options").is_file():
+                lines.append(f"OPTIONS {store.rel(store.artifact('options'))}")
         lines.append(f"LINT python3 {SKILL / 'scripts' / 'spec_lint.py'} {store.rel(store.dir)}")
     lines.append(f"IN {' '.join(store.rel(f) for f in files if f.is_file())}")
     lines.append(f"OUT {' '.join(store.rel(f) for f in out)}")
@@ -545,13 +654,6 @@ def cmd_reason(store: Store, a) -> None:
     print(f"REASON {a.rule} {a.file} {a.where}")
 
 
-def stack_rows(doc: spec_lint.Doc) -> list[str]:
-    """The libraries and the services that the design selects."""
-    stack = doc.find(r"tech stack")
-    rows = spec_lint.parse_table(doc, stack, "need", "choice", "alternative", "reason") if stack else None
-    return [f"{r['need']}: {r['choice']}, not {r['alternative']}. {r['reason']}" for _, r in rows or []]
-
-
 def summary(store: Store, kinds: list[str]) -> list[str]:
     """The facts that the user approves at this gate, so that the main agent does not read the artifact."""
     spec, out = store.spec(), []
@@ -574,7 +676,6 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
         elif kind == "design":
             alt = doc.find(r"alternatives considered")
             out += [f"  {s.title}" for s in (doc.children(alt) if alt else []) if s.title.lower().startswith("shape")]
-            out += [f"  Stack {row}" for row in stack_rows(doc)]
             key = doc.find(r"key (design )?decisions")
             out += [
                 f"  {row['decision']}: {row.get('rationale', '')}"
@@ -612,7 +713,7 @@ def design_is_final(state: dict) -> bool:
 
 
 def design_decisions(store: Store) -> list[str]:
-    """The selected shape, and each row of Key Decisions and Tech Stack. These are the candidates for an ADR."""
+    """The selected shape and each row of Key Decisions. These are the candidates for an ADR."""
     doc, out = store.spec().docs["design"], []
     alt, key = doc.find(r"alternatives considered"), doc.find(r"key (design )?decisions")
     if alt:
@@ -634,7 +735,7 @@ def design_decisions(store: Store) -> list[str]:
             if not row[0].lower().startswith("not now")
         ]
         out += [f"DECISION {line[2:]}" for line in lines if re.match(r"[-*] ", line)]
-    return out + [f"DECISION {row}" for row in stack_rows(doc)]
+    return out
 
 
 def cmd_decisions(store: Store, a) -> None:
@@ -667,6 +768,8 @@ def cmd_gate(store: Store, a) -> None:
             raise Stop(f"the diagnose phase has no gate. Use: spec.py diagnosed {store.name}", 2)
         if phase == "review":
             return review_gate(store, state)
+        if phase in STACK_PHASES and needs_stack(state):
+            raise Stop(f"the stack question has no answer. READ {PHASE_DIR / 'stack.md'}", 2)
         kinds = outputs(state, phase)
         missing = [store.rel(store.artifact(k)) for k in kinds if not store.artifact(k).is_file()]
         if missing:
@@ -2732,6 +2835,14 @@ def parser() -> argparse.ArgumentParser:
         (["value"], {}),
     )
     add("log", cmd_log, (["text"], {"help": 'the question and the exact answer, or "-" for standard input'}))
+    add(
+        "stack",
+        cmd_stack,
+        (["text"], {"nargs": "?", "help": 'the table and the exact answer, or "-" for standard input'}),
+        (["--none"], {"metavar": "REASON", "help": "the change needs no new library or server"}),
+    )
+    add("asked", cmd_asked, (["words"], {"nargs": "+", "help": "the words of the request that ask for options"}))
+    add("research", cmd_research, (["need"], {"nargs": "+", "help": "a need that no table of the stack answers"}))
     add("gate", cmd_gate)
     add("decisions", cmd_decisions)
     add(

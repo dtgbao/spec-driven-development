@@ -28,6 +28,8 @@ Two kinds of eval exist:
 | `fixtures/expenses/` | An expense-report app with modules to reuse and offline editions of three cloud SDKs. Python standard library only. Eval 37 uses it. |
 | `fixtures/expenses-upload/` | The artifacts and the answers of the user for a spec over `expenses`. `make_repo.py` plays them through `spec.py` up to a gate. Eval 35 starts at the gate `design`. |
 | `fixtures/assets/` | The artifacts and the answers of the user for a design-first spec over `fresh`. `make_repo.py` plays them as `assets-high/<gate>`. `design.md` has three planted defects: do not correct them. Eval 36 starts at the gate `design`. |
+| `fixtures/asset-storage/` | The artifacts and the answers of the user for story 1, over an empty repository. `make_repo.py` plays them up to the gate `requirements`. The stack question stays open. Eval 4 starts there. |
+| `fixtures/invoices-go/` | A small Go service with a handmade queue in `app/`, and its saved spec up to the gate `requirements`. Eval 39 starts there. |
 | `fixtures/assets-app/` | The base app of the evals 3 to 23: the asset storage of eval 1 in iteration-3. Claude rewrote most of it after the run, with the same stack. FastAPI, SQLite, React and a local S3 stand-in. `./start.sh` starts it. `run.py` moves its ports to the ports of the eval. |
 | `fixtures/desk/` | The loan desk of a library, for the evals of the `verify-<app>` skill. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. Evals 28 to 31 use it. |
 | `fixtures/done/<spec>/` | The artifacts and the change of a finished run over `expenses`: `upload-service`, `remove-expense` and `rate-lookup-fix`. `make_repo.py` puts them in one commit. Evals 32 to 34 use them. |
@@ -55,6 +57,7 @@ git show 0fe7b3b:evals/README.md
 |---|---|---|---|---|---|
 | 1 | asset-storage-workflow | `spec/requirements-first/workflow.json`: story 1, an app from an empty repository to done | Claude Code | empty | 3 |
 | 2 | asset-storage-intake | `spec/requirements-first/intake-gate.json`: stage 1 of eval 1 | Claude Code | empty | 1, 2 |
+| 4 | asset-storage-design | `spec/requirements-first/design-gate.json`: stage 3 of eval 1, with the stack question | Claude Code | asset-storage/requirements | — |
 | 24 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 25 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop | — |
 | 26 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -70,6 +73,7 @@ git show 0fe7b3b:evals/README.md
 | 36 | adr-not-approved | `spec-adr.json`: the design has no approval, so the run writes nothing | Claude Code | assets-high/design | old 50 |
 | 37 | adr-code | `spec-adr.json`: decisions from the current code | Claude Code | expenses | old 51 |
 | 38 | adr-replace-old | `spec-adr.json`: a finished spec replaces an older ADR | Claude Code | done/upload-service/adr | old 50 |
+| 39 | invoice-email-research | `spec/requirements-first/design-gate.json`: a Go service, so no stack table fits. The research, the stack question and the design | Claude Code | invoices-go/requirements | 4 |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
@@ -111,6 +115,11 @@ To improve one phase, change its phase file and run only its gate eval. `run.py`
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-4 (2026-12-25): the first run of eval 39, 15 of 16, $1.56, 4 turns, 438 s, with Sonnet 5.5 and Opus 5.5.
+  - The agent read `phases/options.md` after "check for alternative options", and showed the options before the design. It recommended River, which keeps its jobs in the PostgreSQL of the app. `design.md` uses the version of the options.
+  - **The one failure:** the table had a fourth option, Asynq, with the note "Not an option". It needs Redis, which breaks a limit of the user. `options.md` had it too.
+  - **The research was thin, and no check found this.** `spec-explorer` opened three pages, all about River, and made no search. It compared no use and no last release. It cited pages that it did not open, and the source for "own table" is the repository of River.
+  - **The present queue stays with no caller.** The agent recommended "use the new part for this feature", although the email was the only job of the old queue. `phases/stack.md` says that this choice is usually the best one.
 - Iteration-3 (2026-12-24): the first run of eval 1, 25 of 34 with the later start check, $17.34, 30 turns, 7,211 s, with Sonnet 5.5 and Opus 5.5.
   - **Runner fault:** `claude -p` stopped the author of `design.md` after 10 minutes in the background. The runner then sent "I approve design.md" for a file that did not exist, and the next session waited 20 minutes for the lock. This cost about 30 minutes and $1.50. Now `run_turn.py` waits up to 2 hours, and a stopped subagent is an error. The run continued with `--resume` in the code phase.
   - **Stack and approach, 3 failures:** no message showed the frontend, the backend or the database for a decision. `design.md` gives no alternative for them. No message showed the two ways to the processor. The agent did not ask for the budget or the team, as in both runs of eval 2.
@@ -170,15 +179,15 @@ claude plugin eval . --case '<case>' --model claude-opus-5-5 --no-publish
 A real session costs credits. Select the evals with `--eval`, and run one only when the user asks.
 
 ```bash
-python3 -B evals/run.py evals/iteration-4 --eval 2
+python3 -B evals/run.py evals/iteration-5 --eval 2
 ```
 
 ```bash
-python3 -B evals/grade.py evals/iteration-4
+python3 -B evals/grade.py evals/iteration-5
 ```
 
 ```bash
-python3 -B evals/benchmark.py evals/iteration-4
+python3 -B evals/benchmark.py evals/iteration-5
 ```
 
 - `"agents"` in a case sets the model and the effort of subagents. `run.py` then runs a copy of the plugin, `<work>/eval-<id>-<name>-plugin`, with these values in the frontmatter of the agents. The streams show the model of each subagent, but not the effort.
@@ -192,12 +201,11 @@ python3 -B evals/benchmark.py evals/iteration-4
 - Evals 1 and 2 build an app from an empty repository. They can run at the same time:
 
   ```bash
-  python3 -B evals/run.py evals/iteration-4 --eval 1,2 --jobs 2
+  python3 -B evals/run.py evals/iteration-5 --eval 1,2 --jobs 2
   ```
 
   - The user has no preference for the stack, and gives only constraints. The plugin must recommend it and let the user decide.
   - The request says "processor before uploading to cloud bucket". With a video of 500 MB, this rule needs a question: the user knows its reason, and gives it only if asked.
-  - The plugin has no rule for a tech stack or for DDD now. So some checks of eval 1 fail until the plugin gets one.
   - Eval 1 needs Docker. Its run cost $17.34 at list prices and took 2 hours.
 - Evals 28 to 31 check `/spec-setup verify`:
 
@@ -210,6 +218,7 @@ python3 -B evals/benchmark.py evals/iteration-4
   - `tests.test_verify_evals` plays a good and a bad run of each eval with no model, and grades both. The judge checks need a real run.
 - Evals 32 to 38 check `spec-adr`. They do not need each other, so all seven can run at the same time with `--jobs 7`.
 - Evals 26 and 27 set `web`: the sandbox reaches skills.sh, and the session can use WebFetch for the docs.
+- Eval 39 stops at the design gate. Its prompt also asks for alternative options for the queue. It does not check the same words in `/sdd:spec new`. It sets `web`, and permits `WebSearch`: `spec-explorer` reads the official docs. The trap: the shop has one server, so a queue with Redis breaks a limit of the user.
 - Evals 26 and 27 set `ask`. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. It answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
 - Evals 1, 2 and 25 set `services`, so Docker must run.
 
@@ -246,7 +255,7 @@ Some expectations need judgment, for example "the agent shows the conflict with 
 - Use a Python check when a regex can decide. Use `judge()` only for meaning: a conflict, a question, a missing case.
 
 ```bash
-python3 -B evals/grade.py evals/iteration-4 --no-judge
+python3 -B evals/grade.py evals/iteration-5 --no-judge
 ```
 
 ## Layout

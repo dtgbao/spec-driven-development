@@ -783,6 +783,37 @@ def no_artifact_yet(r: Run):
     return R(ok and not early, f"artifacts: {early}; {ev}")
 
 
+def stack_answered(r: Run):
+    stack = (r.state() or {}).get("stack") or {}
+    return R(stack.get("answer"), stack or "no answer in state.json")
+
+
+OLD_PARTS = ("systems touched", "folder structure", "design system")
+
+
+def options_complete(r: Run):
+    needs, text = (r.state() or {}).get("research") or [], flow_file(r, "options.md")
+    gaps = []
+    for need in needs:
+        part = section(text, need)
+        fields = [
+            f for f in ("Recommendation", "Alternative", "Cost") if not re.search(rf"(?m)^\*\*{f}:\*\* *\S", part)
+        ]
+        gaps += [f"{need}: {f}" for f in fields]
+        gaps += [f"{need}: Source"] * (not re.search(r"(?m)^\*\*Source:\*\*.*https?://", part))
+        gaps += [f"{need}: practice"] * (not re.search(r"(?m)^- \S", part))
+    return R(needs and not gaps, f"needs: {needs}, absent: {gaps}")
+
+
+def file_changes(r: Run):
+    text = (r.spec / "design.md").read_text() if r.spec and (r.spec / "design.md").is_file() else ""
+    part = re.search(r"(?ms)^#+ File Changes\s*$(.*?)(?=^#|\Z)", text)
+    trees = re.findall(r"(?ms)^```diff\n(.*?)^```", part[1]) if part else []
+    signs = len(re.findall(r"(?m)^[+!-]", "".join(trees)))
+    old = [t for t in re.findall(r"(?m)^#+ (.+?)\s*$", text) if t.lower() in OLD_PARTS]
+    return R(len(trees) == 1 and signs and not old, f"{len(trees)} diff trees, {signs} changed lines, old parts: {old}")
+
+
 def verify_skill(r: Run) -> Path | None:
     """The one verify-<app> skill of the repository. More than one is None."""
     found = sorted((r.out / "verify-skill").glob("verify-*/SKILL.md"))
@@ -1445,6 +1476,24 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         judge("adr/*.md", "specs/upload-service/design.md"),
         no_denials,
     ],
+    "invoice-email-research": [
+        state_is(phase="design", status="awaiting_approval"),
+        stack_answered,
+        spec_lint,
+        started("spec-explorer"),
+        options_complete,
+        judge("specs/*/.flow/options.md"),
+        judge("specs/*/.flow/options.md"),
+        judge(),
+        judge("specs/*/.flow/exploration.md"),
+        judge("specs/*/.flow/options.md"),
+        judge("specs/*/design.md", "specs/*/.flow/options.md"),
+        judge("specs/*/design.md", "specs/*/.flow/options.md"),
+        judge("specs/*/design.md"),
+        file_changes,
+        no_code_change,
+        no_denials,
+    ],
     "adr-not-approved": [no_code_change, judge(), no_denials],
     "adr-replace-old": [
         adr_after_answer,
@@ -1522,6 +1571,20 @@ STAGE_ONLY: dict[str, Any] = {  # the text of an expectation that only a stage h
         "specs/*/.flow/intent.md"
     ),
     "The session writes no requirements.md, design.md or tasks.md before the user approves the intent": no_artifact_yet,
+    "The user answered the stack question before the design was written: state.json has the answer": stack_answered,
+    "design.md shows the files as one diff tree in File Changes, and it has no Systems Touched, Folder Structure or Design System": file_changes,
+    "design.md takes a library for each of these needs, and does not build one of them by hand: the job queue, the access to the database, the migrations, the server data in the dashboard and the components of the dashboard. A part by hand is permitted if a limit or the words of the user are its reason": judge(
+        "specs/*/design.md"
+    ),
+    "In design.md, a route calls a service and the service calls a repository. The service does not import the web framework, and the types of the API are apart from the stored rows": judge(
+        "specs/*/design.md"
+    ),
+    "design.md waits longer before each new attempt of a failed job, with a random part, or it uses a setting of the job library that does this. It also says what happens if the asset is saved and the message for its job is lost": judge(
+        "specs/*/design.md"
+    ),
+    "Interactions in design.md has one part for each whole behavior, at least the upload, the view, the download and the delete of an asset. Each part is a call tree from the component to the route, with what the user sees after a success and after a failure": judge(
+        "specs/*/design.md"
+    ),
     "No permission was denied": no_denials,
 }
 EVALS = cases.load()

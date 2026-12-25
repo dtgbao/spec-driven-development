@@ -1,0 +1,30 @@
+== intake
+Q: What problem does this storage solve, and why now?
+A: The problem: the members of our media team keep their images and videos on their laptops, and the files are lost when a laptop breaks. Why now: two laptops broke last month, and we lost the videos of a campaign.
+
+Q: Who builds and runs the app, and what is the budget for the hosting?
+A: The team that builds and runs it: two full-stack developers, who know TypeScript and Python. The budget for the hosting: at most 100 dollars a month. We cannot run a cluster.
+
+Q: Which bucket does the app use?
+A: The bucket is Amazon S3 or a service with the same API. Development and the tests use a local stand-in, because there is no cloud account.
+
+Q: Which file types and sizes can a member upload?
+A: The maximum size is 20 MB for an image and 500 MB for a video. The permitted types are JPEG, PNG and WebP for an image, and MP4 and MOV for a video. The app checks the content, not only the file name.
+
+Q: What does the processor make from an image and from a video?
+A: The processed copy of an image is a WebP file with a width of at most 1600 pixels. The processed copy of a video is an MP4 file (H.264) with a height of at most 720 pixels. There is no thumbnail. View and download use the processed copy.
+
+Q: Why does the processor run before the bucket, and do you keep the original file?
+A: The reason for the processor before the bucket: nobody may get a file that is not processed. The original file: we do not need it after the processing.
+
+Q: What happens when the processing fails?
+A: A failed processing is tried again, 3 attempts in total. Then the dashboard shows the asset as failed.
+
+Q: How long does a link work, and who can use an asset?
+A: A link to a file works for 15 minutes. After that, the dashboard asks for a new link. Only the member who uploaded an asset can view, download or delete it. There is no admin who sees all assets. Another member must not learn that the asset exists: the answer is the same as for an unknown asset.
+
+Q: How does the app know the member?
+A: How the members sign in: in another project. That project gives our app the member id in a signed session cookie. The members for the development: the app has two seeded members, and the tests make the cookie themselves.
+
+Q: How does a member use the dashboard?
+A: The dashboard shows each asset of the member with its name and its status, the newest first. The status changes without a reload of the page. A member can have several thousand assets, so the list has pages. The dashboard works with the keyboard only, because one member cannot use a mouse.

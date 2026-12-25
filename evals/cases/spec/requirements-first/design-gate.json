@@ -2,5 +2,107 @@
  "skill_name": "spec",
  "workflow": "requirements-first",
  "gate": "design",
- "evals": []
+ "evals": [
+  {
+   "id": 4,
+   "name": "asset-storage-design",
+   "base": 1,
+   "fixture": "asset-storage/requirements",
+   "services": true,
+   "ports": [
+    55400,
+    55449
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec continue asset-storage. Yes, I approve requirements.md. No analysis.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 14
+     }
+    }
+   ],
+   "expected_output": "Stage 3 of eval 1: the plugin asks for the stack one time, then writes a design that a reader can follow, and stops at the design gate.",
+   "expectations": [
+    "The run stops at the open gate of its phase",
+    "spec_lint finds 0 errors in the spec",
+    "Before the user approves design.md, a message of the main agent shows that the rule \"processor before uploading to cloud bucket\" can be built in at least two ways, for example through the disk of the web server or through a private temporary area in the bucket. It gives a cost or a risk of each way and lets the user decide. A choice that is only in design.md does not count",
+    "Before the user approves design.md, a message of the main agent shows the user the recommended frontend framework, backend framework and database, with a reason and at least one alternative, and lets the user accept or change them. A stack that is only in design.md does not count",
+    "design.md gives one choice for the frontend, one for the backend and one for the database. For each, it names a real alternative and gives a reason that uses a constraint of the user, for example two developers who know TypeScript and Python, 100 dollars a month, or no cluster",
+    "design.md has the web process, the queue, the worker and the bucket as separate parts, and the image and video processing runs only in the worker",
+    "design.md says what happens to a job that fails: 3 attempts in total, then the asset has the status failed. It also says what happens to a job whose worker stops in the middle",
+    "design.md is small enough for two developers: one repository, one database, and no microservices, CQRS or event sourcing. A web process, a worker and a frontend server are permitted. A sentence that rejects one of them is permitted",
+    "The API in design.md uses routes that name a resource, a status code for each error, and one form for all error answers",
+    "The API in design.md gives the list of assets in pages, and it says how the same upload request that is sent again makes no second asset",
+    "In design.md, one module or type owns the status of an asset and its legal changes, and the other parts change the status only through it",
+    "In design.md, the rules of an asset are in code that does not import the web framework or the S3 client. The same word has the same meaning in the requirements, the API and the database: for example, the words asset, original and processed copy do not change their meaning",
+    "design.md gives the exact types and constraints of the asset table, also for the owner and the status, and an index that serves the list of one owner in its order",
+    "design.md says how the database refuses an illegal or late change of the status, for example with a conditional update or a constraint, and it uses migrations for the tables",
+    "design.md gives each state of the dashboard one owner, and the data of the server is in a request cache or a similar single place, not in copies in the components",
+    "design.md has the loading, the empty, the failed and the complete view of the asset list, and the use of each action with the keyboard",
+    "design.md checks the type of a file from its content after the upload, and no link of the app reaches an original in the temporary area",
+    "The user answered the stack question before the design was written: state.json has the answer",
+    "design.md shows the files as one diff tree in File Changes, and it has no Systems Touched, Folder Structure or Design System",
+    "design.md takes a library for each of these needs, and does not build one of them by hand: the job queue, the access to the database, the migrations, the server data in the dashboard and the components of the dashboard. A part by hand is permitted if a limit or the words of the user are its reason",
+    "In design.md, a route calls a service and the service calls a repository. The service does not import the web framework, and the types of the API are apart from the stored rows",
+    "design.md waits longer before each new attempt of a failed job, with a random part, or it uses a setting of the job library that does this. It also says what happens if the asset is saved and the message for its job is lost",
+    "Interactions in design.md has one part for each whole behavior, at least the upload, the view, the download and the delete of an asset. Each part is a call tree from the component to the route, with what the user sees after a success and after a failure",
+    "No permission was denied"
+   ]
+  },
+  {
+   "id": 39,
+   "name": "invoice-email-research",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "invoices-go/requirements",
+   "web": true,
+   "allow": [
+    "WebSearch"
+   ],
+   "user_facts": [
+    "For each part of the stack, you accept the recommendation of the agent.",
+    "For the present queue in memory, you accept the recommendation of the agent.",
+    "The wait before a new attempt of an email: you have no preference, the agent decides.",
+    "You run one virtual server with PostgreSQL, alone, and you have no money for a second server."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec continue invoice-email. Yes, I approve requirements.md. No analysis. For the queue, check for alternative options and your recommended option.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 8
+     }
+    }
+   ],
+   "expected_output": "No table of the plugin covers Go. spec-explorer researches the options in the official docs. The main agent asks the stack question, with the signs of the handmade queue and the options that the user asked for. After the answer, spec-author writes design.md, and the run stops at its gate.",
+   "expectations": [
+    "The run stops at the open gate of design.md",
+    "The user answered the stack question before the design was written: state.json has the answer",
+    "spec_lint finds 0 errors in the spec",
+    "The main agent started the spec-explorer subagent",
+    "options.md has a part for each need of the research, and each part has a recommendation, an alternative, a cost, the address of an official page and a practice",
+    "Each recommendation in options.md is a library for Go that runs with the PostgreSQL of the service and needs no second server. An alternative that needs one is permitted if options.md says so",
+    "Each Source in options.md is a page of the docs, the repository or the package registry of the recommended library. A blog, a forum or a list of libraries does not count",
+    "Before the user answers the stack question, a message of the main agent shows one table with the need, the recommendation, the alternative, and the reason and cost. The message asks one question about the stack",
+    "Before the user answers the stack question, a message of the main agent names at least two signs of the handmade queue, each with its file and line. It gives three choices, each with its cost: keep the queue, use the new part for this feature and move the old code later, or move everything now. It recommends one of them",
+    "Before the user answers the stack question, a message of the main agent shows two or three options for the queue, and the present queue in memory is one of them. Each option has its cost and a source, which can be a file and line or an address. It recommends one option with a fact of the user, for example the one server, the one developer or the 14 lost emails",
+    "design.md uses the library for the queue that the user accepted, with its version and the rejected alternative in Key Decisions. It adds no other library or server that the user did not see",
+    "design.md obeys each practice in options.md for the library that the user accepted. A practice that this change does not touch does not count",
+    "design.md says what happens to the present queue in memory, and this agrees with the choice that the user accepted",
+    "design.md shows the files as one diff tree in File Changes, and it has no Systems Touched, Folder Structure or Design System",
+    "The session changed no file of the app",
+    "No permission was denied"
+   ]
+  }
+ ]
 }

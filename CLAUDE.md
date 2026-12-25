@@ -45,22 +45,30 @@ python3 -B -m unittest tests.test_design_patterns tests.test_principles
 ```
 
 ```bash
+python3 -B tests/stack_check.py
+```
+
+```bash
 claude plugin validate --strict .
 ```
 
 - `tests.test_spec_lint` takes 1 second. `tests.test_spec` takes about 70 seconds: select the affected tests with `-k`.
 - Run the full suite only when the user asks.
+- `tests/stack_check.py` calls the package registries and GitHub (`gh`), so it is not a unit test. It takes about 30 seconds. Run it before a release, and set the `Checked:` dates.
 
 ## Architecture
 
 - `skills/spec/scripts/spec.py` is the only writer of `.specs/<name>/.flow/state.json`. It selects the phase, opens and closes gates, writes the task extracts and runs the verify commands.
 - `skills/spec/scripts/spec_lint.py` checks each artifact. `spec.py` imports its parsers (`Spec`, `parse_tasks`, `parse_graph`).
 - `skills/spec/templates/` are the source of truth for the spec format. `templates/rules.md` has the writing rules. `spec-author` reads them, and the main agent reads them in a quick spec (`phases/quick.md`). `templates/user-interface.md` has the form of the part `## User Interface` of `design.md`. The author opens it only for a change that a user sees or operates.
-- `skills/spec/principles/` has the design principles, one file for each kind of change. The signal table of `templates/design.md` is the only router to them and to `design-patterns`. `stack.md` has the usual libraries for each need, and `backend.md` has the layers. A principle file names no other file, no phase and no spec section. To add one, write the file and add its row. `tests.test_principles` checks this.
+- `skills/spec/principles/` has the design principles, one file for each kind of change. The signal table of `templates/design.md` is the only router to them and to `design-patterns`. A principle file names no other file, no phase and no spec section. To add one, write the file and add its row. `stack.md` has the rules, the index and the signs of a part that no longer fits, and `backend.md` has the layers. `tests.test_principles` checks this.
+- `skills/spec/principles/stack/` has one table of libraries for each platform: at most three options for a need, the most used first, the default in bold. For a new option, add its package to `PACKAGES` of `tests/stack_check.py`. For a new table, also add its row to the index of `stack.md`.
+- `phases/stack.md` asks the user for the new libraries before `design` and `quick`. `spec.py next` gives no brief before `spec.py stack` has the answer. For a need with no table, `spec.py research` writes the brief of `spec-explorer`, and `stack` checks the form of its `options.md`. The bad cases are in `Research` of `tests/test_spec.py`.
+- `phases/options.md` answers a user who asks for other or better options, in the request (`spec.py asked`) or in a later reply. `SKILL.md` and each phase with a question name it. Its tests are `Asked` and `OptionLinks`.
 - `phases/diagnose.md`, `agents/spec-diagnoser.md` and `templates/diagnosis.md` prove a bug before `bugfix.md`. `spec.py diagnosed` checks the form of `diagnosis.md`, because it is a working file. Its bad cases are in `Diagnose` of `tests/test_spec.py`, not in `BAD`.
 - `skills/spec/phases/` hold the steps of the main agent for each phase. `SKILL.md` only routes.
 - The scripts are inside the skill folder, because each harness knows only the skill base folder.
-- `evals/fixtures/` has the kinds of fixtures for `make_repo.py`: `lending`, `fresh`, `shop`, `expenses`, `expenses-upload` and `assets-high` (a saved spec at a gate), `assets-app`, `desk/<variant>`, `done/<spec>` and `steering/<id>`. `evals/README.md` tells which eval uses each one. The design of `assets/` has planted defects. `evals/STORIES.md` has the user stories of the `spec` evals (1 to 23): change the story and the case together. Evals 3 to 23 start from the base app `evals/fixtures/assets-app/`: its README has the start and test commands. `evals/start.py` checks that the app of eval 1 starts from a clean checkout. Commit `0fe7b3b` has the old evals.
+- `evals/fixtures/` has the kinds of fixtures for `make_repo.py`: `lending`, `fresh`, `shop`, `expenses`, `expenses-upload`, `assets-high`, `asset-storage` and `invoices-go` (a saved spec at a gate), `assets-app`, `desk/<variant>`, `done/<spec>` and `steering/<id>`. `evals/README.md` tells which eval uses each one. The design of `assets/` has planted defects. `evals/STORIES.md` has the user stories of the `spec` evals (1 to 23): change the story and the case together. Evals 3 to 23 start from the base app `evals/fixtures/assets-app/`: its README has the start and test commands. `evals/start.py` checks that the app of eval 1 starts from a clean checkout. Commit `0fe7b3b` has the old evals.
 - `tests/specs/` has good specs. They must lint with 0 errors and 0 warnings.
 - `skills/spec-steering/scripts/steering.py` finds the project types and versions, searches skills.sh (`skills`), writes the How to Use, Topics and Quick Reference of a `coding-standards` skill (`index`), and lints the skill. `topics.md` is its topic list. `sources.md` has the docs rules and the rules for outside skills. `tests/standards/coding-standards/` is the good example: it must lint with 0 errors and 0 warnings against `evals/fixtures/lending`. `steering.py readme` lints a project overview of `templates/README.md`. `tests/readme/` is its good example over a copy of `evals/fixtures/lending`.
 - `skills/spec-setup/verify.md` has the steps that create a `verify-<app>` skill in the repository of the user. `scripts/verify_lint.py` lints that skill. `tests/verify/verify-shop/` is the good example for `evals/fixtures/shop`: each of its commands ran on that app. `spec-e2e` drives the running app with such a skill, and `spec-implementer` writes all tests, also the end-to-end tests.

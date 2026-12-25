@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|fresh|shop|expenses|assets-app|expenses-upload/<gate>|assets-high/<gate>|desk/<variant>|done/<spec>|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|fresh|shop|expenses|assets-app|expenses-upload/<gate>|assets-high/<gate>|asset-storage/<gate>|invoices-go/<gate>|desk/<variant>|done/<spec>|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
@@ -13,6 +13,9 @@ assets-app: the asset storage of eval 1, mostly rewritten after the run. Evals 3
 expenses-upload/<gate>: expenses, and .specs/upload-service at the open gate intake, requirements, design or tasks.
          expenses-upload/ holds the artifacts and the answers of the user, from the old eval 40 in the old iteration-27, corrected by hand.
          spec.py plays them up to the gate, so a change of the state format needs no new fixture.
+asset-storage/<gate>: an empty repository, and .specs/asset-storage at the open gate intake or requirements.
+invoices-go/<gate>: a small Go service with a handmade queue, and .specs/invoice-email at the open gate intake or requirements.
+         The plugin has no stack table for Go. No test builds the service, so it has no go.sum.
 assets-high/<gate>: fresh, and the design-first spec .specs/asset-storage of level high at the open gate intake or design.
          The design has three planted defects. Do not correct them.
 desk/<variant>: the loan desk of a library, for the evals of the verify-<app> skill. Standard library only, so it starts in the
@@ -24,6 +27,7 @@ done/<spec>: expenses, with the code and the artifacts of a finished run in one 
 steering/<id>: a small seeded app of the spec-steering eval. One commit; _commit.txt holds its message.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -73,6 +77,27 @@ ASSETS = (
     ),
 )
 SAVED["assets-high"] = (*ASSETS, {"intake": "Yes, the intent is correct.", "design": "Yes, I approve design.md."})
+SAVED["asset-storage"] = (
+    "asset-storage",
+    "requirements-first",
+    (
+        "Build an assets storage system that has a dashboard that allow user to upload assets like images or videos. "
+        "The system should include a image/video processor before uploading to cloud bucket. The image/video process should not block "
+        "user experience (need to separate I/O and CPU bound work) to other features. The system shall allow user to view, delete and "
+        "download the asset. Only the asset owner can view/delete/download it (authorization). The asset's url should not be permanent "
+        "(it should has ttl)."
+    ),
+    {"intake": "Yes, the intent is correct.", "requirements": "Yes, I approve requirements.md. No analysis."},
+)
+SAVED["invoices-go"] = (
+    "invoice-email",
+    "requirements-first",
+    (
+        "Our deploys lose the emails of invoices. Send each invoice email also after a restart or a failure of the mail server, "
+        "and send one reminder each morning for an invoice that is not paid."
+    ),
+    {"intake": "Yes, the intent is correct.", "requirements": "Yes, I approve requirements.md. No analysis."},
+)
 LEVELS = {
     "assets-high": "high",
 }  # the design-first fixtures. They start from fresh and share assets/
@@ -155,6 +180,18 @@ def fresh(repo: Path) -> None:
         "Choose the stack\n\nThe team pinned each version. The code starts later.",
         date="2026-12-01",
     )
+
+
+def empty(repo: Path) -> None:
+    repo.mkdir(parents=True, exist_ok=True)
+    git(repo, "init", "-q", "-b", "main")
+
+
+def invoices_go(repo: Path) -> None:
+    shutil.copytree(FIXTURES / "invoices-go/app", repo, dirs_exist_ok=True)
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "Send each invoice by email\n\nThe queue keeps the answer fast.", date="2026-09-14")
 
 
 def overlay(repo: Path, src: Path) -> None:
@@ -255,7 +292,7 @@ def desk(repo: Path, variant: str) -> None:
 def saved_spec(repo: Path, fixture: str, gate: str) -> None:
     """Play the saved artifacts through spec.py, up to the open gate."""
     level = LEVELS.get(fixture)
-    (fresh if level else expenses)(repo)
+    {"assets-high": fresh, "asset-storage": empty, "invoices-go": invoices_go}.get(fixture, expenses)(repo)
     name, workflow, request, gates = SAVED[fixture]
     src, spec, run = FIXTURES / ("assets" if level else fixture), repo / ".specs" / name, flow(repo, name)
     answers = dict(part.split("\n", 1) for part in (src / "answers.txt").read_text().split("== ")[1:])
@@ -271,6 +308,10 @@ def saved_spec(repo: Path, fixture: str, gate: str) -> None:
         if phase == gate:
             return
         run("approve", "--quote", quote)
+        state = json.loads((repo / ".specs" / name / ".flow/state.json").read_text(encoding="utf-8"))
+        # The saved design has the stack that the user selected.
+        if state["phase"] == "design" and state.get("stack", "") is None:
+            run("stack", "Q: Do you want the stack of this design?\nA: Yes, use this stack.")
         run("next")
 
 

@@ -1,0 +1,15 @@
+# Stack: Tauri 2
+
+Checked: 2026-12-25
+
+For the interface, use the table of React in the browser. Tauri 3 is an alpha.
+
+| Need | Options, most used first |
+|---|---|
+| Calls between the window and Rust | **Tauri commands**, with a capability for each window |
+| Types of the calls in TypeScript | **ts-rs** · Specta |
+| Database | **rusqlite** · sqlx (async, with migrations) · Diesel |
+| Small settings | **Store plugin** |
+| Secrets | **keyring** · Stronghold plugin (asks for its own password) |
+| Updates | **Updater plugin** |
+| Tests of the full app | **WebdriverIO** with its Tauri service |

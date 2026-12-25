@@ -24,17 +24,6 @@ flowchart LR
     Worker -->|mail.sent| Library
 ```
 
-### File Changes
-
-`!` is changed, `+` is new. A file with no mark reads the changed state.
-
-```diff
- src/lending/
-!├── loans.py     # the state of each mail
- ├── report.py    # reads `fee`
-+└── mail/        # the job and the worker
-```
-
 ### Alternatives Considered
 
 #### Shape A: a queue and a worker (selected)

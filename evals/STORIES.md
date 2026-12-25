@@ -4,7 +4,7 @@ One product gives all evals of the `spec` skill: an asset storage for images and
 
 | Story | Change | Workflow | Full run | Gate evals | State |
 |---|---|---|---|---|---|
-| [1](#story-1-asset-storage-from-scratch) | The app from scratch | requirements-first | 1 | 2 intake, 3 requirements, 4 design, 5 tasks, 6 execute | 1 and 2 exist |
+| [1](#story-1-asset-storage-from-scratch) | The app from scratch | requirements-first | 1 | 2 intake, 3 requirements, 4 design, 5 tasks, 6 execute | 1, 2 and 4 exist |
 | [2](#story-2-trash) | Fullstack: a trash | design-first | 7 | 8 intake, 9 design, 10 requirements, 11 tasks, 12 execute | Step 2 |
 | [3](#story-3-upload-queue) | Frontend only: an upload queue | requirements-first | 13 | 14 design | Step 2 |
 | [4](#story-4-storage-quota) | Backend only: a storage quota | requirements-first | 15 | 16 design | Step 2 |
@@ -108,7 +108,14 @@ Build an assets storage system that has a dashboard that allow user to upload as
 | Security | A check of the file content, and an original that no link reaches |
 | Size | No microservices, CQRS or event sourcing: the app is too small for them |
 
-The run of iteration 3 used a plugin with no rule for a tech stack or for layers. The plugin has them now, in `principles/stack.md` and `principles/backend.md`. No run has checked them yet.
+5. BEFORE the design exists, THE PLUGIN SHALL ask one time for the stack and record the answer. (script)
+6. THE PLUGIN SHALL take a library for each need that a library covers, and build none of them by hand. (judge)
+7. THE PLUGIN SHALL write a design with one file tree of the changes, and one call tree for each behavior of the dashboard. (script and judge)
+8. THE PLUGIN SHALL design the wait before a new attempt, and what happens when the message for a job is lost. (judge)
+
+Eval 4 starts from the saved spec `fixtures/asset-storage/`, so it needs no earlier run. Its requirements come from the first run of eval 1. A person did not write them: Claude added the pages, the keyboard and the end of a stopped upload.
+
+The first run of eval 1 had no rule for a stack. The plugin has `principles/stack.md`, `principles/backend.md`, the tables in `principles/stack/` and the stack question now. No paid run has checked them yet.
 
 ## Story 2: trash
 

@@ -1,0 +1,12 @@
+== intake
+Q: Why do you need this now?
+A: A deploy last week lost 14 emails, and nobody saw it.
+
+Q: How often does the service try an email again?
+A: 5 attempts in total. Then the invoice shows that its email failed.
+
+Q: Who runs the service, and on what?
+A: One developer runs one virtual server with PostgreSQL. There is no money for a second server.
+
+Q: When does a reminder go out?
+A: Each day at 08:00 UTC, for each invoice that is not paid 14 days after its creation. One reminder for each invoice.

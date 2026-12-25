@@ -305,6 +305,8 @@ class Stages(unittest.TestCase):
         for fixture, name, gate in (
             ("expenses-upload", "upload-service", "design"),
             ("assets-high", "asset-storage", "design"),
+            ("asset-storage", "asset-storage", "requirements"),
+            ("invoices-go", "invoice-email", "requirements"),
         ):
             with self.subTest(fixture=fixture), tempfile.TemporaryDirectory() as tmp:
                 repo = Path(tmp) / "repo"
@@ -312,6 +314,7 @@ class Stages(unittest.TestCase):
                 spec = repo / ".specs" / name
                 state = json.loads((spec / ".flow/state.json").read_text())
                 self.assertEqual((state["phase"], state["status"]), (gate, "awaiting_approval"))
+                self.assertEqual(bool(state["stack"]), gate == "design")  # eval 4 checks the question itself
                 lint = subprocess.run(
                     [sys.executable, "-B", str(run.PLUGIN / "skills/spec/scripts/spec_lint.py"), str(spec)],
                     capture_output=True,
@@ -376,7 +379,7 @@ class Stories(unittest.TestCase):
         self.assertEqual(own, {grade.STAGE_GATE, *grade.STAGE_ONLY})
 
     def test_the_evals_can_run_together(self):
-        self.assertEqual(run.groups([1, 2], self.evals), [[1], [2]])
+        self.assertEqual(run.groups([1, 2, 4], self.evals), [[1], [2], [4]])
         ports = [p for e in self.evals.values() for p in range(e["ports"][0], e["ports"][1] + 1)]
         self.assertEqual(len(ports), len(set(ports)))
 

@@ -9,7 +9,7 @@ This file is for the phases `requirements`, `bugfix`, `design` and `tasks`. `qui
    - `NO CHANGE`: run `TOOL next <name>` and continue.
 4. Show the gate to the user:
    - The path of each artifact, and the summary lines. Show each `App V` line in full: the flow and its result. The user approves these flows.
-   - Each `Stack` line in full, as a table: the need, the choice, the alternative and the reason. Each `Not now` line: the practice that the design leaves out, and what would make it necessary. Tell the user that they can select another one.
+   - Each `Not now` line: the practice that the design leaves out, and what would make it necessary. Tell the user that they can select it.
    - Each warning with its reason. Each `INFO` line as one short item.
    - What a yes means (see the table).
    - The `OPTIONAL` line, if the gate has one. Tell the user that they choose these steps after the required tasks.
@@ -22,7 +22,7 @@ This file is for the phases `requirements`, `bugfix`, `design` and `tasks`. `qui
 |---|---|
 | requirements, bugfix | Each criterion is correct, and none is absent. Offer `/sdd:spec analyze <name>`: it finds conflicts and gaps. |
 | requirements, in design-first | Also: the design agrees with each criterion. Show each part of `design.md` that an answer changed. |
-| design | The selected shape, the tech stack, the test seams and the safety fact are correct. The tests will use only these seams. The V cases, if there are any, are the flows that prove the feature in the running app. If the design has User Interface: its flow and its view states are what the user wants to see. |
+| design | The selected shape, the test seams and the safety fact are correct. The tests will use only these seams. The V cases, if there are any, are the flows that prove the feature in the running app. The design adds only the libraries and servers that the user selected. If the design has User Interface: its flow and its view states are what the user wants to see. |
 | tasks | The slices and their order are correct. Code starts after this gate. |
 | quick | All of the above. Code starts after this gate. |
 
@@ -33,7 +33,8 @@ After the answer:
 - Yes, at another gate: `TOOL approve <name> --quote "<exact words>"`, then `TOOL next <name>`.
 - `approve` prints `ADR`: the design is final. Do the section "Record the decisions" before `TOOL next`.
 - A change: `TOOL reject <name> --note "<exact words>"`, then `TOOL next <name>`. `spec-author` reads the `FEEDBACK` file.
-- A question: answer it yourself. Give the answer and its reason, and nothing that the user did not ask about. Read only the part of the artifact that it names, and the code or the `.flow/` file that has the reason. Do not change the artifact. Then ask for the approval again.
+- A question for other or better options: read `options.md`.
+- Another question: answer it yourself. Give the answer and its reason, and nothing that the user did not ask about. Read only the part of the artifact that it names, and the code or the `.flow/` file that has the reason. Do not change the artifact. Then ask for the approval again.
 
 ## Record the decisions
 

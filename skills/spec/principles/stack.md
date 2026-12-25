@@ -1,35 +1,39 @@
 # Stack
 
-A stack is the set of libraries and services that a change builds on. A popular library has more tests, docs and readers than your own code.
+A need that many apps have already has a library that many teams use and test. Take it, and write only the code of your domain.
 
 ## Rules
 
-- **What the repository has comes first**: use its library for the need. A second library for the same need must have a reason that the user accepts.
-- **Do not build what a library gives**: a cache, a retry, a form, a dialog, a queue and a migration tool exist. Write your own only when each library fails a fact of the project. Name that fact.
-- **A need comes first**: each choice answers a need of this change. A popular tool with no need is only cost.
-- **The smallest set that is sufficient**: compare the team, the load and the budget. A job table in the present database is sufficient for low load. A broker is better for many jobs, many workers or a priority.
-- **The parts fit each other**: a component library brings its design system, its theme and its form controls. A framework brings its validation and its dependency injection.
-- **One real alternative**: name it, and say which fact decides. "Popular" alone is not a fact.
-- **Current facts**: look in the package registry for the version, the last release and a beta status. Your memory is old.
+- **The need comes first**: name what the change must do. A part with no need stays out: with no slow work, there is no queue.
+- **What the app has wins**: use the library that the repository has for a need. Do not add a second one for the same need. The only exception is a move that the user approved: name the old part, and what must move before it goes away.
+- **Take, do not build**: a queue, a retry, a request cache, a form, a dialog or a theme of your own needs a reason that the user knows. Name the fact that each library fails.
+- **A stated limit wins**: a budget, a host, or a language that the team knows can remove the default. Then take the next option.
+- **Each server costs**: a broker, a workflow server and an event log are systems that somebody must run. Say so.
+- **The parts fit each other**: a component library brings its theme and its controls. A framework brings its input check and its dependency injection.
+- **One real alternative**: name it, and say which fact of the project decides. "Popular" alone is not a fact.
+- **Check before you name**: look in the package registry for the version, the last release and a beta status. Your memory is old.
 
-## Needs
+## Tables
 
-These are the usual first candidates. For another language or framework, use the library that its community uses for the same need.
+The folder `stack` has one table for each platform. Read only the tables of the change. The options are in the order of their use, and the default is bold.
 
-| Need of a backend | Python | TypeScript |
-|---|---|---|
-| Routes and validation | FastAPI with Pydantic | NestJS, Fastify or Hono, with Zod |
-| Database access | SQLAlchemy with an async session | Drizzle, Prisma |
-| Migrations | Alembic | The tool of Drizzle or Prisma |
-| Jobs outside the request | Celery, Dramatiq | BullMQ |
-| Message broker | RabbitMQ, Redis, Amazon SQS | RabbitMQ, Redis, Amazon SQS |
-| Retry with a delay | Tenacity, or the retry of the job library | p-retry, or the retry of the job library |
+| Platform | Table |
+|---|---|
+| A server in Python | `python` |
+| React in the browser | `react` |
+| iOS and macOS | `apple` |
+| Android | `android` |
+| Flutter, React Native | `flutter`, `react-native` |
+| Electron, Tauri, Windows with .NET | `electron`, `tauri`, `windows` |
 
-| Need of a web frontend | React | Vue |
-|---|---|---|
-| Data of a server | TanStack Query, SWR | TanStack Query |
-| Components and design system | shadcn/ui, HeroUI, Material UI | shadcn-vue, Vuetify |
-| Behavior of an own component | UI SDK (beta), Radix | UI SDK (beta), Reka UI |
-| State that far views share | Zustand, Jotai, Redux Toolkit | Pinia |
-| Forms | React Hook Form with Zod | VeeValidate with Zod |
-| Small utilities | usehooks, react-use | VueUse |
+## Signs that a part no longer fits
+
+| Part of today | Signs |
+|---|---|
+| Handmade task queue | The change needs a retry, a schedule, progress, a second worker, or jobs that survive a restart |
+| Data of a server in a global store | Each view repeats the loading, error, refetch and retry code by hand |
+| Handmade queries | The same mapping is in many places, or a table changes with no migration |
+| Handmade components or forms | Each one has its own focus, keyboard or check code |
+| A flow in a status column | A step must wait for days, continue after a crash, or undo earlier steps |
+
+A popular library is not a sign. A later feature counts only if the user or a file of the repository names it.

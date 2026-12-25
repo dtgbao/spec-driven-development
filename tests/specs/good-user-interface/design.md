@@ -18,16 +18,15 @@ The change stays in the loan screen of the desk app.
 
 ### File Changes
 
-`!` is changed, `+` is new. A file with no mark reads the changed state.
-
 ```diff
  web/src/
-!├── api.ts                       # `renew` calls the route
+!├── api.ts                      # renew()
  └── loans/
-!    ├── LoanScreen.tsx           # opens the dialog
-!    ├── LoanScreen.test.tsx      # the cases of the dialog
-!    ├── LoanList.tsx             # the button in each row
-+    └── RenewDialog.tsx          # shows one renewal
+!    ├── LoanScreen.tsx          # opens the dialog
+!    ├── LoanScreen.test.tsx
+!    ├── LoanRow.tsx             # the Renew button
++    ├── RenewDialog.tsx
++    └── useRenewLoan.ts         # the call, and the new load of the list
 ```
 
 ### Alternatives Considered
@@ -113,39 +112,25 @@ type Renewal =
 
 ### Interactions
 
-#### Open the dialog
-
-```text
-<LoanRow>
-  <RenewButton> on(press)
-    LoanScreen.open(loan)
-      renewal = open(loan.id)
-        <RenewDialog> focus -> Confirm
-```
-
 #### Renew a loan
 
 ```text
-<RenewDialog> on(Confirm)
-  LoanScreen.confirm()
-    if renewal is saving: stop        # a second press sends nothing
-    renewal = saving
-    api.renew(loan.id)
-      renewed
-        useLoans loads again
-        renewal = closed
-      refused | no connection
-        renewal = refused(message)    # the dialog stays open
-```
-
-#### Leave the dialog
-
-```text
-<RenewDialog> on(Escape | Cancel)
-  LoanScreen.close()
-    if renewal is saving: stop
-    renewal = closed
-      <RenewButton> focus             # back to the row
+<RenewButton>                             # in the row of the loan
+  on(press)
+    renewal = open(loan.id)
+    <RenewDialog>
+      focus -> Confirm                    # goes back to the row when the dialog closes
+      on(Confirm)
+        if renewal is saving: return      # a second press sends nothing
+        renewal = saving
+        useRenewLoan().mutate(loan.id)
+          api.renew(loan.id)
+            POST /loans/{loan_id}/renewals
+              200       -> invalidate ["loans"]; renewal = closed
+              409       -> renewal = refused(message)    # the dialog stays open
+              no answer -> renewal = refused("Could not renew the loan")
+      on(Escape | Cancel)
+        if renewal is not saving: renewal = closed
 ```
 
 ### View States

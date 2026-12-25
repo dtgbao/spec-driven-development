@@ -18,12 +18,11 @@ The desk gets 20 renewal calls each day from members who want to keep a book lon
 
 ### File Changes
 
-`!` is changed. A file with no mark reads the changed state.
-
 ```diff
  src/lending/
-!├── loans.py     # `renewals` and `renew`
- └── report.py    # reads `fee`
+!└── loans.py          # Loan.renewals and Library.renew
+ tests/
++└── test_renew.py
 ```
 
 ### Alternatives Considered

@@ -38,7 +38,8 @@ spec-driven-development/
   skills/spec/SKILL.md         router, 60 lines maximum
   skills/spec/phases/          intake, artifact, quick, analyze, sync, execute, review
   skills/spec/templates/       one template for each artifact, user-interface.md (a part of design.md), rules.md, smells.md
-  skills/spec/principles/      modules, contracts, retries, frontend: design principles, applied only on a signal
+  skills/spec/principles/      stack, backend, modules, contracts, retries, frontend, mobile, desktop: design principles, applied only on a signal
+  skills/spec/principles/stack/  one table of libraries for each platform
   skills/spec/scripts/         spec.py, spec_lint.py
   skills/spec-setup/           SKILL.md, verify.md (creates verify-<app>), templates/, scripts/spec_setup.py, scripts/verify_lint.py
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
@@ -58,7 +59,7 @@ In the repository of the user:
   requirements.md | bugfix.md   design.md   tasks.md     the artifacts
   reviews/review-<n>.md         the review reports. They stay after the run
   .flow/                        an open run only. Git ignores it
-    state.json  request.md  interview.md  intent.md  exploration.md  brief.md
+    state.json  request.md  interview.md  intent.md  exploration.md  options.md  brief.md  options-brief.md
     approved/<artifact>.md      the approved version, for the drift check and the sync diff
     reports/<run>.json          result of each run
     extracts/<task>.md  logs/
@@ -89,6 +90,7 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 | `next` | Claims the next phase. Prints the `READ` line and writes the briefs |
 | `status` | Prints the phase and status of one spec or of all specs |
 | `set` | Sets `test_command`, `start_command`, `design_level` or `base_commit` |
+| `stack` | Records the answer to the stack question, or why the change needs no new library. Then it continues the phase |
 | `log` | Appends one question and its exact answer to `interview.md` |
 | `gate` | Runs the lint. Opens the gate only with no error. Prints the facts to approve |
 | `diagnosed` | Runs the red command of `diagnosis.md` two times, and finds each probe that stays. Then starts the next phase |
@@ -130,12 +132,12 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 
 ### Intake
 
-1. `spec-explorer` writes `exploration.md`. It holds how the code works and why it has this shape. It also names the systems near the change, the test commands, the standards and the ADRs that the request touches.
+1. `spec-explorer` writes `exploration.md`. It holds how the code works and why it has this shape. It also names the systems near the change, the test commands, the standards and the ADRs that the request touches. `## Signs` has each part of the stack that no longer fits.
 2. The main agent shows a hypothesis and a confidence number in each turn, with what it does not know yet.
 3. It asks one question in each message. Questions are open until the reason is known. After that, each question has a guess.
    Before the first question, it lists each decision of the history in `exploration.md` that the request conflicts with. For each one, it shows the decision, its reason and its commit or ADR, and asks which one applies. It asks each one before the gate.
    It does not ask about a case that the code already decides, such as the error for an unknown id. It uses the rule of the code. It does not decide how to build the change, for example a new field. The design phase decides that.
-   Before the gate, it goes through a list of topics: scope, who decides, size, outside system, repeat and result. It asks each one that the request touches and that no answer or rule closes.
+   Before the gate, it goes through a list of topics: the platform of a new phone or desktop app, scope, who decides, size, outside system, repeat and result. It asks each one that the request touches and that no answer or rule closes.
 4. `spec.py log` writes each answer to `interview.md`. A new session can then continue the interview.
 5. The main agent restates outcome, user, why now, success, constraint and out of scope. It asks for each field that it does not know. A field never holds an assumption. A choice that the user gives to the agent, or a rule that the agent takes from the code, goes into the field as a plain fact. The gate message lists each one under its source, so that the user can change it. It lists nothing that no field has: the next session reads only the files, and it asked the user again about such a rule (old eval 58, old iteration-41). The agent asks about a guess that it infers from an answer: a list of its guesses under "you told me to decide" is false.
 6. Only an explicit yes passes. "Sounds good" and "whatever you think" cause one more question.
@@ -308,7 +310,7 @@ flowchart TD
 
 | Agent | Work | Writes | Default model, effort |
 |---|---|---|---|
-| `spec-explorer` | How and why | `exploration.md` | sonnet, medium |
+| `spec-explorer` | How and why, and the signs of a part that no longer fits. Also the options for a need that no stack table covers | `exploration.md`, `options.md` | sonnet, medium |
 | `spec-diagnoser` | The proof and the cause of a bug. It changes no code | `diagnosis.md`, a failing test | opus, high |
 | `spec-author` | One artifact, lint until no error. Not in Quick Spec | the artifact | opus, high |
 | `spec-analyst` | Analyze | `analysis.json` | opus, high |
@@ -375,6 +377,7 @@ OPEN: <decisions for the user, or none>
 - `start_command`: from `**Start:**` in `exploration.md`, or from `start` of the setup task after it passes. `spec.py` runs it before the baseline, `red`, `green` and the wave check. A failure stops the run, and the attempt does not count.
 - `diagnosis`: in a bugfix, the cause, the red command with its exit code and log (or the evidence of the app), and the paths of the red tests.
 - `lease`: stops two runs on the same spec.
+- `stack`: the answer to the stack question, or the reason for no question. `null` stops the brief of `design` and `quick`. A bugfix and an older spec have no key.
 - `mode`: `parallel`, `serial` or `single`, with the exact words in `mode_choice`. A missing value means `parallel`.
 - `optional`: the choice after the required tasks, `{"property": true, "e2e": false, "quote": "…"}`. `null` until then.
 - `verify_skills`: the `verify-<app>` skills at the time of the design. A verify-app task has its evidence folder in `evidence`.
@@ -389,8 +392,7 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - **Style**: brief text. The Introduction has two or three sentences with the confirmed intent. Extra headings are optional. `LONG` limits the length of each item to the maximums of seven Kiro specs. `rules.md` lists the limits, and a test compares them with the lint. So the first draft can obey them.
 - **Layout**: an empty line after each heading. `---` between requirements and between the `##` parts of the design. A part starts with one sentence, then a table, code or a diagram.
 - **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal is its own requirement, and it states what stays unchanged. An existing rule that stays and that the change can touch, such as a limit, gets a criterion. If two refusals can apply at the same time, a criterion says which one comes first. A criterion names no part of the code that the change adds. A goal for the code is a constraint, and its criterion gives a result that a test can see.
-- **Design**: the Kiro parts stay at the `##` level. Architecture gets `### File Changes`, the optional `### Call Changes`, and `### Alternatives Considered` (two shapes with signatures, and the reason). See File Changes below. Testing Strategy gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`).
-- **Tech Stack**: an optional `###` part of the Overview, for an empty repository, a new dependency or a new service. One row for each need: the choice, one real alternative, and a fact of the project as the reason. The gate prints each row (`Stack`), so the user sees the stack before the approval. In eval 1, the user did not see it. `STACK` reports a manifest in File Changes with no Tech Stack, and an empty cell.
+- **Design**: the Kiro parts stay at the `##` level. Architecture gets `### File Changes` (one file tree as a `diff`: `+` new, `-` removed, `!` edited), an optional `### Call Tree`, and `### Alternatives Considered` (two shapes with signatures, and the reason). Testing Strategy gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`).
 - **Design principles**: `next` puts a `PRINCIPLES` line with the `skills/` folder in the brief of the phases `design` and `quick`. See Design principles below.
 - **Code first**: at level low, a design is signatures, types, pseudocode, trees and `diff` blocks. Prose is for what code cannot show. In old iteration-53, the process parts of old evals 77 and 79 had 73 to 160 words and no code. The Kiro low-level design of the same app had 260 words and 352 lines of code in its component, data, process and screen parts. See Code first below.
 - **Components**: the heading is the signature, or the method and path of a route. Then its pseudocode, if it has branches or an order of work.
@@ -405,21 +407,6 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - **Design levels**: `LEVEL` selects the content below the same headings. `new` sets `low`, and design-first asks the user. High has a diagram, a component table and a message table. Low has typed signatures, pseudocode and exact types. The brief of the phases `design` and `quick` has the line. The lint checks these parts (`LEVEL_PART`), and that each message goes to a component of the table (`MESSAGE_LOST`). They are warnings, because a small change can have a reason to leave a part out. `state.json` has the level, so a complete spec gets no level check.
 - **Design check**: `templates/requirements.md` has a table of defects for design-first, for example a message with no receiver or a retry whose input is gone. Two reference designs had such defects, and no step found them. This check needs judgment, so the author does it, not the lint.
 - **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties.
-
-### File Changes
-
-| Shape | Result |
-|---|---|
-| Chosen: one file tree in a `diff` block, with `+` new, `!` changed, `-` removed | One look shows the size and the place of the change. The form comes from `show-me` |
-| Rejected: the table Systems Touched, the old form | It repeated the components in other words. In eval 1, each of its 11 rows said "New" |
-| Rejected: a changed file as a `-` line and a `+` line | It looks like a file that moved |
-
-- `!` is the mark of a changed line in a context diff. GitHub gives it its own color.
-- A file with no mark reads the changed state. So the tree also shows that the author traced the readers.
-- `### Call Changes` is a call tree in a `diff` block, for a path through more than one module.
-- The User Interface part has no folder tree, because File Changes has the files.
-- A bugfix has no File Changes. The first line of its fix has the path.
-- `FILE_TREE` reports an unmarked tree, a file with no comment, a fix with no path, and the old heading in an active spec. A complete old spec keeps its table.
 
 ### Code first
 
@@ -441,18 +428,18 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 
 | Part | When |
 |---|---|
-| User Flow, Component Tree, Component Interfaces, State, Interactions (one call tree for each behavior) | Always. At level high, only User Flow, Component Tree and State |
+| User Flow, Component Tree, Component Interfaces, State, Interactions | Always. At level high, only User Flow, Component Tree and State |
 | `### User Interface Errors` in Error Handling, `### User Interface Tests` in Testing Strategy | Always |
-| Layout, View States, Design System | A new screen, a view that waits or fails, a new component library |
+| Layout, View States, Theme | A new screen, a view that waits or fails, values that differ from the component library |
 
 - The form is for web, mobile, desktop and terminal. The code is in the language of the app, for example SwiftUI or Compose.
 - A small change stays small: the parts show a `diff` of what the app has.
 - The principles are in `principles/frontend.md`. They come from [frontend-ui-engineering](https://github.com/addyosmani/agent-skills/blob/main/skills/frontend-ui-engineering/SKILL.md). NOTES.md §3 lists what was not taken.
 - The errors and the tests of the interface stay in the parts of the other errors and tests, so a reader finds them in one place.
-- `UI_PART` reports a necessary part with no code, errors with no table, and tests with no case. It also reports a view file in File Changes, for example `.tsx` or `.vue`, with no `## User Interface`. Swift, Kotlin and Dart files do not show if they hold a view, so there the author decides.
-- **Interactions**: each behavior has its own `####` part with one call tree, from the component through the hook to the API and back. The old form was one block for all actions, with 50 lines in eval 1. `UI_BEHAVIOR` reports a block with no behavior, a tree that does not start with a component, a tree with no event, and more than 25 lines.
-- **Design System**: the component library gives it. The part names the component of the library for each part of the screen, and the values that the theme changes. The old example was a hand-made `tokens` object, and eval 1 copied that form. `UI_PART` reports a Design System with no component library in Tech Stack.
-- The Design System example has no values. A new run of old eval 79 copied the colors of the old example and gave no reason. Now the row Look in Key Decisions gives the reason, and `UI_PART` reports a missing row and a value that is still open.
+- `UI_PART` reports a necessary part with no code, errors with no table, and tests with no case. It also reports a changed view file in File Changes, for example `.tsx` or `.vue`, with no `## User Interface`. Swift, Kotlin and Dart files do not show if they hold a view, so there the author decides.
+- **Interactions**: one `####` part for each whole behavior, as a call tree: component, event, hook, route, and each answer. It stops at the route. One block for all events was hard to read: the reader had to join the parts of one behavior. `UI_BEHAVIOR` reports a part with no component or no event.
+- **No design system of our own**: the component library is the design system. The old part had a `tokens` object with colors and sizes. It taught the author to build by hand what a library has. `UI_PART` reports that part. A `### Theme` has only the values that differ.
+- The Theme example has no values, because a run copied the colors of an old example and gave no reason. The row Look in Key Decisions gives the reason, and `UI_PART` reports a missing row and a value that is still open.
 - `UI_CASE` compares each quoted text of View States and User Interface Errors with the cases of User Interface Tests and End-to-End Tests. For a row with no quoted text, it looks for the name of the state. That eval had 4 texts and states with no case. An interaction with no case needs judgment, so the reviewer finds it.
 - A bugfix gets no `UI_PART` and no `UI_CASE`: its fix is a `diff`.
 
@@ -466,24 +453,67 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 | Rejected: all principles in `design.md` | Each design pays for all the text |
 | Rejected: one skill for each principle | More always-loaded descriptions (§1), and skills that name each other |
 
-- **Libraries**: `stack.md` has the usual candidates for each need of a backend and a web frontend. The needs stay the same in each language, and the names change. The author looks in the registry for the version, because its memory is old.
 - **Missing practices**: a request rarely names an outbox, a migration or a request cache. For each rule of an opened file that the repository does not have, the author adds it with a row and a test case, or writes a row "Not now" with the fact that would make it necessary. The gate prints the "Not now" rows, so the user learns about the practice and can select it. They are not candidates for an ADR.
-- **No new skill for the practices**: `backend.md`, `stack.md` and `retries.md` hold them. A skill has a description that is always loaded, and `design.md` already has a router. Move them into a skill if a user needs them outside a spec, as `design-patterns` is.
 - The precedence is: confirmed intent and criteria, `ADRS`, `STANDARDS`, stated rules, present code, principles. A principle never adds scope. A gap is an `OPEN` decision.
 - **Stated rules**: in old iteration-53, the design of old eval 80 quoted the README rule "separate I/O and CPU bound work", and then selected a thread for CPU work. It measured the 200 ms limit and did not compare the shape with the rule. Three places now stop this. All need judgment, so the lint has no check:
   - `templates/design.md`: a shape that breaks a stated rule is not a candidate, also if it meets the limit of a criterion. A sentence that only describes the code is not a rule.
   - `spec-author`: it reads each rule again before its report. If no shape obeys the rule, the decision is `OPEN`.
   - `spec-reviewer`: the Standards axis proves that the change obeys the rule when it runs.
 - `design-patterns` stays a skill, because it also works alone. `spec-author` has no Skill tool, so it reads the file by its path. If the skill is not installed, the author continues without it.
-- The brief gives the folder, not the files. With a list of paths, `spec-author` opens all of them. With the folder, it leaves out `design-patterns`. It can open the six small principle files, because they have only about 3,800 tokens. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
+- The brief gives the folder, not the files. With a list of paths, `spec-author` opens all of them. With the folder, it leaves out `design-patterns`. It can open the eight small principle files, because they have only about 4,900 tokens. The tables of `stack/` are in their own folder, and an agent reads only the ones of the change. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
 - `spec-author` reads these files, not the main agent. `spec-author` has a fixed model (`opus`), and the user can run the main agent on a smaller one. A quick spec is the exception: the main agent writes it, so the main agent reads them.
 - API style, such as route names and status codes, has one owner: the `coding-standards` skill.
 - The spec gets no new heading. The lint checks one thing: a pattern in Key Decisions has its cost (`PATTERN_COST`).
+- **Stack**: the user selects the new libraries and servers before the design. See The stack question below.
 - **Smallest structure**: old iteration-31 searched for modules at run time to find two providers. Its reason was a success item that the main agent wrote after "Decide it": a new provider changes only its own code. Four rules stop this:
   - `intake.md`: a success measure that the user leaves open is the weakest one that satisfies their words. It does not name the files that a later change can touch.
   - `modules.md`: known variants are in one list in the code.
   - `templates/design.md`: a rationale cites a criterion only if its text asks for the choice.
   - `spec-reviewer`: a structure for cases that do not exist is scope creep, P3.
+
+### The stack question
+
+In iteration-3, eval 1 put the full stack into one row of Key Decisions. The user did not see it before the gate. The app got a queue in SQLite, handwritten SQL and its own `tokens`.
+
+| Shape | Result |
+|---|---|
+| Chosen: one table before the design, and `spec.py` waits for the answer | The user decides one time, and the author writes the design one time |
+| Rejected: an instruction with no check | The main agent can forget it, and no gate shows that |
+| Rejected: an `OPEN` decision after the design | A changed library makes the author write the design again |
+| Rejected: one skill for the best practices | One more always-loaded description, and `spec-author` has no Skill tool |
+
+- `next` prints `READ phases/stack.md` in place of the brief, in the phases `design` and `quick`. `stack` records the answer in `interview.md` and `state.json`, and gives the brief in the same run.
+- `gate` refuses a design with no answer. `--none "<reason>"` is the answer for a change with no new need, and the user sees no question.
+- The order is: what the repository has, a stated limit of the user, the default of `stack.md`. A new app gets the usual libraries. A part by hand needs a reason that the user knows.
+- In an app that exists, the table has a gap only if the change touches it. After a no, the design follows the present code.
+- A bugfix has no question, because a fix adds no library. The exception is a request that asks for options.
+- `stack.md` has the rules, the index and the signs. `stack/` has one table for each platform: `python`, `react`, `apple`, `android`, `flutter`, `react-native`, `electron`, `tauri` and `windows`. A row has a need and at most three options. They are in the order of their use, and the default is bold.
+- The owner of the plugin maintains the tables. `tests/stack_check.py` checks each library on its registry before a release. It finds a library with no maintainer, and a row with a wrong order. Each table has a `Checked:` date.
+
+**A need with no table.** `spec.py research <name> "<need>"` writes a brief for `spec-explorer`. It reads the official docs and writes `options.md`: a recommendation, an alternative, the cost, the page and the practices. `stack` refuses the answer until each need is complete. The design gets the file on an `OPTIONS` line.
+
+| Shape | Result |
+|---|---|
+| Chosen: tables first, research only for a gap | A usual stack costs no search, and two runs give the same default |
+| Rejected: research for each change | Each spec pays for the same search, and the answer changes between runs |
+| Rejected: a table for each language | The owner cannot keep them all current. Go, Node, Java and .NET servers use research |
+| Rejected: one more subagent for the research | `spec-explorer` already reads the repository, and its limits decide the options |
+
+**The user asks for options.** Examples: "any approaches for this feature?", "any other suggestions?", "any better options?", "`new <issue>`, check for alternative options and your recommended option". `phases/options.md` has the steps. The agent uses the tables or the research, and not its memory.
+
+- A question in the request: `spec.py asked` records the words. The stack question answers it, because the interview finds the limits first. `stack --none` is then refused, and a bugfix gets the question too.
+- A question in a later reply gets its answer in the same turn: two or three options, with the way of today as one of them. An open gate stays open.
+- An approach is a need too. No table has approaches, so `spec-explorer` always researches them.
+- The agent finds such a question by its meaning. Rejected: a word list in the script, because a user can ask in other words or in another language.
+- `research` writes `options-brief.md`, so the brief of the open phase does not change.
+
+**A part that no longer fits.** The library of the repository wins, but a need can grow past it. Example: a handmade task queue, and a change that needs a retry.
+
+- `spec-explorer` compares the stack with the signs of `stack.md`, and gives the `file:line` of each one. A popular library is not a sign. A question of the user needs no sign.
+- A later feature counts only if the user or a file of the repository names it.
+- The user selects one of three: keep the part, use the new part for this feature only, or move everything now. Each one has its cost.
+- The second choice is the only exception to one library for each need. The design names what must move later.
+- A no becomes a row in Key Decisions with its reason, so it can become an ADR. The next spec then asks only about a new sign.
 
 ### Tasks
 
@@ -548,8 +578,8 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 |---|---|---|
 | requirements | Introduction (3/3, holds the intent), Glossary (3/3, one word for one thing), Requirements (3/3) | none |
 | bugfix | Introduction with reproduction steps, Current, Expected, Unchanged Behavior (1/1 and the Kiro docs) | Glossary (the bug uses domain terms) |
-| design | Overview, Architecture, Components and Interfaces, Data Models, Error Handling, Testing Strategy (4/4). Correctness Properties or a reason (3/4). Alternatives Considered, File Changes, Blast Radius | Key Decisions (2/4, more than one real choice). Tech Stack (a new library or service). Migration and Compatibility (1/4, public interface or stored data changes). Glossary (1/4, new terms). User Interface (`UI_PART` reports it, not the info message) |
-| design, bugfix | Also Bug Details, Root Cause, Fix Implementation (1/1 and the Kiro docs). Not Architecture, File Changes, Components and Interfaces, Data Models, Error Handling: the newest Kiro bugfix has none of them | |
+| design | Overview, Architecture, Components and Interfaces, Data Models, Error Handling, Testing Strategy (4/4). Correctness Properties or a reason (3/4). Alternatives Considered, Blast Radius. File Changes at level low | Key Decisions (2/4, more than one real choice). Migration and Compatibility (1/4, public interface or stored data changes). Glossary (1/4, new terms). User Interface (`UI_PART` reports it, not the info message) |
+| design, bugfix | Also Bug Details, Root Cause, Fix Implementation (1/1 and the Kiro docs). Not Architecture, Components and Interfaces, Data Models, Error Handling: the newest Kiro bugfix has none of them | |
 | tasks | Overview, Tasks (4/4), Task Dependency Graph (3/4, waves need it) | Notes (3/4, a constraint applies to many tasks) |
 
 ### Rules
@@ -561,7 +591,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT`, `VERIFY_MISSING` (a verify skill exists, and the design has no V case or the plan has no verify-app task), `VERIFY_CASE` (a V case with no result, an unknown criterion or an unknown skill) |
 | error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, a required step in the e2e task, or a V case outside the verify-app task), `TASK_FIELD` (also a verify-app task with a command, a test case, no V case or a file outside the feature map, an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` (also a verify-app task that is not directly after `final` and alone in the last wave) |
-| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NEW_NAME` (a criterion names a class that the code of the repository does not have. An error class counts also with no backticks), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `LEVEL_PART` (a design does not have a part of its level, or a bugfix at level low has no code in its fix), `FILE_TREE` (File Changes is not a marked file tree with comments, or a fix has no path), `STACK` (a manifest changes with no Tech Stack, or a row has an empty cell), `CODE_FIRST` (at level low, a part has steps or long prose and no code), `UI_PART` (User Interface does not have a necessary part, or a view changes and the part is not there, or a new design system has no library, no reason or an open value), `UI_BEHAVIOR` (an interaction is not one call tree for each behavior), `UI_CASE` (a view state or an error of the interface has no test case), `MESSAGE_LOST` (at level high, a message has no receiver, or the component table does not have it), `START_MISSING` (a task makes a compose file, and no task or intake gives the start command) |
+| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NEW_NAME` (a criterion names a class that the code of the repository does not have. An error class counts also with no backticks), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `LEVEL_PART` (a design does not have a part of its level, or a bugfix at level low has no code in its fix), `CODE_FIRST` (at level low, a part has steps or long prose and no code), `UI_PART` (User Interface does not have a necessary part, or a view changes and the part is not there, or a theme has no reason or an open value, or the design has its own design system), `UI_BEHAVIOR` (an interaction has no component or no event), `FILE_CHANGES` (the file tree has no `diff` block with a changed line), `UI_CASE` (a view state or an error of the interface has no test case), `MESSAGE_LOST` (at level high, a message has no receiver, or the component table does not have it), `START_MISSING` (a task makes a compose file, and no task or intake gives the start command) |
 | info | `OPTIONAL` |
 
 A refusal is an `IF` criterion whose result has a word such as "raise", "reject" or "refuse". Two criteria with the same quoted message are one refusal, for example the two sides of a limit. A refusal that says in its own text what it keeps is complete. The two rules are warnings, because they read words and not the meaning.

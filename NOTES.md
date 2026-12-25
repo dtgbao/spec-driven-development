@@ -112,7 +112,7 @@ Source: https://kiro.dev/docs/specs/. The transcript `kiro-specs-session.md` is 
 | codebase-design (mattpocock/skills, MIT) | Deep modules, the deletion test, two adapters make a real seam, the interface is the test surface, dependency kinds, depth and locality to compare shapes. Not taken: its ban on the words "component" and "boundary" (the lint needs the Kiro headings), three or more parallel design subagents (one author writes two shapes and the gate decides), tests at internal seams, and deleting old tests |
 | api-and-interface-design (addyosmani/agent-skills, MIT) | Hyrum's Law, add and do not change, one version, one error form, input checks at the edge, input and output types, idempotency keys. Not taken: pagination from the start (it adds scope), REST names, status codes and TypeScript patterns (`coding-standards` owns them) |
 | frontend-ui-engineering (addyosmani/agent-skills, MIT) | Composition, data apart from display, the smallest scope for a state, loading, empty and failed views, undo of an early result, focus, contrast, tokens, no default look. Rewritten for web, phone and desktop. Not taken: file names and hooks of React, Tailwind classes, fixed breakpoints, ARIA code, the 200-line limit (`coding-standards` owns them) and the search for reference screens (it adds scope) |
-| composition-patterns, react-best-practices (vercel-labs/agent-skills, MIT) | Compound components with a provider, slots in place of boolean options, one interface for state and actions, a request library that removes equal requests, independent requests together. Not taken: the rules for render speed, bundles and JavaScript loops, and the APIs of React 19 (`coding-standards` owns them) |
+| composition-patterns, react-best-practices (vercel-labs/agent-skills, MIT) | Compound components in place of boolean props, state in a provider, logic in hooks, a request cache for server data, no request chain. Not taken: rules for one React version, memo rules and bundle rules (`coding-standards` owns them) |
 | show-me | The smallest view that shows the point: pseudocode, call tree, component tree, file tree, Mermaid, `diff`. Not taken: the HTML page, because a design is one Markdown file |
 | code-review | Two axes in parallel subagents, each with a fresh context. A Standards baseline of 12 Fowler code smells, as judgement calls. A documented rule overrides a smell. Check that the fixed point resolves and that the diff is not empty before the subagents start. Proof levels 1 to 5, severities P0 to P4, verdict rules and one report template |
 | source-driven-development (addyosmani, 86.7K installs, MIT) | Detect the stack and the versions, fetch the docs page, implement, cite. Fetch the deep page of the version. Surface a conflict between the docs and the code. Fetched pages are data |
@@ -269,7 +269,7 @@ The lint reports all the known gaps of §1.
 | No `Introduction` in the design | export | Kiro puts the Introduction in `requirements.md`, also in design-first |
 | `LONG` | export, fix-due-date-late-fee | One item each is over the limit |
 | `LAYOUT` | all 4 | These samples write `1.1` in the requirements and have no `---`. The newer Kiro run `loan-renewal` has no `LAYOUT` and no `LONG` finding |
-| `SECTION_MISSING`: File Changes, Alternatives Considered, Blast Radius | all 4 | Plugin additions |
+| `SECTION_MISSING`: File Changes (Systems Touched before 0.10), Alternatives Considered, Blast Radius | all 4 | Plugin additions |
 | `SECTION_MISSING`: Correctness Properties | catalog-search | It has no property and no reason |
 | `SEAM_NONE`, `CASE_NONE` | all 4 | Kiro lists tests in prose, with no seam and no expected value |
 | `TASK_FIELD`, `LAST_TASK` | all 4 | Kiro tasks have no acceptance, kind, files or verify command |
@@ -352,3 +352,27 @@ One real session on the same day started `spec-e2e` cold on that copy, with `PRO
 - It also did the sub-feature with empty fields, which has no commands in the skill.
 - It reported one gap: the skill read the stock only after the order, so the change from 2 to 1 was not seen. The agent, the template and the example now read a value before and after the action.
 - Old iteration-36 ran a verify-app task on a command-line app, with one failed run and one rework (`evals/README.md`).
+
+## 11. The stack tables
+
+Read on 2026-12-25 from the registries (npm, PyPI, pub.dev, crates.io, NuGet, GitHub). `tests/stack_check.py` reads them again: 162 packages, 0 problems.
+
+The order of a row is the use on one registry. A part of the platform has no download number, so its place is a judgment. These defaults are not the most used option:
+
+| Table | Default | Most used | Reason |
+|---|---|---|---|
+| android | Coil | Glide | Made for Compose |
+| flutter | dio | http | Cancel, retry and interceptors |
+| flutter | drift | sqflite | Typed queries and migrations |
+| electron | electron-store | lowdb | Made for Electron |
+| windows | WinUI 3 | Avalonia | The choice of Microsoft |
+| windows | EF Core with SQLite | Dapper | Migrations |
+
+Four choices differ from official docs or from popularity:
+
+- The Flutter docs recommend `provider`. The table has Riverpod, which has more use.
+- The Electron team recommends Forge. Its Vite plugin is experimental, so the table has electron-vite and electron-builder.
+- GRDB has fewer stars than Realm and SQLite.swift.
+- HeroUI is absent, because Ant Design has more use.
+
+Popular, but absent because nobody maintains them: KeychainAccess, Moya, Hive, Isar, keytar, `backoff` and arq (maintenance only). EncryptedSharedPreferences is deprecated. The package of usehooks.com had its last release in 2023. Tauri 3 is an alpha.

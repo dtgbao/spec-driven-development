@@ -30,7 +30,7 @@ GUESS: <your answer and the reason>
 - For each decision on your conflict list, show the decision, its reason and its commit or ADR, and ask which one applies. Ask one conflict in each turn, as soon as you know why the user wants the change. Do this also when the user did not ask about it. An answer to one conflict does not close another: ask each one before the gate.
 - If the code already gives a rule for a case, such as the error for an unknown id, do not ask. Use the rule of the code, and list it at the gate.
 - What you infer from an answer is a guess, not an answer. Ask it if another choice changes what the caller gives or gets, who decides, or a limit. Example: "one office works in euros, another in dollars" does not say who selects the currency of an invoice.
-- Do not decide how to build the change, for example a new field or a new table. Do not write it into a field or list it at the gate. The design phase decides it.
+- Do not decide how to build the change, for example a new field, a new table or a library. A line of `## Signs` is for the stack question after this phase, so do not ask about it here. Do not write it into a field or list it at the gate. The design phase decides it. If the user asks for options, read `options.md`.
 
 Record each answer:
 
@@ -50,6 +50,7 @@ Before step 3, go through these topics. For each topic that the request touches,
 - **Repeat:** the same input or action a second time.
 - **Result:** what the user or the caller gets back.
 - **Stack**, if the repository is empty or the change needs a new service: what the team knows, where the app runs and its budget, the load, and a library or a service that the user wants or refuses. Do not select it here.
+- **Platform:** only if the request needs a new app on a phone or a desktop, and neither the request nor the code names its platform. Name the choices in the question: native, Flutter or React Native for a phone, and native, Electron or Tauri for a desktop. Your guess uses the languages that the team knows, the systems that the app must support, and the functions of the device.
 - **Bug**, in the bugfix workflow: the exact wrong result, the correct result, and where and since when it occurs. A cause that you see in the code is a guess. The `diagnose` phase proves it.
 
 Two things do not close a topic:

@@ -46,9 +46,8 @@ Level 4 is usually one small script. It imports the same library that the app us
 - A test of "no fallback" or "stays unchanged" that looks at only one system. The test must also check the other system that the criterion names.
 - A test that does not give the code the input that its criterion names, for example a time zone that the function does not take. Compare each criterion with the signature and with its test.
 - A line of Blast Radius whose reader breaks. Follow the changed state to each reader.
-- Code that differs from the selected shape of the design: the owner of each state, the signatures, the errors.
+- Code that differs from the selected shape of the design: the owner of each state, the signatures, the errors. Also code that builds by hand what a library of Key Decisions does.
 - A row of View States, a failure or an input of Interactions that the code does not have, for example a dialog with no keyboard exit.
-- A library of Tech Stack that the change does not use, or own code for a need that it covers, for example an own request cache.
 - An interaction of the user interface with no test, for example a second press or a cancel. The lint finds only a state or a message with no case.
 - A mock of the repository's own code, or a test that checks calls and not results. The number of attempts is an exception: there, the number is the result.
 - Code that no criterion asks for: scope creep, P3. This includes a structure for cases that do not exist, such as a search for modules at run time when the repository has all of them. If the design cites a criterion for it, read the text of that criterion.

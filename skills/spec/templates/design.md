@@ -4,30 +4,33 @@ Headings are exact, because the lint reads them. A design is mostly code: signat
 
 Work in this order:
 
-1. Trace each file that the change touches: callers, readers of the same state, stored data, tests.
+1. Trace each system that the change touches: callers, readers of the same state, stored data, tests. Use `file:line`.
 2. Compare the change with each signal in Principles below. Apply only the files whose signal matches. Then do Missing practices below.
 3. Sketch two shapes that are really different: other owner of the state, or other module boundary. Two names for one shape is one shape.
    - Compare each shape with each stated rule of the repository that the change touches. See Stated rules below. A shape that breaks one is not a candidate.
 4. Select the shape where each piece of state has one owner, each task has one way, and callers know least.
 5. Find the one fact that makes the change safe. Select a test case that proves it with code that runs.
-6. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
+6. Obey the stack answer in `ANSWERS`. See Stack below.
+7. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
 
 ## Principles
 
-The `PRINCIPLES` line of the brief has the folder of these files. You can read each file of `spec/principles/`: they are small. Open `design-patterns/SKILL.md` only after its signal matches, and then only the file of the selected pattern. If a file is not there, continue without it.
+The `PRINCIPLES` line of the brief has the folder of these files. You can read each file of `spec/principles/`: they are small. Of its folder `stack/`, read only the tables of the change. Open `design-patterns/SKILL.md` only after its signal matches, and then only the file of the selected pattern. If a file is not there, continue without it.
 
 | Signal in the change | File | The result goes into |
 |---|---|---|
-| An empty repository, a new dependency, or a need that the repository has no library for | `spec/principles/stack.md` | Tech Stack |
-| A route, a service, a job, a stored entity or a schema change | `spec/principles/backend.md` | File Changes, Components and Interfaces, Data Models |
+| A new app, or a need that no library of the repository covers | `spec/principles/stack.md`, and the table of the platform in `spec/principles/stack/` | Key Decisions |
+| Code on a server: a route, a service, a query, a table, a job | `spec/principles/backend.md` | File Changes, Components and Interfaces, Data Models, Migration and Compatibility |
 | A new module, or a changed signature that another module calls | `spec/principles/modules.md` | Alternatives Considered, Components and Interfaces, Seams |
 | A route, an event, a public library or an outside API | `spec/principles/contracts.md` | Components and Interfaces, Error Handling, Blast Radius, Migration and Compatibility |
-| A queue, a job, a retry, or a write that can come two times | `spec/principles/retries.md` | Data Models, Error Handling, a test case |
+| A write that a client, a queue or a job can send again, a call to another system, or a message after a save | `spec/principles/retries.md` | Data Models, Error Handling, a test case |
 | Something that a user sees or operates: a screen, a view, a component, a window | `spec/principles/frontend.md` | User Interface, Error Handling, Testing Strategy |
+| An app on a phone or a tablet, or a sync with one | `spec/principles/mobile.md` | User Interface, Data Models, Error Handling |
+| A desktop app: its windows, its files, its updates | `spec/principles/desktop.md` | User Interface, Components and Interfaces, Error Handling |
 | Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
 - When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
-- A principle changes how you build the change. It never adds a feature or a limit that the criteria do not ask for.
+- A principle changes how you build the change. It never adds a feature, a field or a limit that the criteria do not ask for.
 - If a principle shows a gap that the criteria do not answer, it is a decision of the user.
 - Write the decision, not the name of the principle.
 - If a rationale cites a criterion, the text of that criterion asks for the choice. If it does not, select the simpler structure.
@@ -47,6 +50,18 @@ A request rarely names an outbox, a migration or a request cache. The author mus
 - Write "Not now" only for a practice that a reviewer would ask about. Three rows are the most.
 - Name the library that gives the practice, not only the practice.
 
+## Stack
+
+The user selected the new parts of the stack before this phase. The answer is in the `ANSWERS` file. If two answers are about one part, the last one wins.
+
+- Write one row in Key Decisions for each new library or server: the need, the choice with its version, and the reason with the rejected alternative.
+- Do not add a library or a server that the answer and the repository do not have. If the design needs one more, it is a decision of the user.
+- Do not build by hand what a selected library does.
+- If the answer says "no new need", use what the repository has.
+- If the brief has an `OPTIONS` line, obey the practices of each selected option.
+- If the user kept a part that has signs, follow the present code. Write one row in Key Decisions: the part that stays, the refused option, and the reason and the signs. This row can become an ADR, so the next spec does not ask again.
+- If the user selected a new part only for this feature, write one row for the move: the old part, what stays on it, and what must move before it goes away. Do not move the old code.
+
 ## Stated rules
 
 A stated rule says what the app must do, or how the team must build it. Find the rules in `## Why it is so` of `exploration.md`, the `README.md`, the other docs, the commit messages and the comments near the change.
@@ -63,12 +78,11 @@ The `LEVEL` line of the brief selects the content. The headings stay the same. `
 
 | Part | `LEVEL low`: the code | `LEVEL high`: the systems |
 |---|---|---|
-| Architecture | A diagram only for a flow with branches or more than one process | A diagram of all systems and the data flow between them |
-| File Changes | Each file | Each folder or module |
+| Architecture | File Changes. A diagram only for a flow with branches or more than one process | No File Changes. A diagram of all systems and the data flow between them |
 | Alternatives Considered | A code block with the typed signatures of each shape | A code block with the components and messages of each shape |
 | Components and Interfaces | One `###` part for each interface: its typed signature, and pseudocode if it has branches or an order of work | A component table and a message table |
 | Topic parts | Pseudocode of the process | The states, and who moves them |
-| User Interface | All parts of `user-interface.md` | User Flow, Component Tree, State, and the errors and tests |
+| User Interface | The parts of `user-interface.md` | User Flow, Component Tree, State, and the errors and tests |
 | Data Models | The exact type or schema: fields, types, defaults, constraints | The owner of each entity, a state diagram, and what deletes each stored item |
 | Error Handling | Each error: its condition, its type and its message | Each system that fails or is slow, and what the user sees |
 | Leave out | Hosting, deployment, and code that a signature makes clear | Function bodies, private names, field types |
@@ -99,8 +113,7 @@ At level low, select the smallest view that shows the point:
 |---|---|
 | An order of work, branches, retries, a race | Pseudocode, with one comment for each step |
 | Calls through more than one module | A call tree: one call on each line, indented below its caller |
-| Files that are new, changed or removed | A file tree in a `diff` block |
-| A change of code, a tree or a flow that exists | A `diff` block with only the lines around the change |
+| A change of code, a tree or a flow that exists | A `diff` block with only the lines around the change. `+` is new, `-` is removed, and `!` is a changed file |
 | An interface | Its typed signature in the language of the repository |
 | Stored data, a message, an answer of a route | The exact type, schema or JSON. A comment gives the constraint |
 | Three or more parties that talk to each other | A Mermaid sequence |
@@ -126,13 +139,6 @@ At level low, select the smallest view that shows the point:
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Extension basis | `loan.due + timedelta(LOAN_DAYS)` | From the due date, not from today, so no day is lost |
-| Not now: outbox | The mail job is a row in the same database | One transaction saves both. A broker would make it necessary |
-
-### Tech Stack
-
-| Need | Choice | Alternative | Reason |
-|------|--------|-------------|--------|
-| Mail jobs | <Library and version> | <Library> | <The fact of the project that decides> |
 
 ---
 
@@ -146,27 +152,27 @@ At level low, select the smallest view that shows the point:
 
 ### File Changes
 
-`+` is new, `!` is changed, `-` is removed. A file with no mark does not change, but it reads the changed state.
-
 ```diff
  src/x/
-!├── loans.py              # `Library.renew`
- ├── report.py             # reads `fee`
-+├── renewals/
-+│   ├── routes.py         # the route and its schemas
-+│   └── service.py        # one use case, one transaction
--└── old_renewals.py       # `service.py` replaces it
+!├── loans.py               # Library.renew, and Loan.renewals
++├── renewals.py            # the route
+ └── storage/
++    └── 004_renewals.sql   # the new column
+ tests/
++└── test_renew.py
 ```
 
-### Call Changes
+### Call Tree
+
+<Only when an existing flow changes through two or more modules.>
 
 ```diff
- POST /loans/{loan_id}/renewals
--  old_renewals.renew
-+  RenewLoan.run
-+    uow.loans.get
-     Library.renew
-+    uow.commit              # one time, after all writes
+ POST /loans/{loan_id}/returns
+   Library.return_book
+-    late_fee
++    fees.for_loan
++      late_fee
+     Loan.close
 ```
 
 ### Alternatives Considered
@@ -325,11 +331,9 @@ For any <inputs>, <result that is always true>.
 
 ## Rules
 
-- `File Changes` is one tree in a `diff` block. Each file has the mark of its change and a comment with its task. The mark is the first character of the line.
-- `File Changes` has only what the change edits, and what reads the changed state. In an empty repository, each line has `+`.
-- `Call Changes` is optional. Write it when the change adds, moves or removes a call in a path through more than one module. A new path is one tree with only `+` lines.
-- `Tech Stack` is necessary for an empty repository, a new dependency or a new service. Leave it out for all other changes. It has one row for each need of the change, one real alternative, and a reason from a fact of the project: the team, the load, the budget, or what the repository has. "Popular" alone is not a reason.
-- If you build what a library gives, `Tech Stack` has a row with the library that you refused.
+- `File Changes` is one file tree in a `diff` block, with each file that the change adds (`+`), removes (`-`) or edits (`!`), also the tests. A comment gives the task of the file or the change. Show a folder that stays only if a changed file is in it.
+- Code that only reads the changed state does not change, so it goes into the table of Blast Radius.
+- `Call Tree` has only the calls near the change. Leave it out for a new flow: Components and Interfaces shows it.
 - Put `file:line` only in the tables. In sentences, use the name of the function.
 - Write a test case in plain words: who does what, then `→`, then the exact value or message. Put the data that all cases share in a short list at the start of Testing Strategy. Do not write code in a test case: the lint refuses a code span with `(` or `=`. Give a call or a value a name in the shared list, and use the name.
 - Add a topic part when the feature has a process, a queue or a state that changes with time. Its name is a domain word. A small feature needs none.
@@ -367,7 +371,7 @@ Use these `##` parts, with `---` between them: Overview, Bug Details, Root Cause
 
 - `## Bug Details`: one sentence, then the defective code in a code block. A comment shows the value that goes wrong.
 - `## Root Cause`: the confirmed cause of `diagnosis.md`: the line that is wrong, and why it is there. Use `git log -S` for the reason. Name each other cause that a probe proved false, in one line each. `diagnosis.md` is deleted at the end.
-- `## Fix Implementation`: one sentence, then the fix as a `diff` block. A comment gives the reason. The first line of each `diff` block is a comment with the path of its file, so a bugfix has no `File Changes`. `### Alternatives Considered` goes here.
+- `## Fix Implementation`: one sentence, then the fix as a `diff` block. The first lines name the file: `--- a/<path>` and `+++ b/<path>`. A comment gives the reason. `### Alternatives Considered` goes here. There is no File Changes.
   - If the bug breaks a stated rule, the fix makes the code obey that rule. It is not sufficient that the symptom goes away.
 
 Group the test cases as `### Exploration Tests` (they fail before the fix) and `### Preservation Tests` (they pass before and after it). The safety fact covers the unchanged behavior.

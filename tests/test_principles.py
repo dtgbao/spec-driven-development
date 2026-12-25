@@ -1,8 +1,13 @@
 """Checks the design principles: one router in templates/design.md, and files that do not know each other."""
 
 import re
+import sys
 import unittest
+from datetime import date
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import stack_check
 
 SKILLS = Path(__file__).resolve().parent.parent / "skills"
 FLOW = SKILLS / "spec"
@@ -13,7 +18,7 @@ def router(text):
     """The rows of the signal table: (file, the sections that get the result)."""
     part = re.findall(r"^## Principles\n(.*?)(?=^## )", text, re.DOTALL | re.MULTILINE)[0]
     rows = [[c.strip() for c in line.strip("|").split("|")] for line in part.splitlines() if line.startswith("|")][2:]
-    return [(file.strip("`"), goes) for _, file, goes in rows]
+    return [(re.findall(r"`([^`]+)`", file)[0], goes) for _, file, goes in rows]
 
 
 class PrinciplesTest(unittest.TestCase):
@@ -51,6 +56,46 @@ class PrinciplesTest(unittest.TestCase):
     def test_design_patterns_does_not_know_the_spec_skill(self):
         for path in (SKILLS / "design-patterns").rglob("*.md"):
             self.assertNotRegex(path.read_text(encoding="utf-8"), r"sdd:|spec skill|\.specs|principles/", path.name)
+
+
+class StackTables(unittest.TestCase):
+    """One table for each platform. tests/stack_check.py checks the libraries on their registries."""
+
+    def setUp(self):
+        self.tables = {p.stem: p.read_text(encoding="utf-8") for p in stack_check.TABLES.glob("*.md")}
+
+    def test_the_index_names_each_table(self):
+        index = (FLOW / "principles/stack.md").read_text(encoding="utf-8").split("## Tables")[1].split("## Signs")[0]
+        names = [n for l in index.splitlines() if l.startswith("| ") for n in re.findall(r"`([\w-]+)`", l)]
+        self.assertEqual(sorted(names), sorted(self.tables))
+        self.assertEqual(sorted(stack_check.PACKAGES), sorted(self.tables))
+
+    def test_each_table_has_its_date_and_a_default_for_each_need(self):
+        for name, text in self.tables.items():
+            with self.subTest(table=name):
+                date.fromisoformat(re.findall(r"(?m)^Checked: (\S+)$", text)[0])
+                self.assertLessEqual(len(text.splitlines()), MAX_LINES)
+                for need, options in stack_check.rows(name):
+                    self.assertLessEqual(len(options), 4 if need.startswith("State of the whole app") else 3, need)
+                    self.assertIn("**", " ".join(options), need)
+
+    def test_the_check_script_knows_each_option(self):
+        for name in self.tables:
+            for need, options in stack_check.rows(name):
+                for option in options:
+                    known = stack_check.package(name, option) or any(p in option for p in stack_check.PLATFORM)
+                    self.assertTrue(known, f"{name}, {need}: {option}")
+
+    def test_the_check_script_has_no_other_package(self):
+        for name, packages in stack_check.PACKAGES.items():
+            for library in packages:
+                self.assertIn(library, self.tables[name], name)
+
+    def test_the_order_of_a_row(self):
+        use: dict[str, int | None] = {"npm:zustand": 1, "npm:@reduxjs/toolkit": 2, "npm:jotai": None}
+        self.assertEqual(len(stack_check.order("react", use)), 1)
+        use["npm:zustand"] = 3
+        self.assertEqual(stack_check.order("react", use), [])
 
 
 if __name__ == "__main__":

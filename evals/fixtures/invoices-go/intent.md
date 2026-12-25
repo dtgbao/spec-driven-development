@@ -1,0 +1,6 @@
+- **Outcome:** Each customer gets the email of an invoice, also if the mail server is down for some time. Each customer gets a reminder for an invoice that is not paid.
+- **User:** The owner of the shop, who sends about 200 invoices a day.
+- **Why now:** A deploy last week lost 14 emails, and nobody saw it.
+- **Success:** After a restart of the service or a failure of the mail server, no email is lost.
+- **Constraint:** An email has 5 attempts in total. The reminders go out each day at 08:00 UTC. One developer runs one virtual server with PostgreSQL. There is no money for a second server.
+- **Out of scope:** The payment itself, a change of the email text, and a page that shows the emails.

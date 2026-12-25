@@ -147,7 +147,7 @@ class Flow(unittest.TestCase):
         self.assertIn(old, p.read_text())
         p.write_text(p.read_text().replace(old, new))
 
-    def intake(self):
+    def intake(self, stack=True):
         self.ok(
             "new",
             "--workflow",
@@ -160,6 +160,8 @@ class Flow(unittest.TestCase):
         (self.work / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
         self.ok("gate")
         self.ok("approve", "--quote", "yes")
+        if self.workflow != "bugfix" and stack:
+            self.ok("stack", "--none", "the standard library is sufficient")
 
     def diagnose(self):
         self.ok("next")
@@ -287,19 +289,14 @@ class GateTests(Flow):
             "design",
             "---\n\n## Architecture",
             "### Key Decisions\n\n| Decision | Choice | Rationale |\n|---|---|---|\n"
-            "| Basis | `loan.due` | No day is lost |\n| Not now: outbox | One database | A broker makes it necessary |\n\n"
-            "### Tech Stack\n\n| Need | Choice | Alternative | Reason |\n|---|---|---|---|\n"
-            "| Mail | Celery | Dramatiq | The team runs it |\n\n---\n\n## Architecture",
+            "| Basis | `loan.due` | No day is lost |\n| Not now: outbox | One database | A broker makes it necessary |\n\n---\n\n## Architecture",
         )
-        gate = self.ok("gate")
-        self.assertIn("  Stack Mail: Celery, not Dramatiq. The team runs it\n", gate)
-        self.assertIn("  Not now: outbox: A broker makes it necessary\n", gate)
+        self.assertIn("  Not now: outbox: A broker makes it necessary\n", self.ok("gate"))
         self.assertIn("no final approval", self.stops(2, "decisions"))
         out = self.ok("approve", "--quote", "yes")
         candidates = (
             "DECISION Shape A: method on Library. Reason: two modules own the due date in Shape B.\n"
             "DECISION Basis: `loan.due`. No day is lost\n"
-            "DECISION Mail: Celery, not Dramatiq. The team runs it\n"
         )
         self.assertIn(f"APPROVED design\n{candidates}ADR Ask the user", out)
         self.assertIn("record or skip, and the reason", out)  # a new session has only this line, not artifact.md
@@ -359,6 +356,7 @@ class GateTests(Flow):
 class SuiteTests(Flow):
     def explore(self, text):
         self.ok("new", "--workflow", self.workflow, "--request", "renew a loan")
+        self.ok("stack", "--none", "the standard library is sufficient")
         (self.work / "intent.md").write_text(INTENT)
         (self.work / "exploration.md").write_text(text)
 
@@ -1295,7 +1293,7 @@ class ReviewTests(ReviewFlow):
         self.done()
         spec, standards = ((self.work / f"brief-review-{a}.md").read_text() for a in ("spec", "standards"))
         self.assertIn("AXIS spec ROUND 1", spec)
-        self.assertRegex(spec, r"IN \S*intent.md \S*requirements.md \S*design.md \S*tasks.md")
+        self.assertRegex(spec, r"IN \S*intent.md \S*interview.md \S*requirements.md \S*design.md \S*tasks.md")
         self.assertIn(f"DIFF git diff --merge-base {self.state['base_commit']}", spec)
         self.assertNotIn("SOURCES", spec)
         self.assertIn(
@@ -1687,6 +1685,179 @@ class Level(Flow):
         self.assertNotIn("LEVEL", self.brief)  # requirements have no level
         self.ok("next")
         self.assertIn("LEVEL low", self.brief)
+
+
+class Stack(Flow):
+    ANSWER = "Q: | Need | Recommendation |\n|---|---|\n| One slow job | Celery with Redis |\nA: yes, but use Taskiq"
+
+    def test_the_design_waits_for_the_answer(self):
+        self.intake(stack=False)
+        self.phase("requirements")
+        out = self.ok("next")
+        self.assertIn("phases/stack.md", out)
+        self.assertNotIn("BRIEF", out)
+        for path in re.findall(r"^(?:READ|STACK) (.+)$", out, re.MULTILINE):
+            self.assertTrue(Path(path).is_file(), path)
+        self.artifact("design")
+        self.assertIn("stack question", self.stops(2, "gate"))
+        self.stops(2, "stack")
+        self.stops(2, "stack", "yes")  # the table is absent
+        self.stops(2, "stack", self.ANSWER, "--none", "x")
+        out = self.ok("stack", self.ANSWER)
+        self.assertIn("phases/artifact.md", out)  # the same run continues, with no second next
+        self.assertIn("BRIEF", out)
+        self.assertIn("ANSWERS", self.brief)
+        self.assertIn(self.ANSWER, (self.work / "interview.md").read_text())
+        self.assertEqual(self.state["stack"]["answer"], "yes, but use Taskiq")
+        self.ok("gate")
+
+    def test_no_new_need(self):
+        self.intake(stack=False)
+        self.phase("requirements")
+        self.ok("next")
+        self.assertIn("BRIEF", self.ok("stack", "--none", "one more field"))
+        self.assertIn("no new need. one more field", (self.work / "interview.md").read_text())
+
+    def test_an_early_answer_and_an_older_spec(self):
+        self.intake()  # it answers before the requirements, and starts no phase
+        self.assertIsNone(self.state["lease"])
+        state = self.state
+        del state["stack"]  # a spec from before this rule
+        (self.work / "state.json").write_text(json.dumps(state))
+        self.phase("requirements")
+        self.assertIn("BRIEF", self.ok("next"))
+        self.stops(2, "stack", "--none", "x")
+
+
+class Research(Flow):
+    """A need with no table: spec-explorer writes options.md before the stack question."""
+
+    NEED = "Slow jobs, in Go"
+    OPTIONS = f"""# Options: loan-renewal
+
+## {NEED}
+
+**Recommendation:** River 0.30. It uses the PostgreSQL that the app has
+**Alternative:** Asynq. The app has Redis
+**Cost:** two new tables
+**Source:** https://riverqueue.com/docs
+
+- Insert the job in the transaction of the row https://riverqueue.com/docs/transactional-enqueueing
+"""
+
+    def setUp(self):
+        super().setUp()
+        self.intake(stack=False)
+        self.phase("requirements")
+        self.ok("next")
+
+    @property
+    def options_brief(self):
+        return (self.work / "options-brief.md").read_text()
+
+    def test_the_brief_and_the_way_to_the_design(self):
+        self.assertIn("BRIEF", self.ok("research", self.NEED))
+        for line in ("JOB options", f"NEED {self.NEED}", "OUT .specs/loan-renewal/.flow/options.md", "intent.md"):
+            self.assertIn(line, self.options_brief)
+        self.ok("research", self.NEED, "Retry, in Go")  # a second call keeps the first need
+        self.assertEqual(self.state["research"], [self.NEED, "Retry, in Go"])
+        (self.work / "options.md").write_text(self.OPTIONS)
+        self.assertIn('no part "## Retry, in Go"', self.stops(2, "stack", Stack.ANSWER))
+        (self.work / "options.md").write_text(self.OPTIONS + self.OPTIONS.replace(self.NEED, "Retry, in Go"))
+        self.ok("stack", Stack.ANSWER)
+        self.assertIn("OPTIONS .specs/loan-renewal/.flow/options.md", self.brief)
+
+    def test_a_question_for_options_at_the_design_gate(self):
+        self.ok("research", self.NEED)
+        (self.work / "options.md").write_text(self.OPTIONS)
+        self.ok("stack", Stack.ANSWER)
+        self.artifact("design")
+        self.ok("gate")
+        brief = self.brief
+        self.ok("research", "Retry, in Go")  # "any better options for the retry?"
+        self.assertEqual(self.brief, brief)
+        self.assertEqual(re.findall(r"(?m)^NEED (.+)$", self.options_brief), ["Retry, in Go"])
+        (self.work / "options.md").write_text(self.OPTIONS + self.OPTIONS.replace(self.NEED, "Retry, in Go"))
+        self.assertNotIn("BRIEF", self.ok("stack", Stack.ANSWER.replace("Taskiq", "River")))
+        self.assertEqual(self.state["stack"]["answer"], "yes, but use River")
+        self.assertEqual(self.state["status"], "awaiting_approval")  # the gate stays open
+        self.ok("research", self.NEED)  # a second question about one need asks again
+        self.assertIn(f"NEED {self.NEED}", self.options_brief)
+        self.stops(2, "research", " ")
+
+    def test_an_incomplete_option_stops_the_answer(self):
+        self.ok("research", self.NEED)
+        for old, new, says in (
+            ("**Cost:** two new tables\n", "", "has no Cost"),
+            ("https://riverqueue.com/docs\n\n", "a blog\n\n", "has no page"),
+            ("- Insert", "Insert", "has no practice"),
+        ):
+            with self.subTest(says=says):
+                (self.work / "options.md").write_text(self.OPTIONS.replace(old, new))
+                self.assertIn(says, self.stops(2, "stack", Stack.ANSWER))
+        (self.work / "options.md").write_text(
+            self.OPTIONS.replace("https://riverqueue.com/docs\n\n", "not checked\n\n")
+        )
+        self.ok("stack", Stack.ANSWER)
+
+
+class Asked(Flow):
+    """The request asks for options, for example "any better options to do this?"."""
+
+    WORDS = "Any better options to do this?"
+
+    def ask(self, workflow):
+        self.ok("new", "--workflow", workflow, "--request", f"renew a loan. {self.WORDS}")
+        self.stops(2, "asked", " ")
+        self.assertIn("ASKED", self.ok("asked", self.WORDS))
+        self.ok("asked", self.WORDS)
+        self.assertEqual(self.state["asked"], [self.WORDS])
+        (self.work / "intent.md").write_text(INTENT)
+        (self.work / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
+        self.ok("log", "Q: Why?\nA: The desk is busy.")
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.assertIn("phases/options.md", self.stops(2, "asked", "x"))
+
+    def test_the_stack_question_must_show_the_options(self):
+        self.ask("requirements-first")
+        self.phase("requirements")
+        out = self.ok("next")
+        self.assertIn(f"ASKED {self.WORDS}", out)
+        self.assertIn("interview.md", out)
+        self.assertIn(self.WORDS, self.stops(2, "stack", "--none", "no new need"))
+        self.assertIn("BRIEF", self.ok("stack", Stack.ANSWER))
+
+    def test_a_bugfix_gets_the_question_too(self):
+        self.ask("bugfix")
+        self.assertIn("stack", self.state)
+        self.assertIsNone(self.state["stack"])
+
+
+class OptionLinks(unittest.TestCase):
+    def test_each_phase_with_a_question_names_the_step(self):
+        skill = ROOT / "skills/spec"
+        self.assertIn("phases/options.md", (skill / "SKILL.md").read_text())
+        for phase in ("intake", "stack", "artifact"):
+            self.assertIn("`options.md`", (skill / f"phases/{phase}.md").read_text(), phase)
+
+
+class StackSigns(Flow):
+    def test_the_first_brief_has_the_signs_but_not_for_a_bugfix(self):
+        for name, workflow in (("a", "requirements-first"), ("b", "bugfix")):
+            with self.subTest(workflow=workflow):
+                self.assertEqual(self.run_cmd("new", name, "--workflow", workflow, "--request", "x")[0], 0)
+                brief = (self.repo / f".specs/{name}/.flow/brief.md").read_text()
+                self.assertEqual("principles/stack.md" in brief, workflow != "bugfix")
+
+
+class StackOfAQuickSpec(Flow):
+    workflow = "quick"
+
+    def test_the_question_comes_before_the_artifacts(self):
+        self.intake(stack=False)
+        self.assertIn("phases/stack.md", self.ok("next"))
+        self.assertIn("phases/quick.md", self.ok("stack", "--none", "one more field"))
 
 
 class Quick(Flow):
