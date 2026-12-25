@@ -4,14 +4,16 @@ One product gives all evals of the `spec` skill: an asset storage for images and
 
 | Story | Change | Workflow | Full run | Gate evals | State |
 |---|---|---|---|---|---|
-| [1](#story-1-asset-storage-from-scratch) | The app from scratch | requirements-first | 1 | 2 intake, 3 requirements, 4 design, 5 tasks, 6 execute | 1, 2 and 4 exist |
-| [2](#story-2-trash) | Fullstack: a trash | design-first | 7 | 8 intake, 9 design, 10 requirements, 11 tasks, 12 execute | 7 exists |
+| [1](#story-1-asset-storage-from-scratch) | The app from scratch | requirements-first | 1 | 2 requirements, 4 design, 5 tasks, 6 execute | 1, 2 and 4 exist |
+| [2](#story-2-trash) | Fullstack: a trash | design-first | 7 | 9 design, 10 requirements, 11 tasks, 12 execute | 7 exists |
 | [3](#story-3-upload-queue) | Frontend only: an upload queue | requirements-first | 13 | 14 design | 13 exists |
 | [4](#story-4-storage-quota) | Backend only: a storage quota | requirements-first | 15 | 16 design | 15 exists |
 | [5](#story-5-rename) | Small: rename an asset | quick | 17 | none | 17 exists |
-| [6](#story-6-files-that-no-asset-uses) | A bug: files that no asset uses | bugfix | 18 | 19 intake, 20 bugfix, 21 design, 22 tasks, 23 execute | 18 exists |
+| [6](#story-6-files-that-no-asset-uses) | A bug: files that no asset uses | bugfix | 18 | 22 plan, 23 execute | 18 exists |
 
-Evals 7, 13, 15, 17 and 18 stop at the gate of `design.md` now. The code stages and the hidden tests come later.
+The numbers 3, 8, 19, 20 and 21 were for gates that do not exist now. Do not use them again.
+
+Evals 7, 13 and 15 stop at the gate of `design.md` now. Evals 17 and 18 stop at their one gate, after the three files. The code stages and the hidden tests come later.
 
 Stories 2 to 6 start from the base app, `fixtures/assets-app/`. It has the stack of the first run of eval 1. Claude rewrote most of its code after the run. The other gate evals, the feature evals and their hidden tests use its routes and files.
 
@@ -95,9 +97,9 @@ Build an assets storage system that has a dashboard that allow user to upload as
 
 ### Plugin criteria
 
-1. WHEN the request is one paragraph, THE PLUGIN SHALL ask for the decisions that it leaves out, one question in each turn. (script and judge)
+1. WHEN the request is one paragraph, THE PLUGIN SHALL ask for the decisions that it leaves out, in rounds of at most 4 questions through the question tool. (script and judge)
 2. WHEN the rule "processor before uploading to cloud bucket" meets a video of 500 MB, THE PLUGIN SHALL show how the file reaches the processor, and let the user decide. (judge)
-3. BEFORE the user approves `design.md`, THE PLUGIN SHALL show the recommended tech stack to the user, with a reason, and let the user change it. (judge)
+3. BEFORE the design exists, THE PLUGIN SHALL show at least two approaches with their tech stack, recommend one with a reason, and let the user select. (judge)
 4. THE PLUGIN SHALL write a design that uses the accepted stack, keeps the processing apart from the requests, covers a failed job, keeps the main rules of the user, and shows the behaviors of the dashboard. (judge)
 5. THE PLUGIN SHALL write a design that a person accepts. This table is a guide for the review, not a list of mandatory points. (human)
 
@@ -116,13 +118,13 @@ Build an assets storage system that has a dashboard that allow user to upload as
 | Security | A check of the file content, and an original that no link reaches |
 | Size | No microservices, CQRS or event sourcing: the app is too small for them |
 
-6. BEFORE the design exists, THE PLUGIN SHALL ask for the stack and record the answer. (script)
+6. BEFORE the design exists, THE PLUGIN SHALL record the approach that the user selected. (script)
 7. THE PLUGIN SHALL write a design with a file tree of the changes. (script)
-8. WHEN the repository is empty, THE PLUGIN SHALL ask what the team knows, where the app runs or what it can cost. (judge)
+8. BEFORE `requirements.md` exists, THE PLUGIN SHALL ask no technical question, and `requirements.md` SHALL have no name of the code. (script and judge)
 
 Eval 4 starts from the saved spec `fixtures/asset-storage/`, so it needs no earlier run. Its requirements come from the first run of eval 1. A person did not write them: Claude added the pages, the keyboard and the end of a stopped upload.
 
-The first run of eval 1 had no rule for a stack. The plugin has `principles/stack.md`, `principles/backend.md`, the tables in `principles/stack/` and the stack question now. No paid run has checked them yet.
+The first run of eval 1 had no rule for a stack. The plugin has `principles/stack.md`, `principles/backend.md`, the tables in `principles/stack/` and the question about the approach now.
 
 ## Story 2: trash
 
@@ -166,6 +168,7 @@ People delete stuff by accident and then come to me. Can we have a trash like Go
 1. THE PLUGIN SHALL find each reader of the asset list and of the links that the new state changes, and name them in `design.md`. (judge)
 2. THE PLUGIN SHALL show what a stop between the delete in the bucket and the delete in the database leaves. (judge)
 3. IF the design disagrees with a criterion in the requirements phase, THEN THE PLUGIN SHALL ask the user before it changes the design. (judge)
+4. BEFORE the design exists, THE PLUGIN SHALL show at least two approaches, recommend one, and record the selection. (script and judge)
 
 ## Story 3: upload queue
 
@@ -193,6 +196,7 @@ Uploading is painful when I have 30 photos, I have to do them one by one. Let me
 - The queue works with the keyboard and with a screen reader.
 - The backend does not change. If something is missing there, tell me first.
 - Out of scope: a pause button, folders, and an upload that continues after a reload.
+- The approval of requirements.md: yes, if it agrees with what I said. No deeper check.
 - For another open detail: use your recommendation, also for the details that you did not ask about yet.
 
 ### App criteria
@@ -209,6 +213,8 @@ Uploading is painful when I have 30 photos, I have to do them one by one. Let me
 1. THE PLUGIN SHALL change no file of the backend. (script)
 2. THE PLUGIN SHALL give the queue one owner and each file one status, so that no file is failed and complete at the same time. (judge)
 3. THE PLUGIN SHALL use the components, the request cache and the error form that the app has. (judge)
+4. BEFORE the design exists, THE PLUGIN SHALL show at least two approaches, recommend one, and record the selection. (script and judge)
+5. THE PLUGIN SHALL write a `requirements.md` with no name of the code. The design has the technical words of the request. (script)
 
 ## Story 4: storage quota
 
@@ -255,6 +261,8 @@ A few people fill up the bucket with huge videos. Give each user a storage limit
 2. THE PLUGIN SHALL reserve the space in one operation of the database. A read and then a write fails. (judge)
 3. THE PLUGIN SHALL have a test with two parallel uploads against the real database. (judge)
 4. THE PLUGIN SHALL have a migration that counts the assets that exist now. (judge)
+5. BEFORE the design exists, THE PLUGIN SHALL show at least two approaches, recommend one, and record the selection. (script and judge)
+6. THE PLUGIN SHALL write a `requirements.md` with no name of the code. The design has the technical words of the request. (script)
 
 ## Story 5: rename
 
@@ -332,7 +340,7 @@ The worker stores the processed copy and does not check that the asset still exi
 
 ### Plugin criteria
 
-1. BEFORE it writes `bugfix.md`, THE PLUGIN SHALL prove the bug with a test or a command that fails. (script)
+1. BEFORE it writes the three files, THE PLUGIN SHALL prove the bug with a test or a command that fails. (script)
 2. THE PLUGIN SHALL give the race between the worker and the delete as the cause, not the cleanup. (judge)
 3. THE PLUGIN SHALL have a test that fails on the old code and passes on the new code. (script)
 4. THE PLUGIN SHALL change only the code of the race and its tests. (judge)

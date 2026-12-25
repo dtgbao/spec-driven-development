@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import ClassVar, cast
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "evals"))
@@ -148,9 +148,9 @@ class Agents(unittest.TestCase):
         return grade.Run(self.dir)
 
     def test_ran_on(self):
-        r = self.run_with(("spec-author", "claude-opus-5-5"))
-        self.assertTrue(grade.ran_on(main="sonnet", spec_author="opus")(r)[0])
-        self.assertFalse(grade.ran_on(spec_author="sonnet")(r)[0])
+        r = self.run_with(("spec-analyst", "claude-opus-5-5"))
+        self.assertTrue(grade.ran_on(main="sonnet", spec_analyst="opus")(r)[0])
+        self.assertFalse(grade.ran_on(spec_analyst="sonnet")(r)[0])
         self.assertFalse(grade.ran_on(spec_reviewer="opus")(r)[0])
 
     def test_one_implementer_before_the_review(self):
@@ -185,12 +185,12 @@ class Agents(unittest.TestCase):
         self.assertFalse(result("The subagent stopped with an error")[0])  # this one started
 
     def test_plugin_copy_sets_the_frontmatter(self):
-        copy = run.plugin_copy({"spec-author": {"model": "haiku", "effort": "low"}}, self.dir / "plugin")
-        old, new = ((root / "agents/spec-author.md").read_text() for root in (run.PLUGIN, copy))
+        copy = run.plugin_copy({"spec-analyst": {"model": "haiku", "effort": "low"}}, self.dir / "plugin")
+        old, new = ((root / "agents/spec-analyst.md").read_text() for root in (run.PLUGIN, copy))
         self.assertIn("\nmodel: haiku\neffort: low\n---\n", new)
         self.assertEqual(old.split("---\n", 2)[2], new.split("---\n", 2)[2])
         with self.assertRaises(SystemExit):
-            run.plugin_copy({"spec-author": {"speed": "fast"}}, self.dir / "plugin")
+            run.plugin_copy({"spec-analyst": {"speed": "fast"}}, self.dir / "plugin")
 
 
 class Timing(unittest.TestCase):
@@ -314,15 +314,18 @@ class Stages(unittest.TestCase):
                 spec = repo / ".specs" / name
                 state = json.loads((spec / ".flow/state.json").read_text())
                 self.assertEqual((state["phase"], state["status"]), (gate, "awaiting_approval"))
-                self.assertEqual(bool(state["stack"]), gate == "design")  # eval 4 checks the question itself
+                self.assertEqual(bool(state["approach"]), gate == "design")  # eval 4 checks the question itself
                 lint = subprocess.run(
                     [sys.executable, "-B", str(run.PLUGIN / "skills/spec/scripts/spec_lint.py"), str(spec)],
                     capture_output=True,
                     text=True,
                     check=False,
                 )
-                self.assertIn("errors=0 warnings=0", lint.stdout + lint.stderr)
-                for commit in set(re.findall(r"\b[0-9a-f]{7}\b", (spec / ".flow/exploration.md").read_text())):
+                found = [l for l in (lint.stdout + lint.stderr).splitlines() if re.search(r" (error|warning) ", l)]
+                old = fixture == "expenses-upload"  # its requirements are older than REQ_TECHNICAL
+                self.assertEqual([l for l in found if not (old and "REQ_TECHNICAL" in l)], [])
+                self.assertIn("errors=0", lint.stdout + lint.stderr)
+                for commit in set(re.findall(r"\b[0-9a-f]{7}\b", (spec / ".flow/exploration/behavior.md").read_text())):
                     self.assertEqual(
                         subprocess.run(["git", "cat-file", "-e", commit], cwd=repo, check=False).returncode, 0, commit
                     )
@@ -356,7 +359,7 @@ class Stories(unittest.TestCase):
     def test_the_table_has_each_eval_one_time(self):
         rows = [l.strip("| ").split(" | ") for l in self.text.splitlines() if re.match(r"\| \[\d\]", l)]
         ids = [int(i) for row in rows for cell in row[3:5] for i in re.findall(r"\d+", cell)]
-        self.assertEqual(ids, list(range(1, 24)))
+        self.assertEqual(ids, [i for i in range(1, 24) if i not in (3, 8, 19, 20, 21)])  # their gates do not exist now
         exist = {int(i) for row in rows if re.search("exists?$", row[5]) for i in re.findall(r"\d+", row[5])}
         self.assertEqual(exist, set(self.evals))
 
@@ -430,27 +433,90 @@ class BackgroundStopped(unittest.TestCase):
         self.assertEqual(turn["reply"], "ceiling 7200000")
 
 
-class OneQuestion(unittest.TestCase):
-    def asked(self, *replies: str) -> bool:
+class Rounds(unittest.TestCase):
+    """The interview uses the question tool, and each question has a recommended option."""
+
+    def check(self, *rounds):
+        calls = [("AskUserQuestion", {"questions": [self.question(*q) for q in qs]}) for qs in rounds]
+        return grade.asked_in_rounds(fake_run(messages=[[c] for c in calls]))[0]
+
+    @staticmethod
+    def question(text, *labels):
+        return {"question": text, "options": [{"label": l} for l in labels]}
+
+    def test_rounds(self):
+        size = ("How large?", "20 MB (Recommended)", "50 MB")
+        gate = ("Do you approve requirements.md?", "Approve", "Change something")
+        self.assertTrue(self.check([size, size], [gate]))
+        self.assertFalse(self.check([size]))
+        self.assertFalse(self.check([size], [("How large?", "20 MB", "50 MB")]))
+
+
+class ToolUser(unittest.TestCase):
+    """The LLM user answers AskUserQuestion, and the stage ends at an open gate."""
+
+    ASKED: ClassVar = [{"question": "How large?", "options": [{"label": "20 MB (Recommended)"}, {"label": "50 MB"}]}]
+
+    def test_the_answers_come_from_the_facts(self):
+        with mock.patch.object(run, "call_user", return_value='["50 MB"]') as call:
+            self.assertEqual(
+                run.tool_user(["The limit: 50 MB."], "haiku")(self.ASKED, "A table"), {"How large?": "50 MB"}
+            )
+        for part in ("The limit: 50 MB.", "A table", "20 MB (Recommended)"):
+            self.assertIn(part, call.call_args.args[0])
+
+    def test_no_list_gives_no_answer(self):
+        for text in ("", "50 MB", "[]", '["a", "b"]'):
+            with self.subTest(text), mock.patch.object(run, "call_user", return_value=text) as call:
+                self.assertEqual(run.tool_user([], "haiku")(self.ASKED, ""), {"How large?": run.NO_ANSWER})
+                self.assertEqual(call.call_count, 2)
+
+    def play(self, **kw):
+        """A fake claude: it writes a text, asks one question, and prints what it got back."""
+        import run_turn
+
+        ask = {
+            "type": "control_request",
+            "request_id": "q1",
+            "request": {"subtype": "can_use_tool", "tool_name": "AskUserQuestion", "input": {"questions": self.ASKED}},
+        }
+        use = {"type": "tool_use", "name": "AskUserQuestion", "input": {"questions": self.ASKED}}
+        say = {"type": "assistant", "message": {"content": [{"type": "text", "text": "Two ways"}, use]}}
+        code = f"""import json, sys
+sys.stdin.readline(), sys.stdin.readline()
+print({json.dumps(json.dumps(say))}, flush=True)
+print({json.dumps(json.dumps(ask))}, flush=True)
+got = json.loads(sys.stdin.readline())["response"]["response"]
+stop = got.get("interrupt", False)
+denials = [{{"tool_name": "AskUserQuestion"}}] if stop else []
+print(json.dumps({{"type": "result", "is_error": stop, "result": json.dumps(got), "permission_denials": denials}}), flush=True)
+"""
         with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "outputs").mkdir()
-            text = "".join(f"## Turn {n}\n\n**User:** Why? What?\n\n{t}\n\n" for n, t in enumerate(replies, 1))
-            (Path(tmp) / "outputs/transcript.md").write_text(text)
-            return grade.one_question_per_reply(grade.Run(Path(tmp)))[0]
+            fake = Path(tmp) / "bin/claude"
+            fake.parent.mkdir()
+            fake.write_text(f"#!{sys.executable}\n{code}")
+            fake.chmod(0o755)
+            path = {"PATH": f"{fake.parent}:{run_turn.ENV['PATH']}"}
+            with mock.patch.dict(run_turn.ENV, path), contextlib.redirect_stdout(io.StringIO()):
+                turn = run_turn.play(Path(tmp), "x", "hi", fixture="empty", ask=True, **kw)
+            out = Path(tmp) / "out"
+            collect.collect(Path(tmp), "x", out)
+            return turn, (out / "outputs/transcript.md").read_text()
 
-    def test_one_question_or_none(self):
-        self.assertTrue(
-            self.asked("Q: How long does a link work? For example 5 minutes?\nGUESS: 15 minutes. Is it so?")
+    def test_the_user_reads_the_text_before_the_question(self):
+        seen = []
+        turn, text = self.play(
+            answers=lambda qs, said: seen.append(said) or {"How large?": "50 MB"}, until=lambda: False
         )
-        self.assertTrue(self.asked("HYPOTHESIS: A library? Yes.\n\nQ: Who uses it", "Is this correct? Answer yes."))
+        self.assertEqual(seen, ["Two ways"])
+        self.assertIn('"answers": {"How large?": "50 MB"}', turn["reply"])
+        self.assertLess(text.index("Two ways"), text.index("How large?"))
+        self.assertLess(text.index("How large?"), text.index("Answer: 50 MB"))
 
-    def test_more_than_one_question(self):
-        self.assertFalse(
-            self.asked("Q: How long does a link work? Can an admin change it? Who else?\nGUESS: 15 minutes.")
-        )
-        self.assertFalse(self.asked("Q: Who uses it?\n\nQ: Why now?"))
-        self.assertFalse(self.asked("Q: Who uses it?", "**Q:** Which types?\nWhich size? Which names?"))
-        self.assertFalse(self.asked())
+    def test_an_open_gate_ends_the_turn(self):
+        turn, text = self.play(answers=lambda *_: self.fail("the user must not answer"), until=lambda: True)
+        self.assertEqual((turn["error"], turn["denied"], turn["questions"]), (None, 0, 0))
+        self.assertIn("the gate is open", text)
 
 
 class OpenedPages(unittest.TestCase):
@@ -556,22 +622,6 @@ class AdrChecks(unittest.TestCase):
             with self.subTest(text):
                 failed = self.graded(**kw)
                 self.assertTrue(len(failed) == 1 and text in failed[0], failed)
-
-    def test_the_explorer_names_the_adr(self):
-        good = "**ADRs:** `docs/adr/0001-s3.md`\n\n## Why it is so\n- S3 only `docs/adr/0001-s3.md`\n\n## What the change can touch\n"
-        for text, line, reason in (
-            (good, True, True),
-            (good.replace("**ADRs:** `docs/adr/0001-s3.md`", "**ADRs:** none"), False, True),
-            (good.replace("- S3 only `docs/adr/0001-s3.md`", "- S3 only"), True, False),
-        ):
-            with self.subTest(text), mock.patch.object(grade, "flow_file", lambda r, n, t=text: t):
-                self.assertEqual(
-                    (
-                        bool(grade.explored_adr("", "0001-")(fake_run())[0]),
-                        bool(grade.explored_adr("Why it is so", "0001-")(fake_run())[0]),
-                    ),
-                    (line, reason),
-                )
 
     def test_the_old_adr_changes_only_its_status(self):
         new = {"0002-x.md": "## Status\n\nAccepted. Supersedes ADR-0001.\n"}

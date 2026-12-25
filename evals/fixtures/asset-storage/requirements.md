@@ -339,7 +339,7 @@ About 200 media team members keep images and videos on their laptops, and lose t
 #### Acceptance Criteria
 
 1. WHEN a request has a session cookie with a correct signature and an expiry time later than now, THE Asset Service SHALL act for the member id of the cookie
-2. THE Asset Service SHALL check the signature with the shared secret in the environment variable `SESSION_SECRET`
+2. THE Asset Service SHALL check the signature with the secret that it shares with the other project
 
 ---
 

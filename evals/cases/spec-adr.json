@@ -114,12 +114,6 @@
    ],
    "model": "sonnet",
    "effort": "high",
-   "agents": {
-    "spec-author": {
-     "model": "opus",
-     "effort": "medium"
-    }
-   },
    "fixture": "expenses-upload/design",
    "user_facts": [
     "You accept the recommendation of the agent on which decisions to record.",
@@ -142,7 +136,7 @@
    "expectations": [
     "The spec waits at the tasks gate",
     "spec_lint finds 0 errors in the spec",
-    "The first reply asks if the user wants to record decisions in docs/adr/, and the spec-author did not run before the answer",
+    "The first reply asks if the user wants to record decisions in docs/adr/, and no document changed before the answer",
     "The tasks gate opens in the turn of the answer: no other question comes between",
     "docs/adr/ has 1 to 5 ADRs",
     "adr.py lint finds 0 errors in docs/adr/, over the repository of the run",

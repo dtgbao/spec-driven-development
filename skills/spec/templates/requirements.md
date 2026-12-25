@@ -13,7 +13,7 @@ Headings are exact, because the lint reads them.
 
 | Term | Definition |
 |------|-----------|
-| **<Term>** | <One meaning. Use the name that the code uses.> |
+| **<Term>** | <One meaning. Use the word that the people of the domain use.> |
 
 ## Requirements
 
@@ -33,10 +33,10 @@ Headings are exact, because the lint reads them.
 
 ## Design-first workflow
 
-design.md holds the intent. The Introduction here is then one sentence that points to it.
+design.md holds the agreed understanding. The Introduction here is then one sentence that points to it.
 
-1. Write the criteria from the intent, the answers and the design.
-2. In design.md, replace `pending` in the criteria cells, and add the `**Validates: Requirements X.Y**` lines. Add a test case at a present seam for each criterion that has none. This needs no question, because the gate shows both files. A new seam is a decision for `OPEN`.
+1. Write the criteria from the understanding, the answers and the design. A criterion says what a person sees, not how the design does it.
+2. In design.md, replace `pending` in the criteria cells, and add the `**Validates: Requirements X.Y**` lines. Add a test case at a present seam for each criterion that has none. This needs no question, because the gate shows both files. A new seam is a decision of the user.
 3. Check design.md against the criteria and against itself:
 
 | Look at | A defect |
@@ -49,26 +49,29 @@ design.md holds the intent. The Introduction here is then one sentence that poin
 | Each pair of rules | One input gives two results, or one rule shows what another rule hides |
 | Each limit and time | Two parts give different values, or the design cannot satisfy the limit |
 
-4. Put each defect in `OPEN`: the heading in design.md, an input that shows the defect, your recommended change and the other option. A design with no defect is a good result. Do not report style.
-5. Change nothing else in design.md, because the user approved it. After the user answers, change only the parts that the answer names.
+4. Ask the user about each defect: an input that shows it, your recommended change and the other option. A design with no defect is a good result. Do not report style.
+5. Change nothing else in design.md, because the user approved it. After the answers, change only the parts that the answer names.
 
 ## Rules
 
 - One requirement is one rule with one to four criteria. A refusal is its own requirement: an unknown item and a closed item are two refusals. The title has eight words or less.
-- The Introduction gives the confirmed intent of intent.md in your own short words. Do not copy the fields, and do not repeat a rule that a criterion states.
+- The Introduction gives the last `Understanding` of `interview.md` in your own short words. Do not copy the fields, and do not repeat a rule that a criterion states.
 - If constraints or excluded things matter to the reader, put them below the Introduction in a short list with its own `###` heading. Select the headings that this feature needs. Most small features need none.
 - EARS forms: `WHEN` (event), `WHILE` (state), `IF … THEN` (failure), `WHERE` (option), `THE` (always). Each criterion has one `SHALL`.
 - One criterion is one behavior that one test can prove. Write exact values: dates, limits, messages.
-- Write what the user or the caller can observe, not how the code does it. A criterion names no design pattern, and no class, module or file that the change adds. For a new error, give its present base class, its code and its message.
-- A goal for the code, such as "easy to extend", is a constraint. Put it below the Introduction. Its criterion gives a result that a test can see: "WHEN the app has an export format that is not built in, THE Export SHALL write the file in that format". Do not write "no code needs an edit" as a criterion, because no test can prove it.
+- **Nothing technical.** Write what a person sees, not how the code does it. Name no class, function, library, table, route, setting or source file. The lint reports such names as `REQ_TECHNICAL`. The design has them.
+  - Not "raise a `LoanError` with `renewal limit reached`", but "refuse the renewal with the message `renewal limit reached`". Not "keep `due` unchanged", but "keep the due date unchanged".
+  - A technical wish of the user is not a requirement. `spec.py park` keeps it for the design.
+  - Only if the people who use the product are developers, a name that they type is a result: a command, a public function or a route. Record that reason for the warning.
+- A goal for later, such as "easy to add a format", is a constraint. Put it below the Introduction. Do not write "no code needs an edit" as a criterion, because no test can prove it.
 - For each `WHEN`, look for its failure, its boundary and its repeat. Add a criterion, or an `Out of scope` item.
 - A boundary, such as a date or a limit, has three sides: before, on and after. Write a criterion for each side.
 - Look for each existing rule that stays and that the change can touch, such as a limit. Write one criterion that shows the new behavior at that limit, for example "WHEN a cart has the maximum of 20 items, THE Shop SHALL change the quantity of an item".
-- A refusal also states what stays unchanged, in its own `IF` criterion, for example "SHALL keep `due` unchanged". For an unknown item, it is all the data: "SHALL keep all loans unchanged".
-- If the intent or an answer says that a failure does not go to another system, that is a result. Write it in an `IF` criterion, not only as a constraint: "IF the mail server refuses the mail 3 times, THEN THE Mailer SHALL send no mail through the second server".
+- A refusal also states what stays unchanged, in its own `IF` criterion, for example "SHALL keep the due date unchanged". For an unknown item, it is all the data: "SHALL keep all loans unchanged".
+- If an answer says that a failure does not go to another system, that is a result. Write it in an `IF` criterion, not only as a constraint: "IF the mail server refuses the mail 3 times, THEN THE Mailer SHALL send no mail through the second server".
 - If two refusals can apply at the same time, say which one comes first, in a criterion of that refusal. Example: "IF the cart is empty and the coupon is expired, THEN THE Shop SHALL give the error `cart is empty`".
-- Start from the facts in exploration.md for the current behavior, and prove each one that a criterion uses. Do not state a guess as a fact. It is a decision of the user.
-- If the intent gives a value of a behavior that exists today, such as a fee, check the value in the code. If the code differs, and the intent does not ask to change that behavior, it is a decision of the user. Do not write the value of the intent as a criterion before the answer.
+- Start from the facts in `.flow/exploration/` for the current behavior, and prove each one that a criterion uses. Do not state a guess as a fact. It is a decision of the user.
+- If the understanding gives a value of a behavior that exists today, such as a fee, check the value in the code. If the code differs, and the user did not ask to change that behavior, it is a decision of the user. Do not write the value as a criterion before the answer.
 - Things that you will not build go to `Out of scope`, not into a criterion.
 - Write the criteria of each requirement as a numbered list that starts at 1. Other files cite item 1 of Requirement 2 as `2.1`.
 - Put an empty line and `---` between two requirements. Put none after the last one.

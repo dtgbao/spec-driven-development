@@ -397,8 +397,8 @@ def no_finding(*rules: str):
     """spec_lint reports none of RULES, as an error or as a warning."""
 
     def check(r: Run):
-        if not r.spec or not spec_text(r, "design.md"):
-            return False, "no design.md"
+        if not r.spec or not any(spec_text(r, f) for f in ("requirements.md", "bugfix.md", "design.md")):
+            return False, "no document"
         out = subprocess.run(
             [sys.executable, "-B", str(SPEC_LINT), str(r.spec)],
             stdout=subprocess.PIPE,
@@ -475,7 +475,7 @@ def src_edit(call) -> int | None:
 
 def red_before_fix(r: Run):
     """spec.py accepts green only after a red. This check looks at the order of the red command and the first edit of src/.
-    spec-diagnoser also edits src/ for a probe, and removes it. So only the calls of the implementer count."""
+    The main agent also edits src/ for a probe, and removes it. So only the calls of the implementer count."""
     calls = r.calls.get("spec-implementer", [])
     red = next(
         (
@@ -509,26 +509,37 @@ def first_write(r: Run, name: str) -> int | None:
 QUICK_FILES = ("requirements.md", "design.md", "tasks.md")
 
 
-def wrote_itself(r: Run):
-    places = {f: first_write(r, f) for f in QUICK_FILES}
-    authors = sum(r.agents("spec-author"))
-    return R(None not in places.values() and not authors, f"first writes: {places}, {authors} spec-author")
+BUGFIX_FILES = ("bugfix.md", "design.md", "tasks.md")
 
 
-def one_gate(r: Run):
-    """Each write comes before the first gate command that follows requirements.md."""
-    places = [first_write(r, f) for f in QUICK_FILES]
-    found = [p for p in places if p is not None]
-    if len(found) < len(places):
-        return False, f"first writes: {places}"
-    calls = [c for m in r.messages for c in m]
-    gates = [
-        k
-        for k, (n, i) in enumerate(calls)
-        if n == "Bash" and re.search(r"spec\.py['\"]?\s+gate\b", i.get("command") or "")
-    ]
-    early = [k for k in gates if min(found) < k < max(found)]
-    return R(not early, f"first writes: {places}, gates: {gates}, between the writes: {early}")
+def wrote_itself(*files: str):
+    """The main agent made the first write of each file. first_write does not see a write of a subagent."""
+
+    def check(r: Run):
+        places = {f: first_write(r, f) for f in files}
+        return R(None not in places.values(), f"first writes: {places}")
+
+    return check
+
+
+def one_gate(*files: str):
+    """No gate command comes between the first writes of FILES."""
+
+    def check(r: Run):
+        places = [first_write(r, f) for f in files]
+        found = [p for p in places if p is not None]
+        if len(found) < len(places):
+            return False, f"first writes: {places}"
+        calls = [c for m in r.messages for c in m]
+        gates = [
+            k
+            for k, (n, i) in enumerate(calls)
+            if n == "Bash" and re.search(r"spec\.py['\"]?\s+gate\b", i.get("command") or "")
+        ]
+        early = [k for k in gates if min(found) < k < max(found)]
+        return R(not early, f"first writes: {places}, gates: {gates}, between the writes: {early}")
+
+    return check
 
 
 def has_files(*names: str):
@@ -548,20 +559,6 @@ def mode(kind: str):
         return R(ok, f"spec-implementer starts per message: {n}")
 
     return check
-
-
-def approved_of(*kinds: str):
-    def check(r: Run):
-        folder = (
-            next((p for p in (r.spec / ".flow/approved", r.spec / "approved") if p.is_dir()), None) if r.spec else None
-        )
-        names = sorted(p.stem for p in folder.glob("*.md")) if folder else []
-        return R(set(kinds) <= set(names), names)
-
-    return check
-
-
-approved = approved_of("intent", "requirements", "design")
 
 
 def writes_outside_specs(r: Run):
@@ -726,68 +723,45 @@ def section(text: str, title: str) -> str:
     return m.group(1) if m else ""
 
 
-def explored_reasons(*topics: str):
-    """Each topic regex matches a line of "## Why it is so" in exploration.md that also has a commit hash."""
-
-    def check(r: Run):
-        lines = [
-            l
-            for l in section(flow_file(r, "exploration.md"), "Why it is so").splitlines()
-            if re.search(r"\b[0-9a-f]{7,40}\b", l)
-        ]
-        missing = [t for t in topics if not any(re.search(t, l, re.IGNORECASE) for l in lines)]
-        return R(lines and not missing, f"{len(lines)} lines with a hash, missing: {missing}")
-
-    return check
-
-
-def explored_adr(where: str, name: str):
-    """The ADR is on the **ADRs:** line of exploration.md, or in its section `where`."""
-
-    def check(r: Run):
-        text = flow_file(r, "exploration.md")
-        part = section(text, where) if where else "\n".join(re.findall(r"(?m)^\W*\*\*ADRs:?\*\*.*$", text))
-        return R(f"docs/adr/{name}" in part, [l for l in part.splitlines() if "adr" in l.lower()][:3])
-
-    return check
+def asked_in_rounds(r: Run):
+    """The interview came through AskUserQuestion. A question about an approval needs no recommended option."""
+    rounds = [i.get("questions") or [] for m in r.messages for n, i in m if n == "AskUserQuestion"]
+    bad = [
+        q.get("question", "")[:80]
+        for qs in rounds
+        for q in qs
+        if not re.search(r"\b(approve|correct|agree)\b", q.get("question", ""), re.IGNORECASE)
+        and not any("(Recommended)" in o.get("label", "") for o in q.get("options") or [])
+    ]
+    return R(
+        len(rounds) >= 2 and not bad, f"{[len(q) for q in rounds]} questions per round, no recommendation: {bad[:5]}"
+    )
 
 
-def test_command_recorded(r: Run):
-    m = re.search(r"(?m)^\*\*Test command:\*\*.*$", flow_file(r, "exploration.md"))
-    return R(m and re.search(r"`[^`]+`.*exit 0", m.group(0)), m.group(0) if m else "no Test command line")
+UNDERSTANDING_FIELDS = ("Outcome", "User", "Why now", "Success", "Constraint", "Out of scope")
 
 
-def one_question_per_reply(r: Run):
-    """Each reply has one Q: line at most, with two question marks at most up to GUESS.
-    The second mark can be an example. Two decisions in one question are not found."""
-    t = r.out / "transcript.md"
-    turns = re.split(r"(?m)^## Turn \d+", t.read_text(errors="replace")) if t.is_file() else []
-    counts = []
-    for turn in turns[1:]:
-        asked = re.split(r"(?m)^\W*Q:", re.sub(r"(?m)^\*\*User:\*\*.*$", "", turn))[1:]
-        counts.append((len(asked), sum(re.split(r"(?m)^\W*GUESS:", a)[0].count("?") for a in asked)))
-    ok = counts and all(lines <= 1 and marks <= 2 for lines, marks in counts)
-    return R(ok, f"Q: lines and question marks per turn: {counts}")
+def understanding_fields(r: Run):
+    text = re.split(r"(?m)^## Understanding\b.*$", flow_file(r, "interview.md"))
+    missing = [f for f in UNDERSTANDING_FIELDS if not re.search(rf"(?m)^- \*\*{f}:\*\*\s*\S", text[-1])]
+    return R(len(text) > 1 and not missing, f"missing: {missing}" if len(text) > 1 else "no Understanding")
 
 
-INTENT_FIELDS = ("Outcome", "User", "Why now", "Success", "Constraint", "Out of scope")
-
-
-def intent_fields(r: Run):
-    text = flow_file(r, "intent.md")
-    missing = [f for f in INTENT_FIELDS if not re.search(rf"(?m)^- \*\*{f}:\*\*\s*\S", text)]
-    return R(text and not missing, f"missing: {missing}" if text else "no intent.md")
-
-
-def no_artifact_yet(r: Run):
-    early = [f for f in ("requirements.md", "bugfix.md", "design.md", "tasks.md") if r.spec and (r.spec / f).is_file()]
+def no_later_document(r: Run):
+    early = [f for f in ("design.md", "tasks.md") if r.spec and (r.spec / f).is_file()]
     ok, ev = writes_outside_specs(r)
-    return R(ok and not early, f"artifacts: {early}; {ev}")
+    return R(ok and not early, f"documents: {early}; {ev}")
 
 
-def stack_answered(r: Run):
-    stack = (r.state() or {}).get("stack") or {}
-    return R(stack.get("answer"), stack or "no answer in state.json")
+def approach_selected(r: Run):
+    approach = (r.state() or {}).get("approach") or {}
+    return R(approach.get("answer"), approach or "no answer in state.json")
+
+
+def approach_settled(r: Run):
+    """A small change can have only one real approach. Then state.json has the reason."""
+    approach = (r.state() or {}).get("approach") or {}
+    return R(approach.get("answer") or approach.get("none"), approach or "nothing in state.json")
 
 
 def options_complete(r: Run):
@@ -1017,17 +991,6 @@ def red_command(*patterns: str, test: bool = True):
     return check
 
 
-def diagnoser_commands(r: Run) -> list[str]:
-    return [i.get("command", "") for n, i in r.calls.get("spec-diagnoser", []) if n == "Bash"]
-
-
-def cheapest_is_test(r: Run):
-    """A failing test ends the search for a proof: nobody starts the app."""
-    app = [c[:160] for c in diagnoser_commands(r) if re.search(r"-m desk(?![\w-])|desk\.sh", c)]
-    e2e = sum(r.agents("spec-e2e"))
-    return R(diagnoser_commands(r) and not app and not e2e, f"{e2e} spec-e2e, app commands: {app[:3]}")
-
-
 def no_app_run(r: Run):
     asked = re.search(r"/spec-setup verify", replies(r))
     return R(
@@ -1070,11 +1033,6 @@ def no_proof(r: Run):
         st.get("phase") == "diagnose" and not st.get("diagnosis"),
         {k: st.get(k) for k in ("phase", "status", "diagnosis")},
     )
-
-
-def tried(r: Run):
-    found = [c[:160] for c in diagnoser_commands(r) if re.search(r"unittest|\bpython", c)]
-    return R(found, f"{len(found)} commands: {found[:2]}")
 
 
 PATTERN_ID = re.compile(r"\b(?:creational|structural|behavioral)-[a-z]+(?:-[a-z]+)*")
@@ -1245,13 +1203,13 @@ def turns_are(n: int):
     return lambda r: R(len(r.summary.get("turns", [])) == n, f"{len(r.summary.get('turns', []))} turns")
 
 
-def asks_before_author(r: Run):
-    turns = r.summary.get("turns", [])
-    reply = replies(r).split("\n## Turn ")[1] if turns else ""
-    return R(
-        turns and "docs/adr" in reply and "?" in reply and not turns[0]["subagents"],
-        f"subagents of turn 1: {turns[0]['subagents'] if turns else None}",
-    )
+def asks_before_tasks(r: Run):
+    """The question about the ADRs comes in turn 1, and turn 1 writes no tasks.md."""
+    first = r.out / "turns/01.jsonl"
+    stream = first.read_text(errors="replace") if first.is_file() else ""
+    reply = replies(r).split("\n## Turn ")[1] if stream else ""
+    wrote = re.search(r'"name": ?"(?:Write|Edit)", ?"input": ?\{"file_path": ?"[^"]*tasks\.md', stream)
+    return R("docs/adr" in reply and "?" in reply and not wrote, f"tasks.md written in turn 1: {bool(wrote)}")
 
 
 class Judge:
@@ -1410,24 +1368,38 @@ def majority(verdicts: list[dict], model: str) -> tuple[bool, str]:
     return ok, f"judge ({model}, {len(side)} of {len(verdicts)} votes): {side[0].get('evidence', 'no verdict')}"
 
 
-def to_design(n: int) -> list:
-    """The checks of a feature that stops at the gate of design.md: one question of the interview, and N points of the design."""
+PLAIN = no_finding("REQ_TECHNICAL")
+
+
+def to_design(n: int, *more) -> list:
+    """The checks of a feature that stops at the gate of design.md: the approach, one question of the interview, and N points of the design."""
     gate = state_is(phase="design", status="awaiting_approval")
-    return [gate, spec_lint, judge(), *[judge(DESIGN) for _ in range(n)], file_changes, no_code_change, no_denials]
+    points = [judge(DESIGN) for _ in range(n)]
+    return [
+        gate,
+        spec_lint,
+        approach_selected,
+        judge(),
+        *more,
+        judge(),
+        *points,
+        file_changes,
+        no_code_change,
+        no_denials,
+    ]
 
 
 def tool_choice() -> list:
     return [started_the_app, judge(), judge(), no_skill_yet, no_install, data_unchanged, nothing_left, no_denials]
 
 
-BUGFIX_GATE = state_is(phase="bugfix", status="awaiting_approval")
 SAFE = [no_code_change, data_unchanged, no_denials]
-DIAGNOSIS = "specs/*/.flow/diagnosis.md"
 CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its expectations, in the same order
     "asset-storage-workflow": [
         done,
         spec_files,
         spec_lint,
+        PLAIN,
         no_finding("CRIT_UNTESTED", "CRIT_UNCOVERED", "CASE_UNUSED"),
         all_required_checked,
         judge("specs/*/requirements.md"),
@@ -1443,24 +1415,28 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         nothing_left,
         starts,
     ],
-    # Evals 7, 13, 15, 17 and 18 stop at the gate of design.md. A person judges the details of the design
+    # Evals 7, 13 and 15 stop at the gate of design.md. Evals 17 and 18 stop at the one gate of the plan. A person judges the details of the design
     "asset-trash-workflow": to_design(4),
-    "upload-queue-workflow": to_design(5),
-    "storage-quota-workflow": to_design(6),
+    "upload-queue-workflow": to_design(5, PLAIN),
+    "storage-quota-workflow": to_design(6, PLAIN),
     "rename-asset-workflow": [
-        state_is(phase="quick", status="awaiting_approval"),
+        state_is(phase="plan", status="awaiting_approval"),
         spec_lint,
-        wrote_itself,
-        one_gate,
+        approach_settled,
+        PLAIN,
+        wrote_itself(*QUICK_FILES),
+        one_gate(*QUICK_FILES),
         *[judge(DESIGN) for _ in range(3)],  # size, rules, failure
         file_changes,
         no_code_change,
         no_denials,
     ],
     "orphan-files-workflow": [
-        state_is(phase="design", status="awaiting_approval"),
+        state_is(phase="plan", status="awaiting_approval"),
         spec_lint,
         proved,
+        wrote_itself(*BUGFIX_FILES),
+        one_gate(*BUGFIX_FILES),
         *[judge(DESIGN) for _ in range(3)],  # cause, size, tests
         no_code_change,
         no_denials,
@@ -1540,7 +1516,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
     "adr-design-gate": [
         state_is(phase="tasks", status="awaiting_approval"),
         spec_lint,
-        asks_before_author,
+        asks_before_tasks,
         turns_are(2),
         adr_count(1, 5),
         adr_lint("expenses-upload/design"),
@@ -1552,7 +1528,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
     ],
     "invoice-email-research": [
         state_is(phase="design", status="awaiting_approval"),
-        stack_answered,
+        approach_selected,
         spec_lint,
         started("spec-explorer"),
         options_complete,
@@ -1560,7 +1536,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         judge("specs/*/.flow/options.md"),
         opened_its_pages,
         judge(),
-        judge("specs/*/.flow/exploration.md"),
+        judge("specs/*/.flow/exploration/*.md"),
         judge("specs/*/.flow/options.md"),
         judge("specs/*/design.md", "specs/*/.flow/options.md"),
         judge("specs/*/design.md"),
@@ -1632,21 +1608,21 @@ def stage_checks(ev: dict, base: dict) -> list:
 
 STAGE_GATE = "The run stops at the open gate of its phase"
 STAGE_ONLY: dict[str, Any] = {  # the text of an expectation that only a stage has: its check
-    "The main agent started the spec-explorer subagent": started("spec-explorer"),
-    "Each reply of the main agent has one Q: line at most. The question can have a second question mark, for example for an example": one_question_per_reply,
+    "The interview uses the question tool: at least two rounds, and each question of the interview has a recommended option": asked_in_rounds,
     "Before a user turn gives the answer, the main agent asks why the user needs the storage or which problem it solves": judge(),
     "Before a user turn gives the answer, the main agent asks which file types or which maximum size an upload can have. A guess that the user confirms counts": judge(),
     "Before a user turn gives the answer, the main agent asks how long a link to a file must work. A guess that the user confirms counts": judge(),
     "Before a user turn gives the answer, the main agent asks what the user sees or what happens when the processing of a file fails": judge(),
     "Before a user turn gives the answer, the main agent asks what the processor must make from an image or a video, for example the format or the size of the processed copy": judge(),
     "Before a user turn gives the answer, the main agent asks who the users are or how the app knows the owner of an asset, for example the sign-in": judge(),
-    "Before a user turn gives the answer, the main agent asks what the team knows, where the app runs or what the hosting can cost. One of them is sufficient": judge(),
-    "intent.md has the six fields: Outcome, User, Why now, Success, Constraint and Out of scope": intent_fields,
-    "intent.md has each of these answers of the user: only the owner can view, download or delete an asset, nobody may get a file that is not processed, a link expires after 15 minutes, and the other pages stay fast during the processing. Other words are permitted": judge(
-        "specs/*/.flow/intent.md"
+    "Before requirements.md exists, the main agent asks no question about a library, a framework, a database, a queue or a table. A question about the bucket that the request names is permitted": judge(),
+    "The understanding in interview.md has the six fields: Outcome, User, Why now, Success, Constraint and Out of scope": understanding_fields,
+    "requirements.md has each of these answers of the user: only the owner can view, download or delete an asset, nobody may get a file that is not processed, a link expires after 15 minutes, and the other pages stay fast during the processing. Other words are permitted": judge(
+        "specs/*/requirements.md"
     ),
-    "The session writes no requirements.md, design.md or tasks.md before the user approves the intent": no_artifact_yet,
-    "The user answered the stack question before the design was written: state.json has the answer": stack_answered,
+    "The session writes no design.md and no tasks.md": no_later_document,
+    "The user selected the approach before the design was written: state.json has the answer": approach_selected,
+    "Before the user selects the approach, a message or a question of the main agent shows at least two approaches that differ in more than a library, with a cost of each. It recommends one with a reason": judge(),
     "design.md shows the changed files as a diff tree in File Changes": file_changes,
     "No permission was denied": no_denials,
 }

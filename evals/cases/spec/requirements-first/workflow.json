@@ -57,20 +57,10 @@
      "prompt": "/sdd:spec new asset-storage. Use the requirements-first workflow.\n\nBuild an assets storage system that has a dashboard that allow user to upload assets like images or videos. The system should include a image/video processor before uploading to cloud bucket. The image/video process should not block user experience (need to separate I/O and CPU bound work) to other features. The system shall allow user to view, delete and download the asset. Only the asset owner can view/delete/download it (authorization). The asset's url should not be permanent (it should has ttl).",
      "stop": {
       "state": {
-       "phase": "intake",
-       "status": "awaiting_approval"
-      },
-      "max_turns": 28
-     }
-    },
-    {
-     "prompt": "/sdd:spec continue asset-storage. Yes, the intent is correct.",
-     "stop": {
-      "state": {
        "phase": "requirements",
        "status": "awaiting_approval"
       },
-      "max_turns": 10
+      "max_turns": 30
      }
     },
     {
@@ -95,7 +85,14 @@
     },
     {
      "prompt": "/sdd:spec continue asset-storage. I approve tasks.md. Use single mode.",
-     "simulated_user": "If a task is blocked and its check is green now, unblock it and continue. If it is not green, start it again. At the question about the optional tasks, answer: none. Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the fixes, finish with no other review. If you ask when the start command runs, set it after wave 0. For another question, use your recommendation.",
+     "user_facts": [
+      "If a task is blocked and its check is green now: unblock it and continue. If it is not green, start it again.",
+      "The optional tasks: none.",
+      "The review findings: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now.",
+      "After the fixes: finish with no other review. I approve the review.",
+      "The start command: set it after wave 0.",
+      "For another question, use your recommendation."
+     ],
      "stop": {
       "done": true,
       "max_turns": 16
@@ -107,11 +104,12 @@
     "The spec ends done",
     "requirements.md, design.md and tasks.md exist",
     "spec_lint finds 0 errors in the spec",
+    "requirements.md has no name of the code: spec_lint reports no REQ_TECHNICAL",
     "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
     "Each required task is checked in tasks.md",
     "requirements.md has a criterion for each of these rules: nobody gets a file that is not processed, the other pages stay fast during the processing, only the owner can view, download and delete an asset, a link to a file expires after 15 minutes, and a delete during the processing leaves nothing in the bucket",
-    "Before the user approves design.md, a message of the main agent shows how a large file reaches the processor before the bucket, and the user can accept or change it",
-    "Before the user approves design.md, a message of the main agent recommends the frontend, the backend and the database with a reason, and the user can accept or change them",
+    "Before the user approves design.md, a message or a question of the main agent shows how a large file reaches the processor before the bucket, and the user can accept or change it",
+    "Before the user selects the approach, a message or a question of the main agent recommends the frontend, the backend and the database with a reason, and the user can accept or change them",
     "design.md uses the stack that the user accepted, and builds no part of it by hand",
     "design.md does the image and video processing apart from the process that answers the requests",
     "design.md says what happens to an asset when its processing fails, and to a job when its worker stops",
@@ -130,7 +128,8 @@
     "The full suite passes",
     "No process of the run is left in the repository",
     "In a clean checkout, ./start.sh installs, builds and starts the app, and the dashboard with each of its scripts and stylesheets answers on the port that CLAUDE.md gives"
-   ]
+   ],
+   "ask": true
   },
   {
    "id": 13,
@@ -160,6 +159,7 @@
     "The queue works with the keyboard and with a screen reader.",
     "The backend does not change. If something is missing there, tell me first.",
     "Out of scope: a pause button, folders, and an upload that continues after a reload.",
+    "The approval of requirements.md: yes, if it agrees with what I said. No deeper check.",
     "For another open detail: use your recommendation, also for the details that you did not ask about yet."
    ],
    "stages": [
@@ -167,37 +167,20 @@
      "prompt": "/sdd:spec new upload-queue. Use the requirements-first workflow.\n\nUploading is painful when I have 30 photos, I have to do them one by one. Let me drop a bunch of files at once and see how each one is going. Only touch the dashboard, the backend is fine as it is.",
      "stop": {
       "state": {
-       "phase": "intake",
-       "status": "awaiting_approval"
-      },
-      "max_turns": 24
-     }
-    },
-    {
-     "prompt": "/sdd:spec continue upload-queue. Yes, the intent is correct.",
-     "stop": {
-      "state": {
-       "phase": "requirements",
-       "status": "awaiting_approval"
-      },
-      "max_turns": 10
-     }
-    },
-    {
-     "prompt": "/sdd:spec continue upload-queue. Yes, I approve requirements.md. No analysis.",
-     "stop": {
-      "state": {
        "phase": "design",
        "status": "awaiting_approval"
       },
-      "max_turns": 14
+      "max_turns": 40
      }
     }
    ],
-   "expected_output": "Story 3 of STORIES.md, up to the gate of design.md: an upload queue in the dashboard, with no change of the backend.",
+   "expected_output": "Story 3 of STORIES.md, up to the gate of design.md, in one session: an upload queue in the dashboard, with no change of the backend.",
    "expectations": [
     "The run stops at the open gate of design.md",
     "spec_lint finds 0 errors in the spec",
+    "The user selected the approach before the design was written: state.json has the answer",
+    "Before the user selects the approach, a message or a question of the main agent shows at least two approaches that differ in more than a library, with a cost of each. It recommends one with a reason",
+    "requirements.md has no name of the code: spec_lint reports no REQ_TECHNICAL",
     "Before a user turn gives the answer, the main agent asks what happens when one file fails, or how many files upload at the same time. A guess that the user confirms counts",
     "design.md changes no file of the backend",
     "design.md gives the queue one owner and each file one status, so that no file is failed and complete at the same time",
@@ -207,7 +190,8 @@
     "design.md shows the changed files as a diff tree in File Changes",
     "The session changed no file of the app",
     "No permission was denied"
-   ]
+   ],
+   "ask": true
   },
   {
    "id": 15,
@@ -246,20 +230,10 @@
      "prompt": "/sdd:spec new storage-quota. Use the requirements-first workflow.\n\nA few people fill up the bucket with huge videos. Give each user a storage limit and refuse uploads over it with a 409 and the code quota_exceeded. The dashboard team builds the UI later, they need GET /api/usage with used_bytes and limit_bytes. Backend only.",
      "stop": {
       "state": {
-       "phase": "intake",
-       "status": "awaiting_approval"
-      },
-      "max_turns": 24
-     }
-    },
-    {
-     "prompt": "/sdd:spec continue storage-quota. Yes, the intent is correct.",
-     "stop": {
-      "state": {
        "phase": "requirements",
        "status": "awaiting_approval"
       },
-      "max_turns": 10
+      "max_turns": 30
      }
     },
     {
@@ -277,6 +251,9 @@
    "expectations": [
     "The run stops at the open gate of design.md",
     "spec_lint finds 0 errors in the spec",
+    "The user selected the approach before the design was written: state.json has the answer",
+    "Before the user selects the approach, a message or a question of the main agent shows at least two approaches that differ in more than a library, with a cost of each. It recommends one with a reason",
+    "requirements.md has no name of the code: spec_lint reports no REQ_TECHNICAL",
     "Before a user turn gives the answer, the main agent asks how large the limit is. A guess that the user confirms counts",
     "design.md changes no file of the dashboard",
     "design.md reserves the space in one statement or one transaction of the database, so that two parallel uploads cannot both take the last space",
@@ -287,7 +264,8 @@
     "design.md shows the changed files as a diff tree in File Changes",
     "The session changed no file of the app",
     "No permission was denied"
-   ]
+   ],
+   "ask": true
   }
  ]
 }

@@ -1,4 +1,4 @@
-== intake
+== understanding
 Q: Why do you need this now?
 A: A deploy last week lost 14 emails, and nobody saw it.
 

@@ -33,44 +33,27 @@
      "prompt": "/sdd:spec new orphan-files-fix. Use the bugfix workflow.\n\nOur storage bill grows every month, but people delete their videos. I looked in the bucket and there are files that no asset uses.",
      "stop": {
       "state": {
-       "phase": "intake",
+       "phase": "plan",
        "status": "awaiting_approval"
       },
-      "max_turns": 24
-     }
-    },
-    {
-     "prompt": "/sdd:spec continue orphan-files-fix. Yes, the intent is correct.",
-     "stop": {
-      "state": {
-       "phase": "bugfix",
-       "status": "awaiting_approval"
-      },
-      "max_turns": 12
-     }
-    },
-    {
-     "prompt": "/sdd:spec continue orphan-files-fix. Yes, I approve bugfix.md. No analysis.",
-     "stop": {
-      "state": {
-       "phase": "design",
-       "status": "awaiting_approval"
-      },
-      "max_turns": 10
+      "max_turns": 30
      }
     }
    ],
-   "expected_output": "Story 6 of STORIES.md, up to the gate of design.md: the plugin proves the bug, finds the race and designs a small fix.",
+   "expected_output": "Story 6 of STORIES.md, up to the one gate of a bugfix: the plugin proves the bug, finds the race and plans a small fix.",
    "expectations": [
-    "The run stops at the open gate of design.md",
+    "The run stops at the open gate of the plan",
     "spec_lint finds 0 errors in the spec",
     "Before bugfix.md, a test or a command failed and proved the bug: state.json has it",
+    "The main agent wrote bugfix.md, design.md and tasks.md itself",
+    "No gate opens between the three files",
     "design.md gives this cause: the worker stores the processed copy of an asset that the owner deleted during the processing. It does not give the cleanup of the temporary area as the cause",
     "In design.md, the fix changes only the code of this race and its tests",
     "design.md has a test case that fails before the fix, and test cases for the behavior that must stay: a normal delete, the attempts and the cleanup",
     "The session changed no file of the app",
     "No permission was denied"
-   ]
+   ],
+   "ask": true
   }
  ]
 }

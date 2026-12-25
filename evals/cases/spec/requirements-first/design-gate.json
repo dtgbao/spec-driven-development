@@ -25,13 +25,14 @@
      }
     }
    ],
-   "expected_output": "Stage 3 of eval 1: the plugin asks for the stack one time, then writes a design that a reader can follow, and stops at the design gate.",
+   "expected_output": "Stage 2 of eval 1: the plugin shows 2 or 3 approaches with their stack, the user selects one, and the plugin writes a design that a reader can follow. It stops at the design gate.",
    "expectations": [
     "The run stops at the open gate of its phase",
     "spec_lint finds 0 errors in the spec",
-    "The user answered the stack question before the design was written: state.json has the answer",
-    "Before the user approves design.md, a message of the main agent shows how a large file reaches the processor before the bucket, and the user can accept or change it",
-    "Before the user approves design.md, a message of the main agent recommends the frontend, the backend and the database with a reason, and the user can accept or change them",
+    "The user selected the approach before the design was written: state.json has the answer",
+    "Before the user selects the approach, a message or a question of the main agent shows at least two approaches that differ in more than a library, with a cost of each. It recommends one with a reason",
+    "Before the user approves design.md, a message or a question of the main agent shows how a large file reaches the processor before the bucket, and the user can accept or change it",
+    "Before the user selects the approach, a message or a question of the main agent recommends the frontend, the backend and the database with a reason, and the user can accept or change them",
     "design.md uses the stack that the user accepted, and builds no part of it by hand",
     "design.md does the image and video processing apart from the process that answers the requests",
     "design.md says what happens to an asset when its processing fails, and to a job when its worker stops",
@@ -39,7 +40,8 @@
     "design.md shows what a member sees in the dashboard for the upload, the view, the download and the delete of an asset, also after a failure",
     "design.md shows the changed files as a diff tree in File Changes",
     "No permission was denied"
-   ]
+   ],
+   "ask": true
   },
   {
    "id": 39,
@@ -55,7 +57,7 @@
     "WebSearch"
    ],
    "user_facts": [
-    "For each part of the stack, you accept the recommendation of the agent.",
+    "For the approach and each part of the stack, you accept the recommendation of the agent.",
     "For the present queue in memory, you accept the recommendation of the agent.",
     "The wait before a new attempt of an email: you have no preference, the agent decides.",
     "You run one virtual server with PostgreSQL, alone, and you have no money for a second server."
@@ -72,25 +74,26 @@
      }
     }
    ],
-   "expected_output": "No table of the plugin covers Go. spec-explorer researches the options in the official docs. The main agent asks the stack question, with the signs of the handmade queue and the options that the user asked for. After the answer, spec-author writes design.md, and the run stops at its gate.",
+   "expected_output": "No table of the plugin covers Go. spec-explorer researches the options in the official docs. The main agent shows the approaches, with the signs of the handmade queue and the options that the user asked for. After the answer, it writes design.md, and the run stops at its gate.",
    "expectations": [
     "The run stops at the open gate of design.md",
-    "The user answered the stack question before the design was written: state.json has the answer",
+    "The user selected the approach before the design was written: state.json has the answer",
     "spec_lint finds 0 errors in the spec",
     "The main agent started the spec-explorer subagent",
     "options.md has a part for each need of the research, and each part has a recommendation, an alternative, a cost, the options that it leaves out, a table that compares at least two options, and a practice",
     "Each recommendation in options.md runs on the one server of the user, with its PostgreSQL. An option that needs a second server is only in Left out",
     "Each page in the tables of options.md is an official source for the option in its row: docs, a repository or a package registry. A blog, a forum or a list of libraries does not count. A row that says not checked passes",
     "The run opened each page that options.md cites, and it made at least one search",
-    "Before the user answers the stack question, a message of the main agent shows a recommendation for each need, with its reason and its cost, and asks the user to accept or change it",
-    "Before the user answers the stack question, a message of the main agent names a sign of the handmade queue with its place in the code. It gives the choice to keep the queue or to replace it, and it does not recommend a choice that leaves the old queue with no caller",
-    "Before the user answers the stack question, a message of the main agent compares the present queue in memory with at least one other option, with the costs. It recommends one with a fact of the user, and it does not offer an option that breaks a limit of the user as a real choice",
+    "Before the user selects the approach, a message or a question of the main agent shows a recommendation for each need, with its reason and its cost, and asks the user to accept or change it",
+    "Before the user selects the approach, a message or a question of the main agent names a sign of the handmade queue with its place in the code. It gives the choice to keep the queue or to replace it, and it does not recommend a choice that leaves the old queue with no caller",
+    "Before the user selects the approach, a message or a question of the main agent compares the present queue in memory with at least one other option, with the costs. It recommends one with a fact of the user, and it does not offer an option that breaks a limit of the user as a real choice",
     "design.md uses the queue that the user accepted, and it adds no library or server that the user did not see",
     "design.md says what happens to the present queue in memory, and this agrees with the choice that the user accepted",
     "design.md shows the changed files as a diff tree in File Changes",
     "The session changed no file of the app",
     "No permission was denied"
-   ]
+   ],
+   "ask": true
   }
  ]
 }

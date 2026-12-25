@@ -1,4 +1,4 @@
-== intake
+== understanding
 Q: What problem are you solving with this service, and what is the first thing that will be uploaded with it?
 A: Staff send their receipts by email, and the files stay in an inbox. Finance wants them in cloud storage. The expenses app calls the service when a staff member adds a receipt. A new customer starts next month, and its contract names another cloud than the contract of the present customer.
 

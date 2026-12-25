@@ -4,17 +4,17 @@ This file states the current design and the reason for each choice. [NOTES.md](N
 
 ## 1. Shape
 
-A script owns the state and selects the phase. The main agent talks to the user. Subagents do the work and write files.
+A script owns the state and selects the phase. The main agent and the user own the spec: the agent interviews the user and writes each document. The agent also finds the cause of a bug. Subagents explore, analyze, implement, drive the running app and review.
 
 ```mermaid
 flowchart LR
   U([User]) <-->|interview, gates| M[Main agent<br/>skill: spec]
   M <-->|next, gate, approve, wave| S[spec.py<br/>owns state.json]
   M -->|brief: paths and IDs| A[Subagents]
-  A -->|artifacts, reports| F[(.specs/name/)]
+  M -->|documents| F
+  A -->|findings, code, reports| F[(.specs/name/)]
   S <--> F
-  L[spec_lint.py] --> F
-  A --> L
+  S --> L[spec_lint.py] --> F
 ```
 
 ### Rejected shape
@@ -34,9 +34,9 @@ Reason: the chosen shape has one owner for the state and one way to continue. Th
 spec-driven-development/
   plugin.json                  Agent Plugins manifest (agent-plugins.org, schema 1.0.0)
   .claude-plugin/  .agents/plugins/    Claude Code manifest, and the local marketplaces
-  agents/                      6 agents, Claude Code format. Source for the other formats
-  skills/spec/SKILL.md         router, 60 lines maximum
-  skills/spec/phases/          intake, artifact, quick, analyze, sync, execute, review
+  agents/                      5 agents, Claude Code format. Source for the other formats
+  skills/spec/SKILL.md         router, and the rules to ask the user. 70 lines maximum
+  skills/spec/phases/          requirements, approach, write, options, analyze, diagnose, sync, execute, review
   skills/spec/templates/       one template for each artifact, user-interface.md (a part of design.md), rules.md, smells.md
   skills/spec/principles/      stack, backend, modules, contracts, retries, frontend, mobile, desktop: design principles, applied only on a signal
   skills/spec/principles/stack/  one table of libraries for each platform
@@ -60,7 +60,11 @@ In the repository of the user:
   requirements.md | bugfix.md   design.md   tasks.md     the artifacts
   reviews/review-<n>.md         the review reports. They stay after the run
   .flow/                        an open run only. Git ignores it
-    state.json  request.md  interview.md  intent.md  exploration.md  options.md  brief.md  options-brief.md
+    state.json  request.md  brief.md
+    interview.md                the answers, the agreed understanding, the approach and the parked wishes
+    exploration/<focus>.md      one file for each spec-explorer
+    options.md  diagnosis.md
+    briefs/                     the briefs of the explorers and the analyst
     approved/<artifact>.md      the approved version, for the drift check and the sync diff
     reports/<run>.json          result of each run
     extracts/<task>.md  logs/
@@ -79,8 +83,8 @@ The approval of the review gate deletes `.flow/`. Then only the artifacts and th
 | `spec-setup` | `<harness>`, `verify` | User only |
 | `spec-steering` | `new`, `update`, `readme` | User only |
 | `spec-adr` | `<spec name>`, `code [<path or topic>]` | Model and user |
-| `design-patterns` | None. `spec-author` also reads it by its path | Model and user |
-| `database-design` | None. `spec-author` also reads it by its path | Model and user |
+| `design-patterns` | None. The `spec` skill also reads it by its path | Model and user |
+| `database-design` | None. The `spec` skill also reads it by its path | Model and user |
 
 The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The docs and the output of `spec.py` use the full command, because another plugin can also have a skill named `spec`. The names of the other skills are less common, so the docs use the short form, for example `/spec-adr`.
 
@@ -92,8 +96,14 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 | `next` | Claims the next phase. Prints the `READ` line and writes the briefs |
 | `status` | Prints the phase and status of one spec or of all specs |
 | `set` | Sets `test_command`, `start_command`, `design_level` or `base_commit` |
-| `stack` | Records the answer to the stack question, or why the change needs no new library. Then it continues the phase |
-| `log` | Appends one question and its exact answer to `interview.md` |
+| `log` | Appends the questions of one round and their exact answers to `interview.md` |
+| `agree` | Records the understanding that the user confirmed. No document can start before it |
+| `park` | Keeps a technical wish for the design |
+| `explore` | Writes one brief for each focus, 3 at most |
+| `analyze` | Writes the brief of `spec-analyst`. The phase selects the job |
+| `asked` | Records that the request asks for options |
+| `research` | Writes the brief for a need that no table answers |
+| `approach` | Records the approach and the stack that the user selected, or why only one exists. Then it gives the brief of the document |
 | `gate` | Runs the lint. Opens the gate only with no error. Prints the facts to approve |
 | `diagnosed` | Runs the red command of `diagnosis.md` two times, and finds each probe that stays. Then starts the next phase |
 | `reason` | Records the reason for one warning |
@@ -120,68 +130,92 @@ A run ends at each gate (◆). The yes of the user starts the next run, in the s
 
 | Workflow | Sequence |
 |---|---|
-| Requirements-First | intake ◆ requirements ◆ (analyze) design ◆ tasks ◆ execute, review ◆ |
-| Design-First | intake ◆ design ◆ requirements ◆ tasks ◆ execute, review ◆ |
-| Bugfix | intake ◆ diagnose, bugfix ◆ design ◆ tasks ◆ execute, review ◆ |
-| Quick Spec | intake ◆ requirements, design, tasks ◆ execute, review ◆ |
+| Requirements-First | interview, requirements ◆ approach, design ◆ tasks ◆ execute, review ◆ |
+| Design-First | goal, approach, design ◆ requirements ◆ tasks ◆ execute, review ◆ |
+| Bugfix | symptoms, diagnose, (approach) bugfix, design, tasks ◆ execute, review ◆ |
+| Quick Spec | interview, approach, requirements, design, tasks ◆ execute, review ◆ |
 
-- Quick Spec is for a well-understood change of any size, as in Kiro. The user trusts the output and does not iterate on each artifact.
-- In Quick Spec, the main agent writes the three artifacts with `phases/quick.md`. It already has the intent and the answers, so it needs no cold read. This is faster than three `spec-author` runs.
-- Quick Spec keeps one gate before the code, because the user must approve the test seams.
+- Quick Spec is for a well-understood change of any size, as in Kiro. The user trusts the output and does not iterate on each document.
+- Quick Spec and Bugfix have one gate before the code, because the user must approve the test seams.
 - Design-First asks for the detail level: high (systems) or low (code). The other workflows use low, and the user can select high. §8 has the content of each level.
-- In Design-First, the requirements phase also checks the design against the criteria. The design came first, so no earlier step compares the two. `spec-author` does the check, because it reads both files with a new context. It puts each defect in `OPEN` and does not change the approved design before the answer. The gate of this phase covers both files. The author adds the test cases of the new criteria with no question. Before this rule, old eval 64 asked the user if 28 criteria must have test cases.
+- In Design-First, the requirements phase also checks the design against the criteria. The design came first, so no earlier step compares the two. Each defect is a question to the user. The gate of this phase covers both files. The main agent then checks its own design, so the gate recommends `Dig deeper`: `spec-analyst` has a fresh context.
 - The workflow of a spec cannot change. Kiro has the same rule.
+- One session can go up to the gate of the tasks. That gate recommends a new session for the code. The files are sufficient to continue from each point.
 
-### Intake
+### The two interviews
 
-1. `spec-explorer` writes `exploration.md`. It holds how the code works and why it has this shape. It also names the systems near the change, the test commands, the standards and the ADRs that the request touches. `## Signs` has each part of the stack that no longer fits.
-2. The main agent shows a hypothesis and a confidence number in each turn, with what it does not know yet.
-3. It asks one question in each message. Questions are open until the reason is known. After that, each question has a guess.
-   Before the first question, it lists each decision of the history in `exploration.md` that the request conflicts with. For each one, it shows the decision, its reason and its commit or ADR, and asks which one applies. It asks each one before the gate.
-   It does not ask about a case that the code already decides, such as the error for an unknown id. It uses the rule of the code. It does not decide how to build the change, for example a new field. The design phase decides that.
-   Before the gate, it goes through a list of topics: the platform of a new phone or desktop app, scope, who decides, size, outside system, repeat and result. It asks each one that the request touches and that no answer or rule closes.
-4. `spec.py log` writes each answer to `interview.md`. A new session can then continue the interview.
-5. The main agent restates outcome, user, why now, success, constraint and out of scope. It asks for each field that it does not know. A field never holds an assumption. A choice that the user gives to the agent, or a rule that the agent takes from the code, goes into the field as a plain fact. The gate message lists each one under its source, so that the user can change it. It lists nothing that no field has: the next session reads only the files, and it asked the user again about such a rule (old eval 58, old iteration-41). The agent asks about a guess that it infers from an answer: a list of its guesses under "you told me to decide" is false.
-6. Only an explicit yes passes. "Sounds good" and "whatever you think" cause one more question.
-7. The gate reads the test commands from `exploration.md` and runs them. The user then sees a suite that fails before any change.
-8. `spec.py approve` stores the exact words. The intent goes into the Introduction of the first artifact.
+The requirements and the approach are two different talks. The first one has no technical topic. The second one starts from the agreed requirements.
 
-`exploration.md` gives these lines to the script:
+```mermaid
+flowchart LR
+  X1["1 to 3 spec-explorer<br/>behavior, history, domain"] --> I1["interview: people, flows,<br/>limits, errors, edges"] --> A1["agree"] --> R[requirements.md]
+  R --> X2["1 to 3 spec-explorer<br/>architecture, stack, options"] --> I2["limits that decide"] --> A2["2 or 3 approaches:<br/>the user selects"] --> D[design.md]
+  I1 -.->|park: a technical wish| I2
+```
+
+| Shape | Result |
+|---|---|
+| Chosen: the interview belongs to its document, and the document has the only gate | The user approves the text that counts, one time |
+| Rejected: an intake phase with its own gate and `intent.md` | The user approved the same content two times. Business and technical questions came in one list |
+
+- **`step`**: `spec.py` holds each phase at `understand` (no `agree` yet), `approach` (no answer yet) or `work`. `next` prints the phase file of the step, and the brief comes only with `work`.
+- **Explorers**: each one gets one focus and writes one file, so they run at the same time. `explore` refuses `architecture` and `stack` before the requirements exist. An empty repository needs no explorer.
+- **Rounds**: a round has at most 4 questions that do not depend on each other. The agent uses the question tool of the harness, for the gates too. The chat is only for a harness with no such tool. The first version asked one question in each message, and an interview took too many turns.
+- **What the agent asks**: it asks no question that the code answers, such as the error for an unknown id. For each decision of the history that the request conflicts with, it shows the decision and its reason, and asks which one applies.
+- **Agree**: the agent restates outcome, user, why now, success, constraint and out of scope. A field never holds an assumption. A choice that the user gave to the agent, or a rule that comes from the code, is a line below the fields. The next session reads only the files, so a rule with no line is asked again (old eval 58, old iteration-41). `spec.py agree` needs each field and the exact words of the user. "Sounds good" causes one more question.
+- **Parked wishes**: "use Postgres" is not a requirement. `park` keeps it, `next` shows it before the approach, and `approach --none` is refused while one exists.
+
+These lines come from a file of an explorer, or from `diagnosis.md`:
 
 | Line | Use |
 |---|---|
 | `**Test command:**` | One command for each suite, or `none` for a repository with no suite yet |
 | `**Start:**` | A command that starts a service, for example a database in Docker |
 | `**Standards:**` | The `coding-standards` references that the change touches. `spec.py` puts them on a `STANDARDS` line of each brief and in each extract |
-| `**ADRs:**` | The Accepted ADRs that the request touches. `spec.py` puts them on an `ADRS` line of the briefs that write requirements, `bugfix.md` or a design |
+| `**ADRs:**` | The Accepted ADRs that the request touches. `spec.py` puts them on an `ADRS` line of the briefs for the documents |
 
-`spec.py` finds the ADRs with `adr.py find` and lists each one in the brief of the explorer: path, status and title. So the explorer opens only the records that matter, in any folder and format. A repository with ADRs needs the `**ADRs:**` line, else the intake gate stops. Without ADRs, nothing changes.
+`spec.py` finds the ADRs with `adr.py find` and lists each one in the brief of the explorer: path, status and title. So the explorer opens only the records that matter, in any folder and format. A repository with ADRs needs the `**ADRs:**` line before the first design, else the gate stops. The first document gate runs the test commands. The user then sees a suite that fails before any change.
 
 ### Diagnose
 
-A bugfix proves the bug before an artifact exists. `bugfix.md` needs the exact steps, and a design for the wrong cause wastes each later phase. The principles come from the `diagnosing-bugs` skill of mattpocock/skills.
+A bugfix starts with the symptoms: the wrong result, the correct result and the place. The agent asks only for what the request does not give. Then it proves the bug before an artifact exists. `bugfix.md` needs the exact steps, and a design for the wrong cause wastes each later phase. The principles come from the `diagnosing-bugs` skill of mattpocock/skills.
 
 ```mermaid
 flowchart LR
   T["1. failing test"] -->|no symptom| C["2. failing command"] -->|no symptom| A["3. spec-e2e<br/>drives the app"] -->|no symptom| U([4. ask the user])
-  T & C & A -->|symptom| M[make it small] --> H["3 to 5 hypotheses,<br/>one probe each"] --> D{spec.py diagnosed} --> B[bugfix]
+  T & C & A -->|symptom| M[make it small] --> H["3 to 5 hypotheses,<br/>one probe each"] --> D{spec.py diagnosed}
+  D -->|local fix| B[three documents, one gate]
+  D -->|critical fix| P["2 or 3 approaches:<br/>the user selects"] --> B
 ```
 
 - The steps go from the cheapest proof to the most expensive one. The first proof that shows the symptom ends the search. So a bug that a test shows never starts the app.
-- `spec-e2e` is too slow to repeat for each probe. Its evidence shows which step the test missed, so `spec-diagnoser` can then write a cheap command.
+- `spec-e2e` is too slow to repeat for each probe. Its evidence shows which step the test missed, so the main agent can then write a cheap command.
 - A repository with no tests starts at step 2, because a test framework is a decision of the user.
 - With no proof, the run stops. It names no cause and offers no fix, because a guess that sounds right gets a design.
 - `diagnosed` runs the red command two times. Each run must fail, and the output must have the text of the symptom. So a typing error or a flaky test is not a proof.
 - `next` keeps the hash of each file. `diagnosed` refuses each other file that changed, so no probe stays. The base is the working tree of the user, not the last commit. So the agent removes a probe by hand: `git restore` deletes the work of the user.
 - The red test moves to `.flow/repro/`. The implementer starts from it, and the tree stays clean until the execute phase.
-- The phase has no gate. The `bugfix` gate shows the steps and the `CAUSE` line.
+- The phase has no gate. The gate of the plan shows the `CAUSE` line.
+- A fix is critical if it changes a public interface, stored data, the owner of a state, a dependency, or more than one module. The user then selects the approach. For a local fix, `approach --none` records the reason, and the user gets no question.
+- The main agent makes the diagnosis. It heard the symptoms, it can ask at once, and it writes the fix design from what it saw. A subagent `spec-diagnoser` did this before: each open question cost a restart, and the main agent then read the result again. The cost is a larger main context, so long output goes to a file.
+- No explorer runs. The main agent reads the code for the proof, so it also finds the test command, the standards and the ADRs.
+- `spec-e2e` stays a subagent: screenshots and page trees are large. It needs a `verify-<app>` skill. With no such skill, the agent asks: create it with `/spec-setup verify`, or give a log or a recording.
 - `diagnosis.md` is a working file, so `spec.py` checks its form, not the lint. `design.md` keeps the cause and the causes that are false.
-- A sync of the intent keeps the diagnosis. After the fix, no command can fail again.
-- The skill shows the ranked hypotheses to the user before the first probe. This phase does not: a subagent cannot ask, and the interview comes before it.
+- A sync keeps the diagnosis. After the fix, no command can fail again.
+- The agent shows the ranked hypotheses to the user before the first probe and does not wait. The user can know which one is false.
 
-### Analyze Requirements
+### Dig deeper
 
-`spec-analyst` looks for conflicts, ambiguity, gaps, drift from the intent and false statements about the code. It writes questions, affected criteria and possible resolutions to `analysis.json`. JSON, because Claude Code refuses a Markdown report from a subagent. The main agent asks the questions one at a time. The user can answer or dismiss each one. It also accepts `bugfix.md`. The analysis of Kiro does not (NOTES.md §2).
+`spec-analyst` runs only when the user asks: `/sdd:spec analyze <name>`, or `Dig deeper` at a question or a gate. The phase selects the job.
+
+| Job | When | Output |
+|---|---|---|
+| `requirements` | Before the approach | `analysis.json`: conflicts, ambiguity, gaps, drift from the understanding and false statements about the code. Each one has possible answers |
+| `approaches` | At the approach and the design | `approaches.json`: 2 or 3 ways to build the change, with the cost of each |
+
+- The main agent suggests 2 or 3 approaches itself. The analyst has a fresh context, so it can find a way that the talk left out.
+- The reports are JSON, because Claude Code refuses a Markdown report from a subagent. The main agent asks about the findings in rounds.
+- It also accepts `bugfix.md`. The analysis of Kiro does not (NOTES.md §2).
 
 ### Record the decisions
 
@@ -208,8 +242,8 @@ flowchart LR
 `state.json` holds a hash of each approved artifact and of its inputs. An edit makes the later artifacts stale, and `next` returns `sync`.
 
 1. `spec.py sync` finds the first changed artifact and makes each later artifact stale.
-2. The author gets the diff against `approved/` and changes only those parts.
-3. Each changed artifact gets a gate, also in Quick Spec. One gate for all artifacts can let an old design through.
+2. The brief gives the diff against `approved/`. The main agent changes only those parts.
+3. Each changed artifact gets a gate, also in Quick Spec and Bugfix. One gate for all artifacts can let an old design through.
 4. A completed task stays done if its criteria did not change. An open task keeps its note to correct.
 5. The next review is a new round. The reports and the fixes from before the sync do not count, because the code changes.
 
@@ -290,7 +324,7 @@ flowchart TD
 
 | Axis | Reads | Looks for |
 |---|---|---|
-| Spec | intent, answers, requirements or bugfix, design, tasks | Missed or partial criteria, wrong behavior for an input that no test has, tests that prove nothing or do not give the input of the criterion, broken readers in Blast Radius, scope creep |
+| Spec | `interview.md`, requirements or bugfix, design, tasks | Missed or partial criteria, wrong behavior for an input that no test has, tests that prove nothing or do not give the input of the criterion, broken readers in Blast Radius, scope creep |
 | Standards | `coding-standards` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, the Key conventions of `README.md`, other docs, `templates/smells.md` | Breaks of a documented rule or a stated rule. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
 
 - `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point and writes the briefs again.
@@ -312,37 +346,32 @@ flowchart TD
 
 | Agent | Work | Writes | Default model, effort |
 |---|---|---|---|
-| `spec-explorer` | How and why, and the signs of a part that no longer fits. Also the options for a need that no stack table covers | `exploration.md`, `options.md` | sonnet, medium |
-| `spec-diagnoser` | The proof and the cause of a bug. It changes no code | `diagnosis.md`, a failing test | opus, high |
-| `spec-author` | One artifact, lint until no error. Not in Quick Spec | the artifact | opus, high |
-| `spec-analyst` | Analyze | `analysis.json` | opus, high |
+| `spec-explorer` | One focus: behavior, history, domain, architecture or stack. Also the options for a need that no table covers | `exploration/<focus>.md`, `options.md` | haiku, high |
+| `spec-analyst` | A deeper check of the requirements, or other approaches. Only when the user asks | `analysis.json`, `approaches.json` | opus, medium |
 | `spec-implementer` | One task, one chain or one batch, test first. Also the end-to-end tests of the e2e task | code, tests | sonnet, medium |
-| `spec-e2e` | The verify-app task: it drives the running app. Also reproduces a bug that no test and no command shows. It writes no test | evidence, `report.json`, feature files of the skill | sonnet, medium |
-| `spec-reviewer` | One review axis, with proof | `reports/review-N-<axis>.json` | opus, high |
+| `spec-e2e` | The verify-app task: it drives the running app. Also reproduces a bug that no test and no command shows. It writes no test | evidence, `report.json`, feature files of the skill | haiku, high |
+| `spec-reviewer` | One review axis, with proof | `reports/review-N-<axis>.json` | opus, medium |
 
-`next` writes the prompt of each subagent to `brief.md` and prints its path. The main agent passes the `BRIEF`, `TASK` or `CHAIN` line, and adds only the text that the phase file gives. The brief of each artifact phase names `templates/rules.md` on a `RULES` line. The main agent uses the agent name exactly as its list shows it. In Claude Code, a plugin agent has the prefix `spec-driven-development:`, and a call without it fails.
+`spec.py` writes the prompt of each subagent to a file and prints its path. The main agent passes the `BRIEF`, `TASK` or `CHAIN` line, and adds only the text that the phase file gives. The main agent uses the agent name exactly as its list shows it. In Claude Code, a plugin agent has the prefix `spec-driven-development:`, and a call without it fails.
 
-`spec-e2e` has no `tools` list. In Claude Code, such a list hides each MCP tool, and the simulator control of the harness is one. It decides if a result is correct, so it has a medium model: a light one can report a false pass.
+`spec-e2e` has no `tools` list. In Claude Code, such a list hides each MCP tool, and the simulator control of the harness is one. It decides if a result is correct, and a light model can report a false pass. So it has high effort, and `spec.py verified` checks its evidence files. No eval has compared the models.
 
-`spec-author` is a subagent, and the main agent does not write the requirements or the design itself:
+### Who writes the documents
 
-- The user selects the model of the main agent. The quality of a spec must not depend on it. `spec-author` has a fixed model.
-- A main agent on Sonnet costs less, but it puts two refusals in one requirement. On Opus, it has the quality of `spec-author` at a higher cost.
-- The main agent keeps a small context.
+The main agent writes them. Version 0.11 and before had a subagent `spec-author` for this work.
+
+| | Chosen: the main agent writes | Rejected: `spec-author` writes |
+|---|---|---|
+| Understanding | The agent that heard the user writes | The author knows only the files. It returned open decisions, and each one cost a restart |
+| Quality (old eval 17, 3 runs) | 59 of 60 on Opus, 51 of 60 on Sonnet | 57 of 60 with a fixed Opus |
+| Cost of `requirements.md` | $0.76 on Opus, $0.26 on Sonnet | $0.60 |
+| Context | The documents stay in the main context | Only a report stays |
+
+- The user made this choice: the user and the main agent own the spec.
+- The cost is a rule for the user: the model of the session decides the quality of the spec. The README and `spec-setup` recommend Opus.
 - `git show 0fe7b3b:evals/README.md` has the measurements (old evals 17 and 39).
-
-Each writer runs the code for each fact that the intent or `exploration.md` states. It asks the user about each difference.
-
-A new `spec-author` applies the answers of the user or the findings of a closed gate. It has a fresh context, but the draft is complete. So it reads only the draft, the answers and the code of the lines that change (`rules.md`, Restart). All the answers go into one restart.
-
-A decision of the user has two routes, because there are two writers:
-
-| Writer | Route |
-|---|---|
-| `spec-author` | It puts the decision in `OPEN`, and the main agent asks the user |
-| Main agent, in Quick Spec | It asks the user directly. A note in the artifact does not replace the question |
-
-The answer goes into `interview.md` and replaces that part of the intent. No agent writes it into the approved `intent.md`, because a change opens the intake gate again.
+- The writer runs the code for each fact that the understanding or a file of an explorer states. It asks the user about each difference.
+- It asks before it writes. An open decision becomes a round of questions, not a note in the document. The answer goes into `interview.md`, and the last answer wins.
 
 Each agent returns this report and nothing else. The gate already shows the details, so prose in the report only costs context.
 
@@ -359,13 +388,14 @@ OPEN: <decisions for the user, or none>
 
 ```json
 {
-  "schema": 1, "name": "book-holds", "workflow": "requirements-first", "design_level": null,
+  "schema": 2, "name": "book-holds", "workflow": "requirements-first", "design_level": null,
   "base_commit": "3f2a…", "test_commands": ["cd backend && pytest", "cd frontend && npx vitest run"],
   "start_command": "docker compose up -d --wait db",
   "phase": "design", "status": "awaiting_approval",
   "lease": {"run": "r7", "expires": "2026-12-14T10:30:00Z"},
+  "understanding": {"at": "…", "quote": "yes, write it"}, "approach": {"at": "…", "answer": "A: job queue"}, "parked": ["use Postgres"],
   "artifacts": {
-    "requirements": {"sha256": "…", "inputs": {"intent": "…"}, "approved": {"at": "…", "quote": "yes, approved"}}
+    "design": {"sha256": "…", "inputs": {"requirements": "…"}, "approved": {"at": "…", "quote": "yes, approved"}}
   },
   "warnings": [{"rule": "CRIT_VAGUE", "where": "1.3", "reason": "…"}],
   "optional": null, "mode": "parallel",
@@ -376,10 +406,11 @@ OPEN: <decisions for the user, or none>
 
 - `status`: `running`, `awaiting_approval`, `awaiting_choice`, `blocked`, `done`. `awaiting_choice` starts at `CHOOSE` and ends when the user selects the optional steps.
 - `test_commands`: one command for each suite. An empty list means that the repository has no suite yet. An older state holds one string in `test_command`.
-- `start_command`: from `**Start:**` in `exploration.md`, or from `start` of the setup task after it passes. `spec.py` runs it before the baseline, `red`, `green` and the wave check. A failure stops the run, and the attempt does not count.
+- `start_command`: from `**Start:**` in a file of an explorer or in `diagnosis.md`, or from `start` of the setup task after it passes. `spec.py` runs it before the baseline, `red`, `green` and the wave check. A failure stops the run, and the attempt does not count.
 - `diagnosis`: in a bugfix, the cause, the red command with its exit code and log (or the evidence of the app), and the paths of the red tests.
 - `lease`: stops two runs on the same spec.
-- `stack`: the answer to the stack question, or the reason for no question. `null` stops the brief of `design` and `quick`. A bugfix and an older spec have no key.
+- `understanding`, `approach`: the confirmation of the user, and the selected approach. `null` stops the brief of the document. A finished spec that a sync opened has no key.
+- `schema`: 2 since the main agent writes the documents. `spec.py` refuses an open spec of schema 1: its phases do not exist now. The user finishes it with the older version, or starts again. A finished spec has no state, so a sync still works.
 - `mode`: `parallel`, `serial` or `single`, with the exact words in `mode_choice`. A missing value means `parallel`.
 - `optional`: the choice after the required tasks, `{"property": true, "e2e": false, "quote": "…"}`. `null` until then.
 - `verify_skills`: the `verify-<app>` skills at the time of the design. A verify-app task has its evidence folder in `evidence`.
@@ -391,11 +422,11 @@ The templates in `skills/spec/templates/` are the source of truth. This section 
 
 The layout copies the newest Kiro specs, because their outline is shallow and easy to read. Additions of the plugin are `###` parts below the Kiro `##` parts.
 
-- **Style**: brief text. The Introduction has two or three sentences with the confirmed intent. Extra headings are optional. `LONG` limits the length of each item to the maximums of seven Kiro specs. `rules.md` lists the limits, and a test compares them with the lint. So the first draft can obey them.
+- **Style**: brief text. The Introduction has two or three sentences with the agreed understanding. Extra headings are optional. `LONG` limits the length of each item to the maximums of seven Kiro specs. `rules.md` lists the limits, and a test compares them with the lint. So the first draft can obey them.
 - **Layout**: an empty line after each heading. `---` between requirements and between the `##` parts of the design. A part starts with one sentence, then a table, code or a diagram.
-- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal is its own requirement, and it states what stays unchanged. An existing rule that stays and that the change can touch, such as a limit, gets a criterion. If two refusals can apply at the same time, a criterion says which one comes first. A criterion names no part of the code that the change adds. A goal for the code is a constraint, and its criterion gives a result that a test can see.
+- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal is its own requirement, and it states what stays unchanged. An existing rule that stays and that the change can touch, such as a limit, gets a criterion. If two refusals can apply at the same time, a criterion says which one comes first. **Nothing technical**: the document names no class, function, table, route, setting or source file. The design has these names. `REQ_TECHNICAL` reports them. A name that the users type, such as a public function of a library, stays with a reason. A goal for the code is a constraint, and its criterion gives a result that a test can see.
 - **Design**: the Kiro parts stay at the `##` level. Architecture gets `### File Changes` (one file tree as a `diff`: `+` new, `-` removed, `!` edited), an optional `### Call Tree`, and `### Alternatives Considered` (two shapes with signatures, and the reason). Testing Strategy gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`).
-- **Design principles**: `next` puts a `PRINCIPLES` line with the `skills/` folder in the brief of the phases `design` and `quick`. See Design principles below.
+- **Design principles**: `next` puts a `PRINCIPLES` line with the `skills/` folder in the brief of the phases `design` and `plan`. See Design principles below.
 - **Code first**: at level low, a design is signatures, types, pseudocode, trees and `diff` blocks. Prose is for what code cannot show. In old iteration-53, the process parts of old evals 77 and 79 had 73 to 160 words and no code. The Kiro low-level design of the same app had 260 words and 352 lines of code in its component, data, process and screen parts. See Code first below.
 - **Components**: the heading is the signature, or the method and path of a route. Then its pseudocode, if it has branches or an order of work.
 - **Topic parts**: optional `##` parts for a process, a queue or a state that changes with time. A process is a trigger line and pseudocode.
@@ -406,8 +437,8 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - **Inputs of a criterion**: the interface takes each input that a criterion names, and the test case gives it. To remove such an input is a decision of the user, because the criterion can then never fail. The requirements then change first, with a sync. This rule needs judgment, so the author and the Spec reviewer apply it, not the lint.
 - **Test groups**: Unit Tests, Integration Tests, Edge Cases, User Interface Tests (cases through a rendered component) and, for a user flow, End-to-End Tests. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. Cases at a large seam go only in End-to-End Tests. The lint also reads the old case table.
 - **Correctness Properties**: properties, or `**No property:** <reason>`. Kiro accepts no reason, so its agent invented a property to clear the warning.
-- **Design levels**: `LEVEL` selects the content below the same headings. `new` sets `low`, and design-first asks the user. High has a diagram, a component table and a message table. Low has typed signatures, pseudocode and exact types. The brief of the phases `design` and `quick` has the line. The lint checks these parts (`LEVEL_PART`), and that each message goes to a component of the table (`MESSAGE_LOST`). They are warnings, because a small change can have a reason to leave a part out. `state.json` has the level, so a complete spec gets no level check.
-- **Design check**: `templates/requirements.md` has a table of defects for design-first, for example a message with no receiver or a retry whose input is gone. Two reference designs had such defects, and no step found them. This check needs judgment, so the author does it, not the lint.
+- **Design levels**: `LEVEL` selects the content below the same headings. `new` sets `low`, and design-first asks the user. High has a diagram, a component table and a message table. Low has typed signatures, pseudocode and exact types. The brief of the phases `design` and `plan` has the line. The lint checks these parts (`LEVEL_PART`), and that each message goes to a component of the table (`MESSAGE_LOST`). They are warnings, because a small change can have a reason to leave a part out. `state.json` has the level, so a complete spec gets no level check.
+- **Design check**: `templates/requirements.md` has a table of defects for design-first, for example a message with no receiver or a retry whose input is gone. Two reference designs had such defects, and no step found them. This check needs judgment, so the main agent does it, not the lint.
 - **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties.
 
 ### Code first
@@ -456,20 +487,19 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 | Rejected: one skill for each principle | More always-loaded descriptions (§1), and skills that name each other |
 
 - **Missing practices**: a request rarely names an outbox, a migration or a request cache. For each rule of an opened file that the repository does not have, the author adds it with a row and a test case, or writes a row "Not now" with the fact that would make it necessary. The gate prints the "Not now" rows, so the user learns about the practice and can select it. They are not candidates for an ADR.
-- The precedence is: confirmed intent and criteria, `ADRS`, `STANDARDS`, stated rules, present code, principles. A principle never adds scope. A gap is an `OPEN` decision.
+- The precedence is: agreed understanding and criteria, `ADRS`, `STANDARDS`, stated rules, present code, principles. A principle never adds scope. A gap is a decision of the user.
 - **Stated rules**: in old iteration-53, the design of old eval 80 quoted the README rule "separate I/O and CPU bound work", and then selected a thread for CPU work. It measured the 200 ms limit and did not compare the shape with the rule. Three places now stop this. All need judgment, so the lint has no check:
   - `templates/design.md`: a shape that breaks a stated rule is not a candidate, also if it meets the limit of a criterion. A sentence that only describes the code is not a rule.
-  - `spec-author`: it reads each rule again before its report. If no shape obeys the rule, the decision is `OPEN`.
+  - `rules.md`: the writer reads each rule again before the gate. If no shape obeys the rule, it asks the user.
   - `spec-reviewer`: the Standards axis proves that the change obeys the rule when it runs.
-- `design-patterns` stays a skill, because it also works alone. `spec-author` has no Skill tool, so it reads the file by its path. If the skill is not installed, the author continues without it.
-- The brief gives the folder, not the files. With a list of paths, `spec-author` opens all of them. With the folder, it leaves out `design-patterns`. It can open the eight small principle files, because they have only about 4,900 tokens. The tables of `stack/` are in their own folder, and an agent reads only the ones of the change. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
+- `design-patterns` stays a skill, because it also works alone. The main agent reads the file by its path, because the brief gives the folder. If the skill is not installed, the author continues without it.
+- The brief gives the folder, not the files. With a list of paths, the author opens all of them. With the folder, it leaves out `design-patterns`. It can open the eight small principle files, because they have only about 4,900 tokens. The tables of `stack/` are in their own folder, and an agent reads only the ones of the change. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
 - `database-design` is a skill for the same reason. See The database rules below.
-- `spec-author` reads these files, not the main agent. `spec-author` has a fixed model (`opus`), and the user can run the main agent on a smaller one. A quick spec is the exception: the main agent writes it, so the main agent reads them.
 - API style, such as route names and status codes, has one owner: the `coding-standards` skill.
 - The spec gets no new heading. The lint checks one thing: a pattern in Key Decisions has its cost (`PATTERN_COST`).
-- **Stack**: the user selects the new libraries and servers before the design. See The stack question below.
+- **Stack**: the user selects the new libraries and servers before the design. See The approach question below.
 - **Smallest structure**: old iteration-31 searched for modules at run time to find two providers. Its reason was a success item that the main agent wrote after "Decide it": a new provider changes only its own code. Four rules stop this:
-  - `intake.md`: a success measure that the user leaves open is the weakest one that satisfies their words. It does not name the files that a later change can touch.
+  - `phases/requirements.md`: what the agent infers from an answer is a guess, and it asks about it.
   - `modules.md`: known variants are in one list in the code.
   - `templates/design.md`: a rationale cites a criterion only if its text asks for the choice.
   - `spec-reviewer`: a structure for cases that do not exist is scope creep, P3.
@@ -492,26 +522,28 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 - `tests/sql_check.py` runs the SQL on the real engines, because three engines do not have the syntax of the source.
 - Only the author of a design reads the skill. `backend.md` keeps the layers, and the skill has what depends on the engine.
 
-### The stack question
+### The approach question
 
 In iteration-3, eval 1 put the full stack into one row of Key Decisions. The user did not see it before the gate. The app got a queue in SQLite, handwritten SQL and its own `tokens`.
 
 | Shape | Result |
 |---|---|
-| Chosen: one table before the design, and `spec.py` waits for the answer | The user decides one time, and the author writes the design one time |
+| Chosen: 2 or 3 approaches with their new parts, before the design, and `spec.py` waits for the answer | The user decides one time, and sees the boundary and the library together |
+| Rejected: a question only about the libraries, as in version 0.11 | The user selected Celery before they knew that a way with no queue exists |
 | Rejected: an instruction with no check | The main agent can forget it, and no gate shows that |
-| Rejected: an `OPEN` decision after the design | A changed library makes the author write the design again |
-| Rejected: one skill for the best practices | One more always-loaded description, and `spec-author` has no Skill tool |
+| Rejected: a question after the design | A changed approach makes the agent write the design again |
+| Rejected: one skill for the best practices | One more always-loaded description, and it repeats these tables |
 
-- `next` prints `READ phases/stack.md` in place of the brief, in the phases `design` and `quick`. `stack` records the answer in `interview.md` and `state.json`, and gives the brief in the same run.
-- `gate` refuses a design with no answer. `--none "<reason>"` is the answer for a change with no new need, and the user sees no question.
+- `next` prints `READ phases/approach.md` in place of the brief. `approach` records the answer in `interview.md` and `state.json`, and gives the brief in the same run.
+- `gate` refuses a design with no answer. `--none "<reason>"` is the answer for a change with only one real approach and no new part. The user sees no question.
 - The order is: what the repository has, a stated limit of the user, the default of `stack.md`. A new app gets the usual libraries. A part by hand needs a reason that the user knows.
 - In an app that exists, the table has a gap only if the change touches it. After a no, the design follows the present code.
-- A bugfix has no question, because a fix adds no library. The exception is a request that asks for options.
+- A bugfix gets the question only for a critical fix, or if the request asks for options.
+- Two approaches differ in the owner of a state, a boundary of the modules or the way to run the work. Two libraries for one shape are one approach.
 - `stack.md` has the rules, the index and the signs. `stack/` has one table for each platform: `python`, `react`, `apple`, `android`, `flutter`, `react-native`, `electron`, `tauri` and `windows`. A row has a need and at most three options. They are in the order of their use, and the default is bold.
 - The owner of the plugin maintains the tables. `tests/stack_check.py` checks each library on its registry before a release. It finds a library with no maintainer, and a row with a wrong order. Each table has a `Checked:` date.
 
-**A need with no table.** `spec.py research <name> "<need>"` writes a brief for `spec-explorer`. It searches, opens the official pages and writes `options.md`: a recommendation, an alternative, the cost, what it left out, a table that compares the options, and the practices. `stack` refuses the answer until each need is complete. The design gets the file on an `OPTIONS` line.
+**A need with no table.** `spec.py research <name> "<need>"` writes a brief for `spec-explorer`. It searches, opens the official pages and writes `options.md`: a recommendation, an alternative, the cost, what it left out, a table that compares the options, and the practices. `approach` refuses the answer until each need is complete. The design gets the file on an `OPTIONS` line.
 
 - The table has the use, the last release and the page of each option. In iteration-4, the agent opened only pages of the library that it knew first. A script cannot see which pages an agent opened, so eval 39 compares them.
 - An option that breaks a limit of the user is only in `Left out`, with no row. In iteration-4, the user saw a fourth option with the note "Not an option".
@@ -525,11 +557,11 @@ In iteration-3, eval 1 put the full stack into one row of Key Decisions. The use
 
 **The user asks for options.** Examples: "any approaches for this feature?", "any other suggestions?", "any better options?", "`new <issue>`, check for alternative options and your recommended option". `phases/options.md` has the steps. The agent uses the tables or the research, and not its memory.
 
-- A question in the request: `spec.py asked` records the words. The stack question answers it, because the interview finds the limits first. `stack --none` is then refused, and a bugfix gets the question too.
+- A question in the request: `spec.py asked` records the words. The approach question answers it, because the interview finds the limits first. `approach --none` is then refused, and a bugfix gets the question too.
 - A question in a later reply gets its answer in the same turn: two or three options, with the way of today as one of them. An open gate stays open.
-- An approach is a need too. No table has approaches, so `spec-explorer` always researches them.
+- The main agent sketches the approaches. `spec-explorer` researches a way that the agent does not know, and `spec-analyst` goes deeper on a yes of the user.
 - The agent finds such a question by its meaning. Rejected: a word list in the script, because a user can ask in other words or in another language.
-- `research` writes `options-brief.md`, so the brief of the open phase does not change.
+- `research` writes `briefs/options.md`, so the brief of the open phase does not change.
 
 **A part that no longer fits.** The library of the repository wins, but a need can grow past it. Example: a handmade task queue, and a change that needs a retry.
 
@@ -591,7 +623,7 @@ V cases: `### App Verification` in Testing Strategy has the flows for the runnin
 
 ## 9. Lint
 
-Each template rule that a script can check has a lint rule and a test row with one bad case. A rule that needs judgment goes into the author rules and the review. Example: "write a process as steps".
+Each template rule that a script can check has a lint rule and a test row with one bad case. A rule that needs judgment goes into the templates and the review. Example: "write a process as steps".
 
 Output: `file:line severity RULE message`. Exit code 1 if there is an error. The lint reads both criterion formats of Kiro (`1.1 WHEN` and `1. WHEN`).
 
@@ -601,7 +633,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 
 | Artifact | Mandatory (reason) | Optional (the info message says when to add it) |
 |---|---|---|
-| requirements | Introduction (3/3, holds the intent), Glossary (3/3, one word for one thing), Requirements (3/3) | none |
+| requirements | Introduction (3/3, holds the understanding), Glossary (3/3, one word for one thing), Requirements (3/3) | none |
 | bugfix | Introduction with reproduction steps, Current, Expected, Unchanged Behavior (1/1 and the Kiro docs) | Glossary (the bug uses domain terms) |
 | design | Overview, Architecture, Components and Interfaces, Data Models, Error Handling, Testing Strategy (4/4). Correctness Properties or a reason (3/4). Alternatives Considered, Blast Radius. File Changes at level low | Key Decisions (2/4, more than one real choice). Migration and Compatibility (1/4, public interface or stored data changes). Glossary (1/4, new terms). User Interface (`UI_PART` reports it, not the info message) |
 | design, bugfix | Also Bug Details, Root Cause, Fix Implementation (1/1 and the Kiro docs). Not Architecture, Components and Interfaces, Data Models, Error Handling: the newest Kiro bugfix has none of them | |
@@ -616,7 +648,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT`, `VERIFY_MISSING` (a verify skill exists, and the design has no V case or the plan has no verify-app task), `VERIFY_CASE` (a V case with no result, an unknown criterion or an unknown skill) |
 | error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, a required step in the e2e task, or a V case outside the verify-app task), `TASK_FIELD` (also a verify-app task with a command, a test case, no V case or a file outside the feature map, an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` (also a verify-app task that is not directly after `final` and alone in the last wave) |
-| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `CRIT_NEW_NAME` (a criterion names a class that the code of the repository does not have. An error class counts also with no backticks), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `LEVEL_PART` (a design does not have a part of its level, or a bugfix at level low has no code in its fix), `CODE_FIRST` (at level low, a part has steps or long prose and no code), `UI_PART` (User Interface does not have a necessary part, or a view changes and the part is not there, or a theme has no reason or an open value, or the design has its own design system), `UI_BEHAVIOR` (an interaction has no component or no event), `FILE_CHANGES` (the file tree has no `diff` block with a changed line), `UI_CASE` (a view state or an error of the interface has no test case), `MESSAGE_LOST` (at level high, a message has no receiver, or the component table does not have it), `START_MISSING` (a task makes a compose file, and no task or intake gives the start command) |
+| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `REQ_TECHNICAL` (`requirements.md` has a name of the code: a class, a function, a setting, a route or a source file. An error class counts also with no backticks. A file that a person gets, such as `report.csv`, does not count), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `LEVEL_PART` (a design does not have a part of its level, or a bugfix at level low has no code in its fix), `CODE_FIRST` (at level low, a part has steps or long prose and no code), `UI_PART` (User Interface does not have a necessary part, or a view changes and the part is not there, or a theme has no reason or an open value, or the design has its own design system), `UI_BEHAVIOR` (an interaction has no component or no event), `FILE_CHANGES` (the file tree has no `diff` block with a changed line), `UI_CASE` (a view state or an error of the interface has no test case), `MESSAGE_LOST` (at level high, a message has no receiver, or the component table does not have it), `START_MISSING` (a task makes a compose file, and no task or explorer gives the start command) |
 | info | `OPTIONAL` |
 
 A refusal is an `IF` criterion whose result has a word such as "raise", "reject" or "refuse". Two criteria with the same quoted message are one refusal, for example the two sides of a limit. A refusal that says in its own text what it keeps is complete. The two rules are warnings, because they read words and not the meaning.
@@ -625,7 +657,7 @@ A refusal is an `IF` criterion whose result has a word such as "raise", "reject"
 
 ## 10. Steering
 
-`/spec-steering` writes the project skill `coding-standards`. Kiro steering files reach only Kiro. Each harness reads skills, so the standards reach each agent: the author, the implementer and the reviewer.
+`/spec-steering` writes the project skill `coding-standards`. Kiro steering files reach only Kiro. Each harness reads skills, so the standards reach each agent: the main agent, the implementer and the reviewer.
 
 | Harness | Folder | Note |
 |---|---|---|
@@ -803,24 +835,24 @@ each framework ─────────→ skills --standards ──→ SKILL
 
 | Rule | Limit |
 |---|---|
-| Router and one phase file | 2,000 tokens for each phase |
+| Router and one phase file | 3,000 tokens for each phase |
 | Subagent report | 150 tokens |
 | `next` output | 200 tokens |
 | Task extract | 1,500 tokens, read only by the implementer |
 | Test output | Log file. The script prints the failed tests, 20 lines maximum |
-| Main agent, full workflow | Target: 25,000 tokens above the baseline |
+| Main agent, up to the tasks gate | No target yet. The old 25,000 had a subagent as the writer. NOTES.md §9 has the new measurements |
 
 Reasons:
 
-1. A subagent writes the artifacts. A full spec is 2,000 to 7,000 tokens, and each lint correction adds more. The main agent then holds only the report.
+1. The main agent holds the documents, 2,000 to 7,000 tokens for a full spec. It pays this for the shared understanding (§6). The explorers read the code and the web, so the main context holds only their notes.
 2. The script returns the phase. The router needs no table of phases.
 3. The script runs the verify commands. A subagent can report "complete" when no test ran (NOTES.md §4).
 4. The exact test command is in the state and in each extract. Without it, each subagent guesses the command.
-5. The gate prints the facts that the user approves: criteria count, shapes, seams, safety fact, waves. The main agent reads a part of the artifact only to answer a question of the user at the gate. The question is small, and a subagent does not have the conversation with the user. A count from the script is correct. A count from a subagent can be wrong.
+5. The gate prints the facts that the user approves: criteria count, shapes, seams, safety fact, waves. A count from the script is correct. A count from an agent can be wrong.
 
 Each gate prints the artifact path, counts, warnings with reasons, and `/sdd:spec continue <name>`. The main agent asks the open decisions before the gate.
 
-Start a new session after each gate. The files hold all that the next session needs. A full workflow in one session goes above the target, except for Quick Spec. [NOTES.md](NOTES.md) §9 has the measured peaks.
+Start a new session for the code. The gate of the tasks recommends it, because the implementers and the reviews add much context. The files hold all that the next session needs, so a new session is possible at each gate.
 
 ## 13. Tests
 
@@ -837,7 +869,8 @@ Start a new session after each gate. The files hold all that the next session ne
 
 - The plugin makes no commit, and has no trigger, CI or ticket tracker.
 - `red` needs one failing test. It does not show that each new test fails.
-- A sync does not change `intent.md`. The agent tells the user.
+- An open spec of version 0.11 or before cannot continue (§7).
+- The user must select a strong model for the session, because it writes the documents and finds the cause of a bug (§6).
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
 - `spec-adr` ran in real sessions only in Claude Code, on small fixtures (evals 32 to 38). The other evals of the `spec` skill answer its question with no.

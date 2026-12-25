@@ -1,4 +1,4 @@
-== intake
+== understanding
 Q: Who can see an asset?
 A: Only the staff member who uploaded it. Another staff member must not learn that it exists.
 

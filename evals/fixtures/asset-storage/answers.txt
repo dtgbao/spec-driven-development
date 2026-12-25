@@ -1,4 +1,4 @@
-== intake
+== understanding
 Q: What problem does this storage solve, and why now?
 A: The problem: the members of our media team keep their images and videos on their laptops, and the files are lost when a laptop breaks. Why now: two laptops broke last month, and we lost the videos of a campaign.
 

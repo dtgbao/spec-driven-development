@@ -10,13 +10,13 @@ shop:    the shop-core app at the end of the old eval 6: the code and .specs/sho
 expenses: expense reports with modules to reuse (settings, errors, retry, file checks) and three offline cloud SDKs.
          The history gives the reason of each module.
 assets-app: the asset storage of eval 1, mostly rewritten after the run. Evals 3 to 23 change it. It has no .specs folder. One commit.
-expenses-upload/<gate>: expenses, and .specs/upload-service at the open gate intake, requirements, design or tasks.
+expenses-upload/<gate>: expenses, and .specs/upload-service at the open gate requirements, design or tasks.
          expenses-upload/ holds the artifacts and the answers of the user, from the old eval 40 in the old iteration-27, corrected by hand.
          spec.py plays them up to the gate, so a change of the state format needs no new fixture.
-asset-storage/<gate>: an empty repository, and .specs/asset-storage at the open gate intake or requirements.
-invoices-go/<gate>: a small Go service with a handmade queue, and .specs/invoice-email at the open gate intake or requirements.
+asset-storage/<gate>: an empty repository, and .specs/asset-storage at the open gate requirements.
+invoices-go/<gate>: a small Go service with a handmade queue, and .specs/invoice-email at the open gate requirements.
          The plugin has no stack table for Go. No test builds the service, so it has no go.sum.
-assets-high/<gate>: fresh, and the design-first spec .specs/asset-storage of level high at the open gate intake or design.
+assets-high/<gate>: fresh, and the design-first spec .specs/asset-storage of level high at the open gate design.
          The design has three planted defects. Do not correct them.
 desk/<variant>: the loan desk of a library, for the evals of the verify-<app> skill. Standard library only, so it starts in the
          sandbox. desk-data.json is the data of the developer: Git ignores it, and a verify run must not change it.
@@ -59,7 +59,7 @@ SAVED = {  # fixture folder: the spec, its workflow, the request, and for each g
             "and that is easy to maintain if another provider is added in the future."
         ),
         {
-            "intake": "Yes, the intent is correct.",
+            "understanding": "Yes, that is correct.",
             "requirements": "Yes, I approve requirements.md. No analysis.",
             "design": "Yes, I approve design.md.",
             "tasks": "I approve tasks.md.",
@@ -76,7 +76,7 @@ ASSETS = (
         "view/delete/download it. The asset's url should not be permanent."
     ),
 )
-SAVED["assets-high"] = (*ASSETS, {"intake": "Yes, the intent is correct.", "design": "Yes, I approve design.md."})
+SAVED["assets-high"] = (*ASSETS, {"understanding": "Yes, that is correct.", "design": "Yes, I approve design.md."})
 SAVED["asset-storage"] = (
     "asset-storage",
     "requirements-first",
@@ -87,7 +87,7 @@ SAVED["asset-storage"] = (
         "download the asset. Only the asset owner can view/delete/download it (authorization). The asset's url should not be permanent "
         "(it should has ttl)."
     ),
-    {"intake": "Yes, the intent is correct.", "requirements": "Yes, I approve requirements.md. No analysis."},
+    {"understanding": "Yes, that is correct.", "requirements": "Yes, I approve requirements.md. No analysis."},
 )
 SAVED["invoices-go"] = (
     "invoice-email",
@@ -96,12 +96,11 @@ SAVED["invoices-go"] = (
         "Our deploys lose the emails of invoices. Send each invoice email also after a restart or a failure of the mail server, "
         "and send one reminder each morning for an invoice that is not paid."
     ),
-    {"intake": "Yes, the intent is correct.", "requirements": "Yes, I approve requirements.md. No analysis."},
+    {"understanding": "Yes, that is correct.", "requirements": "Yes, I approve requirements.md. No analysis."},
 )
 LEVELS = {
     "assets-high": "high",
 }  # the design-first fixtures. They start from fresh and share assets/
-ARTIFACTS = {"intake": [".flow/intent.md"]}  # each other gate has <gate>.md
 
 HISTORY = [
     (
@@ -297,21 +296,25 @@ def saved_spec(repo: Path, fixture: str, gate: str) -> None:
     src, spec, run = FIXTURES / ("assets" if level else fixture), repo / ".specs" / name, flow(repo, name)
     answers = dict(part.split("\n", 1) for part in (src / "answers.txt").read_text().split("== ")[1:])
     run("new", "--workflow", workflow, "--request", request, *(["--design-level", level] if level else []))
-    shutil.copy(src / "exploration.md", spec / ".flow/exploration.md")
+    shutil.copy(src / "exploration.md", spec / ".flow/exploration/behavior.md")
     for phase, quote in gates.items():
         for block in answers.get(phase, "").strip().split("\n\n"):
             if block:
                 run("log", block)
-        for path in ARTIFACTS.get(phase, [f"{phase}.md"]):
-            shutil.copy(src / Path(path).name, spec / path)
+        if phase == "understanding":
+            run("agree", (src / "understanding.md").read_text(), "--quote", quote)
+            continue
+        state = json.loads((spec / ".flow/state.json").read_text(encoding="utf-8"))
+        # The saved design has the approach that the user selected.
+        if phase == "design" and state["approach"] is None:
+            run("approach", "Q: Do you want the approach and the stack of this design?\nA: Yes, use them.")
+        shutil.copy(src / f"{phase}.md", spec / f"{phase}.md")
+        if phase == "requirements" and fixture == "expenses-upload":  # older than the rule
+            run("reason", "REQ_TECHNICAL", "requirements.md", "*", "The callers of this app are developers.")
         run("gate")
         if phase == gate:
             return
         run("approve", "--quote", quote)
-        state = json.loads((repo / ".specs" / name / ".flow/state.json").read_text(encoding="utf-8"))
-        # The saved design has the stack that the user selected.
-        if state["phase"] == "design" and state.get("stack", "") is None:
-            run("stack", "Q: Do you want the stack of this design?\nA: Yes, use this stack.")
         run("next")
 
 

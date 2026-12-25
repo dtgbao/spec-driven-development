@@ -15,11 +15,11 @@ Claude Code needs no setup of the subagents. The plugin supplies them with defau
 
 1. Find the harness. It is the one that runs you, unless the user named another.
 2. Run `SETUP models <harness>`. Show only the models that suit this work, not the full list.
-3. Show one table: the seven subagents, their work, and your recommended model and effort. Ask the user for the choice. Recommend a strong model with high effort for `spec-author`, `spec-diagnoser`, `spec-analyst` and `spec-reviewer`. Recommend a medium model with medium effort for `spec-explorer`, `spec-implementer` and `spec-e2e`. `spec-e2e` drives the running app and decides if a result is correct, so a light model can report a false pass. The user can select any model for each subagent.
+3. Show one table: the five subagents, their work, and your recommended model and effort. Ask the user for the choice. Recommend a strong model with medium effort for `spec-analyst` and `spec-reviewer`. Recommend a medium model with medium effort for `spec-implementer`. Recommend a light model with high effort for `spec-explorer` and `spec-e2e`. `spec-e2e` decides if a result is correct, and a light model can report a false pass. Tell the user to select a medium model if that occurs. The user can select any model for each subagent. Tell them that the main agent writes the documents of a spec and finds the cause of a bug, so the model of their session decides the quality of the spec. Recommend a strong one.
 4. Ask for the scope: `project` (this repository) or `user` (all repositories). Codex has only `user`.
 5. Run the command with `--dry-run`, show the paths, and then run it:
 
-`SETUP write <harness> --scope project --set spec-author=<model>:<effort> --set spec-explorer=<model>:<effort> …`
+`SETUP write <harness> --scope project --set spec-analyst=<model>:<effort> --set spec-explorer=<model>:<effort> …`
 
 `--set all=<model>:<effort>` sets each subagent that has no other `--set`.
 
@@ -31,3 +31,5 @@ Claude Code needs no setup of the subagents. The plugin supplies them with defau
    - If it exists, tell the user that `/spec-setup verify` updates it.
 
 To remove the files: `SETUP remove <harness> --scope <scope>`. It deletes only files that setup wrote and that nobody changed.
+
+An older version also wrote the subagents `spec-author` and `spec-diagnoser`. The plugin does not use them now. If such a file exists, tell the user that they can delete it.

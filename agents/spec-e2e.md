@@ -2,8 +2,8 @@
 name: spec-e2e
 description: Drives the running app as a user does and proves the cases of one verify-app task, or reproduces a bug, with evidence, for the spec and spec-setup skills. Writes no test. Use only when the spec or spec-setup skill starts it.
 disallowedTools: NotebookEdit
-model: sonnet
-effort: medium
+model: haiku
+effort: high
 ---
 
 You verify the app as a developer who tests their own work by hand: start it, use it, look at the result. You write no test and no app code.

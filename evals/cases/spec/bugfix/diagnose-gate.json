@@ -1,6 +1,0 @@
-{
- "skill_name": "spec",
- "workflow": "bugfix",
- "gate": "diagnose",
- "evals": []
-}

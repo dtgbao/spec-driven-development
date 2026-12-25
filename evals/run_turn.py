@@ -12,6 +12,8 @@ The flags turn off the user plugins for this session only, and the sandbox keeps
   stream-json on stdin and --permission-prompt-tool stdio. The script answers each question with its "(Recommended)"
   option, else the first option, and writes an "eval_answer" line into the stream. It denies each other tool request.
   play(answers={regex: text}) gives a free-text answer to each question whose header or text matches the regex.
+  play(answers=function) asks the function for the answers: run.py gives it the LLM user.
+  play(until=function) ends the turn at the first question after the function is true, for example at an open gate.
 run.py imports play() to run the evals of cases/<skill>.json.
 Keep WORK_DIR outside this plugin: Claude Code reads each CLAUDE.md above the working folder.
 """
@@ -22,9 +24,11 @@ import re
 import subprocess
 import sys
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
+
+from collect import refused
 
 REPO = Path(__file__).resolve().parents[1]
 PLUGIN = Path(
@@ -81,7 +85,10 @@ def make_repo(repo: Path, fixture: str = "lending") -> None:
         )
 
 
-def answer(questions: list, script: dict | None = None) -> dict:
+Script = dict[str, str] | Callable[[list, str], dict[str, str]]
+
+
+def answer(questions: list, script: dict[str, str] | None = None) -> dict:
     """The answers of the simulated user. SCRIPT maps a regex to a free-text answer: the first regex that matches the
     header or the question gives the answer. Else the answer is the "(Recommended)" option, else the first option."""
     out = {}
@@ -95,7 +102,15 @@ def answer(questions: list, script: dict | None = None) -> dict:
     return out
 
 
-def converse(command: list[str], message: str, repo: Path, f, timeout: float | None, script: dict | None = None) -> int:
+def converse(
+    command: list[str],
+    message: str,
+    repo: Path,
+    f,
+    timeout: float | None,
+    script: Script | None = None,
+    until: Callable[[], bool] | None = None,
+) -> int:
     """One turn over the control protocol. Return the number of denied tool requests."""
     p = subprocess.Popen(
         command, cwd=repo, env=ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
@@ -110,7 +125,7 @@ def converse(command: list[str], message: str, repo: Path, f, timeout: float | N
         p.stdin.write(json.dumps(o) + "\n")
         p.stdin.flush()
 
-    denied = 0
+    denied, said, grace = 0, [], None
     try:
         send({"type": "control_request", "request_id": "init", "request": {"subtype": "initialize", "hooks": None}})
         send(
@@ -129,10 +144,19 @@ def converse(command: list[str], message: str, repo: Path, f, timeout: float | N
                 continue
             if d.get("type") != "control_response":  # the reply to initialize holds the account email: never log it
                 f.write(line)
+            if d.get("type") == "assistant" and not d.get("parent_tool_use_id"):
+                said += [b["text"] for b in d["message"]["content"] if b["type"] == "text"]
             if d.get("type") == "control_request" and d.get("request", {}).get("subtype") == "can_use_tool":
                 r, inp = d["request"], dict(d["request"].get("input") or {})
-                if r.get("tool_name") == "AskUserQuestion":
-                    inp["answers"] = answer(inp.get("questions") or [], script)
+                if r.get("tool_name") == "AskUserQuestion" and until and until():
+                    f.write(json.dumps({"type": "eval_stop"}) + "\n")
+                    res = {"behavior": "deny", "message": "The user ends the session here.", "interrupt": True}
+                    grace = threading.Timer(60, p.kill)  # for a harness that does not stop
+                    grace.start()
+                elif r.get("tool_name") == "AskUserQuestion":
+                    asked = inp.get("questions") or []
+                    inp["answers"] = script(asked, "\n\n".join(said)) if callable(script) else answer(asked, script)
+                    said = []
                     f.write(json.dumps({"type": "eval_answer", "answers": inp["answers"]}, ensure_ascii=False) + "\n")
                     res = {"behavior": "allow", "updatedInput": inp}
                 else:
@@ -149,11 +173,13 @@ def converse(command: list[str], message: str, repo: Path, f, timeout: float | N
                 break
         p.wait(timeout=60)
     finally:
-        if timer:
-            timer.cancel()
+        for t in (timer, grace):
+            if t:
+                t.cancel()
         if p.poll() is None:
             p.kill()
-    if p.returncode and p.returncode < 0 and timeout:
+        p.stdout.close()
+    if p.returncode and p.returncode < 0 and timeout and not grace:
         raise subprocess.TimeoutExpired(command, timeout)
     return denied
 
@@ -172,7 +198,8 @@ def play(
     fixture: str = "lending",
     timeout: float | None = None,
     ask: bool = False,
-    answers: dict | None = None,
+    answers: Script | None = None,
+    until: Callable[[], bool] | None = None,
     plugin: Path = PLUGIN,
 ) -> dict:
     """Send one user message. Return the turn record that RUN.json keeps. After TIMEOUT seconds, raise subprocess.TimeoutExpired."""
@@ -225,7 +252,7 @@ def play(
     log, denied = work / f"{run}-{len(m['turns']) + 1}.jsonl", 0
     with open(log, "w") as f:
         if ask:
-            denied = converse(command, message, repo, f, timeout, answers)
+            denied = converse(command, message, repo, f, timeout, answers, until)
         else:
             subprocess.run(
                 command + ["--", message],
@@ -250,6 +277,7 @@ def play(
         "models": {},
         "questions": 0,
     }
+    stopped = '{"type": "eval_stop"}' in log.read_text().splitlines()
     for line in log.read_text().splitlines():
         try:
             d = json.loads(line)
@@ -272,10 +300,10 @@ def play(
             turn["questions"] += len(d.get("answers") or {})
         if d.get("type") == "result":
             turn.update(reply=d.get("result", ""), cost_usd_session=round(d.get("total_cost_usd", 0), 2))
-            turn["denied"] += len(d.get("permission_denials") or []) or denied
-            if d.get("is_error"):
+            turn["denied"] += refused(d) or denied
+            if d.get("is_error") and not stopped:
                 turn["error"] = (d.get("subtype") or "error") + ": " + str(d.get("result", ""))[:200]
-    if not any('"type":"result"' in l or '"type": "result"' in l for l in log.read_text().splitlines()):
+    if not stopped and not any('"type":"result"' in l or '"type": "result"' in l for l in log.read_text().splitlines()):
         turn["error"] = "no result event: " + log.read_text(errors="replace")[-200:]
     if any(l.startswith(BG_STOPPED) for l in log.read_text(errors="replace").splitlines()):
         turn["error"] = "claude stopped a background subagent before it was done"

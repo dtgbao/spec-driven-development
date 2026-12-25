@@ -2,7 +2,7 @@
 
 A plugin that turns a request into tested code through three artifacts: requirements, design and tasks. It has three rules:
 
-1. You and the agent agree on the intent before an artifact exists.
+1. You and the agent own the spec. It interviews you, you agree on what to build, and then it writes.
 2. Each artifact passes a lint before you see it.
 3. Each task proves its own work. A script runs the test: it must fail before the code and pass after it.
 
@@ -12,14 +12,13 @@ Version 0.10.0. It needs Python 3.14 or later, and Git for the history and the r
 
 ```mermaid
 flowchart TD
-  N["/sdd:spec new"] --> X[explore code and history]
-  X --> Q[interview, one question at a time]
-  Q --> G0{{"gate: is this the intent?"}}
-  G0 -->|requirements-first| R[requirements] --> G1{{gate}} --> D[design] --> G2{{gate}} --> T
-  G0 -->|bugfix| P["diagnose: prove the bug, find the cause"] --> B[bugfix] --> G1
-  G0 -->|design-first| D2[design] --> G3{{gate}} --> R2[requirements] --> G4{{gate}} --> T
+  N["/sdd:spec new"] --> I["interview: what and why<br/>no technical topic"]
+  I -->|requirements-first| R[requirements] --> G1{{gate}} --> P1["2 or 3 approaches:<br/>you select"] --> D[design] --> G2{{gate}} --> T
+  I -->|quick| P2["2 or 3 approaches:<br/>you select"] --> A[requirements + design + tasks] --> G5
+  N -->|design-first| P3["2 or 3 approaches:<br/>you select"] --> D2[design] --> G3{{gate}} --> R2[requirements] --> G4{{gate}} --> T
+  N -->|bugfix| P["diagnose: prove the bug, find the cause"] --> B[bugfix + design + tasks] --> G5
+  P -->|critical fix| P4["2 or 3 approaches:<br/>you select"] --> B
   T[tasks] --> G5{{gate}} --> W
-  G0 -->|quick| A[requirements + design + tasks] --> G5
   W["wave: one implementer for each task<br/>red → code → green → wave check"] -->|next wave| W
   W --> E["verify the running app<br/>(with a verify-app skill)"] -->|a flow fails| W
   E --> V["review: Spec and Standards axes, in parallel"] -->|proven P0/P1, once| W
@@ -29,7 +28,11 @@ flowchart TD
   G6 -->|no fix| G7
 ```
 
-Each gate ends the run. You answer in the same session, or later in a new one with `/sdd:spec continue <name>`. For a long workflow, start a new session after each gate: the main agent then keeps a small context.
+The agent asks in rounds of up to 4 questions, with the question tool of your harness. It gives a recommended answer for each one. Up to 3 `spec-explorer` read the code and the web at the same time, so you get no question that they can answer.
+
+**Use a strong model for the session, for example Opus.** The main agent writes the documents and finds the cause of a bug, so its model decides the quality of the spec.
+
+You can stop at each gate and continue later with `/sdd:spec continue <name>`. The gate of the tasks recommends a new session for the code.
 
 ## Commands
 
@@ -37,7 +40,7 @@ Each gate ends the run. You answer in the same session, or later in a new one wi
 |---|---|
 | `/sdd:spec new <request>` | Starts a spec. Name a workflow, or let the agent recommend one |
 | `/sdd:spec continue <name>` | Continues from the files, in any session |
-| `/sdd:spec analyze <name>` | Finds conflicts, gaps and ambiguity in the requirements |
+| `/sdd:spec analyze <name>` | Digs deeper: conflicts, gaps and edge cases of the requirements, or other approaches for the design |
 | `/sdd:spec sync <name>` | Updates the later artifacts after an edit. Only the affected tasks run again |
 | `/sdd:spec run <name>` | Runs the tasks of an approved plan |
 | `/sdd:spec status` | Lists the specs |
@@ -54,12 +57,12 @@ Select a workflow:
 
 | Workflow | Use it when | Gates before the code |
 |---|---|---|
-| `requirements-first` | You know the result that you want | intent, requirements, design, tasks |
-| `design-first` | You have a technical design (`high`: systems, or `low`: code) | intent, design, requirements, tasks |
-| `bugfix` | The behavior is wrong today | intent, bugfix, design, tasks |
-| `quick` | The change is well understood, and the requirements and the design need no iteration | intent, then all three artifacts |
+| `requirements-first` | You know the result that you want | requirements, design, tasks |
+| `design-first` | You have a technical design (`high`: systems, or `low`: code) | design, requirements, tasks |
+| `bugfix` | The behavior is wrong today | one, for all three documents |
+| `quick` | The change is well understood, and the requirements and the design need no iteration | one, for all three documents |
 
-The design is mostly code: signatures, types, pseudocode, trees and `diff` blocks. For a change with a screen, it also has the user flow, the component tree, the state, a call tree for each interaction, and its own errors and tests. Before the design, the plugin recommends a library for each new need, and you decide one time. It has tables for Python servers, React, iOS and macOS, Android, Flutter, React Native, Electron, Tauri and Windows. For another stack, it reads the official docs. It also tells you when a part of your app no longer fits, for example a handmade task queue. You can ask "any better options for this?" at any time in a spec. The answer comes from these tables or from the official docs. To get a design of systems, ask for the level `high`.
+The design is mostly code: signatures, types, pseudocode, trees and `diff` blocks. For a change with a screen, it also has the user flow, the component tree, the state, a call tree for each interaction, and its own errors and tests. Before the design, the agent shows 2 or 3 approaches with their new libraries, and you decide one time. It has tables for Python servers, React, iOS and macOS, Android, Flutter, React Native, Electron, Tauri and Windows. For another stack, it reads the official docs. It also tells you when a part of your app no longer fits, for example a handmade task queue. You can ask "any better options for this?" at any time in a spec. The answer comes from these tables or from the official docs. To get a design of systems, ask for the level `high`.
 
 `bugfix` proves the bug before it writes an artifact. It uses the cheapest proof and stops at the first one that shows the symptom:
 
@@ -67,6 +70,8 @@ The design is mostly code: signatures, types, pseudocode, trees and `diff` block
 2. A failing command: the CLI, `curl` or a script.
 3. The running app, with your `verify-<app>` skill.
 4. No proof: it shows you what it tried and asks for access or a log. It does not guess.
+
+A local fix gets no more questions. You select the approach if the fix changes a public interface, stored data, the owner of a state, a dependency, or more than one module.
 
 ## Install
 
@@ -150,7 +155,7 @@ Start a new session after setup. `spec_setup.py models <harness>` lists the mode
 
 It proposes topics for each project type: backend, frontend, web, desktop, mobile and library. It shows each path and writes only after your yes. Commit the folder and review it as code. `/spec-steering update` refreshes it after the code changes.
 
-`spec-explorer` selects the topics that a change touches. The author, the implementer and the reviewer then obey those rules.
+`spec-explorer` selects the topics that a change touches. The main agent, the implementer and the reviewer then obey those rules.
 
 `/spec-steering readme` writes the product, the structure, the stack and the commands into `README.md`. These are the three Kiro files `product.md`, `structure.md` and `tech.md` in one file. It keeps the sections that a person wrote. Then it adds the line `Project overview: README.md` to `AGENTS.md`. `steering.py readme` checks the sections, the tree paths, the command paths, the versions and the pointer.
 
@@ -203,13 +208,11 @@ The last task of each plan starts `spec-e2e`, which does these flows and keeps s
 
 | Subagent | Work | Default in Claude Code |
 |---|---|---|
-| `spec-explorer` | Finds how the code works and why | sonnet, medium |
-| `spec-diagnoser` | Proves a bug with the cheapest failing test or command, and finds its cause | opus, high |
-| `spec-author` | Writes one artifact and corrects it until the lint passes | opus, high |
-| `spec-analyst` | Analyzes requirements | opus, high |
+| `spec-explorer` | Explores one focus, for example the behavior, the history or the stack. Up to 3 run at the same time | haiku, high |
+| `spec-analyst` | Digs deeper into the requirements or the approaches. Only when you ask | opus, medium |
 | `spec-implementer` | Implements one task, test first. Also writes the optional end-to-end tests | sonnet, medium |
-| `spec-e2e` | Drives the running app and proves each flow with evidence | sonnet, medium |
-| `spec-reviewer` | Reviews the change on one axis: Spec or Standards | opus, high |
+| `spec-e2e` | Drives the running app and proves each flow with evidence. Also reproduces a bug that no test and no command shows | haiku, high |
+| `spec-reviewer` | Reviews the change on one axis: Spec or Standards | opus, medium |
 
 ## Files in your repository
 
@@ -218,10 +221,10 @@ The last task of each plan starts `spec-e2e`, which does these flows and keeps s
   requirements.md | bugfix.md   design.md   tasks.md     the result
   reviews/review-<n>.md         each review report, with your decision for each finding
   .flow/                        working files of an open run, not in Git
-    request.md  exploration.md  interview.md  intent.md  diagnosis.md
+    request.md  interview.md  exploration/  options.md  diagnosis.md
     state.json                  only spec.py writes it
     approved/                   the version that you approved
-    reports/  logs/  extracts/  evidence/  brief.md
+    reports/  logs/  extracts/  evidence/  briefs/  brief.md
 ```
 
 The review gate deletes `.flow/`. Only the three artifacts and the review reports stay. To change a finished spec, edit an artifact and run `/sdd:spec sync <name>`: the committed version is the approved one.

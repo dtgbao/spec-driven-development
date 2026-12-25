@@ -268,7 +268,15 @@ BAD = [
     ),
     ("CRIT_ID", "error", F, "requirements.md", DUP, "1. IF the loan has one renewal", "1.1"),
     ("CRIT_ID", "error", F, "requirements.md", DUP, "3. IF the loan has one renewal", "must be 1.2"),
-    ("CRIT_EARS", "error", F, "requirements.md", "THE Library SHALL raise", "the library will raise", "1.2"),
+    (
+        "CRIT_EARS",
+        "error",
+        F,
+        "requirements.md",
+        "THE Library SHALL refuse the renewal",
+        "the library will refuse the renewal",
+        "1.2",
+    ),
     ("BUG_FORM", "error", B, "bugfix.md", "SHALL CONTINUE TO charge 0.75", "SHALL charge 0.75", "3.1"),
     ("BUG_FORM", "error", B, "bugfix.md", "the system charges", "the system SHALL charge", "1.1"),
     ("BUG_REPRO", "error", B, "bugfix.md", "### Reproduction Steps", "How it occurs:", "Reproduction"),
@@ -393,7 +401,7 @@ BAD = [
         "warning",
         F,
         "requirements.md",
-        '2. IF the loan has one renewal, THEN THE Library SHALL raise a LoanError with the message "renewal limit reached"\n'
+        '2. IF the loan has one renewal, THEN THE Library SHALL refuse the renewal with the message "renewal limit reached"\n'
         + KEPT,
         "2. THE Library SHALL count each renewal",
         "fails",
@@ -404,7 +412,7 @@ BAD = [
         F,
         "requirements.md",
         KEPT,
-        KEPT + "\n4. IF the loan is returned, THEN THE Library SHALL raise a LoanError",
+        KEPT + "\n4. IF the loan is returned, THEN THE Library SHALL refuse the renewal",
         "requirement 1",
     ),
     (
@@ -415,6 +423,15 @@ BAD = [
         KEPT,
         "3. WHEN the Library renews a loan, THE Library SHALL keep the loan active",
         "refusal of 1.2",
+    ),
+    (
+        "REQ_TECHNICAL",
+        "warning",
+        F,
+        "requirements.md",
+        "SHALL refuse the renewal with",
+        "SHALL raise `LoanError` with",
+        "`LoanError`",
     ),
     ("STORY_ACTOR", "warning", F, "requirements.md", "As a desk clerk", "As a system", "requirement 2"),
     (
@@ -856,56 +873,47 @@ class RuleTests(LintCase):
 
     def test_table_has_each_rule_of_the_script(self):
         rules = set(re.findall(r'"(?:error|warning|info)",\s+"([A-Z_]+)"', SCRIPT.read_text()))
-        self.assertEqual(
-            rules, {b[0] for b in BAD} | {"CRIT_NEW_NAME"}
-        )  # NewNameTests has this one, because it needs a repository
+        self.assertEqual(rules, {b[0] for b in BAD})
 
 
-class NewNameTests(LintCase):
-    def names(self, git=True):
-        """The findings of a spec whose criterion 1.2 names `LoanError` and `RenewalError`. The code has only LoanError."""
-        repo = Path(self.tmp.name) / "repo"
-        folder = repo / ".specs" / F
-        shutil.copytree(SPECS / F, folder)
-        r = folder / "requirements.md"
-        text = r.read_text()
-        self.assertIn("raise a LoanError", text)
-        r.write_text(
-            text.replace(
-                "raise a LoanError",
-                "raise `RenewalError`, a `LoanError` and not a `ValueError` or `NotImplementedError`,",
-            )
-        )
-        (repo / "loans.py").write_text("class LoanError(Exception):\n    pass\n")
-        if git:
-            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-        return repo, lambda: [f.subject for f in spec_lint.lint(folder, "requirements") if f.rule == "CRIT_NEW_NAME"]
+class TechnicalTests(LintCase):
+    """requirements.md has no name of the code."""
 
-    def test_a_class_that_the_code_does_not_have(self):
-        repo, found = self.names()
-        self.assertEqual(found(), ["RenewalError"])
-        (repo / "loans.py").write_text(
-            "class LoanError(Exception):\n    pass\nclass RenewalError(LoanError):\n    pass\n"
-        )
-        self.assertEqual(found(), [])
+    def found(self, words):
+        folder = self.copy(F)
+        p = folder / "requirements.md"
+        p.write_text(p.read_text().replace("keep the due date unchanged", words))
+        try:
+            return [f.subject for f in spec_lint.lint(folder, "requirements") if f.rule == "REQ_TECHNICAL"]
+        finally:
+            shutil.rmtree(folder)
 
-    def test_a_class_of_another_package_of_the_repository(self):
-        """.specs/ can be in a subfolder of a monorepo."""
-        repo, found = self.names(git=False)
-        subprocess.run(["git", "init", "-q"], cwd=repo.parent, check=True)
-        self.assertEqual(found(), ["RenewalError"])  # the spec itself is not the code
-        (repo.parent / "shared.py").write_text("class RenewalError(Exception):\n    pass\n")
-        self.assertEqual(found(), [])
+    def test_names_of_the_code(self):
+        for words, name in (
+            ("raise `LoanError`", "LoanError"),
+            ("raise a LoanError", "LoanError"),
+            ("call `renew(loan)`", "renew(loan)"),
+            ("keep `due_date` unchanged", "due_date"),
+            ("keep `dueDate` unchanged", "dueDate"),
+            ("read `MAX_LOANS`", "MAX_LOANS"),
+            ("answer `POST /loans`", "POST /loans"),
+            ("answer `/api/loans`", "/api/loans"),
+            ("obey src/lending/loans.py:12", "src/lending/loans.py:12"),
+            ("obey `loans.py`", "loans.py"),
+        ):
+            with self.subTest(words):
+                self.assertEqual(self.found(words), [name])
 
-    def test_an_error_with_no_backticks(self):
-        """A product name such as GitHub is not a class."""
-        repo, found = self.names()
-        r = repo / ".specs" / F / "requirements.md"
-        r.write_text(r.read_text().replace("`RenewalError`, a", "RenewalError for GitHub, a"))
-        self.assertEqual(found(), ["RenewalError"])
-
-    def test_no_repository_gives_no_finding(self):
-        self.assertEqual(self.names(git=False)[1](), [])
+    def test_words_that_a_person_sees(self):
+        for words in (
+            "show `renewal limit reached: <loan_id>`",
+            "show the status `ready`",
+            "write a file `report.csv`",
+            "run `desk renew 1 --json`",
+            "store a WebP copy on GitHub",
+        ):
+            with self.subTest(words):
+                self.assertEqual(self.found(words), [])
 
 
 class RulesFileTests(unittest.TestCase):
@@ -927,7 +935,7 @@ class FormatTests(LintCase):
     def test_refusals_with_one_message_or_an_inline_state_are_complete(self):
         """Two sides of one boundary have the same message. A refusal can also state in its own text what it keeps."""
         for extra in (
-            '4. IF the loan has two renewals, THEN THE Library SHALL raise a LoanError with the message "renewal limit reached"',
+            '4. IF the loan has two renewals, THEN THE Library SHALL refuse the renewal with the message "renewal limit reached"',
             "4. IF the loan is returned, THEN THE Library SHALL refuse the renewal and leave the loan unchanged",
         ):
             folder = self.copy(F)
@@ -944,7 +952,7 @@ class FormatTests(LintCase):
             .replace(
                 KEPT,
                 KEPT
-                + "\n4. IF a late loan also has one renewal, THEN THE Library SHALL raise `LoanError` with the message `loan already renewed: <id>`",
+                + "\n4. IF a late loan also has one renewal, THEN THE Library SHALL refuse it with the message `loan already renewed: <id>`",
             )
         )
         self.assertFalse([str(f) for f in spec_lint.lint(folder, "requirements") if f.rule.startswith("REFUSAL")])
@@ -954,7 +962,7 @@ class FormatTests(LintCase):
             p.read_text().replace(
                 KEPT,
                 KEPT
-                + "\n4. IF the loan is returned, THEN THE Library SHALL raise `LoanError` with the message `loan already returned: <id>`",
+                + "\n4. IF the loan is returned, THEN THE Library SHALL refuse it with the message `loan already returned: <id>`",
             )
         )
         self.assertTrue([f for f in spec_lint.lint(folder, "requirements") if f.rule == "REFUSAL_MIXED"])

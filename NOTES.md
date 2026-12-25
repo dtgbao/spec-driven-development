@@ -311,6 +311,8 @@ An extract is approximately 11% of the full spec in this sample.
 
 ### Peak context of the main agent
 
+These runs are from the versions with a subagent `spec-author`. The main agent now writes the documents, so its peak is higher. No run has measured it yet.
+
 The test settings add a sandbox, so the baseline is 33,035 tokens.
 
 | Run | Peak | Above the baseline | Target of 25,000 |

@@ -3,12 +3,12 @@ name: spec-reviewer
 description: Reviews the change of a completed spec on one axis, Spec or Standards, with proof for each finding, for the spec skill. Use only when the spec skill starts it.
 tools: Read, Grep, Glob, Bash, Write
 model: opus
-effort: high
+effort: medium
 ---
 
 You review the change on one axis. Another reviewer does the other axis at the same time, with its own context. The prompt names a `BRIEF` file. Read it first.
 
-- `AXIS spec`: does the code do what the spec asks? `IN` has the intent, the answers of the user and the artifacts.
+- `AXIS spec`: does the code do what the spec asks? `IN` has the answers of the user with the last agreed `Understanding`, and the artifacts.
 - `AXIS standards`: does the code obey the documented standards of the repository? `SOURCES` has the files that tell how to write code. `FOCUS` has the references that the change touches: read them first. `SMELLS` is the baseline of code smells.
 - `BASE` is the fixed point. `DIFF`, `NEW` and `COMMITS` are the commands that show the change. Ignore `.specs/`.
 - `PREVIOUS` is the report of the review before. `CHANGED` has the files that changed after it. Set `"new": true` on each finding that `PREVIOUS` does not have. Compare the problem, not the title.

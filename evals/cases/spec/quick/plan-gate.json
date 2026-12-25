@@ -1,6 +1,6 @@
 {
  "skill_name": "spec",
  "workflow": "quick",
- "gate": "intake",
+ "gate": "plan",
  "evals": []
 }

@@ -54,7 +54,7 @@ class SetupTests(unittest.TestCase):
         return self.call("write", harness, "--scope", scope, "--set", f"all={CHOICE[harness]}", *extra)
 
     def path(self, harness, scope="user"):
-        return spec_setup.folder(harness, scope) / spec_setup.file_name(harness, "spec-author")
+        return spec_setup.folder(harness, scope) / spec_setup.file_name(harness, "spec-analyst")
 
     def test_each_harness_gets_one_file_for_each_agent(self):
         expected = {
@@ -66,23 +66,23 @@ class SetupTests(unittest.TestCase):
         for harness, text in expected.items():
             with self.subTest(harness):
                 code, out = self.write(harness)
-                self.assertEqual((code, out.count("CREATE")), (0, 7))
+                self.assertEqual((code, out.count("CREATE")), (0, 5))
                 self.assertIn(text, self.path(harness).read_text())
 
     def test_codex_file_is_correct_toml(self):
         self.write("codex")
         role = tomllib.loads(self.path("codex").read_text())
-        self.assertEqual(role["name"], "spec-author")
+        self.assertEqual(role["name"], "spec-analyst")
         self.assertIn("STATUS: done", role["developer_instructions"])
 
     def test_one_agent_can_have_its_own_model(self):
-        self.write("codex", "--set", "spec-author=gpt-x:high")
+        self.write("codex", "--set", "spec-analyst=gpt-x:high")
         self.assertEqual(tomllib.loads(self.path("codex").read_text())["model_reasoning_effort"], "high")
 
     def test_second_write_changes_own_files(self):
         self.write("codex")
-        self.assertEqual(self.write("codex")[1].count("SAME"), 7)
-        code, out = self.write("codex", "--set", "spec-author=gpt-x:high")
+        self.assertEqual(self.write("codex")[1].count("SAME"), 5)
+        code, out = self.write("codex", "--set", "spec-analyst=gpt-x:high")
         self.assertEqual((code, out.count("CHANGE")), (0, 1))
 
     def test_foreign_file_stops_all_writes(self):
@@ -101,9 +101,9 @@ class SetupTests(unittest.TestCase):
         self.write("claude")
         path = self.path("claude")
         path.write_text(path.read_text() + "my rule\n")
-        self.assertEqual(self.write("claude", "--set", "spec-author=opus:low")[0], 1)
+        self.assertEqual(self.write("claude", "--set", "spec-analyst=opus:low")[0], 1)
         out = self.call("remove", "claude", "--scope", "user")[1]
-        self.assertEqual((out.count("REMOVED"), out.count("KEPT")), (6, 1))
+        self.assertEqual((out.count("REMOVED"), out.count("KEPT")), (4, 1))
         self.assertTrue(path.is_file())
 
     def test_wrong_model_effort_or_agent(self):
@@ -111,7 +111,7 @@ class SetupTests(unittest.TestCase):
             ("all=gpt-y:low", "no model"),
             ("all=gpt-x:ultra", "no effort"),
             ("other=gpt-x:low", "not correct"),
-            ("spec-author=gpt-x:low", "no model for"),
+            ("spec-analyst=gpt-x:low", "no model for"),
         ):
             with self.subTest(value):
                 code, out = self.call("write", "codex", "--scope", "user", "--set", value)
@@ -120,10 +120,7 @@ class SetupTests(unittest.TestCase):
         self.assertFalse(self.path("codex").parent.exists())
 
     def test_the_e2e_agent_needs_its_own_choice(self):
-        others = [
-            f"--set=spec-{a}=gpt-x:medium"
-            for a in ("author", "analyst", "diagnoser", "explorer", "implementer", "reviewer")
-        ]
+        others = [f"--set=spec-{a}=gpt-x:medium" for a in ("analyst", "explorer", "implementer", "reviewer")]
         code, out = self.call("write", "codex", "--scope", "user", *others)
         self.assertEqual(code, 1)
         self.assertIn("no model for: spec-e2e", out)
@@ -139,8 +136,8 @@ class SetupTests(unittest.TestCase):
         read = lambda agent: (spec_setup.folder("claude", "user") / spec_setup.file_name("claude", agent)).read_text()
         self.assertIn("\ndisallowedTools: NotebookEdit\n", read("spec-e2e"))
         self.assertNotIn("\ntools:", read("spec-e2e"))
-        self.assertIn("\ntools: Read,", read("spec-author"))
-        self.assertNotIn("disallowedTools", read("spec-author"))
+        self.assertIn("\ntools: Read,", read("spec-analyst"))
+        self.assertNotIn("disallowedTools", read("spec-analyst"))
 
     def test_dry_run_writes_nothing(self):
         self.assertEqual(self.write("copilot", "--dry-run")[0], 0)
@@ -148,7 +145,7 @@ class SetupTests(unittest.TestCase):
 
     def test_project_scope(self):
         self.write("copilot", scope="project")
-        self.assertTrue((self.home / ".github/agents/spec-author.agent.md").is_file())
+        self.assertTrue((self.home / ".github/agents/spec-analyst.agent.md").is_file())
         self.assertEqual(self.write("codex", scope="project")[0], 1)
 
 

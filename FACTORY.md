@@ -18,8 +18,8 @@ flowchart LR
   T[Ticket with label spec] --> E[explore]
   E -->|questions in the ticket| H1((human))
   H1 -->|answer| E
-  E -->|intent| H1
-  H1 -->|label intent-ok| W[write artifact]
+  E -->|understanding or approaches| H1
+  H1 -->|label agreed| W[write artifact]
   W -->|spec PR| H2((human))
   H2 -->|approve, next artifact| W
   H2 -->|plan and mode approved| I[implement wave]
@@ -52,28 +52,26 @@ The `coding-standards` skill must be in the repository. A runner reads only Git,
 
 ## Tasks
 
-### 1. Explore (phase `intake`)
+### 1. Interview (step `understand` or `approach` of a phase)
 
 1. **Trigger:** a ticket gets the label `spec`, or a human answers in the ticket.
-2. **Work:** `spec-explorer` writes `exploration.md`. Then the run posts the next question, with the hypothesis and the confidence. When no question remains, it posts the six fields of the intent. Reads the ticket tracker and the git host. Writes a comment, and pushes `.specs/<name>/` to the branch `spec/<name>`.
+2. **Work:** up to 3 `spec-explorer` write `.flow/exploration/`. Then the run posts a round of up to 4 independent questions, each with a recommended answer. When no question remains, it posts the understanding, or the 2 or 3 approaches. Reads the ticket tracker and the git host. Writes a comment, and pushes `.specs/<name>/` to the branch `spec/<name>`.
 3. **Next:** nothing. The answer of the human triggers the next run.
-4. **Human:** answers each question, and sets the label `intent-ok`.
-5. **No double work:** one concurrency group for each ticket. The run stops if `state.json` already has the approved intent.
-
-An interview with one question in each run is slow. Post up to three independent questions in one comment. This is a change from version 1, and the human must agree to it.
+4. **Human:** answers each question, and sets the label `agreed`.
+5. **No double work:** one concurrency group for each ticket. The run stops if `state.json` already has the `understanding` or the `approach`.
 
 ### 1b. Diagnose (phase `diagnose`, workflow `bugfix`)
 
-1. **Trigger:** the label `intent-ok` on a bugfix spec.
-2. **Work:** `spec-diagnoser` proves the bug and finds the cause. `spec.py diagnosed` is the automated check. The runner needs the tool of the `verify-<app>` skill only if no test and no command shows the bug. Pushes `diagnosis.md` to the spec branch.
-3. **Next:** the run continues with task 2, because this phase has no gate.
+1. **Trigger:** the label `spec` on a ticket with the symptoms.
+2. **Work:** the main agent of the run proves the bug and finds the cause. `spec.py diagnosed` is the automated check. The runner needs the tool of the `verify-<app>` skill only if no test and no command shows the bug. Pushes `diagnosis.md` to the spec branch.
+3. **Next:** task 2 for a local fix. Task 1 for a critical fix, because the human selects the approach.
 4. **Human:** only if there is no proof. The run posts the attempts and asks for access or a log.
 5. **No double work:** one concurrency group for each spec. `state.json` has `diagnosis` after the proof.
 
-### 2. Write an artifact (phases `requirements`, `bugfix`, `design`, `tasks`, `quick`)
+### 2. Write an artifact (phases `requirements`, `design`, `tasks`, `plan`)
 
-1. **Trigger:** the label `intent-ok`, an approved review on the spec PR, or a review that requests changes.
-2. **Work:** `spec-author` writes one artifact, and `spec_lint` must pass, also its layout rules. In `quick`, the run writes the three artifacts. Reads and writes the git host: one commit on the spec PR. The gate output becomes a PR comment.
+1. **Trigger:** the label `agreed`, an approved review on the spec PR, or a review that requests changes.
+2. **Work:** the main agent of the run writes one artifact, and `spec_lint` must pass, also its layout rules. In `plan`, it writes three. Use a strong model. The context of the interview is gone, so `interview.md` must have each answer. Reads and writes the git host: one commit on the spec PR. The gate output becomes a PR comment.
 3. **Next:** nothing. The review of the human triggers the next run.
 4. **Human:** reads the text of the artifact. The `details` JSON of `tasks.md` is for the scripts. An approved PR review runs `spec.py approve` with the review text as the quote. A request for changes runs `spec.py reject`. At the tasks gate, the review text also names the mode: `single`, `serial` or `parallel`. Then the run calls `spec.py mode`.
 5. **No double work:** one concurrency group for each spec. `spec.py next` gives an open gate, not a second version of the artifact.
@@ -123,7 +121,7 @@ The form files no ticket twice, because a person submits it one time. If an erro
 1. **Commits.** Version 1 makes none. A runner keeps nothing, so each run must push `.specs/` and the code.
 2. **Approval.** `spec.py approve --quote` trusts its caller. The factory must take the approval from the review event and record the person.
 3. **The lease.** It is a file on one computer. The concurrency group of the orchestrator must replace it.
-4. **The working files.** `.specs/<name>/.flow/` holds the state, the intent, the answers and the reports. Git ignores it, and version 1 deletes it at the end of the run. The factory must keep `.flow/` on a work branch or in run storage until the human approves the review.
+4. **The working files.** `.specs/<name>/.flow/` holds the state, the interview and the reports. Git ignores it, and version 1 deletes it at the end of the run. The factory must keep `.flow/` on a work branch or in run storage until the human approves the review.
 5. **Logs.** `logs/` and `extracts/` are not in Git. The run makes the extracts again. Keep the logs as run artifacts.
 
 ## Checks for a change of the plugin

@@ -10,7 +10,7 @@ Work in this order:
    - Compare each shape with each stated rule of the repository that the change touches. See Stated rules below. A shape that breaks one is not a candidate.
 4. Select the shape where each piece of state has one owner, each task has one way, and callers know least.
 5. Find the one fact that makes the change safe. Select a test case that proves it with code that runs.
-6. Obey the stack answer in `ANSWERS`. See Stack below.
+6. Obey the approach that the user selected in `ANSWERS`. See Approach and stack below.
 7. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
 
 ## Principles
@@ -30,7 +30,7 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | A new or changed table, key, index, query or access rule in an SQL database | `database-design/SKILL.md` | Data Models, Migration and Compatibility, Key Decisions |
 | Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
-- When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
+- When two sources disagree, the first in this list wins: the agreed understanding and the criteria, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
 - A principle changes how you build the change. It never adds a feature, a field or a limit that the criteria do not ask for.
 - If a principle shows a gap that the criteria do not answer, it is a decision of the user.
 - Write the decision, not the name of the principle.
@@ -52,14 +52,16 @@ A request rarely names an outbox, a migration or a request cache. The author mus
 - Write "Not now" only for a practice that a reviewer would ask about. Three rows are the most.
 - Name the library that gives the practice, not only the practice.
 
-## Stack
+## Approach and stack
 
-The user selected the new parts of the stack before this phase. The answer is in the `ANSWERS` file. If two answers are about one part, the last one wins.
+The user selected the approach and its new parts before this phase. The answer is the last `Approach` of the `ANSWERS` file. If two answers are about one part, the last one wins.
 
+- The approach is the frame. The two shapes of step 3 are two ways to build it, not two other approaches.
+- If the approach cannot satisfy a criterion or a stated rule, stop. It is a decision of the user.
 - Write one row in Key Decisions for each new library or server: the need, the choice with its version, and the reason with the rejected alternative.
 - Do not add a library or a server that the answer and the repository do not have. If the design needs one more, it is a decision of the user.
 - Do not build by hand what a selected library does.
-- If the answer says "no new need", use what the repository has.
+- If the answer adds no new part, use what the repository has.
 - If the brief has an `OPTIONS` line, obey the practices of each selected option.
 - If the user kept a part that has signs, follow the present code. Write one row in Key Decisions: the part that stays, the refused option, and the reason and the signs. This row can become an ADR, so the next spec does not ask again.
 - If the user selected a new part only for this feature, write one row for the move: the old part, what stays on it, and what must move before it goes away. Do not move the old code. If no caller stays on the old part, the answer leaves dead code: that is a decision of the user.
@@ -67,11 +69,11 @@ The user selected the new parts of the stack before this phase. The answer is in
 
 ## Stated rules
 
-A stated rule says what the app must do, or how the team must build it. Find the rules in `## Why it is so` of `exploration.md`, the `README.md`, the other docs, the commit messages and the comments near the change.
+A stated rule says what the app must do, or how the team must build it. Find the rules in `## Why it is so` of the files in `.flow/exploration/`, the `README.md`, the other docs, the commit messages and the comments near the change.
 
 - A sentence that only tells how the present code works is not a rule.
 - A measurement does not replace a rule. A shape that meets the limit of a criterion but breaks a stated rule loses, also if it is smaller.
-- Compare the rule with what the shape does when it runs, not with its words. Use the facts of `exploration.md`: if one says that a shape does not give the result of the rule, that shape breaks it.
+- Compare the rule with what the shape does when it runs, not with its words. Use the facts of `.flow/exploration/`: if one says that a shape does not give the result of the rule, that shape breaks it.
 - If the rule decides between the shapes, give the rule and its source in **Reason**.
 - If each shape breaks a rule, or two rules conflict, it is a decision of the user. Give the rule, its source and the cost of each shape.
 
@@ -87,7 +89,7 @@ The `LEVEL` line of the brief selects the content. The headings stay the same. `
 | Topic parts | Pseudocode of the process | The states, and who moves them |
 | User Interface | The parts of `user-interface.md` | User Flow, Component Tree, State, and the errors and tests |
 | Data Models | The exact type or schema: fields, types, defaults, constraints | The owner of each entity, a state diagram, and what deletes each stored item |
-| Error Handling | Each error: its condition, its type and its message | Each system that fails or is slow, and what the user sees |
+| Error Handling | Each error: its condition, its type with its base class, its code and its message | Each system that fails or is slow, and what the user sees |
 | Leave out | Hosting, deployment, and code that a signature makes clear | Function bodies, private names, field types |
 
 At level high, Components and Interfaces has these two tables:
@@ -384,4 +386,4 @@ Group the test cases as `### Exploration Tests` (they fail before the fix) and `
 
 ## Design-first workflow
 
-The design is the first artifact. Put `## Introduction` before Overview: two or three sentences with the confirmed intent of intent.md. Add a short list of limits only if the reader needs it. Write `pending` in the criteria cells, and leave out the `**Validates:**` lines. The requirements phase fills them. The user selected the level.
+The design is the first artifact. Put `## Introduction` before Overview: two or three sentences with the last `Understanding` of `interview.md`. Add a short list of limits only if the reader needs it. Write `pending` in the criteria cells, and leave out the `**Validates:**` lines. The requirements phase fills them. The user selected the level.

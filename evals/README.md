@@ -29,7 +29,7 @@ Two kinds of eval exist:
 | `fixtures/expenses/` | An expense-report app with modules to reuse and offline editions of three cloud SDKs. Python standard library only. Eval 37 uses it. |
 | `fixtures/expenses-upload/` | The artifacts and the answers of the user for a spec over `expenses`. `make_repo.py` plays them through `spec.py` up to a gate. Eval 35 starts at the gate `design`. |
 | `fixtures/assets/` | The artifacts and the answers of the user for a design-first spec over `fresh`. `make_repo.py` plays them as `assets-high/<gate>`. `design.md` has three planted defects: do not correct them. Eval 36 starts at the gate `design`. |
-| `fixtures/asset-storage/` | The artifacts and the answers of the user for story 1, over an empty repository. `make_repo.py` plays them up to the gate `requirements`. The stack question stays open. Eval 4 starts there. |
+| `fixtures/asset-storage/` | The artifacts and the answers of the user for story 1, over an empty repository. `make_repo.py` plays them up to the gate `requirements`. The question about the approach stays open. Eval 4 starts there. |
 | `fixtures/invoices-go/` | A small Go service with a handmade queue in `app/`, and its saved spec up to the gate `requirements`. Eval 39 starts there. |
 | `fixtures/assets-app/` | The base app of the evals 3 to 23: the asset storage of eval 1 in iteration-3. Claude rewrote most of it after the run, with the same stack. FastAPI, SQLite, React and a local S3 stand-in. `./start.sh` starts it. `run.py` moves its ports to the ports of the eval. |
 | `fixtures/desk/` | The loan desk of a library, for the evals of the `verify-<app>` skill. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. Evals 28 to 31 use it. |
@@ -57,8 +57,8 @@ git show 0fe7b3b:evals/README.md
 | # | Eval | File | Harness | Fixture | Iteration |
 |---|---|---|---|---|---|
 | 1 | asset-storage-workflow | `spec/requirements-first/workflow.json`: story 1, an app from an empty repository to done | Claude Code | empty | 3 |
-| 2 | asset-storage-intake | `spec/requirements-first/intake-gate.json`: stage 1 of eval 1 | Claude Code | empty | 1, 2 |
-| 4 | asset-storage-design | `spec/requirements-first/design-gate.json`: stage 3 of eval 1, with the stack question | Claude Code | asset-storage/requirements | — |
+| 2 | asset-storage-requirements | `spec/requirements-first/requirements-gate.json`: stage 1 of eval 1 | Claude Code | empty | 1, 2 |
+| 4 | asset-storage-design | `spec/requirements-first/design-gate.json`: stage 2 of eval 1, with the selection of the approach | Claude Code | asset-storage/requirements | — |
 | 7 | asset-trash-workflow | `spec/design-first/workflow.json`: story 2, a fullstack feature, from the request to `design.md` | Claude Code | assets-app | — |
 | 13 | upload-queue-workflow | `spec/requirements-first/workflow.json`: story 3, frontend only, to `design.md` | Claude Code | assets-app | — |
 | 15 | storage-quota-workflow | `spec/requirements-first/workflow.json`: story 4, backend only, to `design.md` | Claude Code | assets-app | — |
@@ -79,7 +79,7 @@ git show 0fe7b3b:evals/README.md
 | 36 | adr-not-approved | `spec-adr.json`: the design has no approval, so the run writes nothing | Claude Code | assets-high/design | old 50 |
 | 37 | adr-code | `spec-adr.json`: decisions from the current code | Claude Code | expenses | old 51 |
 | 38 | adr-replace-old | `spec-adr.json`: a finished spec replaces an older ADR | Claude Code | done/upload-service/adr | old 50 |
-| 39 | invoice-email-research | `spec/requirements-first/design-gate.json`: a Go service, so no stack table fits. The research, the stack question and the design | Claude Code | invoices-go/requirements | 4 |
+| 39 | invoice-email-research | `spec/requirements-first/design-gate.json`: a Go service, so no stack table fits. The research, the selection of the approach and the design | Claude Code | invoices-go/requirements | 4 |
 | 40 | mysql-notifications | `database-design.json`: tenants, a queue, an upsert and pages on MySQL 8.4 | Claude Code | fresh | — |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
@@ -90,7 +90,7 @@ An eval goes into the file of the skill that its first stage starts. Evals 24 an
 cases/
   spec/
     <workflow>/<phase>-gate.json   the evals of one gate
-    <workflow>/workflow.json       the evals of the full workflow, from the request to done. Evals 7, 13, 15, 17 and 18 stop at design.md now
+    <workflow>/workflow.json       the evals of the full workflow, from the request to done. Evals 7, 13 and 15 stop at design.md now, and evals 17 and 18 at the plan
     agents.json                    evals of one subagent, with no workflow
   spec-steering.json
   spec-setup.json
@@ -102,14 +102,14 @@ The gates of each workflow are the phases of `FLOWS` in `skills/spec/scripts/spe
 
 | Workflow | Gates, in order | Files |
 |---|---|---|
-| `requirements-first` | intake, requirements, design, tasks, execute, review | intake to execute, workflow |
-| `design-first` | intake, design, requirements, tasks, execute, review | design, requirements, workflow |
-| `bugfix` | intake, diagnose, bugfix, design, tasks, execute, review | intake to execute, workflow. The phase `diagnose` has no gate |
-| `quick` | intake, quick, execute, review | intake, quick, execute, workflow |
+| `requirements-first` | requirements, design, tasks, execute, review | requirements to execute, workflow |
+| `design-first` | design, requirements, tasks, execute, review | design, requirements, workflow |
+| `bugfix` | diagnose, plan, execute, review | plan, execute, workflow. The phase `diagnose` has no gate |
+| `quick` | plan, execute, review | plan, execute, workflow |
 
 Rules for a gate eval:
 
-- It starts at the previous gate: `"fixture": {"from": <id of the eval of the previous gate>}`. The eval of the intake gate starts from a fixture. An eval can also start from a saved spec at the previous gate. Then it needs no earlier run.
+- It starts at the previous gate: `"fixture": {"from": <id of the eval of the previous gate>}`. The eval of the first gate starts from a fixture. An eval can also start from a saved spec at the previous gate. Then it needs no earlier run.
 - Its prompt approves the previous artifact, for example `/sdd:spec continue shop-core. I approve design.md.`
 - Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`.
 - Its expectations check only the artifact and the behavior of its own phase. The workflow eval checks the full run.
@@ -122,6 +122,10 @@ To improve one phase, change its phase file and run only its gate eval. `run.py`
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- After the redesign of the workflows (2026-12-25), no eval has run. The names `intake.md`, `phases/stack.md` and `spec-author` in the notes below are parts of the old version.
+  - The main agent writes the documents, and no intake gate exists. Eval 2 now stops at `requirements.md`.
+  - Evals 1, 2, 4, 7, 13, 15, 17, 18 and 39 set `ask`, because the interview uses the question tool. The LLM user answers it from the facts.
+  - Do not compare the pass rates with the iterations below.
 - After iteration-4 (2026-12-25), the expectations of evals 1, 2, 4, 39 and 40 became less strict. Do not compare their pass rates with the iterations below.
   - Evals 1 and 4: 5 core checks of `design.md` replace the detailed ones. A person judges the rest.
   - Eval 2: a question can have a second question mark. A new check asks for the team, the host or the budget, because `intake.md` has the topic Stack now.
@@ -233,7 +237,7 @@ python3 -B evals/benchmark.py evals/iteration-5
 - Evals 26 and 27 set `web`: the sandbox reaches skills.sh, and the session can use WebFetch for the docs.
 - Eval 39 stops at the design gate. Its prompt also asks for alternative options for the queue. It does not check the same words in `/sdd:spec new`. It sets `web`, and permits `WebSearch`: `spec-explorer` reads the official docs. The trap: the shop has one server, so a queue with Redis breaks a limit of the user.
 - Eval 40 checks `database-design`. The trap: an answer from memory uses PostgreSQL features that MySQL does not have, for example a partial index, `RETURNING` or row-level security.
-- Evals 26 and 27 set `ask`. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. It answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
+- Evals 26 and 27 set `ask` with fixed answers, and the evals of the `spec` workflows set it with the LLM user. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. With no facts of the user, it answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
 - Evals 1, 2 and 25 set `services`, so Docker must run.
 
 ## Stages and stop rules
@@ -247,7 +251,8 @@ Each stage starts a new session with its prompt. Each later turn sends the simul
 
 A stage with `user_facts` has an LLM user in place of `simulated_user`. Use it to test an interview: with one script for all turns, the agent sees each answer before it asks.
 
-- For each turn, one `claude -p` call reads the last reply and the facts. It answers only the question after the last `Q:` label, and only with the facts on its topic. A question that no fact answers gets "I have no answer to that. Decide it, and tell me your choice."
+- With `ask`, one `claude -p` call answers each form of `AskUserQuestion`. It reads the facts, the options and the text that the agent wrote before the form. If the gate of the stop rule is open, the stage ends at the next form: the approval belongs to the next stage.
+- Without `ask`, one call for each turn reads the last reply and the facts. It answers the last round of questions, and only with the facts on its topic. A question that no fact answers gets "I have no answer to that. Decide it, and tell me your choice."
 - The model is `user_model` of the stage, `SIM_USER_MODEL`, or `haiku`. It runs in a temporary folder with no tools, settings or MCP servers. Its cost is not in `cost_usd`.
 - Write one fact for each decision, in the words of the user. Give a fact a topic word that a question uses, for example "The problem: …".
 - `transcript.md` shows each answer as a `(Simulated user.)` turn. Read it when a judge check fails: the LLM user can give a fact that the agent did not ask for.
@@ -258,7 +263,7 @@ A stage with `user_facts` has an LLM user in place of `simulated_user`. Use it t
 
 Some expectations need judgment, for example "the agent shows the conflict with the reason of the loan limit". Their check in `CHECKS` is `judge(<globs>)`. The expectation text is the rubric.
 
-- One `claude -p` call grades all the judge checks of a run. Three calls vote at the same time, and the majority decides (`JUDGE_VOTES`). The evidence of a check shows the votes, for example "2 of 3 votes". The judge reads `transcript.md` and the files of the globs, for example `specs/*/.flow/intent.md`. It runs in a temporary folder with no tools, settings or MCP servers.
+- One `claude -p` call grades all the judge checks of a run. Three calls vote at the same time, and the majority decides (`JUDGE_VOTES`). The evidence of a check shows the votes, for example "2 of 3 votes". The judge reads `transcript.md` and the files of the globs, for example `specs/*/.flow/interview.md`. It runs in a temporary folder with no tools, settings or MCP servers.
 - The judge writes the evidence before the verdict. With the verdict first, it wrote `false` and then found evidence against it.
 - A vote needs a verdict for each expectation. An incomplete vote gets a new call (`JUDGE_TRIES`) and never counts as a failure of the run.
 - The default judge model is `sonnet`. Change it with `--judge-model` or `JUDGE_MODEL`.
@@ -278,8 +283,8 @@ A person judges the quality of `design.md`. The expectations check only its core
 
 | Who | Checks |
 |---|---|
-| Script | The gate, the lint, the stack answer and the file tree |
-| Judge | The design uses the accepted stack, covers the failures and keeps the main rules of the user |
+| Script | The gate, the lint, the selected approach and the file tree |
+| Judge | The design uses the selected approach and stack, covers the failures and keeps the main rules of the user |
 | Person | All other points: the API, the data model, the layers, the states of the screen, the size, and the practices of `options.md` |
 
 1. Read `outputs/specs/<name>/design.md` of the run. For story 1, use the table in [STORIES.md](STORIES.md#plugin-criteria) as a guide.

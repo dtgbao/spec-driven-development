@@ -1,0 +1,64 @@
+# Phase: write the documents
+
+You write the documents yourself. The phase `plan` has three documents and one gate. Each other phase has one.
+
+## 1. Write
+
+1. Read the file on the `BRIEF` line. Then read its `RULES` file, and do its steps. Read a file again only if you do not have it in this session.
+2. Write each fact of the conversation into the document or `interview.md`. A later session has only the files.
+3. Ask before you write, not after. If a decision of the user is open, ask one round, and record it with `TOOL log`. For a difference between the agreed understanding and the code, show both values.
+   - `requirements` in design-first: get the criteria from `design.md`. Ask only about gaps of the business. Then do the check in the template: each defect of the design is a question.
+   - `tasks`: there is no interview. Write it at once.
+4. If an answer changes an approved document, change that document first: read `sync.md`.
+
+## 2. Open the gate
+
+Run `TOOL gate <name>`.
+
+- `GATE closed`: correct each finding and run it again. After three closed gates, show the findings to the user and stop.
+- `NO CHANGE`: run `TOOL next <name>` and continue.
+
+Show the gate to the user:
+
+- The path of each document, and the summary lines. Show each `App V` line in full: the flow and its result. The user approves these flows.
+- Each `BASELINE` line that is not `exit=0`, and each `PARKED` line.
+- Each `Not now` line: the practice that the design leaves out, and what would make it necessary.
+- Each warning with its reason. Each `INFO` line as one short item.
+- What a yes means (see the table), and the `OPTIONAL` line, if the gate has one.
+- The `CONTINUE` line.
+
+| Phase | A yes means |
+|---|---|
+| requirements | Each criterion is correct, and none is absent. |
+| requirements, in design-first | Also: the design agrees with each criterion. You checked your own design, so recommend `Dig deeper`. |
+| design | The selected shape, the test seams and the safety fact are correct. The tests will use only these seams. The V cases, if there are any, are the flows that prove the feature in the running app. If the design has User Interface: its flow and its view states are what the user wants to see. |
+| tasks | The slices and their order are correct. Code starts after this gate. |
+| plan | All of the above, and for a bugfix also the `CAUSE`. Code starts after this gate. |
+
+## 3. Ask
+
+Ask one round:
+
+1. "Do you approve `<files>`?" Options: `Approve`, `Change something`, and `Dig deeper` if the gate has an `OPTION` line. `Dig deeper` starts `spec-analyst`: read `analyze.md`.
+2. If the gate has a `MODE` line: "How do the tasks run?" The options are its three modes, with the cost and the speed of each. Parallel is the default.
+3. If the gate has a `MODE` line: "Where does the code run?" Options: `New session (Recommended)`, because the files have all that it needs and the context stays small, and `This session`.
+
+After the answer:
+
+- `Approve`: with a mode, first run `TOOL mode <name> <mode> --quote "<exact words>"`. Then run `TOOL approve <name> --quote "<exact words>"`.
+  - `approve` prints `ADR`: do the section "Record the decisions".
+  - Then run `TOOL next <name>`. For a new session, give the `CONTINUE` line instead, and stop.
+- `Change something`: get the change in the words of the user. Run `TOOL reject <name> --note "<exact words>"`, then `TOOL next <name>`. Make the change.
+- A question for other or better options: read `options.md`.
+- Another question: answer it with its reason, and nothing that the user did not ask about. Do not change the document. Then ask for the approval again.
+
+"Sounds good" and "whatever you think" are not an explicit yes: ask one more time.
+
+## Record the decisions
+
+Each `DECISION` line of `approve` is a candidate for an architecture decision record (ADR).
+
+1. Select the significant ones: a real alternative existed, and a later change of the choice is expensive. Examples are a dependency, a data model, a public interface, or the owner of a state.
+2. Ask one question: "Do you want to record these decisions in `docs/adr/`?" List each candidate in one line: record or skip, and the reason. If none is significant, recommend no. If the user already answered, do not ask.
+3. On a yes, read the file on the `ADR` line and do its steps for the decisions that the user selected.
+4. Then name each new file in one line, and go on in the same turn. The user reads the files later. `/spec-adr <name>` records the decisions later.

@@ -25,6 +25,11 @@ def context(event: dict) -> int:
     return sum(u.get(k, 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
 
 
+def refused(result: dict) -> int:
+    """The denied tool requests of a result event. The end of a turn at a question of the user is not one."""
+    return sum(d.get("tool_name") != "AskUserQuestion" for d in result.get("permission_denials") or [])
+
+
 PAUSE = 600
 LOCKS = ("package-lock.json", "pnpm-lock.yaml", "uv.lock")  # generated files, too long for the judge
 KINDS = {  # the token counts of a result event: its "modelUsage" key, and its "usage" key
@@ -115,8 +120,11 @@ def copy_stream(src: Path, dst: Path) -> None:
 
 
 def question(q: dict) -> str:
-    """One question of AskUserQuestion, for the transcript: the header, the question and the option labels."""
-    options = "; ".join(o.get("label", "") for o in q.get("options") or [])
+    """One question of AskUserQuestion, for the transcript: the header, the question and the options."""
+    options = "; ".join(
+        f"{o.get('label', '')} ({o['description']})" if o.get("description") else o.get("label", "")
+        for o in q.get("options") or []
+    )
     return f"- **{q.get('header', '')}**: {q.get('question', '')} Options: {options}"
 
 
@@ -157,7 +165,7 @@ def collect(
     text, rows, sessions = [f"# Transcript: {run}", ""], [], {}
     for n, (log, prompt) in enumerate(zip(logs, prompts), 1):
         copy_stream(log, target / "turns" / f"{n:02d}.jsonl")
-        first, peak, agents, reply, cost, denied, sid, asked = 0, 0, [], "", 0, 0, None, []
+        first, peak, agents, reply, cost, denied, sid, asked, said = 0, 0, [], "", 0, 0, None, [], []
         for line in log.read_text().splitlines():
             try:
                 d = json.loads(line)
@@ -172,17 +180,20 @@ def collect(
                     for b in d["message"]["content"]
                     if b["type"] == "tool_use" and b["name"] in ("Agent", "Task")
                 ]
-                asked += [
-                    question(q)
-                    for b in d["message"]["content"]
-                    if b["type"] == "tool_use" and b["name"] == "AskUserQuestion"
-                    for q in b["input"].get("questions") or []
-                ]
+                for b in d["message"]["content"]:
+                    if b["type"] == "text":
+                        said.append(b["text"])
+                    if b["type"] == "tool_use" and b["name"] == "AskUserQuestion":
+                        # The text before a question is not in the last reply: for example the table of the approaches
+                        asked += [*said, "", "*Question tool:*", "", *map(question, b["input"].get("questions") or [])]
+                        said = []
             if d.get("type") == "eval_answer":
-                asked += [f"  - Answer: {a}" for a in (d.get("answers") or {}).values()]
+                asked += [*(f"  - Answer: {a}" for a in (d.get("answers") or {}).values()), ""]
+            if d.get("type") == "eval_stop":
+                asked += ["  - No answer. The eval stops here, because the gate is open.", ""]
             if d.get("type") == "result":
                 reply, cost = d.get("result", ""), d.get("total_cost_usd", 0)
-                denied += len(d.get("permission_denials") or [])
+                denied += refused(d)
         sessions[sid] = cost
         rows.append(
             {
@@ -201,7 +212,7 @@ def collect(
             "",
             f"*Main agent context: {peak:,} tokens. Subagents: {', '.join(agents) or 'none'}.*",
             "",
-            *(["*Question tool:*", "", *asked, ""] if asked else []),
+            *asked,
             reply,
             "",
         ]

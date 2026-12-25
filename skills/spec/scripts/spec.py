@@ -34,16 +34,37 @@ ADR_SKILL = SKILL.parent / "spec-adr" / "SKILL.md"
 BAD_REPORT = (ValueError, KeyError, TypeError, AssertionError)  # a report that does not have its form
 TOOL = f"python3 {Path(__file__).resolve()}"
 FLOWS = {
-    "requirements-first": ["intake", "requirements", "design", "tasks", "execute", "review"],
-    "design-first": ["intake", "design", "requirements", "tasks", "execute", "review"],
-    "bugfix": ["intake", "diagnose", "bugfix", "design", "tasks", "execute", "review"],
-    "quick": ["intake", "quick", "execute", "review"],
+    "requirements-first": ["requirements", "design", "tasks", "execute", "review"],
+    "design-first": ["design", "requirements", "tasks", "execute", "review"],
+    "bugfix": ["diagnose", "plan", "execute", "review"],
+    "quick": ["plan", "execute", "review"],
 }
-QUICK = ["requirements", "design", "tasks"]
-STACK_PHASES = ("design", "quick")  # the user selects the new parts of the stack before these phases
+DOCUMENTS = {  # the documents of each workflow, in order. The phase "plan" writes all three with one gate
+    "requirements-first": ["requirements", "design", "tasks"],
+    "design-first": ["design", "requirements", "tasks"],
+    "bugfix": ["bugfix", "design", "tasks"],
+    "quick": ["requirements", "design", "tasks"],
+}
+SCHEMA = 2  # 1: the format with the phase "intake" and the file intent.md
+APPROACH_PHASES = ("design", "plan")  # the user selects the approach and its stack before these documents
+UNDERSTAND = {  # the phase file that has the first interview of each workflow
+    "requirements-first": "requirements",
+    "design-first": "approach",
+    "bugfix": "diagnose",
+    "quick": "requirements",
+}
+FIELDS = ("Outcome", "User", "Why now", "Success", "Constraint", "Out of scope")  # what the user confirms
+BUG_FIELDS = ("Wrong result", "Correct result", "Where", "Since")
+FOCUS = {  # what one spec-explorer looks for. True: it is technical, so it waits until the requirements are clear
+    "behavior": False,
+    "history": False,
+    "domain": False,
+    "architecture": True,
+    "stack": True,
+}
+EXPLORERS = 3  # the most explorers at the same time
 STACK = SKILL / "principles" / "stack.md"  # its rules, its signs and the index of the tables in stack/
 OPTION_FIELDS = ("Recommendation", "Alternative", "Cost", "Left out")
-NOT_ARTIFACTS = ("intake", "diagnose", "execute", "review")  # the phases that write no artifact
 LEASE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
 AUTO_REWORK = 1  # automatic rework rounds for proven P0 and P1 findings
@@ -126,7 +147,14 @@ class Store:
     def load(self) -> dict:
         if not self.path.is_file():
             raise Stop(f"there is no spec {self.name} in {self.root / '.specs'}.", 2)
-        return json.loads(self.path.read_text(encoding="utf-8"))
+        state = json.loads(self.path.read_text(encoding="utf-8"))
+        if state.get("schema", 1) < SCHEMA:
+            raise Stop(
+                f"the spec {self.name} is open in the format of an older version of the plugin. Finish it with that version, "
+                f"or start it again: delete {self.rel(self.work)}, and run spec.py new {self.name}. The documents stay.",
+                2,
+            )
+        return state
 
     def rel(self, path: Path) -> str:
         return os.path.relpath(path, self.root)
@@ -149,34 +177,50 @@ class Store:
 
 def order(state: dict) -> list[str]:
     """Artifacts in the order of the workflow."""
-    if state["workflow"] == "quick":
-        return QUICK
-    return [p for p in FLOWS[state["workflow"]] if p not in NOT_ARTIFACTS]
+    return DOCUMENTS[state["workflow"]]
+
+
+def flow_of(state: dict) -> list[str]:
+    """The phases of this spec. A sync can give each document of the phase "plan" its own gate."""
+    return state.get("flow") or FLOWS[state["workflow"]]
 
 
 def outputs(state: dict, phase: str) -> list[str]:
-    if phase == "quick":
-        return QUICK
-    if phase == "intake":
-        return ["intent"]
+    if phase == "plan":
+        return order(state)
     if phase == "requirements" and state["workflow"] == "design-first":
         return ["requirements", "design"]  # this phase writes the criterion IDs into the design
     return [phase] if phase in order(state) else []
 
 
 def inputs(state: dict, phase: str) -> list[str]:
-    out = outputs(state, phase)
-    before = [a for a in order(state) if a not in out]
-    if phase in order(state):
-        before = (
-            before[: before.index(phase)]
-            if phase in before
-            else [a for a in order(state)[: order(state).index(phase)] if a not in out]
-        )
-    elif phase in ("quick", "intake"):
-        before = []
-    found = ["exploration", "diagnosis"] if state["workflow"] == "bugfix" else ["exploration"]
-    return ["intent", *found, *before] if phase != "intake" else []
+    """The approved documents that come before this phase."""
+    if phase not in order(state):
+        return []
+    return [a for a in order(state)[: order(state).index(phase)] if a not in outputs(state, phase)]
+
+
+def step(state: dict) -> str:
+    """The step inside a phase: understand, approach or work. A spec that sync opened again has no such keys."""
+    if state.get("understanding", True) is None:
+        return "understand"
+    if state["phase"] in APPROACH_PHASES and state.get("approach", True) is None:
+        return "approach"
+    return "work"
+
+
+def notes(store: Store) -> list[Path]:
+    """The files of the explorers, and the diagnosis of a bug."""
+    found = [store.work / "exploration" / f"{k}.md" for k in FOCUS] + [
+        store.artifact("options"),
+        store.artifact("diagnosis"),
+    ]
+    return [f for f in found if f.is_file()]
+
+
+def known(store: Store, *more: Path) -> list[Path]:
+    """What a reader needs before the documents exist: the request, the answers and the notes."""
+    return [f for f in (store.work / "request.md", store.artifact("interview"), *notes(store), *more) if f.is_file()]
 
 
 def drift(store: Store, state: dict, skip: Collection[str] = ()) -> list[str]:
@@ -203,12 +247,8 @@ def need_decisions(store: Store, state: dict) -> None:
 
 
 def advance(state: dict) -> None:
-    flow = state.get("flow") or FLOWS[state["workflow"]]
+    flow = flow_of(state)
     i = flow.index(state["phase"]) + 1
-    if flow[i : i + 1] == ["diagnose"] and state.get(
-        "diagnosis"
-    ):  # a sync of the intent. After the fix, no command can be red again
-        i += 1
     state["phase"], state["status"] = (flow[i], "running") if i < len(flow) else ("done", "done")
     state["lease"] = None
 
@@ -305,12 +345,19 @@ def open_gate(store: Store, state: dict, **result) -> None:
     state["shown"] = {k: store.digest(k) for k in outputs(state, state["phase"])}
 
 
-def phase_file(phase: str) -> Path:
-    return PHASE_DIR / (f"{phase}.md" if phase in ("quick", *NOT_ARTIFACTS) else "artifact.md")
+def phase_file(state: dict) -> Path:
+    phase, now_ = state["phase"], step(state)
+    if now_ == "understand":
+        name = UNDERSTAND[state["workflow"]]
+    elif now_ == "approach":
+        name = "approach"
+    else:
+        name = phase if phase in ("diagnose", "execute", "review") else "write"
+    return PHASE_DIR / f"{name}.md"
 
 
 def save_change(store: Store, state: dict, kinds: list[str]) -> None:
-    """During a sync, keep the differences of each artifact for the author of the next one."""
+    """During a sync, keep the differences of each artifact for the next one."""
     old_dir = store.work / "approved"
     old_dir.mkdir(exist_ok=True)
     for k in kinds:
@@ -350,12 +397,12 @@ def cmd_new(store: Store, a) -> None:
     request = words(a.request)
     if not request:
         raise Stop("--request must hold the exact request of the user.", 2)
-    for d in ("reports", "extracts", "logs"):
+    for d in ("reports", "extracts", "logs", "exploration", "briefs"):
         (store.work / d).mkdir(parents=True, exist_ok=True)
     (store.dir.parent / ".gitignore").write_text(f"*/{WORK}/\n", encoding="utf-8")
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=store.root, capture_output=True, text=True, check=False)
     state = {
-        "schema": 1,
+        "schema": SCHEMA,
         "name": store.name,
         "workflow": a.workflow,
         "design_level": a.design_level or "low",
@@ -363,7 +410,7 @@ def cmd_new(store: Store, a) -> None:
         "test_commands": [],
         "start_command": None,
         "baseline": None,
-        "phase": "intake",
+        "phase": FLOWS[a.workflow][0],
         "status": "running",
         "lease": None,
         "artifacts": {},
@@ -373,7 +420,9 @@ def cmd_new(store: Store, a) -> None:
         "reviews": 0,
         "runs": [],
         "created": stamp(now()),
-        **({"stack": None} if a.workflow != "bugfix" else {}),  # a fix adds no library
+        "understanding": None,  # what the user confirmed before the first document
+        "approach": None,  # the approach and the stack that the user selected
+        "parked": [],  # technical wishes from the interview about the requirements
     }
     (store.work / "request.md").write_text(request + "\n", encoding="utf-8")
     store.path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
@@ -413,19 +462,14 @@ def cmd_next(store: Store, a) -> None:
                 if v["status"] == "blocked":
                     print(f"BLOCKED task {t} after {v['attempts']} attempts. LOG {v.get('log')}")
             print(f"Ask the user. Then run: spec.py unblock {store.name} TASK")
-        if phase in STACK_PHASES and needs_stack(state):
-            print(f"READ {PHASE_DIR / 'stack.md'}")
-            known = [store.artifact(k) for k in ("intent", "exploration", "interview")]
-            print(f"IN {' '.join(store.rel(f) for f in known if f.is_file())}")
-            print(f"STACK {STACK}")
-            for asked in state.get("asked", []):
-                print(f"ASKED {asked}")
-            print(f"The brief of this phase comes after: spec.py stack {store.name} …")
+        print(f"READ {phase_file(state)}")
+        if step(state) != "work":
+            print_interview(store, state)
             return
-        print(f"READ {phase_file(phase)}")
         if phase == "review":
             print_review_briefs(store, state)
         elif phase != "execute":
+            read_facts(store, state)
             print(f"BRIEF {store.rel(write_brief(store, state))}")
         if phase == "diagnose":
             start_diagnosis(store)
@@ -433,22 +477,141 @@ def cmd_next(store: Store, a) -> None:
             print(f"SYNC an earlier artifact changed. READ {PHASE_DIR / 'sync.md'}")
 
 
-def needs_stack(state: dict) -> bool:
-    """The stack question has no answer yet. A spec from before this rule has no key. A bugfix has one only after `asked`."""
-    return "stack" in state and state["stack"] is None
+def print_interview(store: Store, state: dict) -> None:
+    """The input of an interview. The brief of the document comes after the answer of the user."""
+    before = [store.artifact(k) for k in inputs(state, state["phase"])]
+    print(f"IN {' '.join(store.rel(f) for f in known(store, *before))}")
+    for asked in state.get("asked", []):
+        print(f"ASKED {asked}")
+    if step(state) == "understand":
+        print(f"The brief of this phase comes after: spec.py agree {store.name} …")
+        return
+    print(f"STACK {STACK}")
+    for wish in state["parked"]:
+        print(f"PARKED {wish}")
+    print(f"The brief of this phase comes after: spec.py approach {store.name} …")
+
+
+def go_next(store: Store, before: str, lease: dict | None) -> None:
+    """The same run continues, if next stopped for this answer."""
+    state = store.load()
+    if lease and state["status"] == "running" and step(state) != before:
+        cmd_next(store, argparse.Namespace(run=lease["run"], take=False))
+
+
+def cmd_agree(store: Store, a) -> None:
+    """Record what the user and the agent agree on, before the first document. The last one wins."""
+    text, quote = words(a.text), words(a.quote or "")
+    with store.edit() as state:
+        bug = state["workflow"] == "bugfix"
+        absent = [
+            f
+            for f in (BUG_FIELDS if bug else FIELDS)
+            if not re.search(rf"^\s*(?:[-*]\s+)?\*\*{f}:?\*\*:?[ \t]*\S", text, re.IGNORECASE | re.MULTILINE)
+        ]
+        if absent:
+            raise Stop(
+                f"the text does not state: {', '.join(absent)}. Use one list item for each: - **{absent[0]}:** text", 2
+            )
+        if not quote and not bug:  # the symptoms of a bug come from the user, and the diagnosis proves them
+            raise Stop("--quote must hold the exact words of the user.", 2)
+        before, lease = step(state), state["lease"]
+        state["understanding"] = {"at": stamp(now()), "quote": quote}
+    add_note(store, "Understanding", text + (f"\n\nThe user: {quote}" if quote else ""))
+    go_next(store, before, lease)
+
+
+def cmd_park(store: Store, a) -> None:
+    """Keep a technical wish of the user for the design. The requirements do not hold it."""
+    wish = " ".join(words(a.text).split())
+    if not wish:
+        raise Stop("give the words of the user.", 2)
+    with store.edit() as state:
+        state["parked"] = list(dict.fromkeys([*state.get("parked", []), wish]))
+    add_note(store, "Parked for the design", wish)
 
 
 def cmd_asked(store: Store, a) -> None:
-    """The request asks for options. The stack question then answers it, also in a bugfix."""
+    """The request asks for options. The question about the approach then answers it."""
     asked = [w for w in map(words, a.words) if w]
     if not asked:
         raise Stop("give the exact words of the user.", 2)
     with store.edit() as state:
-        if state["phase"] != "intake":
+        if step(state) != "understand":
             raise Stop(f"this is only for the request. Answer a later question now. READ {PHASE_DIR / 'options.md'}", 2)
         state["asked"] = list(dict.fromkeys([*state.get("asked", []), *asked]))
-        state.setdefault("stack", None)
-    print("ASKED. The options come with the stack question, before the design.")
+    print("ASKED. The options come with the question about the approach, before the design.")
+
+
+SUBAGENT = "REPORT Your last message is the four report lines of your instructions, and no other text."
+
+
+def write_lines(store: Store, name: str, lines: list[str]) -> str:
+    """Write the brief of one subagent. Each one has its own file, because they run at the same time."""
+    path = store.work / "briefs" / f"{name}.md"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("\n".join([*lines, SUBAGENT]) + "\n", encoding="utf-8")
+    return f"BRIEF {store.rel(path)}"
+
+
+def find_suite(state: dict) -> list[str]:
+    """The line that tells a subagent to find the test commands, until somebody did."""
+    return [] if test_commands(state) or state.get("no_suite") else ["FIND the test commands"]
+
+
+def cmd_explore(store: Store, a) -> None:
+    """Write one brief for each focus. One spec-explorer reads each brief."""
+    asked = [(k.strip().lower(), t.strip()) for k, _, t in (f.partition(":") for f in a.focus)]
+    kinds = [k for k, _ in asked]
+    unknown = [k for k in kinds if k not in FOCUS]
+    if unknown:
+        raise Stop(f"no focus {', '.join(unknown)}. Use: {', '.join(FOCUS)}", 2)
+    if len(kinds) > EXPLORERS or len(set(kinds)) < len(kinds):
+        raise Stop(f"use 1 to {EXPLORERS} different focuses in one command.", 2)
+    if ("domain", "") in asked:
+        raise Stop('the focus domain needs its question: "domain: <question>"', 2)
+    with store.edit() as state:
+        early = [k for k in kinds if FOCUS[k]] if step(state) == "understand" else []
+        if early and state["workflow"] in ("requirements-first", "quick"):
+            raise Stop(
+                f"{', '.join(early)}: a technical focus comes after the requirements. Now use: behavior, history, domain",
+                2,
+            )
+        read_facts(store, state)
+        before = [store.artifact(k) for k in order(state)]
+        finder = next((k for k in ("behavior", "architecture") if k in kinds), None)
+        for kind, text in asked:
+            out = store.work / "exploration" / f"{kind}.md"
+            lines = [
+                f"SPEC {store.name} WORKFLOW {state['workflow']} PHASE {state['phase']}",
+                f"FOCUS {kind}" + (f": {text}" if text else ""),
+                f"IN {' '.join(store.rel(f) for f in known(store, *before) if f != out)}",
+                f"OUT {store.rel(out)}",
+                *(find_suite(state) if kind == finder else []),
+                *([f"ADR {x}" for x in find_adrs(store)] if kind in ("history", "architecture") else []),
+                *([f"STACK {STACK}"] if kind == "stack" else []),
+            ]
+            print(write_lines(store, f"explore-{kind}", lines))
+
+
+def cmd_analyze(store: Store, a) -> None:
+    """Write the brief of spec-analyst. The phase selects its job, if the user did not."""
+    with store.edit() as state:
+        if state["phase"] == "diagnose":
+            raise Stop("the bug has no diagnosis yet. Finish the phase diagnose first.", 2)
+        job = a.job or ("approaches" if state["phase"] == "design" or step(state) == "approach" else "requirements")
+        out = store.work / "reports" / ("approaches.json" if job == "approaches" else "analysis.json")
+        out.unlink(missing_ok=True)  # an old report must not look like the new one
+        lines = [
+            f"SPEC {store.name} WORKFLOW {state['workflow']} PHASE {state['phase']}",
+            f"JOB {job}",
+            f"IN {' '.join(store.rel(f) for f in known(store, *(store.artifact(k) for k in order(state))))}",
+            f"OUT {store.rel(out)}",
+        ]
+        if job == "approaches":
+            lines += [f"STACK {STACK}", f"PRINCIPLES {SKILL.parent}", *(f"PARKED {w}" for w in state.get("parked", []))]
+            lines += [f"ADRS {' '.join(state['adrs'])}"] if state.get("adrs") else []
+    print(write_lines(store, "analyst", lines))
 
 
 def cmd_research(store: Store, a) -> None:
@@ -457,24 +620,23 @@ def cmd_research(store: Store, a) -> None:
     if not needs:
         raise Stop("give the need.", 2)
     with store.edit() as state:
+        if step(state) == "understand" and state["workflow"] in ("requirements-first", "quick"):
+            raise Stop("a library or an approach comes after the requirements. Park the wish: spec.py park", 2)
         state["research"] = list(dict.fromkeys([*state.get("research", []), *needs]))
         needs = [n for n in state["research"] if n in needs or option_gaps(store, [n])]
-        files = [store.work / "request.md", *(store.artifact(k) for k in ("intent", "exploration", "interview"))]
-        known = [f for f in files if f.is_file()]
+        options = store.artifact("options")
+        before = [store.artifact(k) for k in order(state)]
         lines = [
             f"SPEC {store.name} WORKFLOW {state['workflow']} PHASE {state['phase']}",
-            "JOB options",
+            "FOCUS options",
             *(f"NEED {n}" for n in needs),
             f"STACK {STACK}",
-            f"IN {' '.join(store.rel(f) for f in known)}",
-            f"OUT {store.rel(store.artifact('options'))}",
+            f"IN {' '.join(store.rel(f) for f in known(store, *before) if f != options)}",
+            f"OUT {store.rel(options)}",
             *([f"STANDARDS {' '.join(state['standards'])}"] if state.get("standards") else []),
             *([f"ADRS {' '.join(state['adrs'])}"] if state.get("adrs") else []),
-            "REPORT Your last message is the four report lines of your instructions, and no other text.",
         ]
-        path = store.work / "options-brief.md"  # the brief of the phase stays, because this can run at each time
-        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"BRIEF {store.rel(path)}")
+    print(write_lines(store, "options", lines))
 
 
 def option_gaps(store: Store, needs: list[str]) -> list[str]:
@@ -507,89 +669,85 @@ def option_gaps(store: Store, needs: list[str]) -> list[str]:
     return gaps
 
 
-def cmd_stack(store: Store, a) -> None:
-    """Record the answer to the stack question, or why the change needs no new library or server."""
+def cmd_approach(store: Store, a) -> None:
+    """Record the approach and the stack that the user selected, or why the change has only one real approach."""
     text, reason = words(a.text or ""), words(a.none or "")
     if bool(text) == bool(reason):
         raise Stop('give the question and the exact answer, or --none "<reason>".', 2)
     if text and not (re.search(r"^Q:", text, re.MULTILINE) and re.search(r"^A:\s*\S", text, re.MULTILINE)):
         raise Stop(
-            'the text must have the lines "Q: <the table that you showed>" and "A: <exact words of the user>".', 2
+            'the text must have the lines "Q: <the approaches that you showed>" and "A: <exact words of the user>".', 2
         )
     with store.edit() as state:
-        if reason and "stack" not in state:  # an answer can come without the question: the user asked for options
-            raise Stop("this spec has no stack question.", 2)
+        if reason and "approach" not in state:  # an answer can come without the question: the user asked for options
+            raise Stop("this spec has no question about the approach.", 2)
         if reason and state.get("asked"):
             raise Stop("the user asked for options: " + "; ".join(state["asked"]) + ". Show them.", 2)
+        if reason and state.get("parked"):
+            raise Stop(
+                "the user has technical wishes: " + "; ".join(state["parked"]) + ". Show the approach that uses them.",
+                2,
+            )
         if text and (gaps := option_gaps(store, state.get("research", []))):
             raise Stop("options.md is not complete: " + "; ".join(gaps) + ". Start spec-explorer again.", 2)
-        state["stack"] = {"none": reason} if reason else {"answer": re.split(r"^A:\s*", text, flags=re.MULTILINE)[-1]}
-        state["stack"]["at"] = stamp(now())
-        lease = state["lease"] if state["phase"] in STACK_PHASES and state["status"] == "running" else None
-    cmd_log(
-        store,
-        argparse.Namespace(
-            text=text or f"Q: Which new parts of the stack does the change need?\nA: no new need. {reason}"
-        ),
-    )
-    if lease:  # next stopped for this answer, so the same run continues
-        cmd_next(store, argparse.Namespace(run=lease["run"], take=False))
+        before, lease = step(state), state["lease"]
+        state["approach"] = (
+            {"none": reason} if reason else {"answer": re.split(r"^A:\s*", text, flags=re.MULTILINE)[-1]}
+        )
+        state["approach"]["at"] = stamp(now())
+    add_note(store, "Approach", text or f"Only one real approach, and no new library or server. {reason}")
+    go_next(store, before, lease)
 
 
 def write_brief(store: Store, state: dict) -> Path:
-    """The prompt of the subagent, as a file. The main agent gives only the path."""
+    """The input of the phase, as a file. The main agent writes the documents and the diagnosis."""
     phase = state["phase"]
     kinds = outputs(state, phase)
     lines = [f"SPEC {store.name} WORKFLOW {state['workflow']} PHASE {phase}", f"TOOL {TOOL}"]
-    if phase == "intake":
-        files, out = [store.work / "request.md"], [store.artifact("exploration")]
-        lines += [f"ADR {a}" for a in find_adrs(store)]
-        if "stack" in state:
-            lines.append(f"STACK {STACK}")
-    elif phase == "diagnose":
-        files, out = (
-            [store.work / "request.md", store.artifact("intent"), store.artifact("exploration")],
-            [store.artifact("diagnosis")],
-        )
+    if phase == "diagnose":
+        files, out = [store.work / "request.md"], [store.artifact("diagnosis")]
         lines.append(f"TEMPLATE {SKILL / 'templates' / 'diagnosis.md'}")
         lines.append(f"CHECK {TOOL} diagnosed {store.name}")
         lines += [f"VERIFY {s}" for s in find_verify_skills(store)]
+        lines += [*find_suite(state), *(f"ADR {x}" for x in find_adrs(store))]
     else:
-        files, out = [store.artifact(i) for i in inputs(state, phase)], [store.artifact(k) for k in kinds]
+        options = store.artifact("options")
+        files = [f for f in notes(store) if f != options] + [store.artifact(i) for i in inputs(state, phase)]
+        out = [store.artifact(k) for k in kinds]
         lines.append(
-            f"TEMPLATE {' '.join(str(SKILL / 'templates' / (k + '.md')) for k in (kinds if phase == 'quick' else [phase]))}"
+            f"TEMPLATE {' '.join(str(SKILL / 'templates' / (k + '.md')) for k in (kinds if phase == 'plan' else [phase]))}"
         )
         lines.append(f"RULES {SKILL / 'templates' / 'rules.md'}")
-        if phase in ("design", "quick"):  # the folder only: with a list of files, the author opens each one
+        if (
+            "design" in kinds and phase != "requirements"
+        ):  # the folder only: with a list of files, the writer opens each one
             lines.append(f"PRINCIPLES {SKILL.parent}")
-            if store.artifact("options").is_file():
-                lines.append(f"OPTIONS {store.rel(store.artifact('options'))}")
+            if options.is_file():
+                lines.append(f"OPTIONS {store.rel(options)}")
         lines.append(f"LINT python3 {SKILL / 'scripts' / 'spec_lint.py'} {store.rel(store.dir)}")
     lines.append(f"IN {' '.join(store.rel(f) for f in files if f.is_file())}")
     lines.append(f"OUT {' '.join(store.rel(f) for f in out)}")
-    if phase in ("design", "quick"):  # a skill that comes after the design does not change an approved plan
+    if phase in APPROACH_PHASES:  # a skill that comes after the design does not change an approved plan
         state["verify_skills"] = find_verify_skills(store)
-    if state.get("verify_skills") and phase in ("design", "tasks", "quick"):
+    if state.get("verify_skills") and phase in (*APPROACH_PHASES, "tasks"):
         lines.append(f"VERIFY {' '.join(state['verify_skills'])}")
     lines += [f"TEST {c}" for c in test_commands(state)]
     if state.get("start_command"):
         lines.append(f"START {state['start_command']} (spec.py runs it before each verify command)")
-    if state.get("standards") and phase != "intake":
+    if state.get("standards"):
         lines.append(f"STANDARDS {' '.join(state['standards'])}")
-    if state.get("adrs") and phase in (*ARTIFACTS, "quick") and phase != "tasks":  # the design already obeys them
+    if state.get("adrs") and phase not in ("diagnose", "tasks"):  # the design already obeys them
         lines.append(f"ADRS {' '.join(state['adrs'])}")
-    if state.get("design_level") and phase in ("design", "quick"):
+    if state.get("design_level") and phase in APPROACH_PHASES:
         lines.append(f"LEVEL {state['design_level']}")
-    notes = sorted((store.work / "reports").glob(f"feedback-{phase}-*.md"), key=lambda p: p.stat().st_mtime)
-    if notes:
-        lines.append(f"FEEDBACK {store.rel(notes[-1])}")
-    if store.artifact("interview").is_file() and phase not in ("intake", "review"):
+    feedback = sorted((store.work / "reports").glob(f"feedback-{phase}-*.md"), key=lambda p: p.stat().st_mtime)
+    if feedback:
+        lines.append(f"FEEDBACK {store.rel(feedback[-1])}")
+    if store.artifact("interview").is_file():
         lines.append(f"ANSWERS {store.rel(store.artifact('interview'))}")
     change = store.work / "reports" / "change.diff"
     if change.is_file() and any(v.get("stale") for v in state["artifacts"].values()):
         lines.append(f"CHANGE {store.rel(change)}")
-    if phase != "quick":  # in quick, the main agent writes the artifacts
-        lines.append("REPORT Your last message is the four report lines of your instructions, and no other text.")
     path = store.work / "brief.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
@@ -603,14 +761,16 @@ def cmd_status(store: Store | None, a) -> None:
         s = json.loads(path.read_text(encoding="utf-8"))
         done = sum(t["status"] == "done" for t in s["tasks"].values())
         tasks = f" tasks={done}/{len(s['tasks'])}" if s["tasks"] else ""
-        print(f"{s['name']} workflow={s['workflow']} phase={s['phase']} status={s['status']}{tasks}")
+        old = " (format of an older version)" if s.get("schema", 1) < SCHEMA else ""
+        print(f"{s['name']} workflow={s['workflow']} phase={s['phase']} status={s['status']}{tasks}{old}")
 
 
 def cmd_set(store: Store, a) -> None:
     with store.edit() as state:
         if a.key == "test_command":  # one more suite
             commands = test_commands(state)
-            state["test_commands"] = commands + [a.value] * (a.value not in commands)
+            state["no_suite"] = a.value == "none" and not commands
+            state["test_commands"] = commands + [a.value] * (a.value not in (*commands, "none"))
             state.pop("test_command", None)
         elif a.key == "base_commit":  # the fixed point of the review
             r = subprocess.run(
@@ -630,12 +790,15 @@ def cmd_set(store: Store, a) -> None:
             print_review_briefs(store, state)  # the briefs of this round get the new fixed point, so no next is needed
 
 
-def cmd_log(store: Store, a) -> None:
-    """Append one question and its exact answer to interview.md."""
-    text = words(a.text)
+def add_note(store: Store, title: str, text: str) -> None:
     with open(store.artifact("interview"), "a", encoding="utf-8") as f:
-        f.write(f"## {stamp(now())}\n\n{text}\n\n")
+        f.write(f"## {title} {stamp(now())}\n\n{text}\n\n")
     print(f"LOGGED {store.rel(store.artifact('interview'))}")
+
+
+def cmd_log(store: Store, a) -> None:
+    """Append the questions of one round and their exact answers to interview.md."""
+    add_note(store, "Answers", words(a.text))
 
 
 # --- commands: gates
@@ -715,7 +878,7 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
 
 def design_is_final(state: dict) -> bool:
     """The user approved the design, and no later phase writes it again. In design-first, the requirements phase does."""
-    art, flow = state["artifacts"].get("design", {}), state.get("flow") or FLOWS[state["workflow"]]
+    art, flow = state["artifacts"].get("design", {}), flow_of(state)
     return (
         bool(art.get("approved"))
         and not art.get("stale")
@@ -779,8 +942,13 @@ def cmd_gate(store: Store, a) -> None:
             raise Stop(f"the diagnose phase has no gate. Use: spec.py diagnosed {store.name}", 2)
         if phase == "review":
             return review_gate(store, state)
-        if phase in STACK_PHASES and needs_stack(state):
-            raise Stop(f"the stack question has no answer. READ {PHASE_DIR / 'stack.md'}", 2)
+        if step(state) != "work":
+            what = (
+                "the user did not confirm your understanding"
+                if step(state) == "understand"
+                else "the approach has no answer"
+            )
+            raise Stop(f"{what}. READ {phase_file(state)}", 2)
         kinds = outputs(state, phase)
         missing = [store.rel(store.artifact(k)) for k in kinds if not store.artifact(k).is_file()]
         if missing:
@@ -792,9 +960,6 @@ def cmd_gate(store: Store, a) -> None:
                 f"Restore the file, or run: /sdd:spec sync {store.name}",
                 4,
             )
-        if phase == "intake":
-            intake_gate(store, state)
-            return
         errors, reasoned, open_, infos = wanted_warnings(store, state, kinds)
         if errors or open_:
             for f in (errors + open_)[:40]:
@@ -814,18 +979,23 @@ def cmd_gate(store: Store, a) -> None:
             after_approval(store, state)
             print(f"NEXT {state['phase']}. Run: spec.py next {store.name}")
             return
+        baseline = first_gate(store, state)
         paths = [store.rel(store.artifact(k)) for k in kinds]
         open_gate(store, state, paths=paths, errors=0, warnings=len(reasoned), info=len(infos))
         print(f"GATE {phase} {' '.join(paths)}")
         print("\n".join(summary(store, kinds)))
-        if phase == "bugfix" and state.get("diagnosis"):
+        if "bugfix" in kinds and state.get("diagnosis"):
             print(f"CAUSE {state['diagnosis']['cause']}")
         print(f"LINT errors=0 warnings={len(reasoned)} info={len(infos)}")
         for f, reason in reasoned:
             print(f"WARNING {f.rule} {f.subject}: {reason}")
         for f in infos:
             print(f"INFO {f.file}: {f.message}")
-        if phase in ("requirements", "bugfix", "quick"):
+        print("\n".join(baseline), end="\n" if baseline else "")
+        if "requirements" in kinds and phase != "plan":
+            for wish in state.get("parked", []):
+                print(f"PARKED {wish}. The design decides it")
+        if phase != "tasks":
             print(f"OPTION /sdd:spec analyze {store.name}")
         if "tasks" in kinds:
             print(
@@ -838,65 +1008,75 @@ def cmd_gate(store: Store, a) -> None:
         print(go_on(store.name))
 
 
-def intake_gate(store: Store, state: dict) -> None:
-    text = store.artifact("intent").read_text(encoding="utf-8")
-    absent = [
-        k
-        for k, pat in spec_lint.INTENT.items()
-        if not re.search(rf"^\s*(?:[-*]\s+)?\*\*{pat}:?\*\*:?\s*\S", text, re.IGNORECASE | re.MULTILINE)
-    ]
-    if absent:
-        raise Stop(
-            f"intent.md does not state: {', '.join(absent)}. Use one list item for each field: - **Outcome:** text"
+def read_facts(store: Store, state: dict) -> None:
+    """Take the commands, the standards and the decision records from the notes of the subagents."""
+    files = [f for f in notes(store) if f != store.artifact("options")]
+    text = "\n".join(f.read_text(encoding="utf-8") for f in files)
+
+    def lines(label: str) -> list[str]:
+        return re.findall(rf"^\s*(?:[-*]\s+)?\*\*{label}:?\*\*:?(.*)$", text, re.IGNORECASE | re.MULTILINE)
+
+    def paths(label: str) -> list[str]:
+        found = [p for line in lines(label) for p in re.findall(r"`([^`]+)`", line)]
+        return [p for p in dict.fromkeys(found) if (store.root / p).is_file()]
+
+    if not test_commands(state) and lines("Test command"):  # a subagent ran each suite and recorded it
+        commands = [c for line in lines("Test command") for c in re.findall(r"^\s*`([^`]+)`", line)]
+        state["test_commands"] = list(dict.fromkeys(commands))
+        state["no_suite"] = not commands and any(
+            re.match(r"\s*none\b", line, re.IGNORECASE) for line in lines("Test command")
         )
-    if not store.artifact("exploration").is_file():
-        raise Stop("MISSING exploration.md. Start spec-explorer first.")
-    found = store.artifact("exploration").read_text(encoding="utf-8")
-    if not test_commands(state):  # the explorer ran each suite and recorded it
-        commands = re.findall(r"\*\*Test command:?\*\*:?\s*`([^`]+)`", found, re.IGNORECASE)
-        if not commands and not re.search(r"\*\*Test command:?\*\*:?\s*none\b", found, re.IGNORECASE):
-            raise Stop(
-                'exploration.md has no line "**Test command:** `…`" (one for each suite), '
-                'and no line "**Test command:** none" (a repository with no suite). Ask the user for the commands, and add the lines.'
-            )
-        state["test_commands"] = commands
-        state.pop("test_command", None)
-    m = re.search(r"\*\*Start:?\*\*:?\s*`([^`]+)`", found, re.IGNORECASE)
-    if m and not state.get("start_command"):
-        state["start_command"] = m.group(1)
-    m = re.search(r"^\s*(?:[-*]\s+)?\*\*Standards:?\*\*:?(.*)$", found, re.IGNORECASE | re.MULTILINE)
-    if m:  # the references of the coding-standards skill that the change touches
-        state["standards"] = [s for s in re.findall(r"`([^`]+)`", m.group(1)) if (store.root / s).is_file()]
-    m = re.search(r"^\s*(?:[-*]\s+)?\*\*ADRs:?\*\*:?(.*)$", found, re.IGNORECASE | re.MULTILINE)
-    if m:  # the decision records that the change touches
-        state["adrs"] = [s for s in re.findall(r"`([^`]+)`", m.group(1)) if (store.root / s).is_file()]
-    elif adrs := find_adrs(store):
+    if not state.get("start_command"):
+        state["start_command"] = next((m[1] for line in lines("Start") if (m := re.match(r"\s*`([^`]+)`", line))), None)
+    if lines("Standards"):  # the references of the coding-standards skill that the change touches
+        state["standards"] = paths("Standards")
+    elif (
+        "standards" not in state and state["phase"] in APPROACH_PHASES and step(state) == "work"
+    ):  # nobody selected one
+        state["standards"] = [store.rel(p / "SKILL.md") for p in standards_skills(store)[:1]]
+    if lines("ADRs"):  # the decision records that the change touches
+        state["adrs"] = paths("ADRs")
+
+
+def need_facts(store: Store, state: dict, adrs: bool) -> None:
+    read_facts(store, state)
+    if not test_commands(state) and not state.get("no_suite"):
         raise Stop(
-            f'exploration.md has no line "**ADRs:** `path`, …" or "**ADRs:** none", but the repository has {len(adrs)} decision records. '
-            "Read the titles, open each record that the request touches, and add the line:\n"
-            + "\n".join(f"ADR {a}" for a in adrs)
+            "nobody found the test commands. Start spec-explorer with the focus behavior or architecture. "
+            f'If you know them, run: spec.py set {store.name} test_command "<command>", one time for each suite. '
+            f"For a repository with no suite, run: spec.py set {store.name} test_command none"
         )
-    runs = []
-    for command in test_commands(state):
-        if not runs and state.get("start_command"):
-            code, log = run_command(store, state["start_command"], "start")
-            runs.append({"command": state["start_command"], "exit": code, "log": store.rel(log), "start": True})
-        code, log = run_command(store, command, "baseline")
-        runs.append({"command": command, "exit": code, "log": store.rel(log)})
-    worst = max((r["exit"] for r in runs), default=None)
-    state["baseline"] = {"exit": worst, "runs": runs}
-    open_gate(store, state, paths=[store.rel(store.artifact("intent"))], baseline_exit=worst)
-    print(f"GATE intake {store.rel(store.artifact('intent'))}")
-    print(text.strip())
+    if adrs and "adrs" not in state and (found := find_adrs(store)):
+        raise Stop(
+            f'no note has the line "**ADRs:** `path`, …" or "**ADRs:** none", but the repository has {len(found)} decision records. '
+            "Start spec-explorer with the focus history. It opens each record that the request touches:\n"
+            + "\n".join(f"ADR {a}" for a in found)
+        )
+
+
+def first_gate(store: Store, state: dict) -> list[str]:
+    """The user sees a suite that fails before any change. Each suite runs one time, at the first gate of the spec."""
+    if "understanding" not in state:  # sync opened a done spec
+        return []
+    need_facts(store, state, adrs="design" in outputs(state, state["phase"]))
+    if state["phase"] != next(p for p in FLOWS[state["workflow"]] if p != "diagnose"):
+        return []
+    runs: list[dict] = (state["baseline"] or {}).get("runs", [])
+    if state["baseline"] is None:
+        for command in test_commands(state):
+            if not runs and state.get("start_command"):
+                code, log = run_command(store, state["start_command"], "start")
+                runs.append({"command": state["start_command"], "exit": code, "log": store.rel(log), "start": True})
+            code, log = run_command(store, command, "baseline")
+            runs.append({"command": command, "exit": code, "log": store.rel(log)})
+        state["baseline"] = {"exit": max((r["exit"] for r in runs), default=None), "runs": runs}
     if not runs:
-        print("BASELINE none. The repository has no test suite yet. The tasks create it, and the last task runs it.")
-    for r in runs:
-        print(
-            f"{'START' if r.get('start') else 'BASELINE'} exit={r['exit']} `{r['command']}`"
-            + ("" if r["exit"] == 0 else f" LOG {r['log']}. Tell the user that this fails before any change.")
-        )
-    print("Ask for an explicit yes.")
-    print(go_on(store.name))
+        return ["BASELINE none. The repository has no test suite yet. The tasks create it, and the last task runs it."]
+    return [
+        f"{'START' if r.get('start') else 'BASELINE'} exit={r['exit']} `{r['command']}`"
+        + ("" if r["exit"] == 0 else f" LOG {r['log']}. Tell the user that this fails before any change.")
+        for r in runs
+    ]
 
 
 # --- the diagnosis of a bugfix
@@ -1017,7 +1197,7 @@ def cmd_diagnosed(store: Store, a) -> None:
         new = snapshot(store)
         return [
             f"LEFT {f}: it changed in this phase. Remove your probe by hand. Do not use git restore, git checkout or git stash: "
-            "they delete the work of the user. If you did not change it, report blocked"
+            "they delete the work of the user. If you did not change it, ask the user"
             for f in sorted(set(base) | set(new))
             if base.get(f) != new.get(f) and f not in found["tests"] and f not in a.allow
         ]
@@ -1025,6 +1205,8 @@ def cmd_diagnosed(store: Store, a) -> None:
     problems += left()
     if problems:
         raise Stop("NOT DIAGNOSED\n" + "\n".join(problems))
+    with store.edit() as state:
+        need_facts(store, state, adrs=True)
     result = {"cause": found["cause"], "at": stamp(now())}
     if found["command"]:
         start_services(store, state)
@@ -1057,8 +1239,8 @@ def cmd_diagnosed(store: Store, a) -> None:
 
 
 def approve_inputs(store: Store, state: dict, kind: str) -> None:
-    before = ["intent"] + (order(state)[: order(state).index(kind)] if kind in order(state) else [])
-    state["artifacts"][kind]["inputs"] = {b: store.digest(b) for b in before if b != kind and store.digest(b)}
+    before = order(state)[: order(state).index(kind)] if kind in order(state) else []
+    state["artifacts"][kind]["inputs"] = {b: store.digest(b) for b in before if store.digest(b)}
 
 
 def after_approval(store: Store, state: dict) -> None:
@@ -1090,8 +1272,7 @@ def cmd_approve(store: Store, a) -> None:
         save_change(store, state, kinds)
         for k in kinds:
             state["artifacts"][k] = {"sha256": store.digest(k), "approved": approved}
-            if k != "intent":
-                approve_inputs(store, state, k)
+            approve_inputs(store, state, k)
         if phase == "review":
             state["final_approval"] = approved
         if "tasks" in kinds:
@@ -1176,7 +1357,7 @@ def rebuild_state(store: Store) -> None:
     verify = (last.fields.get("verify") or "").strip(" `") if last else ""
     start = next((t.start for t in spec.tasks if t.start), None)
     state = {
-        "schema": 1,
+        "schema": SCHEMA,
         "name": store.name,
         "workflow": "bugfix" if "bugfix" in found else "requirements-first",
         "design_level": None,
@@ -1224,14 +1405,11 @@ def cmd_sync(store: Store, a) -> None:
             return
         if state["lease"] and state["lease"]["expires"] > stamp(now()) and not a.take:
             raise Stop(f"run {state['lease']['run']} holds this spec. If no other session works on it, add --take.", 3)
-        if "intent" in changed:
-            first, rest = "intake", order(state)
-        else:
-            first = min(changed, key=order(state).index)
-            rest = order(state)[order(state).index(first) :]
-        if state["workflow"] == "quick":  # one gate for three files would let a stale file through
-            state["flow"] = FLOWS["requirements-first"]
-        for k in ["intent"] + order(state):
+        first = min(changed, key=order(state).index)
+        rest = order(state)[order(state).index(first) :]
+        if "plan" in FLOWS[state["workflow"]]:  # one gate for three files would let a stale file through
+            state["flow"] = [*order(state), "execute", "review"]
+        for k in order(state):
             art = state["artifacts"].get(k)
             if art and (k in rest or k in changed):
                 art["stale"] = True
@@ -1483,11 +1661,11 @@ def start_wave(store: Store) -> list[str]:
                     rv["stage"] = "fixed"
                     open_gate(store, state, review=store.rel(review_path(store, rv["round"])), fixed=True)
                     print(
-                        f"ALL TASKS DONE. FIXED review {rv['round']}.\nREAD {phase_file('review')}\nAsk the user: another review, or finish.\n"
+                        f"ALL TASKS DONE. FIXED review {rv['round']}.\nREAD {PHASE_DIR / 'review.md'}\nAsk the user: another review, or finish.\n"
                         f'Another review: spec.py review {store.name}\nFinish: spec.py approve {store.name} --quote "<exact words>"'
                     )
                     return []
-                print(f"ALL TASKS DONE. NEXT review\nREAD {phase_file('review')}")
+                print(f"ALL TASKS DONE. NEXT review\nREAD {PHASE_DIR / 'review.md'}")
                 print_review_briefs(store, state)
                 return []
             wid, ready = todo[0]
@@ -1564,7 +1742,7 @@ def cmd_mode(store: Store, a) -> None:
     if not a.quote:
         raise Stop("--quote must hold the exact words of the user.", 2)
     with store.edit() as state:
-        if state["phase"] not in ("tasks", "quick", "execute"):
+        if state["phase"] not in ("tasks", "plan", "execute"):
             raise Stop(f"the phase is {state['phase']}. Choose the mode at the gate of the tasks or during execute.", 2)
         state["mode"] = a.mode
         state["mode_choice"] = {
@@ -2245,14 +2423,23 @@ STANDARD_GLOBS = [
 SKILL_FOLDERS = (".claude/skills", ".agents/skills", ".github/skills")
 
 
+def standards_skills(store: Store) -> list[Path]:
+    """The coding-standards folder of each harness. coding-standard is its name before 2026-12-17."""
+    return [
+        p
+        for folder in SKILL_FOLDERS
+        for p in [
+            store.root / folder / n
+            for n in ("coding-standards", "coding-standard")
+            if (store.root / folder / n).is_dir()
+        ][:1]
+    ]
+
+
 def standards_sources(store: Store) -> list[str]:
     """Each file of the repository that tells how to write code."""
     found = []
-    for folder in SKILL_FOLDERS:
-        skill = next(
-            (p for p in (store.root / folder / n for n in ("coding-standards", "coding-standard")) if p.is_dir()),
-            store.root / folder / "coding-standards",
-        )  # coding-standard is the name before 2026-12-17
+    for skill in standards_skills(store):
         found += [skill / "SKILL.md"] * (skill / "SKILL.md").is_file() + sorted((skill / "references").rglob("*.md"))
     found += [store.root / f for f in STANDARD_FILES]
     for pattern in STANDARD_GLOBS:
@@ -2337,7 +2524,7 @@ def write_review_briefs(store: Store, state: dict) -> list[Path]:
             *scope,
         ]
         if axis == "spec":
-            files = [store.artifact(k) for k in ["intent", "interview", "diagnosis"] + order(state)]
+            files = [store.artifact(k) for k in ["interview", "diagnosis"] + order(state)]
             lines.append(f"IN {' '.join(store.rel(f) for f in files if f.is_file())}")
             lines += [f"EVIDENCE {p}" for p in app_reports(state)]
         else:
@@ -2847,10 +3034,23 @@ def parser() -> argparse.ArgumentParser:
     )
     add("log", cmd_log, (["text"], {"help": 'the question and the exact answer, or "-" for standard input'}))
     add(
-        "stack",
-        cmd_stack,
-        (["text"], {"nargs": "?", "help": 'the table and the exact answer, or "-" for standard input'}),
-        (["--none"], {"metavar": "REASON", "help": "the change needs no new library or server"}),
+        "agree",
+        cmd_agree,
+        (["text"], {"help": 'the fields that you and the user agree on, or "-" for standard input'}),
+        (["--quote"], {"help": "the exact words of the user"}),
+    )
+    add("park", cmd_park, (["text"], {"help": 'a technical wish for the design, or "-" for standard input'}))
+    add(
+        "explore",
+        cmd_explore,
+        (["focus"], {"nargs": "+", "help": f'{", ".join(FOCUS)}. Add a question after a colon: "domain: <question>"'}),
+    )
+    add("analyze", cmd_analyze, (["--job"], {"choices": ["requirements", "approaches"]}))
+    add(
+        "approach",
+        cmd_approach,
+        (["text"], {"nargs": "?", "help": 'the approaches and the exact answer, or "-" for standard input'}),
+        (["--none"], {"metavar": "REASON", "help": "only one real approach exists, and it adds no library or server"}),
     )
     add("asked", cmd_asked, (["words"], {"nargs": "+", "help": "the words of the request that ask for options"}))
     add("research", cmd_research, (["need"], {"nargs": "+", "help": "a need that no table of the stack answers"}))

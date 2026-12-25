@@ -22,6 +22,12 @@ INTENT = """- **Outcome:** a member keeps a book longer.
 - **Constraint:** standard library.
 - **Out of scope:** late loans.
 """
+SYMPTOMS = """- **Wrong result:** a return on the due date costs 0.25.
+- **Correct result:** it costs 0.00.
+- **Where:** the desk.
+- **Since:** unknown.
+"""
+TESTS = f"**Test command:** `{SUITE}` (exit 0)\n"
 TEST_RENEW = """import unittest
 from datetime import date
 from lending import Book, Catalog, Library, LoanError
@@ -62,6 +68,7 @@ BUG_FILE = "tests/test_due_date.py"
 DIAGNOSIS = """# Diagnosis: late-fee
 
 **Symptom:** a return on the due date costs 0.25.
+**Test command:** `PYTHONPATH=src python3 -m unittest discover -s tests` (exit 0, 5 tests)
 **Red command:** `PYTHONPATH=src python3 -m unittest tests.test_due_date`
 **Red output:** `Decimal('0.25') != Decimal('0.00')`
 **Test:** `tests/test_due_date.py`
@@ -147,7 +154,17 @@ class Flow(unittest.TestCase):
         self.assertIn(old, p.read_text())
         p.write_text(p.read_text().replace(old, new))
 
-    def intake(self, stack=True):
+    def note(self, text, focus="behavior"):
+        """The file of one spec-explorer."""
+        self.put(f".specs/{self.name}/.flow/exploration/{focus}.md", text)
+
+    def agree(self):
+        if self.workflow == "bugfix":
+            return self.ok("agree", SYMPTOMS)
+        return self.ok("agree", INTENT, "--quote", "yes")
+
+    def intake(self, approach=True):
+        """The interview before the first document."""
         self.ok(
             "new",
             "--workflow",
@@ -156,22 +173,30 @@ class Flow(unittest.TestCase):
             "renew a loan",
             *(["--design-level", "low"] if self.workflow == "design-first" else []),
         )
-        (self.work / "intent.md").write_text(INTENT)
-        (self.work / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
-        self.ok("gate")
-        self.ok("approve", "--quote", "yes")
-        if self.workflow != "bugfix" and stack:
-            self.ok("stack", "--none", "the standard library is sufficient")
+        if self.workflow != "bugfix":  # the main agent finds the test command of a bugfix
+            self.note(TESTS)
+        if approach:
+            self.ok("approach", "--none", "the standard library is sufficient")
+        self.agree()
 
     def diagnose(self):
-        self.ok("next")
+        self.ok("next", "--take")
         self.put(BUG_FILE, TEST_BUG)
         (self.work / "diagnosis.md").write_text(DIAGNOSIS)
         return self.ok("diagnosed")
 
     def phase(self, kind):
-        self.ok("next")
+        self.ok("next", "--take")
         self.artifact(kind)
+        out = self.ok("gate")
+        self.ok("approve", "--quote", "approved")
+        return out
+
+    def plan(self):
+        """The three documents of a quick spec or a bugfix, with one gate."""
+        self.ok("next", "--take")
+        for kind in ("bugfix" if self.workflow == "bugfix" else "requirements", "design", "tasks"):
+            self.artifact(kind)
         out = self.ok("gate")
         self.ok("approve", "--quote", "approved")
         return out
@@ -230,17 +255,46 @@ class Flow(unittest.TestCase):
 
 
 class GateTests(Flow):
-    def test_intake_needs_all_fields_exploration_and_test_command(self):
-        self.ok("new", "--workflow", "bugfix", "--request", "x")
-        self.assertIn("MISSING", self.stops(1, "gate"))
-        (self.work / "intent.md").write_text(INTENT.replace("**Why now:** 20 calls each day.\n", ""))
-        self.assertIn("Why now", self.stops(1, "gate"))
-        (self.work / "intent.md").write_text(INTENT)
-        self.assertIn("exploration.md", self.stops(1, "gate"))
-        (self.work / "exploration.md").write_text("x")
-        self.assertIn("Test command", self.stops(1, "gate"))
-        (self.work / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
+    def test_the_first_document_needs_the_understanding_and_the_test_command(self):
+        out = self.ok("new", "--workflow", "requirements-first", "--request", "x")
+        self.assertIn("phases/requirements.md", out)
+        self.assertIn("IN .specs/loan-renewal/.flow/request.md\n", out)
+        self.assertNotIn("BRIEF", out)
+        self.artifact("requirements")
+        self.assertIn("did not confirm", self.stops(2, "gate"))
+        less = INTENT.replace("- **Why now:** 20 calls each day.\n", "")
+        self.assertIn("Why now", self.stops(2, "agree", less, "--quote", "yes"))
+        self.assertIn("exact words", self.stops(2, "agree", INTENT))
+        out = self.ok("agree", INTENT, "--quote", "yes, correct")
+        self.assertIn("phases/write.md", out)  # the same run continues, with no second next
+        self.assertIn("BRIEF", out)
+        self.assertRegex((self.work / "interview.md").read_text(), r"## Understanding [\s\S]+The user: yes, correct")
+        self.assertIn("test commands", self.stops(1, "gate"))
+        self.note("x")
+        self.assertIn("test commands", self.stops(1, "gate"))
+        self.note(TESTS)
         self.assertIn("BASELINE exit=0", self.ok("gate"))
+        self.assertIn("BASELINE exit=0", self.ok("gate"))  # a new session shows the gate again
+        self.assertEqual(len(list((self.work / "logs").glob("baseline*"))), 1)
+
+    def test_a_technical_wish_waits_for_the_design(self):
+        self.intake(approach=False)
+        self.ok("park", "Use Celery for\n the reminders.")
+        self.ok("next", "--take")
+        self.artifact("requirements")
+        self.assertIn("PARKED Use Celery for the reminders.", self.ok("gate"))
+        self.ok("approve", "--quote", "yes")
+        self.assertIn("PARKED Use Celery for the reminders.\n", self.ok("next"))
+        self.assertIn("Use Celery", self.stops(2, "approach", "--none", "one more field"))
+        self.stops(2, "park", " ")
+
+    def test_an_older_spec_is_refused(self):
+        self.intake()
+        state = self.state
+        for old in ({**state, "schema": 1}, {k: v for k, v in state.items() if k != "schema"}):
+            (self.work / "state.json").write_text(json.dumps(old))
+            self.assertIn("older version", self.stops(2, "next"))
+        self.assertIn("older version", self.run_cmd("status")[1])
 
     def test_gate_order_and_files(self):
         self.intake()
@@ -260,7 +314,7 @@ class GateTests(Flow):
     def test_lint_error_closes_the_gate(self):
         self.intake()
         self.artifact("requirements")
-        self.change("requirements", "THE Library SHALL raise", "it raises")
+        self.change("requirements", "THE Library SHALL refuse", "it refuses")
         self.assertIn("CRIT_EARS", self.stops(1, "gate"))
         self.stops(2, "approve", "--quote", "yes")
 
@@ -324,10 +378,12 @@ class GateTests(Flow):
 
     def test_approve_keeps_the_words_of_the_user(self):
         self.intake()
-        self.assertEqual(self.state["artifacts"]["intent"]["approved"]["quote"], "yes")
+        self.assertEqual(self.state["understanding"]["quote"], "yes")
         self.artifact("requirements")
         self.ok("gate")
         self.stops(2, "approve", "--quote", " ")
+        self.ok("approve", "--quote", "ship it")
+        self.assertEqual(self.state["artifacts"]["requirements"]["approved"]["quote"], "ship it")
 
     def test_reject_gives_feedback_to_the_next_run(self):
         self.intake()
@@ -356,24 +412,24 @@ class GateTests(Flow):
 class SuiteTests(Flow):
     def explore(self, text):
         self.ok("new", "--workflow", self.workflow, "--request", "renew a loan")
-        self.ok("stack", "--none", "the standard library is sufficient")
-        (self.work / "intent.md").write_text(INTENT)
-        (self.work / "exploration.md").write_text(text)
+        self.ok("approach", "--none", "the standard library is sufficient")
+        self.note(text)
+        self.agree()
+        self.artifact("requirements")
 
     def plan(self):
         self.ok("approve", "--quote", "yes")
-        for kind in ("requirements", "design", "tasks"):
+        for kind in ("design", "tasks"):
             self.phase(kind)
         self.ok("next")
 
-    def test_each_suite_runs_at_intake(self):
+    def test_each_suite_runs_at_the_first_gate(self):
         other = 'python3 -c "print(1)"'
         self.explore(f"**Test command:** `{SUITE}` (exit 0)\n**Test command:** `{other}` (exit 0)\n")
         self.assertEqual(self.ok("gate").count("BASELINE exit=0"), 2)
         self.assertEqual(self.state["test_commands"], [SUITE, other])
         self.ok("approve", "--quote", "yes")
-        for kind in ("requirements", "design"):
-            self.phase(kind)
+        self.assertNotIn("BASELINE", self.phase("design"))
         self.ok("next")
         self.artifact("tasks")
         self.assertIn("LAST_TASK", self.stops(1, "gate"))
@@ -386,6 +442,15 @@ class SuiteTests(Flow):
         self.ok("wave")
         self.assertIn("None yet", (self.work / "extracts/task-1.md").read_text())
 
+    def test_the_user_gives_the_test_command(self):
+        self.explore("x")
+        self.stops(1, "gate")
+        self.ok("set", "test_command", "none")
+        self.assertIn("BASELINE none", self.ok("gate"))
+        self.ok("set", "test_command", SUITE)
+        self.assertEqual(self.state["test_commands"], [SUITE])
+        self.assertFalse(self.state["no_suite"])
+
     def test_the_start_command_runs_before_each_verify_command(self):
         mark = f".specs/{self.name}/.flow/logs/started.txt"
         self.explore(
@@ -394,7 +459,7 @@ class SuiteTests(Flow):
         self.assertIn("START exit=0", self.ok("gate"))
         self.plan()
         self.first_wave()
-        self.assertEqual((self.repo / mark).read_text(), "x" * 5)  # intake, red 1, green 1, green 2, wave check
+        self.assertEqual((self.repo / mark).read_text(), "x" * 5)  # the first gate, red 1, green 1, green 2, wave check
         self.assertIn("spec.py` runs", (self.work / "extracts/task-1.md").read_text())
         self.ok("wave")
         self.ok("set", "start_command", "false")
@@ -414,43 +479,54 @@ class SuiteTests(Flow):
         self.assertIn(f"- `{ref}`", (self.work / "extracts/task-1.md").read_text())
         self.assertIn(f"STANDARDS {ref}", (self.work / "brief.md").read_text())
 
-    def test_adrs_reach_the_explorer_and_the_authors(self):
+    def test_adrs_reach_the_explorer_and_the_documents(self):
         adr = "docs/adr/0001-allow-unlimited-loans.md"
         shutil.copytree(ROOT / "tests/adr", self.repo / "docs/adr")
         self.put("docs/decisions/0007-use-sqlite.md", "# Use SQLite\n\nStatus: accepted\n")  # another folder and form
-        self.explore(f"**Test command:** `{SUITE}` (exit 0)\n")
-        self.assertIn(f"\nADR {adr} [Superseded by ADR-0002] ADR-0001: Allow", self.brief)
-        self.assertIn("\nADR docs/decisions/0007-use-sqlite.md [accepted] Use SQLite\n", self.brief)
-        out = self.stops(1, "gate")  # the explorer did not say which records the change touches
+        self.explore(TESTS)
+        self.ok("explore", "history")
+        brief = (self.work / "briefs/explore-history.md").read_text()
+        self.assertIn(f"\nADR {adr} [Superseded by ADR-0002] ADR-0001: Allow", brief)
+        self.assertIn("\nADR docs/decisions/0007-use-sqlite.md [accepted] Use SQLite\n", brief)
+        self.ok("gate")  # requirements.md can come before the records
+        self.ok("approve", "--quote", "yes")
+        self.ok("next")
+        self.artifact("design")
+        out = self.stops(1, "gate")  # no explorer said which records the change touches
         self.assertIn("**ADRs:**", out)
         self.assertIn(f"ADR {adr}", out)
         used = "docs/adr/0002-limit-a-member-to-three-active-loans.md"
-        (self.work / "exploration.md").write_text(
-            f"**Test command:** `{SUITE}` (exit 0)\n**ADRs:** `{used}`, `docs/adr/0009-gone.md`\n"
-        )
-        self.ok("gate")
-        self.assertEqual(self.state["adrs"], [used])
-        self.ok("approve", "--quote", "yes")
-        for kind, has in (("requirements", True), ("design", True), ("tasks", False)):
-            self.ok("next")
+        self.note(f"**ADRs:** `{used}`, `docs/adr/0009-gone.md`\n", "history")
+        for kind, has in (("design", True), ("tasks", False)):
+            self.ok("next", "--take")
             self.assertEqual(f"\nADRS {used}\n" in self.brief, has, kind)
             self.artifact(kind)
             self.ok("gate")
+            self.assertEqual(self.state["adrs"], [used])
             self.ok("approve", "--quote", "yes")
 
     def test_adrs_none_passes(self):
         shutil.copytree(ROOT / "tests/adr", self.repo / "docs/adr")
-        self.explore(f"**Test command:** `{SUITE}` (exit 0)\n**ADRs:** none\n")
+        self.explore(TESTS + "**ADRs:** none\n")
         self.ok("gate")
         self.ok("approve", "--quote", "yes")
-        self.ok("next")
+        self.phase("design")
         self.assertNotIn("ADRS", self.brief)
+
+    def test_the_standards_skill_is_the_fallback(self):
+        skill = ".claude/skills/coding-standards/SKILL.md"
+        self.put(skill, "# Coding standards\n")
+        self.explore(TESTS)
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.phase("design")
+        self.assertIn(f"STANDARDS {skill}\n", self.brief)
 
     def test_no_standards_line_gives_no_standards(self):
         self.intake()
-        self.ok("next")
-        self.assertNotIn("STANDARDS", (self.work / "brief.md").read_text())
-        self.assertNotIn("standards", self.state)
+        self.phase("requirements")
+        self.phase("design")
+        self.assertNotIn("STANDARDS", self.brief)
 
 
 class StartTests(Flow):
@@ -539,8 +615,7 @@ class BugfixFix(Flow):
     def test_the_fix_waits_until_red(self):
         self.intake()
         self.diagnose()
-        for kind in ("bugfix", "design", "tasks"):
-            self.phase(kind)
+        self.plan()
         self.ok("next")
         self.ok("extract", "2")
         text = (self.work / "extracts/task-2.md").read_text()
@@ -665,7 +740,7 @@ class VerifyTests(Flow):
             ".claude/skills/verify-release/SKILL.md", "---\nname: verify-release\n---\n"
         )  # no feature map: another kind of skill
         self.intake()
-        self.ok("next")
+        self.ok("next", "--take")
         self.assertNotIn("VERIFY", self.brief)
         self.artifact("requirements")
         self.ok("gate")
@@ -854,16 +929,16 @@ class VerifyTests(Flow):
 class ResumeTests(Flow):
     def test_next_is_the_same_from_disk(self):
         self.intake()
-        out = self.ok("next")
+        out = self.ok("next", "--take")
         self.assertIn("PHASE requirements", out)
-        self.assertIn("phases/artifact.md", out)
+        self.assertIn("phases/write.md", out)
         self.assertIn("templates/rules.md", self.brief)
         self.assertLess(len(out), 500)
         self.assertTrue(Path(re.findall(r"READ (\S+)", out)[0]).is_file())
 
     def test_lease_stops_a_second_run(self):
         self.intake()
-        out = self.ok("next")
+        out = self.ok("next", "--take")
         run = re.findall(r"RUN (r\d+)", out)[0]
         self.assertIn("holds this spec", self.stops(3, "next"))
         self.ok("next", "--run", run)
@@ -871,7 +946,7 @@ class ResumeTests(Flow):
 
     def test_gate_frees_the_lease(self):
         self.intake()
-        self.ok("next")
+        self.ok("next", "--take")
         self.artifact("requirements")
         self.ok("gate")
         self.assertIn("gate is open", self.ok("next"))
@@ -1293,7 +1368,7 @@ class ReviewTests(ReviewFlow):
         self.done()
         spec, standards = ((self.work / f"brief-review-{a}.md").read_text() for a in ("spec", "standards"))
         self.assertIn("AXIS spec ROUND 1", spec)
-        self.assertRegex(spec, r"IN \S*intent.md \S*interview.md \S*requirements.md \S*design.md \S*tasks.md")
+        self.assertRegex(spec, r"IN \S*interview.md \S*requirements.md \S*design.md \S*tasks.md")
         self.assertIn(f"DIFF git diff --merge-base {self.state['base_commit']}", spec)
         self.assertNotIn("SOURCES", spec)
         self.assertIn(
@@ -1644,7 +1719,7 @@ class DesignFirst(Flow):
         for file in ("SKILL.md", "features/README.md"):  # the good spec uses this skill
             self.put(f".claude/skills/verify-lending/{file}", "x\n")
         self.intake()
-        self.ok("next")
+        self.ok("next", "--take")
         self.assertIn("LEVEL low", self.brief)
         self.assertIn("PRINCIPLES ", self.brief)
         self.artifact("design")
@@ -1687,50 +1762,121 @@ class Level(Flow):
         self.assertIn("LEVEL low", self.brief)
 
 
-class Stack(Flow):
-    ANSWER = "Q: | Need | Recommendation |\n|---|---|\n| One slow job | Celery with Redis |\nA: yes, but use Taskiq"
+class Approach(Flow):
+    ANSWER = "Q: | Approach | Cost |\n|---|---|\n| A job queue: Celery with Redis | One more server |\nA: yes, but use Taskiq"
 
     def test_the_design_waits_for_the_answer(self):
-        self.intake(stack=False)
+        self.intake(approach=False)
         self.phase("requirements")
         out = self.ok("next")
-        self.assertIn("phases/stack.md", out)
+        self.assertIn("phases/approach.md", out)
+        self.assertIn("requirements.md", re.findall(r"(?m)^IN (.+)$", out)[0])
         self.assertNotIn("BRIEF", out)
         for path in re.findall(r"^(?:READ|STACK) (.+)$", out, re.MULTILINE):
             self.assertTrue(Path(path).is_file(), path)
         self.artifact("design")
-        self.assertIn("stack question", self.stops(2, "gate"))
-        self.stops(2, "stack")
-        self.stops(2, "stack", "yes")  # the table is absent
-        self.stops(2, "stack", self.ANSWER, "--none", "x")
-        out = self.ok("stack", self.ANSWER)
-        self.assertIn("phases/artifact.md", out)  # the same run continues, with no second next
+        self.assertIn("approach has no answer", self.stops(2, "gate"))
+        self.stops(2, "approach")
+        self.stops(2, "approach", "yes")  # the approaches are absent
+        self.stops(2, "approach", self.ANSWER, "--none", "x")
+        out = self.ok("approach", self.ANSWER)
+        self.assertIn("phases/write.md", out)  # the same run continues, with no second next
         self.assertIn("BRIEF", out)
         self.assertIn("ANSWERS", self.brief)
         self.assertIn(self.ANSWER, (self.work / "interview.md").read_text())
-        self.assertEqual(self.state["stack"]["answer"], "yes, but use Taskiq")
+        self.assertEqual(self.state["approach"]["answer"], "yes, but use Taskiq")
         self.ok("gate")
 
-    def test_no_new_need(self):
-        self.intake(stack=False)
+    def test_only_one_approach(self):
+        self.intake(approach=False)
         self.phase("requirements")
         self.ok("next")
-        self.assertIn("BRIEF", self.ok("stack", "--none", "one more field"))
-        self.assertIn("no new need. one more field", (self.work / "interview.md").read_text())
+        self.assertIn("BRIEF", self.ok("approach", "--none", "one more field"))
+        self.assertIn("no new library or server. one more field", (self.work / "interview.md").read_text())
 
-    def test_an_early_answer_and_an_older_spec(self):
-        self.intake()  # it answers before the requirements, and starts no phase
-        self.assertIsNone(self.state["lease"])
-        state = self.state
-        del state["stack"]  # a spec from before this rule
-        (self.work / "state.json").write_text(json.dumps(state))
-        self.phase("requirements")
-        self.assertIn("BRIEF", self.ok("next"))
-        self.stops(2, "stack", "--none", "x")
+    def test_an_early_answer_starts_no_phase(self):
+        self.ok("new", "--workflow", "quick", "--request", "x")
+        self.assertNotIn("BRIEF", self.ok("approach", self.ANSWER))
+        self.assertIn("phases/write.md", self.ok("agree", INTENT, "--quote", "yes"))
+
+
+class Explore(Flow):
+    """One to three spec-explorers at the same time, each with its own brief and its own file."""
+
+    def text(self, name):
+        return (self.work / f"briefs/{name}.md").read_text()
+
+    def test_one_brief_for_each_focus(self):
+        self.ok("new", "--workflow", "requirements-first", "--request", "x")
+        out = self.ok("explore", "behavior", "history", "domain: how do libraries limit renewals?")
+        self.assertEqual(re.findall(r"explore-(\w+)\.md", out), ["behavior", "history", "domain"])
+        self.assertIn("FIND the test commands\n", self.text("explore-behavior"))
+        self.assertNotIn("FIND", self.text("explore-history"))  # one explorer runs the suite
+        self.assertIn("FOCUS domain: how do libraries limit renewals?\n", self.text("explore-domain"))
+        outs = [re.findall(r"(?m)^OUT (.+)$", self.text(f"explore-{k}"))[0] for k in ("behavior", "history", "domain")]
+        self.assertEqual(len(set(outs)), 3)
+        self.note(TESTS)
+        self.ok("explore", "behavior")
+        self.assertNotIn("FIND", self.text("explore-behavior"))
+
+    def test_the_limits(self):
+        self.ok("new", "--workflow", "requirements-first", "--request", "x")
+        for focus in (["code"], ["behavior", "behavior"], ["domain"], ["behavior", "history", "domain: x", "stack"]):
+            with self.subTest(focus=focus):
+                self.stops(2, "explore", *focus)
+
+    def test_a_technical_focus_waits_for_the_requirements(self):
+        self.ok("new", "--workflow", "quick", "--request", "x")
+        self.assertIn("after the requirements", self.stops(2, "explore", "behavior", "stack"))
+        self.assertIn("after the requirements", self.stops(2, "research", "Slow jobs"))
+        self.assertIn("phases/approach.md", self.agree())
+        self.ok("explore", "architecture", "stack")
+        self.assertIn("principles/stack.md", self.text("explore-stack"))
+        self.assertIn("FIND", self.text("explore-architecture"))
+
+    def test_design_first_starts_with_the_technical_focus(self):
+        self.ok("new", "--workflow", "design-first", "--design-level", "low", "--request", "x")
+        self.ok("explore", "architecture", "stack")
+
+
+class Analyze(Flow):
+    """spec-analyst runs only on request. The phase selects its job."""
+
+    def job(self, *args):
+        self.ok("analyze", *args)
+        return (self.work / "briefs/analyst.md").read_text()
+
+    def test_the_phase_selects_the_job(self):
+        self.intake(approach=False)
+        self.artifact("requirements")
+        brief = self.job()
+        self.assertIn("JOB requirements\n", brief)
+        self.assertRegex(brief, r"IN .*interview.md .*requirements.md")
+        self.assertIn("OUT .specs/loan-renewal/.flow/reports/analysis.json", brief)
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.put(f".specs/{self.name}/.flow/reports/approaches.json", "old")
+        brief = self.job()
+        self.assertIn("JOB approaches\n", brief)
+        self.assertIn("principles/stack.md", brief)
+        self.assertFalse((self.work / "reports/approaches.json").exists())
+        self.assertIn("JOB requirements\n", self.job("--job", "requirements"))
+
+    def test_a_quick_spec_has_both_jobs(self):
+        self.ok("new", "--workflow", "quick", "--request", "x")
+        self.assertIn("JOB requirements\n", self.job())
+        self.agree()
+        self.assertIn("JOB approaches\n", self.job())
+        self.ok("approach", Approach.ANSWER)
+        self.assertIn("JOB requirements\n", self.job())
+
+    def test_a_bug_needs_its_diagnosis(self):
+        self.ok("new", "--workflow", "bugfix", "--request", "x")
+        self.stops(2, "analyze")
 
 
 class Research(Flow):
-    """A need with no table: spec-explorer writes options.md before the stack question."""
+    """A need with no table: spec-explorer writes options.md before the question about the approach."""
 
     NEED = "Slow jobs, in Go"
     OPTIONS = f"""# Options: loan-renewal
@@ -1752,30 +1898,30 @@ class Research(Flow):
 
     def setUp(self):
         super().setUp()
-        self.intake(stack=False)
+        self.intake(approach=False)
         self.phase("requirements")
         self.ok("next")
 
     @property
     def options_brief(self):
-        return (self.work / "options-brief.md").read_text()
+        return (self.work / "briefs/options.md").read_text()
 
     def test_the_brief_and_the_way_to_the_design(self):
         self.assertIn("BRIEF", self.ok("research", self.NEED))
-        for line in ("JOB options", f"NEED {self.NEED}", "OUT .specs/loan-renewal/.flow/options.md", "intent.md"):
+        for line in ("FOCUS options", f"NEED {self.NEED}", "OUT .specs/loan-renewal/.flow/options.md", "interview.md"):
             self.assertIn(line, self.options_brief)
         self.ok("research", self.NEED, "Retry, in Go")  # a second call keeps the first need
         self.assertEqual(self.state["research"], [self.NEED, "Retry, in Go"])
         (self.work / "options.md").write_text(self.OPTIONS)
-        self.assertIn('no part "## Retry, in Go"', self.stops(2, "stack", Stack.ANSWER))
+        self.assertIn('no part "## Retry, in Go"', self.stops(2, "approach", Approach.ANSWER))
         (self.work / "options.md").write_text(self.OPTIONS + self.OPTIONS.replace(self.NEED, "Retry, in Go"))
-        self.ok("stack", Stack.ANSWER)
+        self.ok("approach", Approach.ANSWER)
         self.assertIn("OPTIONS .specs/loan-renewal/.flow/options.md", self.brief)
 
     def test_a_question_for_options_at_the_design_gate(self):
         self.ok("research", self.NEED)
         (self.work / "options.md").write_text(self.OPTIONS)
-        self.ok("stack", Stack.ANSWER)
+        self.ok("approach", Approach.ANSWER)
         self.artifact("design")
         self.ok("gate")
         brief = self.brief
@@ -1783,8 +1929,8 @@ class Research(Flow):
         self.assertEqual(self.brief, brief)
         self.assertEqual(re.findall(r"(?m)^NEED (.+)$", self.options_brief), ["Retry, in Go"])
         (self.work / "options.md").write_text(self.OPTIONS + self.OPTIONS.replace(self.NEED, "Retry, in Go"))
-        self.assertNotIn("BRIEF", self.ok("stack", Stack.ANSWER.replace("Taskiq", "River")))
-        self.assertEqual(self.state["stack"]["answer"], "yes, but use River")
+        self.assertNotIn("BRIEF", self.ok("approach", Approach.ANSWER.replace("Taskiq", "River")))
+        self.assertEqual(self.state["approach"]["answer"], "yes, but use River")
         self.assertEqual(self.state["status"], "awaiting_approval")  # the gate stays open
         self.ok("research", self.NEED)  # a second question about one need asks again
         self.assertIn(f"NEED {self.NEED}", self.options_brief)
@@ -1803,9 +1949,9 @@ class Research(Flow):
         ):
             with self.subTest(says=says):
                 (self.work / "options.md").write_text(self.OPTIONS.replace(old, new))
-                self.assertIn(says, self.stops(2, "stack", Stack.ANSWER))
+                self.assertIn(says, self.stops(2, "approach", Approach.ANSWER))
         (self.work / "options.md").write_text(self.OPTIONS.replace("Machinery: it needs RabbitMQ", "none"))
-        self.ok("stack", Stack.ANSWER)
+        self.ok("approach", Approach.ANSWER)
 
 
 class Asked(Flow):
@@ -1819,62 +1965,49 @@ class Asked(Flow):
         self.assertIn("ASKED", self.ok("asked", self.WORDS))
         self.ok("asked", self.WORDS)
         self.assertEqual(self.state["asked"], [self.WORDS])
-        (self.work / "intent.md").write_text(INTENT)
-        (self.work / "exploration.md").write_text(f"**Test command:** `{SUITE}` (exit 0)\n")
+        self.workflow = workflow
+        self.note(TESTS)
         self.ok("log", "Q: Why?\nA: The desk is busy.")
-        self.ok("gate")
-        self.ok("approve", "--quote", "yes")
+        out = self.agree()
         self.assertIn("phases/options.md", self.stops(2, "asked", "x"))
+        return out
 
-    def test_the_stack_question_must_show_the_options(self):
+    def test_the_question_about_the_approach_must_show_the_options(self):
         self.ask("requirements-first")
         self.phase("requirements")
         out = self.ok("next")
         self.assertIn(f"ASKED {self.WORDS}", out)
         self.assertIn("interview.md", out)
-        self.assertIn(self.WORDS, self.stops(2, "stack", "--none", "no new need"))
-        self.assertIn("BRIEF", self.ok("stack", Stack.ANSWER))
+        self.assertIn(self.WORDS, self.stops(2, "approach", "--none", "no new need"))
+        self.assertIn("BRIEF", self.ok("approach", Approach.ANSWER))
 
     def test_a_bugfix_gets_the_question_too(self):
-        self.ask("bugfix")
-        self.assertIn("stack", self.state)
-        self.assertIsNone(self.state["stack"])
+        self.assertIn("phases/diagnose.md", self.ask("bugfix"))
+        self.diagnose()
+        self.assertIn(f"ASKED {self.WORDS}", self.ok("next"))
 
 
 class OptionLinks(unittest.TestCase):
     def test_each_phase_with_a_question_names_the_step(self):
         skill = ROOT / "skills/spec"
         self.assertIn("phases/options.md", (skill / "SKILL.md").read_text())
-        for phase in ("intake", "stack", "artifact"):
+        for phase in ("requirements", "approach", "write"):
             self.assertIn("`options.md`", (skill / f"phases/{phase}.md").read_text(), phase)
-
-
-class StackSigns(Flow):
-    def test_the_first_brief_has_the_signs_but_not_for_a_bugfix(self):
-        for name, workflow in (("a", "requirements-first"), ("b", "bugfix")):
-            with self.subTest(workflow=workflow):
-                self.assertEqual(self.run_cmd("new", name, "--workflow", workflow, "--request", "x")[0], 0)
-                brief = (self.repo / f".specs/{name}/.flow/brief.md").read_text()
-                self.assertEqual("principles/stack.md" in brief, workflow != "bugfix")
-
-
-class StackOfAQuickSpec(Flow):
-    workflow = "quick"
-
-    def test_the_question_comes_before_the_artifacts(self):
-        self.intake(stack=False)
-        self.assertIn("phases/stack.md", self.ok("next"))
-        self.assertIn("phases/quick.md", self.ok("stack", "--none", "one more field"))
 
 
 class Quick(Flow):
     workflow = "quick"
 
+    def test_the_requirements_come_before_the_approach(self):
+        self.assertIn("phases/requirements.md", self.ok("new", "--workflow", "quick", "--request", "x"))
+        self.assertIn("phases/approach.md", self.agree())
+        self.assertIn("phases/write.md", self.ok("approach", "--none", "one more field"))
+
     def test_one_gate_for_three_artifacts(self):
         self.intake()
-        out = self.ok("next")
-        self.assertIn("PHASE quick", out)
-        self.assertIn("phases/quick.md", out)  # the main agent writes the artifacts
+        out = self.ok("next", "--take")
+        self.assertIn("PHASE plan", out)
+        self.assertIn("phases/write.md", out)
         self.assertIn("templates/rules.md", self.brief)
         folder = Path(re.findall(r"^PRINCIPLES (.+)$", self.brief, re.MULTILINE)[0])
         self.assertTrue((folder / "spec/principles/modules.md").is_file())  # the folder only, not a list of files
@@ -1895,7 +2028,7 @@ class Quick(Flow):
 
     def test_sync_gives_each_artifact_its_own_gate(self):
         self.intake()
-        self.ok("next")
+        self.ok("next", "--take")
         for kind in ("requirements", "design", "tasks"):
             self.artifact(kind)
         self.ok("gate")
@@ -1921,16 +2054,34 @@ class Bugfix(Flow):
     workflow = "bugfix"
 
     def test_order(self):
-        self.intake()
-        self.assertEqual(self.state["phase"], "diagnose")
+        out = self.ok("new", "--workflow", "bugfix", "--request", "x")
+        self.assertIn("phases/diagnose.md", out)
+        self.assertNotIn("BRIEF", out)  # the symptoms come first
+        self.assertIn("Correct result", self.stops(2, "agree", SYMPTOMS.replace("Correct", "Good")))
+        self.assertIn("BRIEF", self.agree())
         self.diagnose()
-        out = self.phase("bugfix")
+        self.assertIn("phases/approach.md", self.ok("next"))
+        self.assertIn("BRIEF", self.ok("approach", "--none", "a local fix: one guard in late_fee"))
+        out = self.plan()
         self.assertIn("Expected Behavior (Correct) (1 criteria)", out)
         self.assertIn("CAUSE the guard lets day 0 through. `src/lending/loans.py:32`", out)
-        self.phase("design")
-        self.phase("tasks")
+        self.assertIn("BASELINE exit=0", out)
+        self.assertIn("Wave 0", out)
         self.ok("next")
         self.assertIn("kind=guard", self.ok("wave"))
+
+    def test_sync_keeps_the_diagnosis(self):
+        """After the fix, no command can be red again. Each changed document gets its own gate."""
+        self.intake()
+        self.diagnose()
+        self.plan()
+        self.change("bugfix", "## Introduction\n\n", "## Introduction\n\nA short note. ")
+        self.assertIn("NEXT bugfix", self.ok("sync"))
+        self.ok("next")
+        self.assertIn("diagnosis.md", self.brief)
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.assertEqual(self.state["phase"], "design")
 
 
 class DiagnoseDirtyTree(Flow):
@@ -1951,7 +2102,7 @@ class Diagnose(Flow):
     def setUp(self):
         super().setUp()
         self.intake()
-        self.out = self.ok("next")
+        self.out = self.ok("next", "--take")
 
     def diagnosis(self, old="", new="", test=TEST_BUG):
         self.assertIn(old, DIAGNOSIS)
@@ -1968,14 +2119,15 @@ class Diagnose(Flow):
         for part in (
             "templates/diagnosis.md",
             "request.md",
-            "intent.md",
-            "exploration.md",
+            "ANSWERS .specs/late-fee/.flow/interview.md",
+            "FIND the test commands",
             "OUT .specs/late-fee/.flow/diagnosis.md",
             "CHECK python3",
             "diagnosed late-fee",
         ):
             self.assertIn(part, self.brief)
         self.assertNotIn("LINT", self.brief)
+        self.assertNotIn("REPORT", self.brief)  # the main agent makes the diagnosis, not a subagent
 
     def test_no_gate(self):
         self.diagnosis()
@@ -1986,7 +2138,8 @@ class Diagnose(Flow):
         self.diagnosis()
         out = self.ok("diagnosed")
         self.assertIn("DIAGNOSED late-fee exit=1", out)
-        self.assertIn("NEXT bugfix", out)
+        self.assertIn("NEXT plan", out)
+        self.assertEqual(self.state["test_commands"], [SUITE])
         self.assertFalse((self.repo / BUG_FILE).exists())  # the next phases start from a clean tree
         self.assertEqual((self.work / "repro" / BUG_FILE).read_text(), TEST_BUG)
         self.ok("next")
@@ -2084,18 +2237,6 @@ class Diagnose(Flow):
         self.assertIn("does not show the bug", self.stops(1, "diagnosed", *allow))
         self.put(f"{folder}/report.json", json.dumps({"cases": [{**case, "result": "fail"}]}))
         self.assertIn(f"DIAGNOSED late-fee EVIDENCE {folder}", self.ok("diagnosed", *allow))
-
-    def test_a_changed_intent_keeps_the_diagnosis(self):
-        """After the fix, no command can be red again."""
-        self.diagnosis()
-        self.ok("diagnosed")
-        p = self.work / "intent.md"
-        p.write_text(p.read_text().replace("20 calls", "30 calls"))
-        self.ok("sync")
-        self.ok("next")
-        self.ok("gate")
-        self.ok("approve", "--quote", "yes")
-        self.assertEqual(self.state["phase"], "bugfix")
 
 
 if __name__ == "__main__":

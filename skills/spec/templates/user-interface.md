@@ -2,7 +2,7 @@
 
 `## User Interface` comes after the topic parts and before Data Models. It is for each app that a person operates: web, mobile, desktop or terminal.
 
-Before you write it, find what the app has: its component library, its theme, its navigation, its way to load remote data, and one screen that is near the change. Use them. For a new app, use the libraries of the stack answer.
+Before you write it, find what the app has: its component library, its theme, its navigation, its way to load remote data, and one screen that is near the change. Use them. For a new app, use the libraries of the selected approach.
 
 ````markdown
 ## User Interface

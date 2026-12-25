@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "name": "shop-core",
   "workflow": "requirements-first",
   "design_level": null,
@@ -17,22 +17,13 @@
     "expires": "2026-12-15T10:32:46Z"
   },
   "artifacts": {
-    "intent": {
-      "sha256": "cb6d4db1e738cf6b013decdfc9c2922e1284e937c6570de036b1010f1f3c8034",
-      "approved": {
-        "at": "2026-12-15T04:59:50Z",
-        "quote": "Yes, the intent is correct."
-      }
-    },
     "requirements": {
       "sha256": "1adb88d3076a25ad928576730926165dca0c629dfe9041bb4da8fd1d6985b69f",
       "approved": {
         "at": "2026-12-15T05:02:54Z",
         "quote": "Yes, approved. No analyze. Continue."
       },
-      "inputs": {
-        "intent": "cb6d4db1e738cf6b013decdfc9c2922e1284e937c6570de036b1010f1f3c8034"
-      }
+      "inputs": {}
     },
     "design": {
       "sha256": "6bc6286f1fcaacf63795be1866350da22df69838f3eaf493522bb718ea48f7dd",
@@ -41,7 +32,6 @@
         "quote": "Yes, the design is approved. Continue."
       },
       "inputs": {
-        "intent": "cb6d4db1e738cf6b013decdfc9c2922e1284e937c6570de036b1010f1f3c8034",
         "requirements": "1adb88d3076a25ad928576730926165dca0c629dfe9041bb4da8fd1d6985b69f"
       }
     },
@@ -52,7 +42,6 @@
         "quote": "I approve tasks.md. Use single mode."
       },
       "inputs": {
-        "intent": "cb6d4db1e738cf6b013decdfc9c2922e1284e937c6570de036b1010f1f3c8034",
         "requirements": "1adb88d3076a25ad928576730926165dca0c629dfe9041bb4da8fd1d6985b69f",
         "design": "6bc6286f1fcaacf63795be1866350da22df69838f3eaf493522bb718ea48f7dd"
       }
@@ -575,5 +564,14 @@
       ]
     },
     "checked": true
-  }
+  },
+  "understanding": {
+    "at": "2026-12-15T04:59:50Z",
+    "quote": "Yes, the intent is correct."
+  },
+  "approach": {
+    "answer": "Yes, use this stack.",
+    "at": "2026-12-15T04:59:50Z"
+  },
+  "parked": []
 }

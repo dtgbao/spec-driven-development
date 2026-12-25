@@ -5,6 +5,10 @@
 ```markdown
 # Diagnosis: <name>
 
+**Test command:** `<the command of each full suite>` (exit 0, 12 tests), or none
+**Start:** `<command>` (only if the tests need a service)
+**Standards:** `<path of each reference of the coding-standards skill that the fix touches>`, or none
+**ADRs:** `<path of each decision record that the bug touches>`, or none
 **Symptom:** <the exact wrong result that the user reported>
 **Red command:** `<one command that fails because of the bug>`
 **Red output:** `<text of its output that shows the symptom>`
@@ -33,6 +37,8 @@
 
 ## Rules
 
+- `Test command`, `Start`, `Standards` and `ADRs` are for the later phases. Write one `Test command` line for each suite. Leave out `Test command` and `Start` if the brief has a `TEST` line.
+- The references of the standards are in `coding-standards/` of `.claude/skills/`, `.agents/skills/` or `.github/skills/`. Select each one whose `Applies to` line matches the fix.
 - `Red command` has all that it needs, for example `PYTHONPATH=src`. It runs from the root of the repository.
 - `Red output` is short. It is the wrong value or the error of the symptom, not a line that each failure has.
 - `Test` names only new files. `spec.py` moves them to `.flow/repro/` after the proof.
