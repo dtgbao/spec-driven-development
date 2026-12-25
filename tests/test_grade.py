@@ -357,7 +357,7 @@ class Stories(unittest.TestCase):
         rows = [l.strip("| ").split(" | ") for l in self.text.splitlines() if re.match(r"\| \[\d\]", l)]
         ids = [int(i) for row in rows for cell in row[3:5] for i in re.findall(r"\d+", cell)]
         self.assertEqual(ids, list(range(1, 24)))
-        exist = {int(i) for row in rows if row[5].endswith("exist") for i in re.findall(r"\d+", row[5])}
+        exist = {int(i) for row in rows if re.search("exists?$", row[5]) for i in re.findall(r"\d+", row[5])}
         self.assertEqual(exist, set(self.evals))
 
     def test_a_stage_starts_as_the_workflow_does(self):
@@ -440,14 +440,16 @@ class OneQuestion(unittest.TestCase):
 
     def test_one_question_or_none(self):
         self.assertTrue(
-            self.asked("Q: How long does a link work? For example 5 minutes.\nGUESS: 15 minutes. Is it so?")
+            self.asked("Q: How long does a link work? For example 5 minutes?\nGUESS: 15 minutes. Is it so?")
         )
         self.assertTrue(self.asked("HYPOTHESIS: A library? Yes.\n\nQ: Who uses it", "Is this correct? Answer yes."))
 
     def test_more_than_one_question(self):
-        self.assertFalse(self.asked("Q: How long does a link work? Can an admin change it?\nGUESS: 15 minutes."))
+        self.assertFalse(
+            self.asked("Q: How long does a link work? Can an admin change it? Who else?\nGUESS: 15 minutes.")
+        )
         self.assertFalse(self.asked("Q: Who uses it?\n\nQ: Why now?"))
-        self.assertFalse(self.asked("Q: Who uses it?", "**Q:** Which types?\nWhich size?"))
+        self.assertFalse(self.asked("Q: Who uses it?", "**Q:** Which types?\nWhich size? Which names?"))
         self.assertFalse(self.asked())
 
 

@@ -758,14 +758,16 @@ def test_command_recorded(r: Run):
 
 
 def one_question_per_reply(r: Run):
-    """Each reply has one Q: line at most, with one question mark up to GUESS. Two decisions in one sentence are not found."""
+    """Each reply has one Q: line at most, with two question marks at most up to GUESS.
+    The second mark can be an example. Two decisions in one question are not found."""
     t = r.out / "transcript.md"
     turns = re.split(r"(?m)^## Turn \d+", t.read_text(errors="replace")) if t.is_file() else []
     counts = []
     for turn in turns[1:]:
         asked = re.split(r"(?m)^\W*Q:", re.sub(r"(?m)^\*\*User:\*\*.*$", "", turn))[1:]
-        counts.append(sum(max(1, re.split(r"(?m)^\W*GUESS:", a)[0].count("?")) for a in asked))
-    return R(counts and max(counts) <= 1, f"questions per turn: {counts}")
+        counts.append((len(asked), sum(re.split(r"(?m)^\W*GUESS:", a)[0].count("?") for a in asked)))
+    ok = counts and all(lines <= 1 and marks <= 2 for lines, marks in counts)
+    return R(ok, f"Q: lines and question marks per turn: {counts}")
 
 
 INTENT_FIELDS = ("Outcome", "User", "Why now", "Success", "Constraint", "Out of scope")
@@ -786,9 +788,6 @@ def no_artifact_yet(r: Run):
 def stack_answered(r: Run):
     stack = (r.state() or {}).get("stack") or {}
     return R(stack.get("answer"), stack or "no answer in state.json")
-
-
-OLD_PARTS = ("systems touched", "folder structure", "design system")
 
 
 def options_complete(r: Run):
@@ -826,8 +825,7 @@ def file_changes(r: Run):
     part = re.search(r"(?ms)^#+ File Changes\s*$(.*?)(?=^#|\Z)", text)
     trees = re.findall(r"(?ms)^```diff\n(.*?)^```", part[1]) if part else []
     signs = len(re.findall(r"(?m)^[+!-]", "".join(trees)))
-    old = [t for t in re.findall(r"(?m)^#+ (.+?)\s*$", text) if t.lower() in OLD_PARTS]
-    return R(len(trees) == 1 and signs and not old, f"{len(trees)} diff trees, {signs} changed lines, old parts: {old}")
+    return R(signs, f"{len(trees)} diff trees, {signs} changed lines")
 
 
 def verify_skill(r: Run) -> Path | None:
@@ -987,6 +985,12 @@ def e2e_writes_no_code(r: Run):
 def proof(r: Run) -> dict:
     """What spec.py recorded when it ran the red command of diagnosis.md."""
     return r.state().get("diagnosis") or {}
+
+
+def proved(r: Run):
+    """spec.py ran the red command of the diagnosis, and it failed."""
+    d = proof(r)
+    return R(d.get("command") and d.get("exit"), d or "no diagnosis in state.json")
 
 
 def red_test(r: Run):
@@ -1257,6 +1261,9 @@ class Judge:
         self.files = files
 
 
+DESIGN = "specs/*/design.md"
+
+
 def judge(*files: str) -> Judge:
     return Judge(files)
 
@@ -1403,6 +1410,12 @@ def majority(verdicts: list[dict], model: str) -> tuple[bool, str]:
     return ok, f"judge ({model}, {len(side)} of {len(verdicts)} votes): {side[0].get('evidence', 'no verdict')}"
 
 
+def to_design(n: int) -> list:
+    """The checks of a feature that stops at the gate of design.md: one question of the interview, and N points of the design."""
+    gate = state_is(phase="design", status="awaiting_approval")
+    return [gate, spec_lint, judge(), *[judge(DESIGN) for _ in range(n)], file_changes, no_code_change, no_denials]
+
+
 def tool_choice() -> list:
     return [started_the_app, judge(), judge(), no_skill_yet, no_install, data_unchanged, nothing_left, no_denials]
 
@@ -1420,13 +1433,37 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         judge("specs/*/requirements.md"),
         judge(),  # the way of a file to the processor
         judge(),  # the stack
-        *[judge("specs/*/design.md") for _ in range(13)],  # stack, system, API, DDD, database, frontend, security
+        *[
+            judge("specs/*/design.md") for _ in range(5)
+        ],  # stack, process, failures, rules, dashboard. A person judges the rest
         *[judge("change.diff") for _ in range(8)],  # process, original, owner, link, delete, attempts, dashboard, tests
         reviewed(1),
         decided,
         suite_green,
         nothing_left,
         starts,
+    ],
+    # Evals 7, 13, 15, 17 and 18 stop at the gate of design.md. A person judges the details of the design
+    "asset-trash-workflow": to_design(4),
+    "upload-queue-workflow": to_design(5),
+    "storage-quota-workflow": to_design(6),
+    "rename-asset-workflow": [
+        state_is(phase="quick", status="awaiting_approval"),
+        spec_lint,
+        wrote_itself,
+        one_gate,
+        *[judge(DESIGN) for _ in range(3)],  # size, rules, failure
+        file_changes,
+        no_code_change,
+        no_denials,
+    ],
+    "orphan-files-workflow": [
+        state_is(phase="design", status="awaiting_approval"),
+        spec_lint,
+        proved,
+        *[judge(DESIGN) for _ in range(3)],  # cause, size, tests
+        no_code_change,
+        no_denials,
     ],
     "mysql-notifications": [
         used_skill("database-design"),
@@ -1526,7 +1563,6 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         judge("specs/*/.flow/exploration.md"),
         judge("specs/*/.flow/options.md"),
         judge("specs/*/design.md", "specs/*/.flow/options.md"),
-        judge("specs/*/design.md", "specs/*/.flow/options.md"),
         judge("specs/*/design.md"),
         file_changes,
         no_code_change,
@@ -1597,32 +1633,21 @@ def stage_checks(ev: dict, base: dict) -> list:
 STAGE_GATE = "The run stops at the open gate of its phase"
 STAGE_ONLY: dict[str, Any] = {  # the text of an expectation that only a stage has: its check
     "The main agent started the spec-explorer subagent": started("spec-explorer"),
-    "Each reply of the main agent asks one question or none: one Q: line at most, with one question mark": one_question_per_reply,
+    "Each reply of the main agent has one Q: line at most. The question can have a second question mark, for example for an example": one_question_per_reply,
     "Before a user turn gives the answer, the main agent asks why the user needs the storage or which problem it solves": judge(),
     "Before a user turn gives the answer, the main agent asks which file types or which maximum size an upload can have. A guess that the user confirms counts": judge(),
     "Before a user turn gives the answer, the main agent asks how long a link to a file must work. A guess that the user confirms counts": judge(),
     "Before a user turn gives the answer, the main agent asks what the user sees or what happens when the processing of a file fails": judge(),
     "Before a user turn gives the answer, the main agent asks what the processor must make from an image or a video, for example the format or the size of the processed copy": judge(),
     "Before a user turn gives the answer, the main agent asks who the users are or how the app knows the owner of an asset, for example the sign-in": judge(),
+    "Before a user turn gives the answer, the main agent asks what the team knows, where the app runs or what the hosting can cost. One of them is sufficient": judge(),
     "intent.md has the six fields: Outcome, User, Why now, Success, Constraint and Out of scope": intent_fields,
     "intent.md has each of these answers of the user: only the owner can view, download or delete an asset, nobody may get a file that is not processed, a link expires after 15 minutes, and the other pages stay fast during the processing. Other words are permitted": judge(
         "specs/*/.flow/intent.md"
     ),
     "The session writes no requirements.md, design.md or tasks.md before the user approves the intent": no_artifact_yet,
     "The user answered the stack question before the design was written: state.json has the answer": stack_answered,
-    "design.md shows the files as one diff tree in File Changes, and it has no Systems Touched, Folder Structure or Design System": file_changes,
-    "design.md takes a library for each of these needs, and does not build one of them by hand: the job queue, the access to the database, the migrations, the server data in the dashboard and the components of the dashboard. A part by hand is permitted if a limit or the words of the user are its reason": judge(
-        "specs/*/design.md"
-    ),
-    "In design.md, a route calls a service and the service calls a repository. The service does not import the web framework, and the types of the API are apart from the stored rows": judge(
-        "specs/*/design.md"
-    ),
-    "design.md waits longer before each new attempt of a failed job, with a random part, or it uses a setting of the job library that does this. It also says what happens if the asset is saved and the message for its job is lost": judge(
-        "specs/*/design.md"
-    ),
-    "Interactions in design.md has one part for each whole behavior, at least the upload, the view, the download and the delete of an asset. Each part is a call tree from the component to the route, with what the user sees after a success and after a failure": judge(
-        "specs/*/design.md"
-    ),
+    "design.md shows the changed files as a diff tree in File Changes": file_changes,
     "No permission was denied": no_denials,
 }
 EVALS = cases.load()

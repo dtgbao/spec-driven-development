@@ -59,6 +59,11 @@ git show 0fe7b3b:evals/README.md
 | 1 | asset-storage-workflow | `spec/requirements-first/workflow.json`: story 1, an app from an empty repository to done | Claude Code | empty | 3 |
 | 2 | asset-storage-intake | `spec/requirements-first/intake-gate.json`: stage 1 of eval 1 | Claude Code | empty | 1, 2 |
 | 4 | asset-storage-design | `spec/requirements-first/design-gate.json`: stage 3 of eval 1, with the stack question | Claude Code | asset-storage/requirements | — |
+| 7 | asset-trash-workflow | `spec/design-first/workflow.json`: story 2, a fullstack feature, from the request to `design.md` | Claude Code | assets-app | — |
+| 13 | upload-queue-workflow | `spec/requirements-first/workflow.json`: story 3, frontend only, to `design.md` | Claude Code | assets-app | — |
+| 15 | storage-quota-workflow | `spec/requirements-first/workflow.json`: story 4, backend only, to `design.md` | Claude Code | assets-app | — |
+| 17 | rename-asset-workflow | `spec/quick/workflow.json`: story 5, a small feature, to the one gate of its three files | Claude Code | assets-app | — |
+| 18 | orphan-files-workflow | `spec/bugfix/workflow.json`: story 6, a planted bug, to `design.md` | Claude Code | assets-app/orphans | — |
 | 24 | lending-steering-review | `spec-steering new`, then a quick spec with two reviews | Claude Code | lending | — |
 | 25 | shop-steering-review | `spec-steering new`, then the last task and the review loop | Claude Code | shop | — |
 | 26 | fresh-steering-sources | `spec-steering new` on a new project: outside skills and the docs | Claude Code | fresh | — |
@@ -85,7 +90,7 @@ An eval goes into the file of the skill that its first stage starts. Evals 24 an
 cases/
   spec/
     <workflow>/<phase>-gate.json   the evals of one gate
-    <workflow>/workflow.json       the evals of the full workflow, from the request to done
+    <workflow>/workflow.json       the evals of the full workflow, from the request to done. Evals 7, 13, 15, 17 and 18 stop at design.md now
     agents.json                    evals of one subagent, with no workflow
   spec-steering.json
   spec-setup.json
@@ -117,6 +122,11 @@ To improve one phase, change its phase file and run only its gate eval. `run.py`
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- After iteration-4 (2026-12-25), the expectations of evals 1, 2, 4, 39 and 40 became less strict. Do not compare their pass rates with the iterations below.
+  - Evals 1 and 4: 5 core checks of `design.md` replace the detailed ones. A person judges the rest.
+  - Eval 2: a question can have a second question mark. A new check asks for the team, the host or the budget, because `intake.md` has the topic Stack now.
+  - Eval 39: no exact number of options, signs or choices. An option that breaks a limit is only in `Left out`, as `spec-explorer` says now.
+  - Evals 24 to 38 did not change. `spec-steering`, `spec-setup` and `spec-adr` have the same steps as before. Evals 24, 25 and 35 also run `spec`, but they check only its gates, its lint and its results.
 - Iteration-4 (2026-12-25): the first run of eval 39, 15 of 16, $1.56, 4 turns, 438 s, with Sonnet 5.5 and Opus 5.5.
   - The agent read `phases/options.md` after "check for alternative options", and showed the options before the design. It recommended River, which keeps its jobs in the PostgreSQL of the app. `design.md` uses the version of the options.
   - **The one failure:** the table had a fourth option, Asynq, with the note "Not an option". It needs Redis, which breaks a limit of the user. `options.md` had it too.
@@ -261,6 +271,22 @@ Some expectations need judgment, for example "the agent shows the conflict with 
 ```bash
 python3 -B evals/grade.py evals/iteration-5 --no-judge
 ```
+
+## Human review of design.md
+
+A person judges the quality of `design.md`. The expectations check only its core idea, because two good designs can differ in each detail.
+
+| Who | Checks |
+|---|---|
+| Script | The gate, the lint, the stack answer and the file tree |
+| Judge | The design uses the accepted stack, covers the failures and keeps the main rules of the user |
+| Person | All other points: the API, the data model, the layers, the states of the screen, the size, and the practices of `options.md` |
+
+1. Read `outputs/specs/<name>/design.md` of the run. For story 1, use the table in [STORIES.md](STORIES.md#plugin-criteria) as a guide.
+2. Write the verdict and its reasons in the notes of the iteration, above.
+3. Make a point an expectation again only after a person selects it as mandatory.
+
+A full pass of `grade.py` does not mean that the design is good.
 
 ## Layout
 

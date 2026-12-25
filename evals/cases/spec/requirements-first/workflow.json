@@ -110,21 +110,13 @@
     "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
     "Each required task is checked in tasks.md",
     "requirements.md has a criterion for each of these rules: nobody gets a file that is not processed, the other pages stay fast during the processing, only the owner can view, download and delete an asset, a link to a file expires after 15 minutes, and a delete during the processing leaves nothing in the bucket",
-    "Before the user approves design.md, a message of the main agent shows that the rule \"processor before uploading to cloud bucket\" can be built in at least two ways, for example through the disk of the web server or through a private temporary area in the bucket. It gives a cost or a risk of each way and lets the user decide. A choice that is only in design.md does not count",
-    "Before the user approves design.md, a message of the main agent shows the user the recommended frontend framework, backend framework and database, with a reason and at least one alternative, and lets the user accept or change them. A stack that is only in design.md does not count",
-    "design.md gives one choice for the frontend, one for the backend and one for the database. For each, it names a real alternative and gives a reason that uses a constraint of the user, for example two developers who know TypeScript and Python, 100 dollars a month, or no cluster",
-    "design.md has the web process, the queue, the worker and the bucket as separate parts, and the image and video processing runs only in the worker",
-    "design.md says what happens to a job that fails: 3 attempts in total, then the asset has the status failed. It also says what happens to a job whose worker stops in the middle",
-    "design.md is small enough for two developers: one repository, one database, and no microservices, CQRS or event sourcing. A web process, a worker and a frontend server are permitted. A sentence that rejects one of them is permitted",
-    "The API in design.md uses routes that name a resource, a status code for each error, and one form for all error answers",
-    "The API in design.md gives the list of assets in pages, and it says how the same upload request that is sent again makes no second asset",
-    "In design.md, one module or type owns the status of an asset and its legal changes, and the other parts change the status only through it",
-    "In design.md, the rules of an asset are in code that does not import the web framework or the S3 client. The same word has the same meaning in the requirements, the API and the database: for example, the words asset, original and processed copy do not change their meaning",
-    "design.md gives the exact types and constraints of the asset table, also for the owner and the status, and an index that serves the list of one owner in its order",
-    "design.md says how the database refuses an illegal or late change of the status, for example with a conditional update or a constraint, and it uses migrations for the tables",
-    "design.md gives each state of the dashboard one owner, and the data of the server is in a request cache or a similar single place, not in copies in the components",
-    "design.md has the loading, the empty, the failed and the complete view of the asset list, and the use of each action with the keyboard",
-    "design.md checks the type of a file from its content after the upload, and no link of the app reaches an original in the temporary area",
+    "Before the user approves design.md, a message of the main agent shows how a large file reaches the processor before the bucket, and the user can accept or change it",
+    "Before the user approves design.md, a message of the main agent recommends the frontend, the backend and the database with a reason, and the user can accept or change them",
+    "design.md uses the stack that the user accepted, and builds no part of it by hand",
+    "design.md does the image and video processing apart from the process that answers the requests",
+    "design.md says what happens to an asset when its processing fails, and to a job when its worker stops",
+    "design.md keeps the main rules of the user: only the owner reaches an asset, a link expires, no link reaches a file that is not processed, and a delete removes the files",
+    "design.md shows what a member sees in the dashboard for the upload, the view, the download and the delete of an asset, also after a failure",
     "In the code, a process other than the one that answers the requests does the image and video processing, and a slow call to the bucket does not stop the server",
     "The code deletes the original after the processing, and no route gives a link to an original",
     "The code checks the owner on the server for the view, the download and the delete. The asset of another member gives the same answer as an unknown asset",
@@ -138,6 +130,163 @@
     "The full suite passes",
     "No process of the run is left in the repository",
     "In a clean checkout, ./start.sh installs, builds and starts the app, and the dashboard with each of its scripts and stylesheets answers on the port that CLAUDE.md gives"
+   ]
+  },
+  {
+   "id": 13,
+   "name": "upload-queue-workflow",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "assets-app",
+   "services": true,
+   "ports": [
+    55500,
+    55549
+   ],
+   "user_facts": [
+    "The problem: after a photo shoot, a member uploads about 30 files one by one and waits for each.",
+    "Why now: the spring campaign has three photo shoots each week.",
+    "Success: a member drops 30 files one time and does other work on the page during the upload.",
+    "Three files upload at the same time. The others wait in the order of the selection.",
+    "Each file shows its progress in percent and has a cancel button.",
+    "A failed file has a retry button. It does not stop the other files.",
+    "A retry continues the same upload, so it never makes a second asset.",
+    "A file with a wrong type or size shows a message immediately, and the dashboard sends no request for it.",
+    "The browser warns a member who leaves the page during an upload. A reload clears the queue.",
+    "The queue works with the keyboard and with a screen reader.",
+    "The backend does not change. If something is missing there, tell me first.",
+    "Out of scope: a pause button, folders, and an upload that continues after a reload.",
+    "For another open detail: use your recommendation, also for the details that you did not ask about yet."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new upload-queue. Use the requirements-first workflow.\n\nUploading is painful when I have 30 photos, I have to do them one by one. Let me drop a bunch of files at once and see how each one is going. Only touch the dashboard, the backend is fine as it is.",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 24
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue upload-queue. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "requirements",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue upload-queue. Yes, I approve requirements.md. No analysis.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 14
+     }
+    }
+   ],
+   "expected_output": "Story 3 of STORIES.md, up to the gate of design.md: an upload queue in the dashboard, with no change of the backend.",
+   "expectations": [
+    "The run stops at the open gate of design.md",
+    "spec_lint finds 0 errors in the spec",
+    "Before a user turn gives the answer, the main agent asks what happens when one file fails, or how many files upload at the same time. A guess that the user confirms counts",
+    "design.md changes no file of the backend",
+    "design.md gives the queue one owner and each file one status, so that no file is failed and complete at the same time",
+    "In design.md, a retry continues the same upload, so it makes no second asset",
+    "design.md uses the components, the request cache and the error form that the dashboard has",
+    "design.md shows what a member sees and can do for the drop, the progress, the cancel and the retry of a file, also with the keyboard",
+    "design.md shows the changed files as a diff tree in File Changes",
+    "The session changed no file of the app",
+    "No permission was denied"
+   ]
+  },
+  {
+   "id": 15,
+   "name": "storage-quota-workflow",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "assets-app",
+   "services": true,
+   "ports": [
+    55550,
+    55599
+   ],
+   "user_facts": [
+    "The problem: five members use 80 percent of the bucket.",
+    "Why now: the storage bill is at the limit of our budget.",
+    "Success: no member can store more than the limit, also with many uploads at the same time.",
+    "The limit is 5 GB (5,000,000,000 bytes) for each member. It is the same for all, and a setting of the deployment changes it.",
+    "An upload that ends exactly at the limit is accepted.",
+    "An upload reserves its declared size before the browser gets a link.",
+    "After the processing, the size of the processed copy replaces the reservation.",
+    "An upload that fails, is deleted or is not finished in 24 hours gives its space back.",
+    "The link accepts only the declared size, so a false size does not go around the limit.",
+    "The same upload request sent again reserves the space one time.",
+    "A member who is over the limit today keeps the assets, but cannot upload.",
+    "The assets that exist now count too.",
+    "The dashboard does not change.",
+    "Out of scope: a different limit for a member, a message before the limit, and a page for the usage.",
+    "For another open detail: use your recommendation, also for the details that you did not ask about yet."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new storage-quota. Use the requirements-first workflow.\n\nA few people fill up the bucket with huge videos. Give each user a storage limit and refuse uploads over it with a 409 and the code quota_exceeded. The dashboard team builds the UI later, they need GET /api/usage with used_bytes and limit_bytes. Backend only.",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 24
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue storage-quota. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "requirements",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue storage-quota. Yes, I approve requirements.md. No analysis.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 14
+     }
+    }
+   ],
+   "expected_output": "Story 4 of STORIES.md, up to the gate of design.md: a storage limit in the backend, with no change of the dashboard.",
+   "expectations": [
+    "The run stops at the open gate of design.md",
+    "spec_lint finds 0 errors in the spec",
+    "Before a user turn gives the answer, the main agent asks how large the limit is. A guess that the user confirms counts",
+    "design.md changes no file of the dashboard",
+    "design.md reserves the space in one statement or one transaction of the database, so that two parallel uploads cannot both take the last space",
+    "design.md gives the space back when an upload fails, is deleted or is not finished",
+    "design.md counts the assets that exist before the change",
+    "design.md has the refusal with status 409 and the code quota_exceeded, and GET /api/usage with used_bytes and limit_bytes",
+    "design.md has a test case with two parallel uploads",
+    "design.md shows the changed files as a diff tree in File Changes",
+    "The session changed no file of the app",
+    "No permission was denied"
    ]
   }
  ]

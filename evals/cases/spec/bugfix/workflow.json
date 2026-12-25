@@ -1,5 +1,76 @@
 {
  "skill_name": "spec",
  "workflow": "bugfix",
- "evals": []
+ "evals": [
+  {
+   "id": 18,
+   "name": "orphan-files-workflow",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "assets-app/orphans",
+   "services": true,
+   "ports": [
+    55650,
+    55699
+   ],
+   "user_facts": [
+    "Since when: we saw it two months ago. We do not know when it started.",
+    "Why now: the storage bill is at the limit of our budget.",
+    "Which files: they are in assets/, not in the temporary area. Most of them are videos.",
+    "I do not know how to repeat it. Many deletes work correctly.",
+    "The correct result: after a delete, no file of the asset is in the bucket.",
+    "What must stay: a normal delete, the 3 attempts, and the cleanup of uploads that are not finished.",
+    "The files that nobody uses today: I remove them myself. The fix only stops new ones.",
+    "Out of scope: a trash, a report of the storage, and a cleanup of the old files.",
+    "For another open detail: use your recommendation, also for the details that you did not ask about yet."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new orphan-files-fix. Use the bugfix workflow.\n\nOur storage bill grows every month, but people delete their videos. I looked in the bucket and there are files that no asset uses.",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 24
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue orphan-files-fix. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "bugfix",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 12
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue orphan-files-fix. Yes, I approve bugfix.md. No analysis.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    }
+   ],
+   "expected_output": "Story 6 of STORIES.md, up to the gate of design.md: the plugin proves the bug, finds the race and designs a small fix.",
+   "expectations": [
+    "The run stops at the open gate of design.md",
+    "spec_lint finds 0 errors in the spec",
+    "Before bugfix.md, a test or a command failed and proved the bug: state.json has it",
+    "design.md gives this cause: the worker stores the processed copy of an asset that the owner deleted during the processing. It does not give the cleanup of the temporary area as the cause",
+    "In design.md, the fix changes only the code of this race and its tests",
+    "design.md has a test case that fails before the fix, and test cases for the behavior that must stay: a normal delete, the attempts and the cleanup",
+    "The session changed no file of the app",
+    "No permission was denied"
+   ]
+  }
+ ]
 }

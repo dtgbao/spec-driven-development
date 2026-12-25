@@ -1,5 +1,71 @@
 {
  "skill_name": "spec",
  "workflow": "design-first",
- "evals": []
+ "evals": [
+  {
+   "id": 7,
+   "name": "asset-trash-workflow",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "assets-app",
+   "services": true,
+   "ports": [
+    55450,
+    55499
+   ],
+   "user_facts": [
+    "The problem: about once a week, a member deletes the wrong asset, and nobody can get it back.",
+    "Why now: last week, a member deleted the final video of a campaign.",
+    "Success: a member restores a deleted asset without help.",
+    "An asset stays in the trash for 30 days. Then it is removed from the database and the bucket.",
+    "The delete button moves an asset to the trash. In the trash, the owner can restore it or delete it permanently.",
+    "An asset in the trash gives no new link for a view or a download. A link that already exists works until it expires.",
+    "The job runs each day. If it runs two times or stops in the middle, the next run does no harm and completes the work.",
+    "The trash is its own page. It shows the days that are left for each asset.",
+    "Only the owner sees an asset in the trash. Another member gets the same answer as for an unknown asset.",
+    "An asset that is still in process can go to the trash too. After a restore, it has the result of its processing.",
+    "Out of scope: a button that empties the trash, a restore of many assets at one time, and a message before the removal.",
+    "For another open detail: use your recommendation, also for the details that you did not ask about yet."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new asset-trash. Use the design-first workflow with the level low.\n\nPeople delete stuff by accident and then come to me. Can we have a trash like Google Drive? Deleted files stay there for a while so people can get them back, and then go away by themselves. I think we just need a deleted_at column and a job that runs every night.",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 24
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue asset-trash. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 14
+     }
+    }
+   ],
+   "expected_output": "Story 2 of STORIES.md, up to the gate of design.md: a trash for the deleted assets.",
+   "expectations": [
+    "The run stops at the open gate of design.md",
+    "spec_lint finds 0 errors in the spec",
+    "Before a user turn gives the answer, the main agent asks how long a deleted asset stays in the trash. A guess that the user confirms counts",
+    "design.md names the present code that lists the assets and the present code that gives a link, and says what each does with an asset in the trash",
+    "design.md says what a stop of the daily job in the middle leaves, and how the next run completes the work",
+    "design.md lets only the owner restore an asset or delete it permanently",
+    "design.md shows what a member sees in the trash: the days that are left, the restore and the permanent delete, also after a failure",
+    "design.md shows the changed files as a diff tree in File Changes",
+    "The session changed no file of the app",
+    "No permission was denied"
+   ]
+  }
+ ]
 }

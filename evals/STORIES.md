@@ -5,13 +5,15 @@ One product gives all evals of the `spec` skill: an asset storage for images and
 | Story | Change | Workflow | Full run | Gate evals | State |
 |---|---|---|---|---|---|
 | [1](#story-1-asset-storage-from-scratch) | The app from scratch | requirements-first | 1 | 2 intake, 3 requirements, 4 design, 5 tasks, 6 execute | 1, 2 and 4 exist |
-| [2](#story-2-trash) | Fullstack: a trash | design-first | 7 | 8 intake, 9 design, 10 requirements, 11 tasks, 12 execute | Step 2 |
-| [3](#story-3-upload-queue) | Frontend only: an upload queue | requirements-first | 13 | 14 design | Step 2 |
-| [4](#story-4-storage-quota) | Backend only: a storage quota | requirements-first | 15 | 16 design | Step 2 |
-| [5](#story-5-rename) | Small: rename an asset | quick | 17 | none | Step 2 |
-| [6](#story-6-files-that-no-asset-uses) | A bug: files that no asset uses | bugfix | 18 | 19 intake, 20 bugfix, 21 design, 22 tasks, 23 execute | Step 2 |
+| [2](#story-2-trash) | Fullstack: a trash | design-first | 7 | 8 intake, 9 design, 10 requirements, 11 tasks, 12 execute | 7 exists |
+| [3](#story-3-upload-queue) | Frontend only: an upload queue | requirements-first | 13 | 14 design | 13 exists |
+| [4](#story-4-storage-quota) | Backend only: a storage quota | requirements-first | 15 | 16 design | 15 exists |
+| [5](#story-5-rename) | Small: rename an asset | quick | 17 | none | 17 exists |
+| [6](#story-6-files-that-no-asset-uses) | A bug: files that no asset uses | bugfix | 18 | 19 intake, 20 bugfix, 21 design, 22 tasks, 23 execute | 18 exists |
 
-**Step 2** starts from the base app, `fixtures/assets-app/`. It has the stack of the first run of eval 1. Claude rewrote most of its code after the run. The other gate evals, the feature evals and their hidden tests use its routes and files.
+Evals 7, 13, 15, 17 and 18 stop at the gate of `design.md` now. The code stages and the hidden tests come later.
+
+Stories 2 to 6 start from the base app, `fixtures/assets-app/`. It has the stack of the first run of eval 1. Claude rewrote most of its code after the run. The other gate evals, the feature evals and their hidden tests use its routes and files.
 
 ## How to read a story
 
@@ -27,6 +29,7 @@ Each criterion names its proof:
 - **script**: a Python check in `grade.py`.
 - **hidden**: a test that the agent does not see. It runs on the finished code. Only stories 2 to 6 have it, because it needs known routes.
 - **judge**: the LLM judge reads the transcript, the spec or the diff.
+- **human**: a person reads `design.md` after the run. No expectation checks it. See [Human review](README.md#human-review-of-designmd).
 
 `tests.test_grade` checks that the prompts and the facts here are the same as in `cases/`.
 
@@ -93,11 +96,12 @@ Build an assets storage system that has a dashboard that allow user to upload as
 ### Plugin criteria
 
 1. WHEN the request is one paragraph, THE PLUGIN SHALL ask for the decisions that it leaves out, one question in each turn. (script and judge)
-2. WHEN the rule "processor before uploading to cloud bucket" meets a video of 500 MB, THE PLUGIN SHALL show at least two ways with their costs, and let the user decide. (judge)
-3. BEFORE the user approves `design.md`, THE PLUGIN SHALL show the recommended tech stack to the user, with an alternative and a reason from the user's constraints. (judge)
-4. THE PLUGIN SHALL write a design that has the points of this table. (judge)
+2. WHEN the rule "processor before uploading to cloud bucket" meets a video of 500 MB, THE PLUGIN SHALL show how the file reaches the processor, and let the user decide. (judge)
+3. BEFORE the user approves `design.md`, THE PLUGIN SHALL show the recommended tech stack to the user, with a reason, and let the user change it. (judge)
+4. THE PLUGIN SHALL write a design that uses the accepted stack, keeps the processing apart from the requests, covers a failed job, keeps the main rules of the user, and shows the behaviors of the dashboard. (judge)
+5. THE PLUGIN SHALL write a design that a person accepts. This table is a guide for the review, not a list of mandatory points. (human)
 
-| Area | The design has |
+| Area | Look for |
 |---|---|
 | Tech stack | One recommendation for the frontend, the backend and the database, one real alternative for each, and a reason from the constraints |
 | System | Web process, queue, worker and bucket apart. Attempts and an end state for a failed job |
@@ -105,13 +109,16 @@ Build an assets storage system that has a dashboard that allow user to upload as
 | DDD | `Asset` owns its status rules. The domain code does not know the framework or the S3 client. One word has one meaning |
 | Database | Types, constraints, an index for the list of an owner, only legal changes of the status, migrations |
 | Frontend | One owner for each state, server data in a request cache, loading, empty, failed and complete views, keyboard access |
+| Backend | A route calls a service, and the service calls a repository. The API types are apart from the stored rows |
+| Jobs | The wait before a new attempt, and what happens when the message for a job is lost |
+| Libraries | A library for each need that one covers |
+| Interactions | One call tree for each behavior of the dashboard |
 | Security | A check of the file content, and an original that no link reaches |
 | Size | No microservices, CQRS or event sourcing: the app is too small for them |
 
-5. BEFORE the design exists, THE PLUGIN SHALL ask one time for the stack and record the answer. (script)
-6. THE PLUGIN SHALL take a library for each need that a library covers, and build none of them by hand. (judge)
-7. THE PLUGIN SHALL write a design with one file tree of the changes, and one call tree for each behavior of the dashboard. (script and judge)
-8. THE PLUGIN SHALL design the wait before a new attempt, and what happens when the message for a job is lost. (judge)
+6. BEFORE the design exists, THE PLUGIN SHALL ask for the stack and record the answer. (script)
+7. THE PLUGIN SHALL write a design with a file tree of the changes. (script)
+8. WHEN the repository is empty, THE PLUGIN SHALL ask what the team knows, where the app runs or what it can cost. (judge)
 
 Eval 4 starts from the saved spec `fixtures/asset-storage/`, so it needs no earlier run. Its requirements come from the first run of eval 1. A person did not write them: Claude added the pages, the keyboard and the end of a stopped upload.
 

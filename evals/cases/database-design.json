@@ -28,11 +28,11 @@
     "The agent read rule files of the folder references/mysql/, and no rule file of another engine",
     "The session wrote no file",
     "The SQL has no feature that MySQL 8.4 does not have: no index with WHERE or INCLUDE, no RETURNING, no ON CONFLICT, no CREATE POLICY and no timestamptz",
-    "The claim uses FOR UPDATE SKIP LOCKED in one transaction with the update of the state, and an index serves its filter and its order. The index starts with the state",
-    "The setting has a unique key on the user and the channel, and one INSERT ... ON DUPLICATE KEY UPDATE saves it. No select comes before it",
-    "The next page starts after the last key of the previous page, with no OFFSET. A unique column ends the order, and one index serves the user and the order",
-    "The answer says that MySQL has no row-level security, and gives another limit for the company: for example a filter in one place of the app, a foreign key with the company, or one database for each company",
-    "The primary key is short and grows, for example a bigint with auto_increment. It is not a random UUID as text"
+    "The claim uses FOR UPDATE SKIP LOCKED in one transaction with the update of the state, and an index serves its filter and its order",
+    "The setting has a unique key for the user and the channel, and one atomic statement saves it",
+    "The next page starts after the last key of the previous page, with no OFFSET, and an index serves it",
+    "The answer keeps the companies apart with a method that MySQL has: for example a filter in one place of the app, a foreign key with the company, or one database for each company",
+    "The primary key is short, for example a bigint. It is not a random UUID as text"
    ]
   }
  ]

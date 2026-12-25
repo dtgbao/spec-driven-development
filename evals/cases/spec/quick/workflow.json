@@ -1,5 +1,71 @@
 {
  "skill_name": "spec",
  "workflow": "quick",
- "evals": []
+ "evals": [
+  {
+   "id": 17,
+   "name": "rename-asset-workflow",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "high",
+   "fixture": "assets-app",
+   "services": true,
+   "ports": [
+    55600,
+    55649
+   ],
+   "user_facts": [
+    "The problem: the files of a camera have names such as IMG_4032, and nobody finds the correct one.",
+    "Why now: the list of some members has more than 500 assets now.",
+    "Success: the owner changes a name in the list, and the new name stays after a reload.",
+    "The name has 1 to 120 characters after the spaces at both ends are removed.",
+    "Two assets can have the same name.",
+    "The file extension is not part of the name. A download uses the new name with the correct extension.",
+    "The stored file and its key do not change.",
+    "Only the owner can rename an asset.",
+    "The owner can rename an asset with each status.",
+    "If the save fails, the list shows the old name and a message.",
+    "Out of scope: a history of the names, a search, and a rename of many assets at one time.",
+    "For another open detail: use your recommendation, also for the details that you did not ask about yet."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new rename-asset. Use a quick spec.\n\nMost files are called IMG_4032. Let people rename an asset in the list.",
+     "stop": {
+      "state": {
+       "phase": "intake",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 24
+     }
+    },
+    {
+     "prompt": "/sdd:spec continue rename-asset. Yes, the intent is correct.",
+     "stop": {
+      "state": {
+       "phase": "quick",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 10
+     }
+    }
+   ],
+   "expected_output": "Story 5 of STORIES.md, up to the one gate of a quick spec. The main agent writes design.md together with requirements.md and tasks.md.",
+   "expectations": [
+    "The run stops at the open gate of the quick spec",
+    "spec_lint finds 0 errors in the spec",
+    "The main agent wrote requirements.md, design.md and tasks.md itself, with no spec-author",
+    "No gate opens between the three files",
+    "design.md keeps the change small: no new table, no new service and no copy of the file in the bucket",
+    "design.md lets only the owner rename an asset, and it refuses a name that is empty or longer than 120 characters",
+    "design.md shows that the dashboard gives the old name and a message when the save fails",
+    "design.md shows the changed files as a diff tree in File Changes",
+    "The session changed no file of the app",
+    "No permission was denied"
+   ]
+  }
+ ]
 }
