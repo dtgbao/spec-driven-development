@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|fresh|shop|expenses|expenses-upload/<gate>|assets-high/<gate>|desk/<variant>|done/<spec>|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|fresh|shop|expenses|assets-app|expenses-upload/<gate>|assets-high/<gate>|desk/<variant>|done/<spec>|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
@@ -9,6 +9,7 @@ shop:    the shop-core app at the end of the old eval 6: the code and .specs/sho
          No commit, as in that run. @PLUGIN@ in the spec state becomes the path of this plugin.
 expenses: expense reports with modules to reuse (settings, errors, retry, file checks) and three offline cloud SDKs.
          The history gives the reason of each module.
+assets-app: the asset storage of eval 1, mostly rewritten after the run. Evals 3 to 23 change it. It has no .specs folder. One commit.
 expenses-upload/<gate>: expenses, and .specs/upload-service at the open gate intake, requirements, design or tasks.
          expenses-upload/ holds the artifacts and the answers of the user, from the old eval 40 in the old iteration-27, corrected by hand.
          spec.py plays them up to the gate, so a change of the state format needs no new fixture.
@@ -180,6 +181,22 @@ def expenses(repo: Path) -> None:
         git(repo, "commit", "-q", "-m", message, date=date)
 
 
+def assets_app(repo: Path) -> None:
+    ignored = (
+        ".venv",
+        "node_modules",
+        "dist",
+        "var",
+        "__pycache__",
+        ".*_cache",
+    )  # a developer can have started the app here
+    shutil.copytree(FIXTURES / "assets-app", repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns(*ignored))
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", "-A")
+    message = "Add the asset storage\n\nA worker makes the copies, so a large video never makes a page slow."
+    git(repo, "commit", "-q", "-m", message, date="2026-12-07")
+
+
 def flow(repo: Path, name: str):
     """A function that runs one command of spec.py on the spec NAME of the repository."""
     tool = Path(os.environ.get("EVAL_PLUGIN_DIR") or PLUGIN) / "skills/spec/scripts/spec.py"
@@ -290,6 +307,7 @@ def main() -> int:
         "fresh",
         "shop",
         "expenses",
+        "assets-app",
         *(f"{f}/{g}" for f, v in SAVED.items() for g in v[3]),
         *(f"desk/{v}" for v in DESK),
         *(f"done/{p.name}" for p in sorted((FIXTURES / "done").glob("*"))),
@@ -312,7 +330,7 @@ def main() -> int:
         print(repo)
         return 0
     if kind != "lending":
-        {"fresh": fresh, "shop": shop, "expenses": expenses}[kind](repo)
+        {"fresh": fresh, "shop": shop, "expenses": expenses, "assets-app": assets_app}[kind](repo)
         print(repo)
         return 0
     shutil.copytree(APP, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))

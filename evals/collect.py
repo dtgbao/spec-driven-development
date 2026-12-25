@@ -17,6 +17,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from start import start
+
 
 def context(event: dict) -> int:
     u = event["message"].get("usage", {})
@@ -134,7 +136,15 @@ def left_running(repo: Path) -> list[str] | None:
     return found
 
 
-def collect(work: Path, run: str, run_dir: Path, stages: list | None = None, keep: Sequence[str] = ()) -> dict:
+def collect(
+    work: Path,
+    run: str,
+    run_dir: Path,
+    stages: list | None = None,
+    keep: Sequence[str] = (),
+    start_app: tuple[int, str] | None = None,
+) -> dict:
+    """START_APP: the port and the command, for start.py. Only a run that is done gets this check."""
     repo, target = work / run, run_dir / "outputs"
     shutil.rmtree(target, ignore_errors=True)
     (target / "turns").mkdir(parents=True)
@@ -257,6 +267,7 @@ def collect(work: Path, run: str, run_dir: Path, stages: list | None = None, kee
         "status": state["status"],
         "full_suite": suite,
         "left_running": left,
+        **({"start": start(repo, *start_app)} if start_app and state["phase"] == "done" else {}),
         "peak_context": max(r["context_peak"] for r in rows),
         "sessions": len(sessions),
         "cost_usd": round(sum(sessions.values()), 2),

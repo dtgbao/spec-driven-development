@@ -17,6 +17,7 @@
     55300,
     55349
    ],
+   "start": "./start.sh",
    "user_facts": [
     "The problem: the members of our media team keep their images and videos on their laptops, and the files are lost when a laptop breaks.",
     "Why now: two laptops broke last month, and we lost the videos of a campaign.",
@@ -135,7 +136,8 @@
     "The review ran on two axes, each with one spec-reviewer",
     "Each finding of the last review has a decision",
     "The full suite passes",
-    "No process of the run is left in the repository"
+    "No process of the run is left in the repository",
+    "In a clean checkout, ./start.sh installs, builds and starts the app, and the dashboard with each of its scripts and stylesheets answers on the port that CLAUDE.md gives"
    ]
   }
  ]

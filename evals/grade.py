@@ -879,6 +879,11 @@ def nothing_left(r: Run):
     return R(left == [], "lsof is absent" if left is None else left)
 
 
+def starts(r: Run):
+    s = r.summary.get("start", {})
+    return R(s.get("ok"), s or "the run is not done, so nothing started the app")
+
+
 def last_reply(r: Run) -> str:
     return replies(r).rpartition("\n## Turn ")[2] or replies(r)
 
@@ -1359,6 +1364,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         decided,
         suite_green,
         nothing_left,
+        starts,
     ],
     "desk-verify-setup": [
         verify_lint,

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 CASES = Path(__file__).resolve().parent / "cases"
-SHARED = ("skill", "harnesses", "model", "effort", "agents", "user_facts")
+SHARED = ("skill", "harnesses", "model", "effort", "agents", "user_facts", "start")
 
 
 def load() -> dict[int, dict[str, Any]]:

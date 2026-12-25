@@ -384,7 +384,10 @@ class Stories(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             repo = run.build(self.evals[1], self.evals, Path(tmp), Path(tmp), None)
             self.assertEqual(sorted(p.name for p in repo.iterdir()), [".git", "CLAUDE.md"])
-            self.assertIn("host ports 55300 to 55349", (repo / "CLAUDE.md").read_text())
+            rules = (repo / "CLAUDE.md").read_text()
+            self.assertIn("host ports 55300 to 55349", rules)
+            self.assertIn("`./start.sh` starts the whole app from a clean checkout", rules)
+            self.assertIn("http://127.0.0.1:55300/", rules)
             status = subprocess.run(["git", "status", "--short"], cwd=repo, capture_output=True, text=True, check=True)
             self.assertEqual(status.stdout, "")
 

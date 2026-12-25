@@ -11,7 +11,7 @@ One product gives all evals of the `spec` skill: an asset storage for images and
 | [5](#story-5-rename) | Small: rename an asset | quick | 17 | none | Step 2 |
 | [6](#story-6-files-that-no-asset-uses) | A bug: files that no asset uses | bugfix | 18 | 19 intake, 20 bugfix, 21 design, 22 tasks, 23 execute | Step 2 |
 
-**Step 2** starts after one real run of eval 1. A person corrects its result and saves it as the base app. Then the other gate evals, the feature evals and their hidden tests are written. Before that run, the routes and the files of the app are not known.
+**Step 2** starts from the base app, `fixtures/assets-app/`. It has the stack of the first run of eval 1. Claude rewrote most of its code after the run. The other gate evals, the feature evals and their hidden tests use its routes and files.
 
 ## How to read a story
 
@@ -88,6 +88,7 @@ Build an assets storage system that has a dashboard that allow user to upload as
 7. WHEN the owner deletes an asset, THE SYSTEM SHALL remove each of its files from the bucket, also during the processing. (judge)
 8. IF the same upload request comes again, THEN THE SYSTEM SHALL make no second asset. (judge)
 9. THE SYSTEM SHALL pass its own full suite, and the run SHALL leave no process. (script)
+10. WHEN a developer runs `./start.sh` in a clean checkout, THE SYSTEM SHALL install, build and start, and the dashboard SHALL answer. (script)
 
 ### Plugin criteria
 

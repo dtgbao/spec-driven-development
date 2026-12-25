@@ -28,6 +28,7 @@ Two kinds of eval exist:
 | `fixtures/expenses/` | An expense-report app with modules to reuse and offline editions of three cloud SDKs. Python standard library only. Eval 37 uses it. |
 | `fixtures/expenses-upload/` | The artifacts and the answers of the user for a spec over `expenses`. `make_repo.py` plays them through `spec.py` up to a gate. Eval 35 starts at the gate `design`. |
 | `fixtures/assets/` | The artifacts and the answers of the user for a design-first spec over `fresh`. `make_repo.py` plays them as `assets-high/<gate>`. `design.md` has three planted defects: do not correct them. Eval 36 starts at the gate `design`. |
+| `fixtures/assets-app/` | The base app of the evals 3 to 23: the asset storage of eval 1 in iteration-3. Claude rewrote most of it after the run, with the same stack. FastAPI, SQLite, React and a local S3 stand-in. `./start.sh` starts it. `run.py` moves its ports to the ports of the eval. |
 | `fixtures/desk/` | The loan desk of a library, for the evals of the `verify-<app>` skill. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. Evals 28 to 31 use it. |
 | `fixtures/done/<spec>/` | The artifacts and the change of a finished run over `expenses`: `upload-service`, `remove-expense` and `rate-lookup-fix`. `make_repo.py` puts them in one commit. Evals 32 to 34 use them. |
 | `fixtures/adr/` | An older, accepted ADR that `upload-service` contradicts. `done/upload-service/adr` adds it to the repository, for eval 38. |
@@ -35,6 +36,7 @@ Two kinds of eval exist:
 | `fixtures/make_repo.py` | Makes a Git repository of a fixture. `lending` and `expenses` get a history with the reasons of the rules. |
 | `run.py` | Runs the Claude Code evals, one `claude -p` call for each user turn. `--jobs N` runs N evals at the same time. |
 | `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. `--ask` turns on `AskUserQuestion`. |
+| `start.py` | Starts the app of a repository from a clean checkout and checks its page. `collect.py` calls it for a case with `"start"`. |
 | `collect.py` | Copies one finished run from its work folder to its run folder. Writes `outputs/` and `timing.json`. |
 | `grade.py` | Checks each run against its expectations. Writes `grading.json`. It runs `spec_lint.py` and `steering.py lint`, and an LLM judge for the expectations that need judgment. |
 | `benchmark.py` | Combines the gradings of one iteration into `benchmark.json` and `benchmark.md`. |
@@ -109,11 +111,11 @@ To improve one phase, change its phase file and run only its gate eval. `run.py`
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
-- Iteration-3 (2026-12-24): the first run of eval 1, 25 of 33, $17.34, 30 turns, 7,211 s, with Sonnet 5.5 and Opus 5.5.
+- Iteration-3 (2026-12-24): the first run of eval 1, 25 of 34 with the later start check, $17.34, 30 turns, 7,211 s, with Sonnet 5.5 and Opus 5.5.
   - **Runner fault:** `claude -p` stopped the author of `design.md` after 10 minutes in the background. The runner then sent "I approve design.md" for a file that did not exist, and the next session waited 20 minutes for the lock. This cost about 30 minutes and $1.50. Now `run_turn.py` waits up to 2 hours, and a stopped subagent is an error. The run continued with `--resume` in the code phase.
   - **Stack and approach, 3 failures:** no message showed the frontend, the backend or the database for a decision. `design.md` gives no alternative for them. No message showed the two ways to the processor. The agent did not ask for the budget or the team, as in both runs of eval 2.
   - **Design, 5 failures:** no pages for the list, no index for the list of one owner, no migrations, no domain code apart from the web framework, and no keyboard use. The simulated user knows the pages and the keyboard, but the agent asked for neither.
-  - **The app does not start from a clean checkout, and no check finds this.** A person started it:
+  - **The app does not start from a clean checkout.** No check found this, so eval 1 has a start check now. A start by hand showed this:
     - `npm run build` fails with two type errors. The tests of the review fixes P1-1 and P2-1 added them. So `GET /` gives 500. With `vite build` alone, the page and its script load.
     - `python -m assets.serve` stops with "unable to open database file" if the data folder does not exist.
     - Nothing creates the bucket for the development, so each upload fails after 3 attempts. No README tells the steps.
@@ -183,6 +185,7 @@ python3 -B evals/benchmark.py evals/iteration-4
 - `--jobs N` runs evals at the same time. An eval with `"services"` needs its own `"ports"` for this.
 - After a change of one phase, run only its gate eval. Run the workflow eval before a push, because only that eval checks the full chain.
 - `left_running` in `summary.json` lists each process that still has its working folder in the repository after the session. Stop such a process by its id before the next run.
+- `"start"` in a case names the command that starts the app. `run.py` puts this rule into `CLAUDE.md` of the repository. The check finds a failed build, a missing file and a server that stops. It does not upload a file, because the routes are not known.
 - `"keep"` in a case lists files that Git ignores. `collect.py` copies them into `outputs/kept/`.
 - The sandbox blocks a real browser, so no eval can drive a web page.
 - A usage limit stops an eval. `--resume` continues its last session.

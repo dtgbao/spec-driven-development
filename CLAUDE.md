@@ -37,7 +37,7 @@ python3 -B -m unittest tests.test_manifest
 ```
 
 ```bash
-python3 -B -m unittest tests.test_grade tests.test_verify_evals
+python3 -B -m unittest tests.test_grade tests.test_start tests.test_verify_evals
 ```
 
 ```bash
@@ -60,7 +60,7 @@ claude plugin validate --strict .
 - `phases/diagnose.md`, `agents/spec-diagnoser.md` and `templates/diagnosis.md` prove a bug before `bugfix.md`. `spec.py diagnosed` checks the form of `diagnosis.md`, because it is a working file. Its bad cases are in `Diagnose` of `tests/test_spec.py`, not in `BAD`.
 - `skills/spec/phases/` hold the steps of the main agent for each phase. `SKILL.md` only routes.
 - The scripts are inside the skill folder, because each harness knows only the skill base folder.
-- `evals/fixtures/` has the kinds of fixtures for `make_repo.py`: `lending`, `fresh`, `shop`, `expenses`, `expenses-upload` and `assets-high` (a saved spec at a gate), `desk/<variant>`, `done/<spec>` and `steering/<id>`. `evals/README.md` tells which eval uses each one. The design of `assets/` has planted defects. `evals/STORIES.md` has the user stories of the `spec` evals (1 to 23): change the story and the case together. Evals 3 to 23 wait for one real run of eval 1, which gives the base app. Commit `0fe7b3b` has the old evals.
+- `evals/fixtures/` has the kinds of fixtures for `make_repo.py`: `lending`, `fresh`, `shop`, `expenses`, `expenses-upload` and `assets-high` (a saved spec at a gate), `assets-app`, `desk/<variant>`, `done/<spec>` and `steering/<id>`. `evals/README.md` tells which eval uses each one. The design of `assets/` has planted defects. `evals/STORIES.md` has the user stories of the `spec` evals (1 to 23): change the story and the case together. Evals 3 to 23 start from the base app `evals/fixtures/assets-app/`: its README has the start and test commands. `evals/start.py` checks that the app of eval 1 starts from a clean checkout. Commit `0fe7b3b` has the old evals.
 - `tests/specs/` has good specs. They must lint with 0 errors and 0 warnings.
 - `skills/spec-steering/scripts/steering.py` finds the project types and versions, searches skills.sh (`skills`), writes the How to Use, Topics and Quick Reference of a `coding-standards` skill (`index`), and lints the skill. `topics.md` is its topic list. `sources.md` has the docs rules and the rules for outside skills. `tests/standards/coding-standards/` is the good example: it must lint with 0 errors and 0 warnings against `evals/fixtures/lending`. `steering.py readme` lints a project overview of `templates/README.md`. `tests/readme/` is its good example over a copy of `evals/fixtures/lending`.
 - `skills/spec-setup/verify.md` has the steps that create a `verify-<app>` skill in the repository of the user. `scripts/verify_lint.py` lints that skill. `tests/verify/verify-shop/` is the good example for `evals/fixtures/shop`: each of its commands ran on that app. `spec-e2e` drives the running app with such a skill, and `spec-implementer` writes all tests, also the end-to-end tests.

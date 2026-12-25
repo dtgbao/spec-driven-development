@@ -20,6 +20,8 @@ it. The model is "user_model" of the stage, or SIM_USER_MODEL, or haiku.
 "user_facts" of the eval hold for each stage that has no "simulated_user" and no facts of its own.
 "ports": [first, last] gives an eval with "services" its own host ports, so it can run next to other evals. run.py writes
 the ports and the limits of the machine into CLAUDE.md of the repository and commits it: each session and subagent reads it.
+"start": a command, for example "./start.sh", needs "ports". CLAUDE.md of the repository then has the rule that this command starts
+the app from a clean checkout, with the dashboard on the first port. start.py checks it after the run.
 "keep" lists files that Git ignores, such as a data file. collect.py copies them into outputs/kept/ for the grader.
 "agents" sets the model and the effort of subagents, for example {"spec-author": {"model": "opus", "effort": "medium"}}.
 The runs then use a copy of the plugin in the work folder, with these values in the frontmatter of the agents.
@@ -68,6 +70,12 @@ MACHINE = """# This machine
 - Docker has 2 GB of memory for all projects. Stop and remove each container that you start for one check only.
 - The machine refuses POSIX semaphores. So `multiprocessing` and `ProcessPoolExecutor` fail here. Start another process with `subprocess` or as its own command.
 - `ffmpeg`, `ffprobe`, `node`, `npm`, `python3` and `uv` are installed. There is no cloud account and no real browser.
+"""
+START = """
+# Rules of this repository
+
+- `{start}` starts the whole app from a clean checkout. It installs, builds and prepares all that the app needs, also the tables and the bucket.
+- The dashboard then answers on http://127.0.0.1:{first}/.
 """
 NO_ANSWER = "I have no answer to that. Decide it, and tell me your choice."
 USER_SYSTEM = "You play the user of a coding agent in an eval. You reply with the words of the user and nothing else. You use no tool."
@@ -183,11 +191,23 @@ def build(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> Path:
         make_repo(repo, fx)
     if ev.get("ports"):
         first, last = ev["ports"]
-        (repo / "CLAUDE.md").write_text(MACHINE.format(first=first, last=last))
+        set_ports(repo, first)
+        text = MACHINE.format(first=first, last=last)
+        if "start" in ev:
+            text += START.format(start=ev["start"], first=first)
+        rules = repo / "CLAUDE.md"
+        rules.write_text(f"{rules.read_text()}\n{text}" if rules.is_file() else text)
         git = ["git", "-c", "user.name=Eval", "-c", "user.email=eval@example.invalid", "-c", "commit.gpgsign=false"]
-        subprocess.run([*git, "add", "CLAUDE.md"], cwd=repo, check=True)
+        subprocess.run([*git, "add", "--all"], cwd=repo, check=True)
         subprocess.run([*git, "commit", "-q", "-m", "Describe the machine"], cwd=repo, check=True)
     return repo
+
+
+def set_ports(repo: Path, first: int) -> None:
+    """Move the base app from its ports 55300 to 55309 to the ports from FIRST. Another fixture has no dev.env."""
+    if (repo / "dev.env").is_file():
+        for file in (repo / "dev.env", repo / "README.md"):
+            file.write_text(re.sub(r"\b5530(\d)\b", lambda m: str(first + int(m[1])), file.read_text()))
 
 
 def plugin_copy(agents: dict[str, dict[str, str]], target: Path) -> Path:
@@ -267,7 +287,14 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
         ran.append({"prompt": prompt[:200], "first_turn": first + 1, "turns": n - first})
         if error := turn["error"]:
             break
-    collect(work, name(ev), run_dir, stages=ran, keep=ev.get("keep", ()))
+    collect(
+        work,
+        name(ev),
+        run_dir,
+        stages=ran,
+        keep=ev.get("keep", ()),
+        start_app=(ev["ports"][0], ev["start"]) if "start" in ev else None,
+    )
     if error:
         raise RuntimeError(f"{name(ev)} stopped at turn {n}. Run it again with --resume. {error}")
 

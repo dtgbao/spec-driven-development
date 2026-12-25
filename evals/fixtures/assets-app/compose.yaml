@@ -1,0 +1,13 @@
+services:
+  bucket: # the local stand-in for S3
+    image: rustfs/rustfs:1.1.0
+    ports:
+      - "127.0.0.1:${BUCKET_PORT}:9000"
+    environment:
+      RUSTFS_ACCESS_KEY: ${BUCKET_KEY_ID}
+      RUSTFS_SECRET_KEY: ${BUCKET_SECRET}
+    volumes:
+      - bucket-data:/data
+    mem_limit: 512m
+volumes:
+  bucket-data:
