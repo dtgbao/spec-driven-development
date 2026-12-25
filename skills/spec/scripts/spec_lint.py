@@ -98,7 +98,7 @@ WIDE_PARTS = {
 }
 # At level low, each other part of the design is code. These parts are prose, tables or test cases.
 NOT_CODE = re.compile(
-    r"(introduction|overview|glossary|key (design )?decisions|architecture|file changes|systems touched|alternatives considered|bug details|"
+    r"(introduction|overview|glossary|key (design )?decisions|architecture|file changes|folder structure|systems touched|alternatives considered|bug details|"
     r"(hypothesized )?root cause|error handling|migration and compatibility|testing strategy|blast radius|correctness properties)(\s*\(.*\))?",
     re.IGNORECASE,
 )
@@ -111,6 +111,11 @@ UI_PARTS = {
 LOOK = re.compile(r"\b(look|design system|visual|theme|palette|colou?rs?|style)\b", re.IGNORECASE)
 UNSET = re.compile(r"<(?:hex|px|value)>")  # a value of the Theme that templates/user-interface.md leaves open
 CHANGED_FILE = re.compile(r"(?!---\s|\+\+\+\s)[+!-].*\w")  # a line of the tree in File Changes
+TREE_LINE = re.compile(r"([+!-]?)([\s│├└─|`-]*)(\S.*)")  # the sign, the branches and the name of a file or a folder
+# How an error of the interface reaches the user. templates/user-interface.md tells when to use each one.
+ERROR_FORM = re.compile(
+    r"\b(inline|banner|toast|snackbar|dialog|sheet|error view|notification|status line)\b", re.IGNORECASE
+)
 FIX_FILE = re.compile(r"\s*(?:\+\+\+|---) \S*\w")  # the line of a diff that names its file
 COMPONENT = re.compile(r"[+-]?\s*(?:<[\w.]+|[A-Z]\w*)")  # the first line of a behavior: <UploadButton>, or UploadButton
 VIEW_FILE = re.compile(r"[\w./\[\]()@-]+\.(?:tsx|jsx|vue|svelte|astro|xaml|axaml|storyboard|xib|qml|razor|cshtml)\b")
@@ -494,6 +499,37 @@ def parse_table(doc: Doc, area: Section, *columns: str) -> list[tuple[int, dict[
         elif rows is not None and not re.match(r"[|\s:-]+$", line):
             rows.append((n, dict(zip(head, cells))))
     return rows
+
+
+def code_lines(doc: Doc, area: Section, language: str | None = None) -> list[tuple[int, str]]:
+    """The lines in the code blocks of a section, with no comment. With LANGUAGE, only the blocks of that language."""
+    lines, inside = [], False
+    for n in (n for n in range(area.line + 1, area.end + 1) if n in doc.code):
+        if m := re.match(r"\s*(?:```+|~~~+)\s*(\w*)", doc.lines[n - 1]):
+            inside = language in (None, m.group(1))
+        elif inside and (line := re.sub(r"\s+(#|//)\s.*", "", doc.lines[n - 1])).strip():
+            lines.append((n, line))
+    return lines
+
+
+def all_new(lines: list[tuple[int, str]]) -> bool:
+    """Each file of a tree with signs is new. A file with no sign is new if the folder above it is new."""
+    above: list[tuple[int, bool]] = []  # the column of each open folder, and whether it is new
+    new = []
+    for m in (TREE_LINE.match(line) for _, line in lines):
+        if not m:
+            continue
+        sign, column = m.group(1), m.start(3)
+        while above and above[-1][0] >= column:
+            above.pop()
+        if sign in ("-", "!"):
+            return False
+        is_new = sign == "+" or bool(above and above[-1][1])
+        if m.group(3).rstrip().endswith("/"):
+            above.append((column, is_new))
+        if is_new or not m.group(3).rstrip().endswith("/"):  # an old folder only shows the place of a new file
+            new.append(is_new)
+    return bool(new) and all(new)
 
 
 def parse_seams(doc: Doc) -> dict[str, int]:
@@ -1477,6 +1513,19 @@ class Linter:
                     name,
                 )
 
+        tree = found.get("component tree")
+        signs = [l.startswith("+") for _, l in code_lines(doc, tree, "diff")] if tree else []
+        if tree and signs and all(signs):
+            self.add(
+                doc,
+                tree.line,
+                "warning",
+                "UI_PART",
+                "Component Tree: each component is new, so the + signs tell nothing. Write the tree in a ```text block with no signs.",
+                "signs of the component tree",
+            )
+        if errors:
+            self.error_forms(doc, errors, level)
         if level == "low" and "interactions" in found:
             self.behaviors(doc, found["interactions"])
         if old := found.get("design system"):
@@ -1492,8 +1541,9 @@ class Linter:
         self.untested_views(doc, [found.get("view states"), errors], tests)
 
     def file_changes(self, doc: Doc) -> list[tuple[int, str]]:
-        """The changed lines of the file tree, with no comment. A design from before this part has Systems Touched."""
-        s = doc.find(r"file changes")
+        """The changed lines of the file tree, with no comment. If each file is new, the tree is in Folder Structure
+        and has no signs. A design from before this part has Systems Touched."""
+        s = doc.find(r"file changes|folder structure")
         if not s:
             if not doc.find(r"systems touched"):
                 self.add(
@@ -1501,18 +1551,35 @@ class Linter:
                     1,
                     "error",
                     "SECTION_MISSING",
-                    'no "File Changes" section. It shows each file that the change adds, removes or edits.',
+                    'no "File Changes" section. It shows each file that the change adds, removes or edits. If each file is new, its name is "Folder Structure".',
                     "File Changes",
                 )
             return []
-        lines, diff = [], False
-        for n in (n for n in range(s.line + 1, s.end + 1) if n in doc.code):
-            if m := re.match(r"\s*(?:```+|~~~+)\s*(\w*)", doc.lines[n - 1]):
-                diff = m.group(1) == "diff"
-            elif diff:
-                lines.append((n, doc.lines[n - 1]))
-        lines = [(n, re.sub(r"\s+(#|//)\s.*", "", l)) for n, l in lines]
+        if s.title.strip().lower().startswith("folder"):
+            files = code_lines(doc, s)
+            signs = code_lines(doc, s, "diff") or [l for _, l in files if re.match(r"[+!-](?!-)", l)]
+            if signs or not files:
+                self.add(
+                    doc,
+                    s.line,
+                    "warning",
+                    "FILE_CHANGES",
+                    "Folder Structure has only new files. Write one file tree in a ```text block with no signs. "
+                    'If the change also edits or removes a file, use "File Changes".',
+                    "Folder Structure",
+                )
+            return files
+        lines = code_lines(doc, s, "diff")
         changed = [(n, l) for n, l in lines if CHANGED_FILE.match(l)]
+        if all_new(lines):
+            self.add(
+                doc,
+                s.line,
+                "warning",
+                "FILE_CHANGES",
+                'each file is new, so the + signs tell nothing. Name the part "### Folder Structure", and write the tree in a ```text block with no signs.',
+                "File Changes",
+            )
         if not changed:
             self.add(
                 doc,
@@ -1568,6 +1635,28 @@ class Linter:
             problems.append(f"{m.group(0)} is not a value. Select it from the look in Key Decisions.")
         for problem in problems:
             self.add(doc, system.line, "warning", "UI_PART", f"Theme: {problem}", "theme")
+
+    def error_forms(self, doc: Doc, errors: Section, level: str | None) -> None:
+        """Each error of the interface says how it reaches the user: its form, and at level low its component."""
+        rows = parse_table(doc, errors, "shown as")
+        if rows is None and re.search(r"^\s*\|", doc.body(errors), re.MULTILINE):
+            self.add(
+                doc,
+                errors.line,
+                "warning",
+                "UI_ERROR",
+                f'{UI_ERRORS} has no column "Shown as". It says how each error reaches the user, for example "Toast, `<Toaster>`".',
+                "shown as",
+            )
+        for n, row in rows or []:
+            cell, name = row["shown as"], row.get("failure", "").strip("*` ")
+            if not ERROR_FORM.search(cell):
+                what = "names no form. Use one of: inline message, banner, toast, dialog, error view, system notification, status line"
+            elif level == "low" and "`" not in cell:
+                what = "names no component. Write the component of the app or of its library in backticks"
+            else:
+                continue
+            self.add(doc, n, "warning", "UI_ERROR", f'{UI_ERRORS}: "Shown as" of "{name}" {what}.', name)
 
     def untested_views(self, doc: Doc, tables: list[Section | None], tests: Section | None) -> None:
         """Each text that a user sees in a view state or an error is in a case of the interface."""

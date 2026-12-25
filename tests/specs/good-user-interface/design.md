@@ -90,6 +90,8 @@ flowchart LR
 +  <RenewDialog>         # web/src/loans/RenewDialog.tsx, does not call the API
 ```
 
+The component library of the app gives `Dialog`, `Button` and `Alert`.
+
 ### Component Interfaces
 
 ```tsx
@@ -156,10 +158,10 @@ No stored data changes.
 
 ### User Interface Errors
 
-| Failure | Where | The user sees | What stays | The user can |
-|---|---|---|---|---|
-| Status 409 | Renew Dialog | `"renewal limit reached"` | The dialog and the loan | Cancel |
-| No connection | Renew Dialog | `"Could not renew the loan"` | The dialog and the loan | Try again, cancel |
+| Failure | Where | Shown as | The user sees | What stays | The user can |
+|---|---|---|---|---|---|
+| Status 409 | Renew Dialog | Inline message, `<Alert>` above the buttons | `"renewal limit reached"` | The dialog and the loan | Cancel |
+| No connection | Renew Dialog | Inline message, `<Alert>` above the buttons | `"Could not renew the loan"` | The dialog and the loan | Try again, cancel |
 
 ---
 

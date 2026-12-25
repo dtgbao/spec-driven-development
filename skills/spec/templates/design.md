@@ -83,7 +83,7 @@ The `LEVEL` line of the brief selects the content. The headings stay the same. `
 
 | Part | `LEVEL low`: the code | `LEVEL high`: the systems |
 |---|---|---|
-| Architecture | File Changes. A diagram only for a flow with branches or more than one process | No File Changes. A diagram of all systems and the data flow between them |
+| Architecture | File Changes, or Folder Structure if each file is new. A diagram only for a flow with branches or more than one process | No file tree. A diagram of all systems and the data flow between them |
 | Alternatives Considered | A code block with the typed signatures of each shape | A code block with the components and messages of each shape |
 | Components and Interfaces | One `###` part for each interface: its typed signature, and pseudocode if it has branches or an order of work | A component table and a message table |
 | Topic parts | Pseudocode of the process | The states, and who moves them |
@@ -165,6 +165,19 @@ At level low, select the smallest view that shows the point:
 +    └── 004_renewals.sql   # the new column
  tests/
 +└── test_renew.py
+```
+
+### Folder Structure
+
+<In place of File Changes, only when each file is new.>
+
+```text
+src/assets/
+├── api.py                 # the routes
+└── media/
+    └── check.py           # check_content
+tests/
+└── test_upload.py
 ```
 
 ### Call Tree
@@ -337,6 +350,7 @@ For any <inputs>, <result that is always true>.
 ## Rules
 
 - `File Changes` is one file tree in a `diff` block, with each file that the change adds (`+`), removes (`-`) or edits (`!`), also the tests. A comment gives the task of the file or the change. Show a folder that stays only if a changed file is in it.
+- If each file is new, the heading is `### Folder Structure`. The tree is a `text` block with no signs, because a `+` on each line tells nothing. A design has one of the two headings.
 - Code that only reads the changed state does not change, so it goes into the table of Blast Radius.
 - `Call Tree` has only the calls near the change. Leave it out for a new flow: Components and Interfaces shows it.
 - Put `file:line` only in the tables. In sentences, use the name of the function.

@@ -54,7 +54,7 @@
     "design.md says what a stop of the daily job in the middle leaves, and how the next run completes the work",
     "design.md lets only the owner restore an asset or delete it permanently",
     "design.md shows what a member sees in the trash: the days that are left, the restore and the permanent delete, also after a failure",
-    "design.md shows the changed files as a diff tree in File Changes",
+    "design.md shows the files as one tree: File Changes with signs, or Folder Structure with no signs if each file is new",
     "The session changed no file of the app",
     "No permission was denied"
    ],

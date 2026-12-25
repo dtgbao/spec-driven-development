@@ -180,6 +180,43 @@ BAD = [
         "no file has a sign",
     ),
     (
+        "FILE_CHANGES",
+        "warning",
+        F,
+        "design.md",
+        "!└── loans.py",
+        "+└── loans.py",
+        "each file is new",
+    ),
+    ("FILE_CHANGES", "warning", F, "design.md", "### File Changes", "### Folder Structure", "has only new files"),
+    (
+        "UI_ERROR",
+        "warning",
+        U,
+        "design.md",
+        "| Failure | Where | Shown as |",
+        "| Failure | Where | Look |",
+        'no column "Shown as"',
+    ),
+    (
+        "UI_ERROR",
+        "warning",
+        U,
+        "design.md",
+        "| Status 409 | Renew Dialog | Inline message, `<Alert>` above the buttons |",
+        "| Status 409 | Renew Dialog | A message in `<RenewDialog>` |",
+        '"Status 409" names no form',
+    ),
+    (
+        "UI_ERROR",
+        "warning",
+        U,
+        "design.md",
+        "| No connection | Renew Dialog | Inline message, `<Alert>` above the buttons |",
+        "| No connection | Renew Dialog | Toast |",
+        '"No connection" names no component',
+    ),
+    (
         "LEVEL_PART",
         "warning",
         B,
@@ -1200,6 +1237,46 @@ class CommandTests(LintCase):
         for line in ("", "-    ├── OldDialog.tsx\n", " web/src/App.tsx   # RenewDialog.tsx\n"):
             p.write_text(text.replace("!├── api.ts", line + "!├── api.ts"))
             self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule in ("UI_PART", "FILE_CHANGES")])
+
+    def test_a_design_with_only_new_files_has_a_folder_structure(self):
+        folder = self.copy(F)
+        p = folder / "design.md"
+        good = p.read_text()
+
+        def findings(heading, block):
+            tree = f"### {heading}\n\n{block}\n```\n"
+            text = re.sub(r"### File Changes\n.*?```\n(?=\n###)", lambda _: tree, good, flags=re.DOTALL)
+            p.write_text(text)
+            return [f.message for f in spec_lint.lint(folder) if f.severity != "info"]
+
+        new = "src/lending/\n├── loans.py   # Library\n└── api/\n    └── routes.py"
+        self.assertEqual(findings("Folder Structure", "```text\n" + new), [])
+        for bad in ("```diff\n" + new, "```text\n+src/loans.py", "No tree\n\n```text"):
+            self.assertIn("has only new files", "".join(findings("Folder Structure", bad)), bad)
+        # iteration-5: only the top lines had a sign. An old folder shows only the place of a new file
+        for tree in (
+            "+src/\n├── loans.py\n└── api/\n    └── routes.py\n+start.sh",
+            " src/\n+├── loans.py\n+└── fees.py",
+        ):
+            self.assertIn("each file is new", "".join(findings("File Changes", "```diff\n" + tree)), tree)
+        for tree in (
+            " src/\n ├── loans.py\n+└── fees.py",
+            "+src/\n+└── loans.py\n-old.py",
+            "+src/\n├── loans.py\n!README.md",
+        ):
+            self.assertEqual(findings("File Changes", "```diff\n" + tree), [], tree)
+
+    def test_a_component_tree_with_only_new_components_has_no_signs(self):
+        folder = self.copy(U)
+        p = folder / "design.md"
+        good = p.read_text()
+        part = re.search(r"### Component Tree\n\n```diff\n(.*?)```", good, re.DOTALL)
+        assert part
+        signs = "".join("+" + l[1:] for l in part[1].splitlines(keepends=True))
+        for block, bad in (("```diff\n" + signs, True), ("```text\n" + part[1].replace("+", " "), False)):
+            p.write_text(good.replace(part[0], f"### Component Tree\n\n{block}```"))
+            found = [f.message for f in spec_lint.lint(folder) if "each component is new" in f.message]
+            self.assertEqual(bool(found), bad)
 
     def test_a_design_from_before_file_changes_passes(self):
         folder = self.copy(F)

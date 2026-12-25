@@ -45,6 +45,8 @@ Wide window                              Narrow window
 +  <RenewDialog>         # src/loans/RenewDialog.tsx, does not call the API
 ```
 
+shadcn/ui gives `Dialog`, `Button` and `Alert`.
+
 ### Component Interfaces
 
 ```tsx
@@ -140,11 +142,11 @@ The errors and the tests of the interface go into the parts that hold the others
 
 ### User Interface Errors
 
-| Failure | Where | The user sees | What stays | The user can |
-|---------|-------|---------------|------------|--------------|
-| Status 409 on a renewal | Renew Dialog | `"renewal limit reached"` | The dialog and the loan | Cancel |
-| No answer on a renewal | Renew Dialog | `"Could not renew the loan"` | The dialog and the loan | Try again, cancel |
-| The loans do not load | Loan List | `"Could not load the loans"` | The filter | Try again |
+| Failure | Where | Shown as | The user sees | What stays | The user can |
+|---------|-------|----------|---------------|------------|--------------|
+| Status 409 on a renewal | Renew Dialog | Inline message, `<Alert>` above the buttons | `"renewal limit reached"` | The dialog and the loan | Cancel |
+| No answer on a renewal | Renew Dialog | Inline message, `<Alert>` above the buttons | `"Could not renew the loan"` | The dialog and the loan | Try again, cancel |
+| The loans do not load | Loan List | Error view, `<Alert>` in place of the rows | `"Could not load the loans"` | The filter | Try again |
 
 ## Testing Strategy
 
@@ -179,13 +181,33 @@ Test the screen as a user does, through `LoanScreen` (S2):
 | Interactions | Yes | One `####` part for each whole behavior: a call tree from the component to the route, with each answer |
 | View States | A view waits for data or can have none | Loading, empty, saving and no permission: what the user sees and can do |
 | Theme | The product needs values that differ from its component library | Only these values, in the format of the library |
-| User Interface Errors | Yes, in Error Handling | Each failure that reaches the user: its place, its message, what stays, and the next action |
+| User Interface Errors | Yes, in Error Handling | Each failure that reaches the user: its place, its form and component, its message, what stays, and the next action |
 | User Interface Tests | Yes, in Testing Strategy | Cases at a seam that renders the component |
+
+## How an error is shown
+
+`Shown as` has one of these forms, then its component in backticks. Take the first row that fits:
+
+| Form | Use it when |
+|---|---|
+| Inline message | The error belongs to one field, row or open dialog. It is next to that place, and it stays until the user corrects it |
+| Error view | The view has nothing to show, for example its data did not load or the user has no permission. It replaces the content |
+| Banner | The error is about the whole view, and the content stays usable, for example no connection |
+| Dialog | The user must decide before the work can continue, for example a conflict with the change of another person |
+| Toast | The result of an action comes after its place is gone from the screen. It goes away, so it holds nothing that the user must do |
+| System notification | The app is in the background |
+| Status line | An app in the terminal |
+
+- If the app already shows the same kind of error, use its form and its component.
+- The component is in the component tree, or in the line of the library below it.
+- A message on a new place also shows in the Layout.
+- A screen reader says the message when it appears. An inline message is connected to its field.
 
 ## Rules
 
 - Write the code in the language of the app: JSX, Vue, SwiftUI, Compose, Flutter, XAML. The tree is always an indented tree.
 - If a part exists in the app, show only the change, as a `diff`. A small change has a small tree and one interaction.
+- If each component is new, the component tree is a `text` block with no signs.
 - A component, a state and a route have the same name in each part.
 - A behavior is what the user wants to do, such as "Upload a file". Its title is a verb and its object. All events of that behavior are in its one tree.
 - The tree starts with the component that the user operates, then `on(<event>)`. Below it are the hook, the call and the route, each one indented below its caller. It stops at the route: Components and Interfaces has the server.
@@ -199,6 +221,6 @@ Test the screen as a user does, through `LoanScreen` (S2):
 - Test the keyboard, the focus and the name for a screen reader, where the change adds a control or a dialog.
 - The component library is the design system. Name it in one line below the component tree, with the components that you take from it.
 - Build a component only if the library does not have it. Do not write a table of colors and sizes of your own, unless the user asked for a look from scratch.
-- File Changes has the files. The component tree gives the file of each new component.
+- File Changes or Folder Structure has the files. The component tree gives the file of each new component.
 - For a Theme, write the row Look in Key Decisions first, with the reason from the product and its users. Then select each value from it. The template has no values, because two products do not have the same look.
 - In a bugfix, use none of these parts, unless the fix changes them.
