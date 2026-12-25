@@ -16,13 +16,19 @@ The loan list gets a Renew button and a dialog. The route for a renewal exists.
 
 The change stays in the loan screen of the desk app.
 
-### Systems Touched
+### File Changes
 
-| System | File | Change |
-|---|---|---|
-| Loan screen | `web/src/loans/LoanScreen.tsx:12` | Opens the dialog |
-| API client | `web/src/api.ts:20` | New call for the route |
-| Loan route | `src/desk/routes.py:41` | None. It renews the loan |
+`!` is changed, `+` is new. A file with no mark reads the changed state.
+
+```diff
+ web/src/
+!├── api.ts                       # `renew` calls the route
+ └── loans/
+!    ├── LoanScreen.tsx           # opens the dialog
+!    ├── LoanScreen.test.tsx      # the cases of the dialog
+!    ├── LoanList.tsx             # the button in each row
++    └── RenewDialog.tsx          # shows one renewal
+```
 
 ### Alternatives Considered
 
@@ -107,23 +113,39 @@ type Renewal =
 
 ### Interactions
 
+#### Open the dialog
+
 ```text
-on(Renew in a row)
-  renewal = open(loan.id)
-  focus -> Confirm                  # goes back to the row when the dialog closes
+<LoanRow>
+  <RenewButton> on(press)
+    LoanScreen.open(loan)
+      renewal = open(loan.id)
+        <RenewDialog> focus -> Confirm
+```
 
-on(Confirm)
-  if renewal is saving: return      # a second press sends nothing
-  renewal = saving
-  answer = await api.renew(loan.id)
-  if answer is not ok
-    renewal = refused(message)      # the dialog stays open
-  else
-    reload loans
+#### Renew a loan
+
+```text
+<RenewDialog> on(Confirm)
+  LoanScreen.confirm()
+    if renewal is saving: stop        # a second press sends nothing
+    renewal = saving
+    api.renew(loan.id)
+      renewed
+        useLoans loads again
+        renewal = closed
+      refused | no connection
+        renewal = refused(message)    # the dialog stays open
+```
+
+#### Leave the dialog
+
+```text
+<RenewDialog> on(Escape | Cancel)
+  LoanScreen.close()
+    if renewal is saving: stop
     renewal = closed
-
-on(Escape | Cancel)
-  if renewal is not saving: renewal = closed
+      <RenewButton> focus             # back to the row
 ```
 
 ### View States

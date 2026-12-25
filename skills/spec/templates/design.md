@@ -4,8 +4,8 @@ Headings are exact, because the lint reads them. A design is mostly code: signat
 
 Work in this order:
 
-1. Trace each system that the change touches: callers, readers of the same state, stored data, tests. Use `file:line`.
-2. Compare the change with each signal in Principles below. Apply only the files whose signal matches.
+1. Trace each file that the change touches: callers, readers of the same state, stored data, tests.
+2. Compare the change with each signal in Principles below. Apply only the files whose signal matches. Then do Missing practices below.
 3. Sketch two shapes that are really different: other owner of the state, or other module boundary. Two names for one shape is one shape.
    - Compare each shape with each stated rule of the repository that the change touches. See Stated rules below. A shape that breaks one is not a candidate.
 4. Select the shape where each piece of state has one owner, each task has one way, and callers know least.
@@ -18,19 +18,34 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 
 | Signal in the change | File | The result goes into |
 |---|---|---|
+| An empty repository, a new dependency, or a need that the repository has no library for | `spec/principles/stack.md` | Tech Stack |
+| A route, a service, a job, a stored entity or a schema change | `spec/principles/backend.md` | File Changes, Components and Interfaces, Data Models |
 | A new module, or a changed signature that another module calls | `spec/principles/modules.md` | Alternatives Considered, Components and Interfaces, Seams |
 | A route, an event, a public library or an outside API | `spec/principles/contracts.md` | Components and Interfaces, Error Handling, Blast Radius, Migration and Compatibility |
-| A write that a client, a queue or a job can send again | `spec/principles/retries.md` | Data Models, Error Handling, a test case |
+| A queue, a job, a retry, or a write that can come two times | `spec/principles/retries.md` | Data Models, Error Handling, a test case |
 | Something that a user sees or operates: a screen, a view, a component, a window | `spec/principles/frontend.md` | User Interface, Error Handling, Testing Strategy |
 | Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
 - When two sources disagree, the first in this list wins: the confirmed intent and the criteria, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
-- A principle changes how you build the change. It never adds a feature, a field or a limit that the criteria do not ask for.
+- A principle changes how you build the change. It never adds a feature or a limit that the criteria do not ask for.
 - If a principle shows a gap that the criteria do not answer, it is a decision of the user.
 - Write the decision, not the name of the principle.
 - If a rationale cites a criterion, the text of that criterion asks for the choice. If it does not, select the simpler structure.
 - Read the file of a pattern before you select it, also if you know the pattern.
 - For a selected pattern, write one row in Key Decisions: the problem, the pattern, and the condition that the facts meet with its cost. Do not write the decision record of that skill. For no pattern, write nothing.
+
+## Missing practices
+
+A request rarely names an outbox, a migration or a request cache. The author must see that it is absent. For each rule of an opened file that the change needs and the repository does not have, select one:
+
+| Case | Do |
+|---|---|
+| A criterion is false without it after a crash, a second request, a slow answer or a release | Add it to the design, with a row in Key Decisions and a test case |
+| It helps, but no criterion needs it now | Do not build it. Write a row in Key Decisions: "Not now: outbox", and the fact that would make it necessary |
+| It changes what the user pays, runs or sees | It is a decision of the user |
+
+- Write "Not now" only for a practice that a reviewer would ask about. Three rows are the most.
+- Name the library that gives the practice, not only the practice.
 
 ## Stated rules
 
@@ -49,6 +64,7 @@ The `LEVEL` line of the brief selects the content. The headings stay the same. `
 | Part | `LEVEL low`: the code | `LEVEL high`: the systems |
 |---|---|---|
 | Architecture | A diagram only for a flow with branches or more than one process | A diagram of all systems and the data flow between them |
+| File Changes | Each file | Each folder or module |
 | Alternatives Considered | A code block with the typed signatures of each shape | A code block with the components and messages of each shape |
 | Components and Interfaces | One `###` part for each interface: its typed signature, and pseudocode if it has branches or an order of work | A component table and a message table |
 | Topic parts | Pseudocode of the process | The states, and who moves them |
@@ -83,6 +99,7 @@ At level low, select the smallest view that shows the point:
 |---|---|
 | An order of work, branches, retries, a race | Pseudocode, with one comment for each step |
 | Calls through more than one module | A call tree: one call on each line, indented below its caller |
+| Files that are new, changed or removed | A file tree in a `diff` block |
 | A change of code, a tree or a flow that exists | A `diff` block with only the lines around the change |
 | An interface | Its typed signature in the language of the repository |
 | Stored data, a message, an answer of a route | The exact type, schema or JSON. A comment gives the constraint |
@@ -109,6 +126,13 @@ At level low, select the smallest view that shows the point:
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Extension basis | `loan.due + timedelta(LOAN_DAYS)` | From the due date, not from today, so no day is lost |
+| Not now: outbox | The mail job is a row in the same database | One transaction saves both. A broker would make it necessary |
+
+### Tech Stack
+
+| Need | Choice | Alternative | Reason |
+|------|--------|-------------|--------|
+| Mail jobs | <Library and version> | <Library> | <The fact of the project that decides> |
 
 ---
 
@@ -120,12 +144,30 @@ At level low, select the smallest view that shows the point:
 <A sequence or a flow, when the logic has branches or more than one module.>
 ```
 
-### Systems Touched
+### File Changes
 
-| System | File | Change |
-|--------|------|--------|
-| Loans | `src/x/loans.py:40` | New method |
-| Report | `src/x/report.py:8` | None. It reads `fee` |
+`+` is new, `!` is changed, `-` is removed. A file with no mark does not change, but it reads the changed state.
+
+```diff
+ src/x/
+!├── loans.py              # `Library.renew`
+ ├── report.py             # reads `fee`
++├── renewals/
++│   ├── routes.py         # the route and its schemas
++│   └── service.py        # one use case, one transaction
+-└── old_renewals.py       # `service.py` replaces it
+```
+
+### Call Changes
+
+```diff
+ POST /loans/{loan_id}/renewals
+-  old_renewals.renew
++  RenewLoan.run
++    uow.loans.get
+     Library.renew
++    uow.commit              # one time, after all writes
+```
 
 ### Alternatives Considered
 
@@ -283,7 +325,11 @@ For any <inputs>, <result that is always true>.
 
 ## Rules
 
-- `Systems Touched` has only what the change edits, and what reads the changed state.
+- `File Changes` is one tree in a `diff` block. Each file has the mark of its change and a comment with its task. The mark is the first character of the line.
+- `File Changes` has only what the change edits, and what reads the changed state. In an empty repository, each line has `+`.
+- `Call Changes` is optional. Write it when the change adds, moves or removes a call in a path through more than one module. A new path is one tree with only `+` lines.
+- `Tech Stack` is necessary for an empty repository, a new dependency or a new service. Leave it out for all other changes. It has one row for each need of the change, one real alternative, and a reason from a fact of the project: the team, the load, the budget, or what the repository has. "Popular" alone is not a reason.
+- If you build what a library gives, `Tech Stack` has a row with the library that you refused.
 - Put `file:line` only in the tables. In sentences, use the name of the function.
 - Write a test case in plain words: who does what, then `→`, then the exact value or message. Put the data that all cases share in a short list at the start of Testing Strategy. Do not write code in a test case: the lint refuses a code span with `(` or `=`. Give a call or a value a name in the shared list, and use the name.
 - Add a topic part when the feature has a process, a queue or a state that changes with time. Its name is a domain word. A small feature needs none.
@@ -312,7 +358,7 @@ For any <inputs>, <result that is always true>.
 - One test case checks one result. Two results are two cases.
 - Each case names its own inputs. The shared setup holds only data that all cases use.
 - Add a property only if a universal rule exists: round trip, limit, order, total. Else write `**No property:** <reason>`.
-- Optional sections: `Key Decisions` (more than one real choice that a reader can question, or a selected pattern), `Migration and Compatibility` (a public interface or stored data changes), `Glossary` (new terms).
+- Optional sections: `Key Decisions` (more than one real choice that a reader can question, a selected pattern, or a practice that you left out), `Migration and Compatibility` (a public interface or stored data changes), `Glossary` (new terms).
 - Do not write a task plan here.
 
 ## Bugfix workflow
@@ -321,7 +367,7 @@ Use these `##` parts, with `---` between them: Overview, Bug Details, Root Cause
 
 - `## Bug Details`: one sentence, then the defective code in a code block. A comment shows the value that goes wrong.
 - `## Root Cause`: the confirmed cause of `diagnosis.md`: the line that is wrong, and why it is there. Use `git log -S` for the reason. Name each other cause that a probe proved false, in one line each. `diagnosis.md` is deleted at the end.
-- `## Fix Implementation`: one sentence, then the fix as a `diff` block. A comment gives the reason. `### Systems Touched` and `### Alternatives Considered` go here.
+- `## Fix Implementation`: one sentence, then the fix as a `diff` block. A comment gives the reason. The first line of each `diff` block is a comment with the path of its file, so a bugfix has no `File Changes`. `### Alternatives Considered` goes here.
   - If the bug breaks a stated rule, the fix makes the code obey that rule. It is not sufficient that the symptom goes away.
 
 Group the test cases as `### Exploration Tests` (they fail before the fix) and `### Preservation Tests` (they pass before and after it). The safety fact covers the unchanged behavior.

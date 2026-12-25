@@ -287,14 +287,19 @@ class GateTests(Flow):
             "design",
             "---\n\n## Architecture",
             "### Key Decisions\n\n| Decision | Choice | Rationale |\n|---|---|---|\n"
-            "| Basis | `loan.due` | No day is lost |\n\n---\n\n## Architecture",
+            "| Basis | `loan.due` | No day is lost |\n| Not now: outbox | One database | A broker makes it necessary |\n\n"
+            "### Tech Stack\n\n| Need | Choice | Alternative | Reason |\n|---|---|---|---|\n"
+            "| Mail | Celery | Dramatiq | The team runs it |\n\n---\n\n## Architecture",
         )
-        self.ok("gate")
+        gate = self.ok("gate")
+        self.assertIn("  Stack Mail: Celery, not Dramatiq. The team runs it\n", gate)
+        self.assertIn("  Not now: outbox: A broker makes it necessary\n", gate)
         self.assertIn("no final approval", self.stops(2, "decisions"))
         out = self.ok("approve", "--quote", "yes")
         candidates = (
             "DECISION Shape A: method on Library. Reason: two modules own the due date in Shape B.\n"
             "DECISION Basis: `loan.due`. No day is lost\n"
+            "DECISION Mail: Celery, not Dramatiq. The team runs it\n"
         )
         self.assertIn(f"APPROVED design\n{candidates}ADR Ask the user", out)
         self.assertIn("record or skip, and the reason", out)  # a new session has only this line, not artifact.md

@@ -10,12 +10,15 @@
 
 `Library` owns all loans. The change stays in `src/lending/loans.py`.
 
-### Systems Touched
+### File Changes
 
-| System | File | Change |
-|---|---|---|
-| Loans | `src/lending/loans.py:25` | New field and method |
-| Report | `src/lending/report.py:8` | None. It reads `fee` |
+`!` is changed. A file with no mark reads the changed state.
+
+```diff
+ src/lending/
+!├── loans.py     # `renewals` and `renew`
+ └── report.py    # reads `fee`
+```
 
 ### Alternatives Considered
 

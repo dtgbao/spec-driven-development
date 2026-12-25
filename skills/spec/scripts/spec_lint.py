@@ -60,7 +60,8 @@ MANDATORY = {
     "design": [
         ("Overview", r"overview", "It states the solution in a few lines."),
         ("Architecture", r"architecture", "It shows where the change is."),
-        ("Systems Touched", r"systems touched", "It shows that you traced each system that the change touches."),
+        # A spec from before the file tree has "Systems Touched"
+        ("File Changes", r"file changes|systems touched", "It shows each file that the change touches."),
         ("Alternatives Considered", r"alternatives considered", "It records the rejected shape and the reason."),
         (
             "Components and Interfaces",
@@ -109,7 +110,7 @@ WIDE_PARTS = {
 }
 # At level low, each other part of the design is code. These parts are prose, tables or test cases.
 NOT_CODE = re.compile(
-    r"(introduction|overview|glossary|key (design )?decisions|architecture|systems touched|alternatives considered|bug details|"
+    r"(introduction|overview|glossary|key (design )?decisions|architecture|file changes|call changes|systems touched|tech stack|alternatives considered|bug details|"
     r"(hypothesized )?root cause|error handling|migration and compatibility|testing strategy|blast radius|correctness properties)(\s*\(.*\))?",
     re.IGNORECASE,
 )
@@ -121,12 +122,20 @@ UI_PARTS = {
 }
 LOOK = re.compile(r"\b(look|design system|visual|theme|palette|colou?rs?|style)\b", re.IGNORECASE)
 UNSET = re.compile(r"<(?:hex|px)>")  # a value of the Design System that templates/user-interface.md leaves open
+UI_LIBRARY = re.compile(r"\b(components?|ui|design system|controls?|widgets?)\b", re.IGNORECASE)  # a need of Tech Stack
+HANDLER = re.compile(r"\bon\([^)]+\)")
+BEHAVIOR_LINES = 25
+MANIFEST = re.compile(
+    r"(^|/)(package\.json|pyproject\.toml|requirements[\w.-]*\.txt|Pipfile|go\.mod|Cargo\.toml|Gemfile|composer\.json|"
+    r"pom\.xml|build\.gradle(\.kts)?|pubspec\.yaml|Package\.swift|mix\.exs|[\w.-]+\.(csproj|fsproj|gemspec))$"
+)
 VIEW_FILE = re.compile(r"[\w./\[\]()@-]+\.(?:tsx|jsx|vue|svelte|astro|xaml|axaml|storyboard|xib|qml|razor|cshtml)\b")
-NOT_IN_BUGFIX = {"Architecture", "Components and Interfaces", "Data Models", "Error Handling"}
+NOT_IN_BUGFIX = {"Architecture", "File Changes", "Components and Interfaces", "Data Models", "Error Handling"}
 OPTIONAL = {
     "bugfix": [("Glossary", r"glossary", "the bug uses terms of the domain")],
     "design": [
         ("Key Decisions", r"key (design )?decisions", "you made more than one real choice"),
+        ("Tech Stack", r"tech stack", "the change selects a library or a service"),
         (
             "Migration and Compatibility",
             r"migration and compatibility",
@@ -496,6 +505,25 @@ def parse_table(doc: Doc, area: Section, *columns: str) -> list[tuple[int, dict[
         elif rows is not None and not re.match(r"[|\s:-]+$", line):
             rows.append((n, dict(zip(head, cells))))
     return rows
+
+
+def parse_file_tree(doc: Doc, area: Section) -> list[tuple[int, str, str, str]]:
+    """The entries of the ```diff file trees of a section: [(line, mark, path, comment)]. A folder ends with "/"."""
+    out, stack, on = [], [], False
+    for n in range(area.line + 1, area.end + 1):
+        line = doc.lines[n - 1]
+        if re.match(r"\s*(```|~~~)", line):
+            on, stack = bool(re.match(r"\s*(```+|~~~+)\s*diff\b", line)), []
+            continue
+        m = re.match(r"([ +!-]?)([\s│├└─]*)([^\s#│├└─][^#]*?)\s*(?:#\s*(.*))?$", line) if on and n in doc.code else None
+        if m:
+            mark, indent, name, comment = m.group(1).strip(), len(m.group(2)), m.group(3), m.group(4) or ""
+            stack = [(i, folder) for i, folder in stack if i < indent]
+            path = "".join(folder for _, folder in stack) + name
+            if name.endswith("/"):
+                stack.append((indent, name))
+            out.append((n, mark, path, comment))
+    return out
 
 
 def parse_seams(doc: Doc) -> dict[str, int]:
@@ -1127,6 +1155,7 @@ class Linter:
         self.app_checks(doc, at, known)
         level = spec.state_value("design_level")
         self.level(doc, level)
+        self.files_and_stack(doc, level)
         self.interface(doc, level)
         limit = {c.id for c in spec.criteria if LAST_TRY.search(c.text)}
         tries = [
@@ -1309,6 +1338,15 @@ class Linter:
                     "level low: Fix Implementation has no code. Write the fix as a ```diff block.",
                     "fix",
                 )
+            elif fix and not re.search(r"^.?\s*(#|//|--|/\*|<!--|\+\+\+).*[\w-]\.\w+", doc.body(fix), re.MULTILINE):
+                self.add(
+                    doc,
+                    fix.line,
+                    "warning",
+                    "FILE_TREE",
+                    "Fix Implementation names no file. Write the path as a comment in the first line of each ```diff block.",
+                    "fix file",
+                )
         parts = doc.find(r"components and interfaces", (2,))
         if not parts or self.spec.bugfix:
             return
@@ -1413,22 +1451,105 @@ class Linter:
                         s.title,
                     )
 
+    def files_and_stack(self, doc: Doc, level: str | None) -> None:
+        """File Changes is a marked tree, and a new dependency has its reason. A complete spec has no level."""
+        if not level or self.spec.bugfix:
+            return
+        area, stack = doc.find(r"file changes"), doc.find(r"tech stack")
+        old = doc.find(r"systems touched")
+        tree = parse_file_tree(doc, area) if area else []
+        edits = [(n, mark, path, comment) for n, mark, path, comment in tree if mark]
+        silent = [path for _, _, path, comment in edits if not path.endswith("/") and not comment]
+        if old:
+            problem = "Systems Touched is an old part. Write File Changes: a file tree in a ```diff block."
+        elif area and not edits:
+            problem = (
+                "File Changes has no marked file. Write a file tree in a ```diff block: + new, ! changed, - removed."
+            )
+        elif silent:
+            problem = f"File Changes: {', '.join(silent[:5])} has no comment. Write the task of the file."
+        else:
+            problem = ""
+        place = old or area
+        if problem and place:
+            self.add(doc, place.line, "warning", "FILE_TREE", problem, "file changes")
+
+        manifest = next(((n, path) for n, _, path, _ in edits if MANIFEST.search(path)), None)
+        if manifest and not stack:
+            self.add(
+                doc,
+                manifest[0],
+                "warning",
+                "STACK",
+                f"the change edits {manifest[1]}, and there is no Tech Stack. Add it for a new dependency, or record that there is none.",
+                "tech stack",
+            )
+        if stack:
+            columns = ("need", "choice", "alternative", "reason")
+            rows = parse_table(doc, stack, *columns)
+            if not rows:
+                self.add(
+                    doc,
+                    stack.line,
+                    "warning",
+                    "STACK",
+                    'Tech Stack has no rows. Write "| Need | Choice | Alternative | Reason |", with one row for each need.',
+                    "tech stack",
+                )
+            for n, row in rows or []:
+                empty = [c for c in columns if not re.search(r"\w", row.get(c, ""))]
+                if empty:
+                    name = row["need"] or row.get("choice", "")
+                    self.add(
+                        doc,
+                        n,
+                        "warning",
+                        "STACK",
+                        f'Tech Stack: the row "{name}" has no {" and no ".join(empty)}.',
+                        name,
+                    )
+
+    def interactions(self, doc: Doc, area: Section) -> None:
+        """One call tree for each behavior, from the component down."""
+        parts = [c for c in doc.children(area) if c.level == 4]
+        first = parts[0].line if parts else area.end + 1
+        if any(n in doc.code for n in range(area.line, first)):
+            self.add(
+                doc,
+                area.line,
+                "warning",
+                "UI_BEHAVIOR",
+                'Interactions has a block with no behavior. Write one "####" part for each behavior, such as "Renew a loan".',
+                "interactions",
+            )
+        for s in parts:
+            code = [doc.lines[n - 1] for n in range(s.line, s.end + 1) if n in doc.code]
+            code = [line for line in code if line.strip() and not re.match(r"\s*(```|~~~)", line)]
+            problems = []
+            if not code or not re.match(r"[ +!-]?\s*<[\w.]+", code[0]):
+                problems.append("its call tree does not start with a component, such as <RenewDialog>")
+            if not any(HANDLER.search(line) for line in code):
+                problems.append("it has no event, such as on(Confirm)")
+            if len(code) > BEHAVIOR_LINES:
+                problems.append(f"it has {len(code)} lines, and {BEHAVIOR_LINES} is the most. Divide it")
+            if problems:
+                self.add(doc, s.line, "warning", "UI_BEHAVIOR", f'"{s.title}": {". ".join(problems)}.', s.title)
+
     def interface(self, doc: Doc, level: str | None) -> None:
-        """The parts of User Interface. A view file in Systems Touched shows that the change needs them."""
+        """The parts of User Interface. A view file in File Changes shows that the change needs them."""
         if level not in UI_PARTS or self.spec.bugfix:
             return
         ui = doc.find(r"user interface", (2,))
         if not ui:
-            touched = doc.find(r"systems touched")
-            for n, row in (parse_table(doc, touched, "file", "change") if touched else None) or []:
-                views = [v for v in VIEW_FILE.findall(row["file"]) if not TEST_FILE.search(v)]
-                if views and not re.match(r"\W*(none|no change)\b", row.get("change", ""), re.IGNORECASE):
+            touched = doc.find(r"file changes")
+            for n, mark, path, _ in parse_file_tree(doc, touched) if touched else []:
+                if mark and VIEW_FILE.search(path) and not TEST_FILE.search(path):
                     self.add(
                         doc,
                         n,
                         "warning",
                         "UI_PART",
-                        f'the change edits the view {views[0]}, and there is no "## User Interface" part. templates/user-interface.md has its form.',
+                        f'the change edits the view {path}, and there is no "## User Interface" part. templates/user-interface.md has its form.',
                         "user interface",
                     )
                     break
@@ -1466,11 +1587,13 @@ class Linter:
                     name,
                 )
 
+        if found.get("interactions"):
+            self.interactions(doc, found["interactions"])
         self.look(doc, found.get("design system"))
         self.untested_views(doc, [found.get("view states"), errors], tests)
 
     def look(self, doc: Doc, system: Section | None) -> None:
-        """A new design system has a reason and its own values."""
+        """A new design system has its library, a reason and its own values."""
         if not system:
             return
         decisions = doc.find(r"key (design )?decisions")
@@ -1479,6 +1602,12 @@ class Linter:
         if not any(LOOK.search(row["decision"]) for _, row in rows):
             problems.append(
                 'Key Decisions has no row "Look". Write the look, with the reason from the product and its users.'
+            )
+        stack = doc.find(r"tech stack")
+        needs = (parse_table(doc, stack, "need") if stack else None) or []
+        if not any(UI_LIBRARY.search(row["need"]) for _, row in needs):
+            problems.append(
+                'Tech Stack has no row "Components". Write the component library that gives the design system.'
             )
         if m := UNSET.search(doc.body(system)):
             problems.append(f"{m.group(0)} is not a value. Calculate it from the look in Key Decisions.")

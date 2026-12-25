@@ -30,14 +30,6 @@ The change stays in `late_fee`.
 
 ---
 
-## Systems Touched
-
-| System | File | Change |
-|---|---|---|
-| Fees | `src/lending/loans.py:30` | One comparison |
-
----
-
 ## Alternatives Considered
 
 ### Shape A: correct the guard (selected)
@@ -61,6 +53,7 @@ def return_book(self, loan_id: int, today: date) -> Decimal: ...
 Day 0 gets the answer of an early return.
 
 ```diff
+ # src/lending/loans.py
  def late_fee(due: date, returned: date) -> Decimal:
      days_late = (returned - due).days
 -    if days_late < 0:

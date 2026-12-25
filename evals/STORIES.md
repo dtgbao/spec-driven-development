@@ -108,7 +108,7 @@ Build an assets storage system that has a dashboard that allow user to upload as
 | Security | A check of the file content, and an original that no link reaches |
 | Size | No microservices, CQRS or event sourcing: the app is too small for them |
 
-The plugin has no rule for a tech stack or for DDD now. A failure of these checks is expected, and it shows what the plugin must learn.
+The run of iteration 3 used a plugin with no rule for a tech stack or for layers. The plugin has them now, in `principles/stack.md` and `principles/backend.md`. No run has checked them yet.
 
 ## Story 2: trash
 

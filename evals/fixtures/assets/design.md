@@ -36,13 +36,17 @@ flowchart LR
 
 After an upload, the dashboard calls `GET /assets/{id}/status` every 3 seconds until the asset is `ready` or `failed`.
 
-### Systems Touched
+### File Changes
 
-| System | File | Change |
-|---|---|---|
-| API | `backend/app/assets/` | New |
-| Worker | `backend/worker/` | New |
-| Dashboard | `frontend/app/assets/` | New |
+`+` is new.
+
+```diff
++backend/
++├── app/assets/         # the API and its part of the data
++└── worker/             # the processing
++frontend/
++└── app/assets/         # the dashboard page
+```
 
 ### Alternatives Considered
 

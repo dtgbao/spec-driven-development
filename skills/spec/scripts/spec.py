@@ -545,6 +545,13 @@ def cmd_reason(store: Store, a) -> None:
     print(f"REASON {a.rule} {a.file} {a.where}")
 
 
+def stack_rows(doc: spec_lint.Doc) -> list[str]:
+    """The libraries and the services that the design selects."""
+    stack = doc.find(r"tech stack")
+    rows = spec_lint.parse_table(doc, stack, "need", "choice", "alternative", "reason") if stack else None
+    return [f"{r['need']}: {r['choice']}, not {r['alternative']}. {r['reason']}" for _, r in rows or []]
+
+
 def summary(store: Store, kinds: list[str]) -> list[str]:
     """The facts that the user approves at this gate, so that the main agent does not read the artifact."""
     spec, out = store.spec(), []
@@ -567,6 +574,13 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
         elif kind == "design":
             alt = doc.find(r"alternatives considered")
             out += [f"  {s.title}" for s in (doc.children(alt) if alt else []) if s.title.lower().startswith("shape")]
+            out += [f"  Stack {row}" for row in stack_rows(doc)]
+            key = doc.find(r"key (design )?decisions")
+            out += [
+                f"  {row['decision']}: {row.get('rationale', '')}"
+                for _, row in (spec_lint.parse_table(doc, key, "decision") if key else None) or []
+                if row["decision"].lower().startswith("not now")
+            ]
             for label in ("Reason", "Safety fact", "Proof"):
                 m = re.search(rf"\*\*{label}:?\*\*:?\s*(.+)", "\n".join(doc.lines), re.IGNORECASE)
                 if m:
@@ -598,7 +612,7 @@ def design_is_final(state: dict) -> bool:
 
 
 def design_decisions(store: Store) -> list[str]:
-    """The selected shape and each row of Key Decisions. These are the candidates for an ADR."""
+    """The selected shape, and each row of Key Decisions and Tech Stack. These are the candidates for an ADR."""
     doc, out = store.spec().docs["design"], []
     alt, key = doc.find(r"alternatives considered"), doc.find(r"key (design )?decisions")
     if alt:
@@ -614,9 +628,13 @@ def design_decisions(store: Store) -> list[str]:
         rows = [[c.strip() for c in re.split(r"(?<!\\)\|", line.strip("|"))] for line in lines if line.startswith("|")][
             2:
         ]
-        out += [f"DECISION {row[0]}: {'. '.join(c for c in row[1:] if c)}" for row in rows]
+        out += [
+            f"DECISION {row[0]}: {'. '.join(c for c in row[1:] if c)}"
+            for row in rows
+            if not row[0].lower().startswith("not now")
+        ]
         out += [f"DECISION {line[2:]}" for line in lines if re.match(r"[-*] ", line)]
-    return out
+    return out + [f"DECISION {row}" for row in stack_rows(doc)]
 
 
 def cmd_decisions(store: Store, a) -> None:

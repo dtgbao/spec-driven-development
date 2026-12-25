@@ -24,6 +24,10 @@ U = "good-user-interface"
 DUP = "2. IF the loan has one renewal"
 KEPT = "3. IF the Library refuses a second renewal, THEN THE Library SHALL keep the due date unchanged"
 DECISION = "### Key Decisions\n\n| Decision | Choice | Rationale |\n|---|---|---|\n| Shape | %s | %s |\n\n---\n\n## Architecture"
+STACK = (
+    "### Tech Stack\n\n| Need | Choice | Alternative | Reason |\n|---|---|---|---|\n"
+    "| Mail | Celery | %s | The team runs it |\n\n---\n\n## Architecture"
+)
 # rule, severity, good spec, file, text to replace, new text, subject text in the message
 BAD = [
     ("LEVEL_PART", "warning", H, "design.md", "```mermaid\nflowchart LR", "```text\nflowchart LR", "no diagram"),
@@ -140,6 +144,83 @@ BAD = [
         "### View States",
         '### Design System\n\n```ts\nconst accent = "<hex>"\n```\n\n### View States',
         "<hex> is not a value",
+    ),
+    (
+        "UI_PART",
+        "warning",
+        U,
+        "design.md",
+        "### View States",
+        "### Design System\n\n```css\n:root { --primary: #123456; }\n```\n\n### View States",
+        'Tech Stack has no row "Components"',
+    ),
+    ("FILE_TREE", "warning", F, "design.md", "```diff\n src/lending/", "```text\n src/lending/", "has no marked file"),
+    ("FILE_TREE", "warning", F, "design.md", "!├── loans.py", " ├── loans.py", "has no marked file"),
+    (
+        "FILE_TREE",
+        "warning",
+        F,
+        "design.md",
+        "loans.py     # `renewals` and `renew`",
+        "loans.py",
+        "src/lending/loans.py has no comment",
+    ),
+    ("FILE_TREE", "warning", F, "design.md", "### File Changes", "### Systems Touched", "is an old part"),
+    ("FILE_TREE", "warning", B, "design.md", " # src/lending/loans.py\n", "", "names no file"),
+    (
+        "STACK",
+        "warning",
+        F,
+        "design.md",
+        "```diff\n src/lending/",
+        "```diff\n!pyproject.toml    # adds the mail library\n src/lending/",
+        "the change edits pyproject.toml, and there is no Tech Stack",
+    ),
+    ("STACK", "warning", F, "design.md", "---\n\n## Architecture", STACK % "", 'the row "Mail" has no alternative'),
+    (
+        "STACK",
+        "warning",
+        F,
+        "design.md",
+        "---\n\n## Architecture",
+        "### Tech Stack\n\nCelery.\n\n---\n\n## Architecture",
+        "Tech Stack has no rows",
+    ),
+    (
+        "UI_BEHAVIOR",
+        "warning",
+        U,
+        "design.md",
+        "#### Open the dialog\n\n",
+        "",
+        "has a block with no behavior",
+    ),
+    (
+        "UI_BEHAVIOR",
+        "warning",
+        U,
+        "design.md",
+        "<RenewDialog> on(Confirm)",
+        "on(Confirm)",
+        '"Renew a loan": its call tree does not start with a component',
+    ),
+    (
+        "UI_BEHAVIOR",
+        "warning",
+        U,
+        "design.md",
+        "<RenewDialog> on(Confirm)",
+        "<RenewDialog>",
+        '"Renew a loan": it has no event',
+    ),
+    (
+        "UI_BEHAVIOR",
+        "warning",
+        U,
+        "design.md",
+        "        useLoans loads again\n",
+        "        useLoans loads again\n" * 20,
+        "it has 29 lines",
     ),
     ("UI_CASE", "warning", U, "design.md", 'the button shows "Renewing…"', "the button waits", 'has "Renewing…"'),
     (
@@ -615,8 +696,8 @@ BAD = [
         "warning",
         F,
         "design.md",
-        "| New field and method |",
-        "| New field and method" + " word" * 30 + " |",
+        "| `src/lending/loans.py:70` | It calculates",
+        "| `src/lending/loans.py:70` |" + " word" * 30 + " It calculates",
         "table cell",
     ),
     ("LONG", "warning", F, "tasks.md", "1. Renew an active loan", "1. Renew an active loan" + " word" * 10, "task 1"),
@@ -1132,10 +1213,9 @@ class CommandTests(LintCase):
         folder = self.copy(U)
         p = folder / "design.md"
         text = p.read_text().replace("\n## User Interface", "\n## Screens")
-        for change in ("None. It shows the loans", "No change"):
-            p.write_text(text.replace("| Opens the dialog |", f"| {change} |"))
-            self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "UI_PART"])
-        p.write_text(text.replace("LoanScreen.tsx:12", "LoanScreen.test.tsx:12"))
+        text = re.sub(r"^[!+](?=.*(LoanScreen|LoanList|RenewDialog)\.tsx)", " ", text, flags=re.MULTILINE)
+        self.assertIn("!    ├── LoanScreen.test.tsx", text)
+        p.write_text(text)
         self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "UI_PART"])
 
     def test_the_interface_parts_of_level_high(self):
@@ -1154,6 +1234,7 @@ class CommandTests(LintCase):
         p = folder / "design.md"
         look = DECISION % ("Quiet, dense", "The desk uses it all day")
         text = p.read_text().replace("## Architecture", look.replace("| Shape |", "| Look |"), 1)
+        text = text.replace("---\n\n## Architecture", (STACK % "None").replace("Mail", "Components"), 1)
         text = text.replace(
             "### View States", '### Design System\n\n```ts\nconst accent = "#123456"\n```\n\n### View States'
         )
@@ -1167,6 +1248,40 @@ class CommandTests(LintCase):
         example = (ROOT / "skills/spec/templates/user-interface.md").read_text()
         (folder / "design.md").write_text(re.sub(r"^````.*$", "", example, flags=re.MULTILINE))
         self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "UI_CASE"])
+
+    def test_the_templates_obey_the_form_of_files_stack_and_behaviors(self):
+        folder = self.copy(U)
+        for name in ("design.md", "user-interface.md"):
+            example = (ROOT / "skills/spec/templates" / name).read_text()
+            (folder / "design.md").write_text(re.sub(r"^````.*$", "", example, flags=re.MULTILINE))
+            rules = ("FILE_TREE", "STACK", "UI_BEHAVIOR")
+            self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule in rules], name)
+
+    def test_the_file_tree_gives_full_paths(self):
+        folder = self.copy(U)
+        doc = spec_lint.Doc(folder / "design.md")
+        area = doc.find("file changes")
+        assert area
+        entries = spec_lint.parse_file_tree(doc, area)
+        self.assertEqual(
+            [(mark, path) for _, mark, path, _ in entries],
+            [
+                ("", "web/src/"),
+                ("!", "web/src/api.ts"),
+                ("", "web/src/loans/"),
+                ("!", "web/src/loans/LoanScreen.tsx"),
+                ("!", "web/src/loans/LoanScreen.test.tsx"),
+                ("!", "web/src/loans/LoanList.tsx"),
+                ("+", "web/src/loans/RenewDialog.tsx"),
+            ],
+        )
+
+    def test_a_complete_old_spec_keeps_its_table(self):
+        folder = self.copy(F)
+        shutil.rmtree(folder / ".flow", ignore_errors=True)
+        p = folder / "design.md"
+        p.write_text(p.read_text().replace("### File Changes", "### Systems Touched"))
+        self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.severity != "info"])
 
     def test_an_arrow_of_mermaid_is_not_a_comment(self):
         folder = self.copy(U)

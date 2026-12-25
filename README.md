@@ -59,7 +59,7 @@ Select a workflow:
 | `bugfix` | The behavior is wrong today | intent, bugfix, design, tasks |
 | `quick` | The change is well understood, and the requirements and the design need no iteration | intent, then all three artifacts |
 
-The design is mostly code: signatures, types, pseudocode, trees and `diff` blocks. For a change with a screen, it also has the user flow, the component tree, the state, the interactions, and its own errors and tests. To get a design of systems, ask for the level `high`.
+The design is mostly code: signatures, types, pseudocode, trees and `diff` blocks. A file tree shows each new, changed and removed file. For a new app or a new dependency, a table gives each library, one alternative and the reason. For a change with a screen, it also has the user flow, the component tree, the state, one call tree for each behavior, and its own errors and tests. To get a design of systems, ask for the level `high`.
 
 `bugfix` proves the bug before it writes an artifact. It uses the cheapest proof and stops at the first one that shows the symptom:
 

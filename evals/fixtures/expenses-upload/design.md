@@ -39,20 +39,24 @@ sequenceDiagram
     U-->>App: key, or AppError
 ```
 
-### Systems Touched
+### File Changes
 
-| System | File | Change |
-|--------|------|--------|
-| Settings | `src/expenses/config.py:8-27` | Two new fields. `load_settings` reads the upload settings |
-| Errors | `src/expenses/errors.py:26` | New `UploadError`, code `upload` |
-| Exports | `src/expenses/__init__.py:1-4` | Export `UploadError` |
-| Upload service | `src/expenses/uploads.py` | New module |
-| Storage | `src/expenses/storage/` | New package: `base.py`, `s3.py`, `gcs.py`, `__init__.py` |
-| Retry | `src/expenses/retry.py:11` | None. Reused with injected `sleep` |
-| File checks | `src/expenses/files.py:13,21` | None. Reused |
-| Rates | `src/expenses/rates.py:14` | None. Reads the rate fields of `Settings` |
-| Config tests | `tests/test_config.py:6` | `ENV` gets the upload settings, because the provider setting is required |
-| README | `README.md:5-6` | Name the new modules |
+`+` is new, `!` is changed. A file with no mark is reused.
+
+```diff
+!README.md                 # names the new modules
+ src/expenses/
+!├── __init__.py          # exports `UploadError`
+!├── config.py            # two new fields, and `load_settings` reads them
+!├── errors.py            # `UploadError`, code `upload`
+ ├── files.py             # the file checks
+ ├── rates.py             # reads the rate fields of `Settings`
+ ├── retry.py             # reused with injected `sleep`
++├── uploads.py           # the upload service
++└── storage/             # `base.py`, `s3.py`, `gcs.py` and the choice of one
+ tests/
+!└── test_config.py       # `ENV` gets the upload settings
+```
 
 ### Alternatives Considered
 
