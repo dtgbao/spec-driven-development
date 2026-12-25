@@ -23,6 +23,7 @@
 - Handmade queue: the request needs a retry, and a job runs only one time `internal/queue/queue.go:33`
 - Handmade queue: the request needs jobs that survive a restart, and the jobs are in memory `internal/queue/queue.go:14`
 - Handmade queue: the request needs a schedule, and the queue has none `internal/queue/queue.go:27`
+- Handmade queue, used by: the handler of a new invoice `internal/invoice/handler.go:33` (the change touches it). There is no other caller
 
 ## Not answered by the code
 - How often an email is tried again.

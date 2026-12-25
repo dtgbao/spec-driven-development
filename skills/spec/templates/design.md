@@ -60,7 +60,8 @@ The user selected the new parts of the stack before this phase. The answer is in
 - If the answer says "no new need", use what the repository has.
 - If the brief has an `OPTIONS` line, obey the practices of each selected option.
 - If the user kept a part that has signs, follow the present code. Write one row in Key Decisions: the part that stays, the refused option, and the reason and the signs. This row can become an ADR, so the next spec does not ask again.
-- If the user selected a new part only for this feature, write one row for the move: the old part, what stays on it, and what must move before it goes away. Do not move the old code.
+- If the user selected a new part only for this feature, write one row for the move: the old part, what stays on it, and what must move before it goes away. Do not move the old code. If no caller stays on the old part, the answer leaves dead code: that is a decision of the user.
+- If the user selected to move everything, File Changes deletes the old part.
 
 ## Stated rules
 

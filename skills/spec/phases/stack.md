@@ -28,10 +28,13 @@ Goal: the user selects each new library and server before the design exists. `ne
    - A server is a cost: name each broker, workflow server and event log that somebody must run.
    - If the source of a row is `not checked`, say so in that row.
    - For an `ASKED` part, show two or three options below the table, as step 5 of `options.md` says. The way of today is one of them, and a solution that the request names is one too. Recommend one.
-   - For a part with signs, name the signs with their `file:line`. Then give its three choices below the table, each with its cost, and recommend one. Usually it is the second:
+   - An option that breaks a limit of the user gets no row. Name it and the limit in one line below the table.
+   - For a part with signs, name the signs with their `file:line`. Then give its three choices below the table, each with its cost:
      1. Keep the present part.
      2. Use the new part for this feature. The old code moves in a later spec, and two parts run until then.
-     3. Move everything now.
+     3. Move everything now, and delete the old part.
+
+     The callers of the old part decide what you recommend. `## Signs` has them. If the change touches each caller, recommend the third: the second leaves code that nothing uses. If another caller stays, recommend the second, and name that caller.
 6. Ask one question: "Do you want this stack? Answer yes, or tell me what to change." Then stop.
 7. Record the table and the answer. Then do what the command prints:
 

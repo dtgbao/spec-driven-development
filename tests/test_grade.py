@@ -451,6 +451,25 @@ class OneQuestion(unittest.TestCase):
         self.assertFalse(self.asked())
 
 
+class OpenedPages(unittest.TestCase):
+    OPENED = (("WebSearch", {"query": "go job queue"}), ("WebFetch", {"url": "https://riverqueue.com/docs/"}))
+
+    def check(self, options, *calls):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / ".flow").mkdir()
+            (Path(tmp) / ".flow/options.md").write_text(options)
+            return grade.opened_its_pages(fake_run(spec=Path(tmp), calls={"spec-explorer": list(calls)}))[0]
+
+    def test_each_cited_page_is_opened(self):
+        cites = "| River | 4k | 0.51 | https://www.riverqueue.com/docs#start |"
+        self.assertTrue(self.check(cites, *self.OPENED))
+        self.assertFalse(self.check(cites, self.OPENED[1]))  # no search
+        self.assertFalse(self.check(cites + "\n- Retry https://riverqueue.com/docs/job-retries", *self.OPENED))
+        self.assertFalse(self.check("| River | 4k | 0.51 | not checked |", *self.OPENED))  # nothing is proved
+        curl = ("Bash", {"command": "curl -s 'https://pkg.go.dev/x' | head"})
+        self.assertTrue(self.check("https://pkg.go.dev/x", self.OPENED[0], curl))
+
+
 class Expand(unittest.TestCase):
     def test_a_path_in_a_shell_variable(self):
         self.assertEqual(

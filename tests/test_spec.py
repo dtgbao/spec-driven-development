@@ -1740,7 +1740,12 @@ class Research(Flow):
 **Recommendation:** River 0.30. It uses the PostgreSQL that the app has
 **Alternative:** Asynq. The app has Redis
 **Cost:** two new tables
-**Source:** https://riverqueue.com/docs
+**Left out:** Machinery: it needs RabbitMQ
+
+| Option | Use | Last release | Page |
+|---|---|---|---|
+| River | 4k stars | 0.30, 2026-12 | https://riverqueue.com/docs |
+| Asynq | 12k stars | 0.26, 2026-11 | not checked |
 
 - Insert the job in the transaction of the row https://riverqueue.com/docs/transactional-enqueueing
 """
@@ -1789,15 +1794,17 @@ class Research(Flow):
         self.ok("research", self.NEED)
         for old, new, says in (
             ("**Cost:** two new tables\n", "", "has no Cost"),
-            ("https://riverqueue.com/docs\n\n", "a blog\n\n", "has no page"),
+            ("**Left out:** Machinery: it needs RabbitMQ\n", "", "has no Left out"),
+            ("https://riverqueue.com/docs |", "a blog |", "has no page"),
+            ("| Asynq | 12k stars | 0.26, 2026-11 | not checked |\n", "", "fewer than two options"),
+            ("| 12k stars |", "|  |", "has not the four cells"),
+            ("Machinery: it needs RabbitMQ", "none of the two; Asynq: it needs Redis", "is left out"),
             ("- Insert", "Insert", "has no practice"),
         ):
             with self.subTest(says=says):
                 (self.work / "options.md").write_text(self.OPTIONS.replace(old, new))
                 self.assertIn(says, self.stops(2, "stack", Stack.ANSWER))
-        (self.work / "options.md").write_text(
-            self.OPTIONS.replace("https://riverqueue.com/docs\n\n", "not checked\n\n")
-        )
+        (self.work / "options.md").write_text(self.OPTIONS.replace("Machinery: it needs RabbitMQ", "none"))
         self.ok("stack", Stack.ANSWER)
 
 

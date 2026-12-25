@@ -796,13 +796,29 @@ def options_complete(r: Run):
     gaps = []
     for need in needs:
         part = section(text, need)
-        fields = [
-            f for f in ("Recommendation", "Alternative", "Cost") if not re.search(rf"(?m)^\*\*{f}:\*\* *\S", part)
-        ]
-        gaps += [f"{need}: {f}" for f in fields]
-        gaps += [f"{need}: Source"] * (not re.search(r"(?m)^\*\*Source:\*\*.*https?://", part))
+        fields = ("Recommendation", "Alternative", "Cost", "Left out")
+        gaps += [f"{need}: {f}" for f in fields if not re.search(rf"(?m)^\*\*{f}:\*\* *\S", part)]
+        gaps += [f"{need}: compared options"] * (len(re.findall(r"(?m)^\|.*\|\s*$", part)) < 4)
         gaps += [f"{need}: practice"] * (not re.search(r"(?m)^- \S", part))
     return R(needs and not gaps, f"needs: {needs}, absent: {gaps}")
+
+
+def pages(text: str) -> set[str]:
+    """The addresses in a text, with no scheme, fragment or last slash."""
+    found = re.findall(r"https?://([^\s)>\]|`\"',;]+)", text)
+    return {u.split("#")[0].rstrip("./").removeprefix("www.") for u in found}
+
+
+def opened_its_pages(r: Run):
+    """spec-explorer opened each page that options.md cites, with WebFetch or a command, and it searched."""
+    calls = r.calls.get("spec-explorer", [])
+    opened = pages("\n".join(i.get("url") or i.get("command") or "" for n, i in calls if n in ("WebFetch", "Bash")))
+    searches = sum(n == "WebSearch" for n, _ in calls)
+    cited = pages(flow_file(r, "options.md"))
+    return R(
+        cited and searches and not cited - opened,
+        f"searches: {searches}, opened: {len(opened)}, cited but not opened: {sorted(cited - opened)}",
+    )
 
 
 def file_changes(r: Run):
@@ -1484,6 +1500,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         options_complete,
         judge("specs/*/.flow/options.md"),
         judge("specs/*/.flow/options.md"),
+        opened_its_pages,
         judge(),
         judge("specs/*/.flow/exploration.md"),
         judge("specs/*/.flow/options.md"),

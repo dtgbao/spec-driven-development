@@ -490,7 +490,10 @@ In iteration-3, eval 1 put the full stack into one row of Key Decisions. The use
 - `stack.md` has the rules, the index and the signs. `stack/` has one table for each platform: `python`, `react`, `apple`, `android`, `flutter`, `react-native`, `electron`, `tauri` and `windows`. A row has a need and at most three options. They are in the order of their use, and the default is bold.
 - The owner of the plugin maintains the tables. `tests/stack_check.py` checks each library on its registry before a release. It finds a library with no maintainer, and a row with a wrong order. Each table has a `Checked:` date.
 
-**A need with no table.** `spec.py research <name> "<need>"` writes a brief for `spec-explorer`. It reads the official docs and writes `options.md`: a recommendation, an alternative, the cost, the page and the practices. `stack` refuses the answer until each need is complete. The design gets the file on an `OPTIONS` line.
+**A need with no table.** `spec.py research <name> "<need>"` writes a brief for `spec-explorer`. It searches, opens the official pages and writes `options.md`: a recommendation, an alternative, the cost, what it left out, a table that compares the options, and the practices. `stack` refuses the answer until each need is complete. The design gets the file on an `OPTIONS` line.
+
+- The table has the use, the last release and the page of each option. In iteration-4, the agent opened only pages of the library that it knew first. A script cannot see which pages an agent opened, so eval 39 compares them.
+- An option that breaks a limit of the user is only in `Left out`, with no row. In iteration-4, the user saw a fourth option with the note "Not an option".
 
 | Shape | Result |
 |---|---|
@@ -512,6 +515,7 @@ In iteration-3, eval 1 put the full stack into one row of Key Decisions. The use
 - `spec-explorer` compares the stack with the signs of `stack.md`, and gives the `file:line` of each one. A popular library is not a sign. A question of the user needs no sign.
 - A later feature counts only if the user or a file of the repository names it.
 - The user selects one of three: keep the part, use the new part for this feature only, or move everything now. Each one has its cost.
+- The callers of the old part decide the recommendation. If the change touches each caller, it is to move everything: in iteration-4, the second choice left a queue with no caller. If another caller stays, it is the second choice.
 - The second choice is the only exception to one library for each need. The design names what must move later.
 - A no becomes a row in Key Decisions with its reason, so it can become an ADR. The next spec then asks only about a new sign.
 

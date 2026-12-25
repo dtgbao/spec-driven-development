@@ -42,7 +42,7 @@ FLOWS = {
 QUICK = ["requirements", "design", "tasks"]
 STACK_PHASES = ("design", "quick")  # the user selects the new parts of the stack before these phases
 STACK = SKILL / "principles" / "stack.md"  # its rules, its signs and the index of the tables in stack/
-OPTION_FIELDS = ("Recommendation", "Alternative", "Cost", "Source")
+OPTION_FIELDS = ("Recommendation", "Alternative", "Cost", "Left out")
 NOT_ARTIFACTS = ("intake", "diagnose", "execute", "review")  # the phases that write no artifact
 LEASE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
@@ -478,7 +478,7 @@ def cmd_research(store: Store, a) -> None:
 
 
 def option_gaps(store: Store, needs: list[str]) -> list[str]:
-    """What options.md does not have: a part for each need, its fields, and an official page or "not checked"."""
+    """What options.md does not have: a part for each need, its fields, and a compared page for each option."""
     file = store.artifact("options")
     text = file.read_text(encoding="utf-8") if file.is_file() else ""
     parts = {m[1].strip(): m[2] for m in re.finditer(r"(?ms)^## (.+?)$(.*?)(?=^## |\Z)", text)}
@@ -487,10 +487,21 @@ def option_gaps(store: Store, needs: list[str]) -> list[str]:
         if need not in parts:
             gaps.append(f'no part "## {need}"')
             continue
-        found = {m[1]: m[2] for m in re.finditer(r"(?m)^\*\*(\w+):\*\* *(\S.*)$", parts[need])}
+        found = {m[1]: m[2] for m in re.finditer(r"(?m)^\*\*([\w ]+):\*\* *(\S.*)$", parts[need])}
         gaps += [f'"{need}" has no {f}' for f in OPTION_FIELDS if f not in found]
-        if "Source" in found and not re.search(r"https?://|not checked", found["Source"]):
-            gaps.append(f'the Source of "{need}" has no page and does not say "not checked"')
+        rows = [
+            [c.strip() for c in l.strip("| ").split("|")] for l in re.findall(r"(?m)^\|.*\|[ \t]*$", parts[need])[2:]
+        ]
+        if len(rows) < 2:
+            gaps.append(f'"{need}" compares fewer than two options in its table')
+        for row in rows:
+            if len(row) != 4 or not all(row):
+                gaps.append(f'the row "{row[0]}" of "{need}" has not the four cells Option, Use, Last release and Page')
+            elif not re.search(r"https?://|not checked|`[^`]+:\d+`", row[3]):
+                gaps.append(f'the row "{row[0]}" of "{need}" has no page and does not say "not checked"')
+        for name in re.findall(r"(?:^|;)\s*([^:;]+):", found.get("Left out", "")):
+            if any(r[0].lower().startswith(name.strip().lower()) for r in rows):
+                gaps.append(f'"{name.strip()}" of "{need}" is left out, so it can have no row')
         if not re.search(r"(?m)^- \S", parts[need]):
             gaps.append(f'"{need}" has no practice')
     return gaps
