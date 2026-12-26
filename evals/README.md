@@ -199,7 +199,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
       - The user sees the list by topic, and can drop a topic or a rule.
     - **Use in `spec`:** `spec.py` matches the files of a task with the globs. Only the matching rule lines go into its extract. The agent opens a rule file for the example. `spec-explorer` selects a topic with no glob. The standards reviewer gets each rule line that matches the change.
     - **Old layout:** the lint reports `OLD_LAYOUT`. `update` splits the files with a script, and then applies the filter with the user. Until then, `spec` gives only the old `SKILL.md`.
-  - **The user agreed on this design for static analysis (2026-12-26). Build it after the run:**
+  - **The user agreed on this design for static analysis (2026-12-26). Built on 2026-12-26 (DESIGN.md §8, Static analysis), and no run has checked it yet:**
     - **Why:** the app of this run has only `tsc` in its build script after 26 tasks. It has no linter, no formatter and no type check for Python. No stack table names such a tool.
     - **Selection:** each stack table gets the rows `Lint`, `Format` and `Types`. The user selects them with the library list in the approach step, as one question for each language. `spec-steering` runs later, so it knows what the linter catches.
     - **Options,** most used first, default in bold (numbers of 2026-12-26). Add each package to `PACKAGES` of `tests/stack_check.py`:
@@ -215,7 +215,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
       | Windows | **.NET analyzers** · SonarAnalyzer · Roslynator | **CSharpier** · `dotnet format` | the compiler |
 
       - The user prefers Oxc. The React templates of Vite have Oxlint. ESLint stays for a plugin that Oxlint does not support.
-      - Oxfmt is at 0.84. The stable detekt is from 2025-02, and 2.0 is an alpha. Check both again before the build.
+      - Oxfmt is at 0.84. The stable detekt is from 2025-02, and 2.0 is an alpha. `tests/stack_check.py` checked both on 2026-12-26.
     - **Git hook:** Lefthook on each platform. A present hook tool stays. Pre-commit runs format and lint on the staged files, the type check on the full project, and Gitleaks. It runs no tests and no dependency audit.
     - **Agent hook:** after a file edit, it formats and lints only that file, and gives the findings to the agent. It has no type check and no automatic lint fix.
       - One shared script, connected to the harness of the session: `.claude/settings.json` (Devin reads it too), `hooks.json` of Codex or `.github/hooks/*.json` of Copilot. The user can name more harnesses.

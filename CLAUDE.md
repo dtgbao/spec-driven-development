@@ -29,6 +29,10 @@ python3 -B -m unittest tests.test_verify_lint
 ```
 
 ```bash
+python3 -B -m unittest tests.test_checks
+```
+
+```bash
 python3 -B -m unittest tests.test_adr
 ```
 
@@ -76,6 +80,7 @@ claude plugin validate --strict .
 - `phases/approach.md` lets the user select one of 2 or 3 approaches with its new libraries, before the design. `spec.py next` gives no brief before `spec.py approach` has the answer. For a need with no table, `spec.py research` writes the brief of `spec-explorer`, and `approach` checks the form of its `options.md`. The tests are `Approach`, `Explore`, `Analyze` and `Research` of `tests/test_spec.py`.
 - `phases/project.md` is the round of a repository with no source code: the folders, the coding standards and the verify skill. `spec.py project` records it, and `spec.py next` waits for a complete `coding-standards` skill. The layouts are in `## Layouts` of each `principles/stack/` table. The tests are `NewProject` and `VerifySkillTask` of `tests/test_spec.py`.
 - `SKILL.md` has the rules to ask the user: rounds of at most 4 questions with the question tool of the harness. A phase file does not repeat them.
+- `phases/checks.md` offers the missing lint, format and type tools to a repository with code. `scripts/checks.py` finds them. `checks/guide.md` has the settings and the hooks, and `checks/check_file.py` is the hook that a task copies into the repository of the user. The tests are `tests.test_checks`, and `Checks` of `tests/test_spec.py`. The evals must not get this question: `no_tools` of `make_repo.py` records a no.
 - `phases/options.md` answers a user who asks for other or better options, in the request (`spec.py asked`) or in a later reply. `SKILL.md` and each phase with a question name it. Its tests are `Asked` and `OptionLinks`.
 - `phases/diagnose.md` and `templates/diagnosis.md` prove a bug before `bugfix.md`. The main agent does this work, and starts `spec-e2e` only for the running app. It also finds the test command, because no explorer runs in a bugfix. `spec.py diagnosed` checks the form of `diagnosis.md`, because it is a working file. Its bad cases are in `Diagnose` of `tests/test_spec.py`, not in `BAD`.
 - `skills/spec/phases/` hold the steps of the main agent for each phase. `SKILL.md` only routes.

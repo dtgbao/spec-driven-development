@@ -51,6 +51,13 @@ PACKAGES: dict[str, dict[str, str]] = {
         "dependency-injector": "pypi:dependency-injector",
         "dishka": "pypi:dishka",
         "pytest": "pypi:pytest",
+        "Ruff": "pypi:ruff",
+        "Flake8": "pypi:flake8",
+        "Pylint": "pypi:pylint",
+        "Black": "pypi:black",
+        "mypy": "pypi:mypy",
+        "ty": "pypi:ty",
+        "Pyright": "pypi:pyright",
     },
     "react": {
         "Vite": "npm:vite",
@@ -81,6 +88,12 @@ PACKAGES: dict[str, dict[str, str]] = {
         "Jest": "npm:jest",
         "Playwright": "npm:@playwright/test",
         "Cypress": "npm:cypress",
+        "ESLint": "npm:eslint",
+        "Oxlint": "npm:oxlint",
+        "Biome": "npm:@biomejs/biome",
+        "Prettier": "npm:prettier",
+        "Oxfmt": "npm:oxfmt",
+        "TypeScript": "npm:typescript",
     },
     "apple": {
         "Composable Architecture": "gh:pointfreeco/swift-composable-architecture",
@@ -94,6 +107,9 @@ PACKAGES: dict[str, dict[str, str]] = {
         "Nuke": "gh:kean/Nuke",
         "Sparkle": "gh:sparkle-project/Sparkle",
         "Snapshot Testing": "gh:pointfreeco/swift-snapshot-testing",
+        "SwiftLint": "gh:realm/SwiftLint",
+        "SwiftFormat": "gh:nicklockwood/SwiftFormat",
+        "swift-format": "gh:swiftlang/swift-format",
     },
     "android": {
         "Decompose": "gh:arkivanov/Decompose",
@@ -112,6 +128,9 @@ PACKAGES: dict[str, dict[str, str]] = {
         "Coil": "gh:coil-kt/coil",
         "Mockito": "gh:mockito/mockito",
         "MockK": "gh:mockk/mockk",
+        "detekt": "gh:detekt/detekt",
+        "ktlint": "gh:pinterest/ktlint",
+        "ktfmt": "gh:facebook/ktfmt",
     },
     "flutter": {
         "Riverpod": "pub:flutter_riverpod",
@@ -136,6 +155,8 @@ PACKAGES: dict[str, dict[str, str]] = {
         "mocktail": "pub:mocktail",
         "mockito": "pub:mockito",
         "Patrol": "pub:patrol",
+        "flutter_lints": "pub:flutter_lints",
+        "very_good_analysis": "pub:very_good_analysis",
     },
     "react-native": {
         "Expo Router": "npm:expo-router",
@@ -207,6 +228,9 @@ PACKAGES: dict[str, dict[str, str]] = {
         "xUnit": "nuget:xunit",
         "NUnit": "nuget:NUnit",
         "MSTest": "nuget:MSTest.TestFramework",
+        "SonarAnalyzer": "nuget:SonarAnalyzer.CSharp",
+        "Roslynator": "nuget:Roslynator.Analyzers",
+        "CSharpier": "nuget:CSharpier",
     },
 }
 # Parts with no package of their own: a part of the platform or the framework, a server, or a package of the framework.
@@ -256,6 +280,12 @@ PLATFORM = [
     "Credential Locker",
     "DPAPI",
     "Microsoft Store",
+    "Android Lint",
+    "`dart format`",
+    "Clippy",
+    "rustfmt",
+    ".NET analyzers",
+    "`dotnet format`",
 ]
 
 

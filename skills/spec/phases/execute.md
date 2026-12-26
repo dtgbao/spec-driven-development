@@ -14,6 +14,7 @@ If `TOOL wave` prints a problem, correct it and run it again:
 - `REGRESSION` with `SUSPECT` lines: a task of this wave broke the test of an older task. Start the agent of each `SUSPECT` line, with that line and the log path, and "Your change broke this test. Correct your files." Do not start the task of the `REGRESSION` line.
 - `REGRESSION` with no `SUSPECT` line, or `NOT GREEN`: start the agent that the `TASK` line of that task names, with that line and the log path.
 - `VERIFY FAILED`, in the report of `spec-e2e` or from `TOOL wave`: `TOOL` opened the task that owns the failed case. `TOOL wave <name>` prints that task, then the full suite and the `verify-app` task run again. Do not ask the user and do not correct the code yourself.
+- `NOT GREEN` for the final task with a lint, format or type finding: start `spec-implementer` with the `TASK` line of the task that owns the file, the log path, and "Correct these findings. Do not turn off a rule and do not change the settings." If no other task owns the file, use the `TASK` line of the final task.
 - `UNDECLARED` for a `verify-app` task: the app changed files of the repository. Restore them. Then run `TOOL wave <name>`: it records the report.
 - `NOT GREEN` for the task of a `MAIN` line: correct the skill, and run its command again. It costs no attempt.
 - `NOT VERIFIED`: the report is not complete. Start `spec-e2e` again with its `TASK` line, and give it the problem lines.

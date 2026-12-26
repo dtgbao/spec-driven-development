@@ -16,6 +16,8 @@ Checked: 2026-12-25
 | Updates of a macOS app | **App Store** · Sparkle (outside the store) |
 | Tests | **Swift Testing** · XCTest · Snapshot Testing |
 | Tests of the full app | **XCUITest** |
+| Lint | **SwiftLint** |
+| Format | SwiftFormat · **swift-format** (part of the toolchain) |
 
 ## Layouts
 

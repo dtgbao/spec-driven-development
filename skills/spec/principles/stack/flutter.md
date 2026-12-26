@@ -17,6 +17,8 @@ Checked: 2026-12-25
 | Work in the background | **workmanager** · background_fetch |
 | Tests | **flutter_test** with mocktail · flutter_test with mockito |
 | Tests of the full app | **Patrol** |
+| Lint | **flutter_lints** · very_good_analysis (strict) |
+| Format | **`dart format`** |
 
 ## Layouts
 

@@ -68,8 +68,12 @@ Show them in the chat before you ask: one small diagram or call tree for each ap
 |---|---|---|
 | Language of the server | Python 3.14 | The team knows it. TypeScript is the other option |
 | Framework of the server | FastAPI | … |
+| Lint, Python | Ruff | … |
+| Format, Python | Ruff | … |
+| Types, Python | ty | … |
 
 - Go through each row of the tables of the platforms. Give one row for each need that the requirements have: languages, frameworks, database, servers, components, tests. A need with no use stays out.
+- Give the rows `Lint`, `Format` and `Types` for each language. A language with a compiler needs no row `Types`. If the user wants no tool, the choice is `None`. `approach` refuses a list with no row `Lint` or `Format`.
 - `Why` has a fact of the user, and the next option of the table. Never write a choice as a fact, for example "the dashboard will be React".
 - A library that a manifest or `CLAUDE.md` names is a decision of the user. Its `Why` names the file, and you ask no question about it.
 - Check each version in the package registry. Your memory is old.
@@ -83,9 +87,11 @@ Ask: "Which approach do you want?" Each option is one approach with its new part
 A new project needs two rounds:
 
 1. The approach, and one question for each main part with a real alternative: the language and framework of the server, the frontend, the database. Give 2 or 3 options, with your choice first.
-2. The rest of the list, after you changed it for the answers of round 1: "Do you want these libraries?" Name each one in the question.
+2. The rest of the list, after you changed it for the answers of round 1: "Do you want these libraries?" Name each one in the question. In the same round, ask one question for each language about its lint, format and type tools. If the project has accounts, payments or private data, also offer Semgrep.
 
 Then write the final list into the `Q:` text, as the table `| Need | Choice | Why |`. `approach` refuses a new project with no such table, and it refuses `--none`. After it, `next` gives the step for the folders: read the file on its `READ` line.
+
+In a repository with code, `next` can give the step for missing lint, format or type tools. Read the file on its `READ` line.
 
 Then record the table and the answer, and do what the command prints:
 

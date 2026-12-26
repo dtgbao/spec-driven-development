@@ -15,6 +15,8 @@ Checked: 2026-12-25
 | Images from the network | Glide · **Coil** (made for Compose) |
 | Work in the background | **WorkManager** · a foreground service (work that the user sees) |
 | Tests | **JUnit** and Compose tests, with Mockito or MockK |
+| Lint | **Android Lint** with detekt |
+| Format | **ktlint** · ktfmt |
 
 ## Layouts
 

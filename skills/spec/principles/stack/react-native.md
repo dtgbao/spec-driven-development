@@ -2,7 +2,7 @@
 
 Checked: 2026-12-25
 
-For the data of a server, the state of the whole app, forms and the check of an input, use the table of React in the browser.
+For the data of a server, the state of the whole app, forms, the check of an input, lint, format and types, use the table of React in the browser.
 
 | Need | Options, most used first |
 |---|---|

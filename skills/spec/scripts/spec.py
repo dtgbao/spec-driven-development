@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from collections.abc import Collection
 
+import checks
 import spec_lint
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -33,6 +34,8 @@ PHASE_DIR = SKILL / "phases"
 ADR_SKILL = SKILL.parent / "spec-adr" / "SKILL.md"
 STEERING_SKILL = SKILL.parent / "spec-steering" / "SKILL.md"
 VERIFY_GUIDE = SKILL.parent / "spec-setup" / "verify.md"
+CHECK_FILE = re.compile(r"(?:check_file\.py|checks\.json|lefthook\.ya?ml|\.pre-commit-config\.yaml)$")
+CHECKS_GUIDE = SKILL / "checks" / "guide.md"  # the settings and the hooks of the lint, format and type tools
 BAD_REPORT = (ValueError, KeyError, TypeError, AssertionError)  # a report that does not have its form
 TOOL = f"python3 {Path(__file__).resolve()}"
 FLOWS = {
@@ -211,13 +214,15 @@ def inputs(state: dict, phase: str) -> list[str]:
 
 
 def step(state: dict) -> str:
-    """The step inside a phase: understand, approach, project, standards or work. A spec that sync opened again has no
-    such keys. Only a new project has the key "project"."""
+    """The step inside a phase: understand, approach, checks, project, standards or work. A spec that sync opened again
+    has no such keys. Only a new project has the key "project"."""
     if state.get("understanding", True) is None:
         return "understand"
     if state["phase"] in APPROACH_PHASES:
         if state.get("approach", True) is None:
             return "approach"
+        if state.get("checks", True) is None:
+            return "checks"
         if state.get("project", True) is None:
             return "project"
         if (state.get("project") or {}).get("standards") == "wait":
@@ -228,6 +233,7 @@ def step(state: dict) -> str:
 OPEN_STEP = {
     "understand": "the user did not confirm your understanding",
     "approach": "the approach has no answer",
+    "checks": "the missing lint, format or type tools have no answer",
     "project": "the folders of the new project have no answer",
     "standards": "the design waits for the coding-standards skill",
 }
@@ -377,7 +383,7 @@ def phase_file(state: dict) -> Path:
     phase, now_ = state["phase"], step(state)
     if now_ == "understand":
         name = UNDERSTAND[state["workflow"]]
-    elif now_ in ("approach", "project"):
+    elif now_ in ("approach", "checks", "project"):
         name = now_
     elif now_ == "standards":
         name = "project"
@@ -540,6 +546,10 @@ def print_interview(store: Store, state: dict) -> None:
     if state.get("project", True) is None:
         print("NEW PROJECT The repository has no source code.")
     print(f"STACK {STACK}")
+    if step(state) == "checks":
+        print("\n".join(checks.lines(store.root)))
+        print(f"The brief of this phase comes after: spec.py checks {store.name} …")
+        return
     if step(state) == "project":
         print(f"ASK folders {' '.join(open_offers(store))}".strip())
         print(f"VERIFY_GUIDE {VERIFY_GUIDE}")
@@ -789,14 +799,93 @@ def cmd_approach(store: Store, a) -> None:
             {"none": reason} if reason else {"answer": re.split(r"^A:\s*", text, flags=re.MULTILINE)[-1]}
         )
         state["approach"]["at"] = stamp(now())
+        plan_checks(store, state, text)
     add_note(store, "Approach", text or f"Only one real approach, and no new library or server. {reason}")
     go_next(store, before, lease)
 
 
+def list_rows(text: str) -> list[list[str]]:
+    lines = [re.sub(r"^\s*(?:Q:)?\s*", "", l).rstrip() for l in text.splitlines()]
+    return [[c.strip() for c in l.removeprefix("|").removesuffix("|").split("|")] for l in lines if l[:1] == "|"]
+
+
+def check_rows(text: str) -> dict[str, list[str]]:
+    """The rows Lint, Format and Types of the library list: the kind, and each choice."""
+    found: dict[str, list[str]] = {}
+    for row in list_rows(text):
+        for kind, word in (("lint", r"lint"), ("format", r"format"), ("types", r"types?\b|type check")):
+            if len(row) == 3 and re.match(rf"(?:{word})", row[0], re.IGNORECASE):
+                found.setdefault(kind, []).append(row[1])
+    return found
+
+
+def plan_checks(store: Store, state: dict, text: str) -> None:
+    """A new project gets its lint, format and type tools from the library list. A repository with a gap gets one
+    question. A bugfix uses only the tools that exist."""
+    if "project" in state:
+        none = re.compile(r"none\b|no\b|-$", re.IGNORECASE)
+        want = [k for k, choices in check_rows(text).items() if any(not none.match(c) for c in choices)]
+        tools = {k: ", ".join(choices) for k, choices in check_rows(text).items() if k in want}
+        state["checks"] = {"want": want, "add": [], "tools": tools}
+    elif state["workflow"] != "bugfix" and checks.missing(store.root):
+        state["checks"] = None
+    else:
+        state["checks"] = {"want": present_checks(store), "add": []}
+
+
+def present_checks(store: Store) -> list[str]:
+    """The kinds that a tool of the repository does. The build does the work of a compiler."""
+    tools = checks.find(store.root).values()
+    return [k for k in checks.KINDS if any(t[k] not in ("", checks.COMPILER) for t in tools)]
+
+
+def cmd_checks(store: Store, a) -> None:
+    """Record which missing tools the user wants. A "no" stays in .specs/checks.json, so no later spec asks again."""
+    text = words(a.text)
+    if not (re.search(r"^Q:", text, re.MULTILINE) and re.search(r"^A:[ \t]*\S", text, re.MULTILINE)):
+        raise Stop(
+            'the text must have the lines "Q: <the tools that you offered>" and "A: <exact words of the user>".', 2
+        )
+    with store.edit() as state:
+        if step(state) != "checks":
+            raise Stop("no question about the checks is open.", 2)
+        gaps = checks.missing(store.root)
+        add = dict(x.rsplit("=", 1) if "=" in x else (x, "") for x in a.add)
+        named = [*add, *a.no]
+        problems = [f"{x} is not on a MISSING line" for x in named if x not in gaps]
+        problems += [f"{x} has no answer" for x in gaps if x not in named]
+        problems += [f"{x} has two answers" for x in gaps if named.count(x) > 1]
+        problems += [f"--add {x} names no tool. Use --add '{x}=<tool>'" for x, tool in add.items() if not tool.strip()]
+        if problems:
+            raise Stop("; ".join(problems) + ".", 2)
+        if a.no:
+            quote = re.split(r"^A:\s*", text, flags=re.MULTILINE)[-1].strip()
+            no = checks.refused(store.root) | {x: {"quote": quote, "at": stamp(now())} for x in a.no}
+            path = store.root / checks.REFUSED
+            path.write_text(json.dumps({"no": no}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        before, lease = step(state), state["lease"]
+        kinds = {x.rsplit(" ", 1)[1] for x in add}
+        want = [k for k in checks.KINDS if k in kinds or k in present_checks(store)]
+        state["checks"] = {"want": want, "add": [f"{x}={tool.strip()}" for x, tool in add.items()]}
+    add_note(store, "Checks", text)
+    go_next(store, before, lease)
+
+
+def check_lines(store: Store, state: dict) -> list[str]:
+    """What the design and the tasks need to know about the lint, format and type tools."""
+    plan = state.get("checks") or {}
+    if not plan.get("want"):
+        return []
+    lines = [l for l in checks.lines(store.root) if not l.startswith("MISSING")]
+    if "project" in state:
+        lines += [f"CHECKS_ADD {kind}={tool}" for kind, tool in plan["tools"].items()]
+    lines += [f"CHECKS_ADD {x}" for x in plan["add"]]
+    return [*lines, f"CHECKS_GUIDE {CHECKS_GUIDE}"]
+
+
 def library_gap(text: str) -> str | None:
     """A new project has no library yet, so the user sees each one before the design."""
-    lines = [re.sub(r"^\s*(?:Q:)?\s*", "", l).rstrip() for l in text.splitlines()]
-    rows = [[c.strip() for c in l.removeprefix("|").removesuffix("|").split("|")] for l in lines if l[:1] == "|"]
+    rows = list_rows(text)
     head = next((i for i, r in enumerate(rows) if [c.lower() for c in r] == ["need", "choice", "why"]), None)
     if head is None:
         return (
@@ -807,6 +896,8 @@ def library_gap(text: str) -> str | None:
     bad = [r[0] or "?" for r in body if len(r) != 3 or not all(r)]
     if bad:
         return f"the library list has a row that is not complete: {', '.join(bad)}."
+    if absent := [k.capitalize() for k in ("lint", "format") if k not in check_rows(text)]:
+        return f"the library list has no row {' and no row '.join(absent)}. If the user wants no such tool, its choice is None."
     return None if body else "the library list has no row."
 
 
@@ -903,6 +994,8 @@ def write_brief(store: Store, state: dict) -> Path:
             )
     if state.get("project") and phase in APPROACH_PHASES:
         lines.append(f"FOLDERS {' '.join(f + '/' for f in state['project']['folders'])} The tree is in ANSWERS")
+    if phase in (*APPROACH_PHASES, "tasks"):
+        lines += check_lines(store, state)
     lines += [f"TEST {c}" for c in test_commands(state)]
     if state.get("start_command"):
         lines.append(f"START {state['start_command']} (spec.py runs it before each verify command)")
@@ -1729,6 +1822,8 @@ def cmd_wave(store: Store, a) -> None:
     while True:
         state = store.load()
         need_execute(state)
+        if (state.get("checks") or {}).get("want"):
+            first_checks(store, state)
         record_app_run(store, state)
         state = store.load()
         wave = state.get("wave")
@@ -1741,6 +1836,90 @@ def cmd_wave(store: Store, a) -> None:
             return
         for t in ready:  # the final task has no code to write, so it needs no subagent
             cmd_green(store, argparse.Namespace(task=t))
+
+
+TOOL_OF_LINE = re.compile(r"[\w./@\[\]()+-]*\w\.\w+")
+
+
+def named_files(store: Store, log: Path) -> set[str]:
+    """Each file of the repository that the output of a check names. A tool can give a path from its own folder."""
+    text = log.read_text(encoding="utf-8", errors="replace").split("\n", 1)[-1].replace(f"{store.root}/", "")
+    words_ = {w.removeprefix("./") for w in TOOL_OF_LINE.findall(re.sub(r"\((\d+),(\d+)\)", r" \1 \2", text))}
+    return {f for f in repo_files(store) if any(f == w or f.endswith(f"/{w}") for w in words_ if "." in w[1:])}
+
+
+def final_checks(store: Store) -> list[tuple[str, str]]:
+    last = spec_lint.final_task(store.spec().tasks)
+    return [(kind, c) for kind in spec_lint.CHECK_KINDS for c in (last.checks.get(kind, []) if last else [])]
+
+
+def base_files(store: Store, state: dict) -> set[str]:
+    base = state.get("base_commit")
+    r = subprocess.run(
+        ["git", "ls-tree", "-r", "--name-only", "-z", base or "HEAD"],
+        cwd=store.root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return {f for f in r.stdout.split("\0") if f} if base else set()
+
+
+def first_checks(store: Store, state: dict) -> None:
+    """Run each check one time before the change is complete. An old file with an old finding does not stop this spec. A
+    tool that this spec adds has no command yet, so its first run comes in a later wave."""
+    if not (old := base_files(store, state)) or "project" in state:
+        return
+    known_ = state["checks"].setdefault("first", {})
+    add = {x.split("=")[0].rsplit(" ", 1)[1] for x in state["checks"]["add"]}
+    for kind, command in final_checks(store):
+        if command in known_:
+            continue
+        code, log = run_command(store, command, f"check-{kind}")
+        files = sorted(named_files(store, log) & old) if code else []
+        if code and not files and kind in add:
+            continue
+        known_[command] = {"files": files, "broken": bool(code and not files)}
+    with store.edit() as now_:
+        now_["checks"]["first"] = known_
+
+
+def run_checks(store: Store, state: dict) -> tuple[str, list[str]]:
+    """The lint, format and type checks of the final task. Return (what fails, the lines for the user)."""
+    base = base_files(store, state)
+    now_ = snapshot(store)
+    r = subprocess.run(
+        ["git", "diff", "--name-only", "-z", state.get("base_commit") or "HEAD"],
+        cwd=store.root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    changed = {f for f in r.stdout.split("\0") if f} | (set(now_) - base)
+    bad, notes_ = [], []
+    for kind, command in final_checks(store):
+        first = ((state.get("checks") or {}).get("first") or {}).get(command, {})
+        code, log = run_command(store, command, f"check-{kind}")
+        if not code:
+            notes_.append(f"CHECK {kind} OK `{command}`")
+            continue
+        files = named_files(store, log)
+        own = files & changed
+        if kind == "format":  # an old file with an old form keeps it, so that the diff stays small
+            own -= set(first.get("files", []))
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()[1:]
+        if own:
+            picked = [l for l in lines if any(Path(f).name in l for f in own)] or lines
+            bad.append(f"{kind} `{command}` finds {', '.join(sorted(own)[:10])}. LOG {store.rel(log)}")
+            bad += [f"  {l.strip()[:200]}" for l in picked[:15]]
+        elif not files and not first.get("broken"):
+            bad.append(f"{kind} `{command}` exit={code}. LOG {store.rel(log)}")
+            bad += [f"  {l.strip()[:200]}" for l in [l for l in lines if l.strip()][-10:]]
+        elif files:
+            notes_.append(f"CHECK {kind}: {len(files)} old files have findings. This spec did not cause them")
+        else:
+            notes_.append(f"CHECK {kind}: `{command}` did not run before this spec, and it does not run now")
+    return "\n".join(bad), notes_
 
 
 def can_chain(state: dict, t: str) -> bool:
@@ -2062,6 +2241,12 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
     out += ["", "## Full test commands", ""] + (
         [f"- `{c}`" for c in commands] or ["None yet. The last task runs the suites that the tasks create."]
     )
+    if info.get("kind") == "setup" and any(CHECK_FILE.search(f) for f in task.files):
+        plan = [f"- {l.split(' ', 1)[1]}" for l in check_lines(store, state) if l.startswith("CHECKS_ADD")]
+        guide = (
+            f"Read `{CHECKS_GUIDE}`. Its folder has `check_file.py`. Add these tools, their settings and the two hooks:"
+        )
+        out += ["", "## Checks", "", guide, "", *plan]
     if task.start:
         out += [
             "",
@@ -2281,6 +2466,8 @@ def cmd_green(store: Store, a) -> None:
     empty = ran_no_tests(code, log) and info["kind"] != "setup"  # a setup task can have no test yet
     extra_skips = skipped(log) - skip_limit(store, state, info)
     ok = code == 0 and not empty and not absent and extra_skips <= 0
+    findings, check_notes = run_checks(store, state) if ok and info["kind"] == "final" else ("", [])
+    ok = ok and not findings
     started = None
     if ok and task.start:  # the service exists now. Later verify commands need it
         scode, slog = run_command(store, task.start, f"task-{a.task}-start")
@@ -2314,7 +2501,7 @@ def cmd_green(store: Store, a) -> None:
         show_marks(store, state)
     if ok:
         print(
-            f"GREEN {a.task} LOG {store.rel(log)}"
+            "\n".join([f"GREEN {a.task} LOG {store.rel(log)}", *check_notes])
             + (f"\nSTART {task.start} (spec.py runs it before each verify command from now)" if task.start else "")
         )
         if chain:
@@ -2327,6 +2514,8 @@ def cmd_green(store: Store, a) -> None:
         if undeclared
         else f"declared files are absent: {', '.join(absent)}"
         if absent
+        else "the full suite passes, but a check does not. Correct the files of this spec"
+        if findings
         else "the command ran no test"
         if empty
         else f"exit {code}"
@@ -2334,7 +2523,7 @@ def cmd_green(store: Store, a) -> None:
         else f"{extra_skips} more tests are skipped than before the task. Do not skip or disable a test"
     )
     raise Stop(
-        f"NOT GREEN {a.task} attempt {info['attempts']} of {MAX_ATTEMPTS}: {why}. LOG {store.rel(log)}\n{failures(log)}"
+        f"NOT GREEN {a.task} attempt {info['attempts']} of {MAX_ATTEMPTS}: {why}. LOG {store.rel(log)}\n{findings or failures(log)}"
         + ("\nBLOCKED. Stop and report." if info["status"] == "blocked" else ""),
         5 if info["status"] == "blocked" else 1,
     )
@@ -3438,6 +3627,13 @@ def parser() -> argparse.ArgumentParser:
         cmd_approach,
         (["text"], {"nargs": "?", "help": 'the approaches and the exact answer, or "-" for standard input'}),
         (["--none"], {"metavar": "REASON", "help": "only one real approach exists, and it adds no library or server"}),
+    )
+    add(
+        "checks",
+        cmd_checks,
+        (["text"], {"help": 'the tools that you offered and the exact answer, or "-" for standard input'}),
+        (["--add"], {"action": "append", "default": [], "metavar": "'AREA KIND=TOOL'"}),
+        (["--no"], {"action": "append", "default": [], "metavar": "'AREA KIND'"}),
     )
     add(
         "project",

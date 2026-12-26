@@ -227,6 +227,7 @@ class Task:
     fields: dict[str, str] = field(default_factory=dict)
     acceptance: list[str] = field(default_factory=list)
     subtasks: list[tuple[str, str, int]] = field(default_factory=list)
+    checks: dict[str, list[str]] = field(default_factory=dict)  # of the final task: lint, format and types commands
     loose: list[tuple[int, str]] = field(default_factory=list)
     optional_steps: list[str] = field(
         default_factory=list
@@ -423,6 +424,18 @@ def parse_tasks(doc: Doc) -> list[Task]:
     return tasks
 
 
+CHECK_KINDS = ("lint", "format", "types")
+
+
+def check_form(checks) -> str:
+    """What is wrong with the "checks" of the final task."""
+    form = '"checks" must be {"lint": ["<command>"], "format": [...], "types": [...]}'
+    if not isinstance(checks, dict) or set(checks) - set(CHECK_KINDS):
+        return form
+    good = all(isinstance(v, list) and v and all(isinstance(c, str) and c.strip() for c in v) for v in checks.values())
+    return "" if good else form
+
+
 def add_details(doc: Doc, tasks: list[Task]) -> None:
     """The "details" of the JSON block are fields of the task. The case IDs come from the checkboxes."""
     _, start, data, _ = graph_json(doc)
@@ -430,6 +443,8 @@ def add_details(doc: Doc, tasks: list[Task]) -> None:
     for t in tasks:
         info = details.get(t.id) if isinstance(details, dict) else None
         info = info if isinstance(info, dict) else {}  # the case IDs still come from the steps
+        if not check_form(info.get("checks", {})):
+            t.checks = info.get("checks", {})
         join = lambda v: ", ".join(map(str, v)) if isinstance(v, list) else str(v)
         text = re.sub(r"\[R\d+ P\d-\d+\]", "", t.text)  # a review finding, for example [R1 P4-2], is not property P4
         checks = r"|V\d+" if info.get("kind") == "verify-app" else ""  # in another task, "V2" can be a version
@@ -976,6 +991,29 @@ class Linter:
                 "CRIT_NO_FAILURE",
                 "no criterion states what occurs when an input is wrong or an operation fails.",
                 "failure",
+            )
+
+    def check_commands(self, doc: Doc, tasks: list[Task], last: Task, details: dict) -> None:
+        """The final task runs the lint, format and type checks of the project one time."""
+        for t in tasks:
+            info = details.get(t.id)
+            given = info.get("checks") if isinstance(info, dict) else None
+            if given is None:
+                continue
+            problem = check_form(given) if t is last else 'only the final task has "checks"'
+            if problem:
+                self.add(doc, t.line, "error", "CHECKS", f"task {t.id}: {problem}.", t.id)
+                return
+        wanted = (self.spec.state_value("checks") or {}).get("want", [])
+        absent = [k for k in wanted if k not in last.checks]
+        if absent:
+            self.add(
+                doc,
+                last.line,
+                "error",
+                "CHECKS",
+                f'the "checks" of the final task ({last.id}) have no {" and no ".join(absent)} command. The project has these tools, or this plan adds them.',
+                last.id,
             )
 
     def refusals(self, doc: Doc, head: Section, num: str, own: list[Criterion]) -> None:
@@ -1829,7 +1867,7 @@ class Linter:
                 self.add(doc, t.line, "error", "TASK_FORMAT", f"task {t.id} is already on line {numbers[t.id]}.", t.id)
             numbers.setdefault(t.id, t.line)
         _, json_line, data, json_error = graph_json(doc)
-        allowed = {"kind", "design", "files", "verify", "start"}  # the waves give the order
+        allowed = {"kind", "design", "files", "verify", "start", "checks"}  # the waves give the order
         details = data.get("details", {}) if isinstance(data, dict) else {}
         for tid, info in details.items() if isinstance(details, dict) else []:
             if tid not in numbers:
@@ -2041,6 +2079,7 @@ class Linter:
                 last.id,
             )
         elif last:
+            self.check_commands(doc, tasks, last, details if isinstance(details, dict) else {})
             fulls = spec.state_value("test_commands")
             if fulls is None:  # an older state
                 fulls = [spec.state_value("test_command")] if spec.state_value("test_command") else []

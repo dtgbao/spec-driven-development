@@ -2,7 +2,7 @@
 
 Checked: 2026-12-25
 
-For the interface, use the table of React in the browser.
+For the interface, and for lint, format and types, use the table of React in the browser.
 
 | Need | Options, most used first |
 |---|---|

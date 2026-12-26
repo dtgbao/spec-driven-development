@@ -30,6 +30,8 @@ Claude Code needs no setup of the subagents. The plugin supplies them with defau
    - If there is none, ask the user: "Do you want a `verify-<app>` skill? An agent then starts your app and uses it as you do, and each spec ends with that check." Name the app and its surface in the question. Ask also which tool they want, if they have one in mind. On a yes, read `verify.md` in this folder and do its steps. On a no, tell the user that `/spec-setup verify` creates it later.
    - If it exists, tell the user that `/spec-setup verify` updates it.
 
+10. Run `python3 <folder of this file>/../spec/scripts/checks.py`. Name each `MISSING` line in one short item: the language has no lint, format or type tool. Say that the next `/sdd:spec new` offers to add it. Do not add it here.
+
 To remove the files: `SETUP remove <harness> --scope <scope>`. It deletes only files that setup wrote and that nobody changed.
 
 An older version also wrote the subagents `spec-author` and `spec-diagnoser`. The plugin does not use them now. If such a file exists, tell the user that they can delete it.

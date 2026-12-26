@@ -1325,6 +1325,100 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(spec.serial_batch(state, todo, spec.BATCH["single"]), ["1", "2", "3", "4", "5", "6", "7"])
 
 
+class Checks(Flow):
+    """The missing tools of an existing project, and the lint, format and type commands of the final task."""
+
+    QA = "Q: Ruff for Python?\nA: lint only"
+    LINT = "python3 tools/lint.py"
+    extra = ""
+
+    def code(self, body):
+        super().code(body + self.extra)
+
+    def setUp(self):
+        super().setUp()
+        (self.repo / ".specs/checks.json").unlink()
+
+    def design(self):
+        self.intake()
+        self.phase("requirements")
+        return self.ok("next", "--take")
+
+    def test_each_gap_gets_one_answer(self):
+        self.intake()
+        self.phase("requirements")
+        out = self.ok("next", "--take")
+        self.assertIn("phases/checks.md", out)
+        self.assertTrue(Path(re.findall(r"(?m)^READ (.+)$", out)[0]).is_file())
+        self.assertIn("CHECKS Python lint=none format=none types=none", out)
+        self.assertIn("MISSING Python types", out)
+        self.assertNotIn("BRIEF", out)
+        self.artifact("design")
+        self.assertIn("have no answer", self.stops(2, "gate"))
+        self.stops(2, "checks", "yes", "--add", "Python lint=Ruff")
+        self.assertIn("Python format has no answer", self.stops(2, "checks", self.QA, "--add", "Python lint=Ruff"))
+        no = ("--no", "Python format", "--no", "Python types")
+        self.assertIn("names no tool", self.stops(2, "checks", self.QA, "--add", "Python lint", *no))
+        self.assertIn("not on a MISSING", self.stops(2, "checks", self.QA, "--add", "Rust lint=Clippy", *no))
+        self.assertIn("BRIEF", self.ok("checks", self.QA, "--add", "Python lint=Ruff", *no))
+        self.assertIn("CHECKS_ADD Python lint=Ruff\nCHECKS_GUIDE ", self.brief)
+        self.assertTrue(Path(re.findall(r"(?m)^CHECKS_GUIDE (.+)$", self.brief)[0]).is_file())
+        refused = json.loads((self.repo / ".specs/checks.json").read_text())["no"]
+        self.assertEqual(list(refused), ["Python format", "Python types"])
+        self.assertEqual(refused["Python types"]["quote"], "lint only")
+        self.assertEqual(self.state["checks"], {"want": ["lint"], "add": ["Python lint=Ruff"]})
+        self.assertIn("A: lint only", (self.work / "interview.md").read_text())
+
+    def to_final(self, old="", loans=""):
+        """A plan that has a lint command. The command reports each line with the word BAD."""
+        self.put(
+            "tools/lint.py",
+            "import pathlib, sys\nbad = [f'{p}:{n}: BAD' for p in sorted(pathlib.Path('src').rglob('*.py'))\n"
+            "       for n, l in enumerate(p.read_text().splitlines(), 1) if 'BAD' in l]\nprint(*bad, sep='\\n')\nsys.exit(bool(bad))\n",
+        )
+        if old:
+            report = self.repo / "src/lending/report.py"
+            report.write_text(report.read_text() + old)
+        git = ("git", "-c", "user.name=t", "-c", "user.email=t@example.com")
+        for args in (("add", "-A"), ("commit", "-q", "-m", "tools")):
+            subprocess.run([*git, *args], cwd=self.repo, check=True, capture_output=True)
+        self.design()
+        self.ok("checks", self.QA, "--add", "Python lint=Ruff", "--no", "Python format", "--no", "Python types")
+        self.artifact("design")
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.ok("next")
+        self.artifact("tasks")
+        self.assertIn("no lint command", self.stops(1, "gate"))
+        self.change("tasks", '"kind": "final",', f'"kind": "final",\n      "checks": {{"lint": ["{self.LINT}"]}},')
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.extra = loans
+
+    def test_an_old_finding_does_not_stop_the_final_task(self):
+        self.to_final(old="# BAD\n")
+        self.all_waves()
+        self.assertEqual(self.state["checks"]["first"][self.LINT]["files"], ["src/lending/report.py"])
+        self.assertEqual(self.state["phase"], "review")
+
+    def test_a_finding_of_this_spec_stops_the_final_task(self):
+        self.to_final(old="# BAD\n", loans="# BAD\n")
+        with self.assertRaises(AssertionError) as e:
+            self.all_waves()
+        text = str(e.exception)
+        self.assertIn("the full suite passes, but a check does not", text)
+        self.assertIn("finds src/lending/loans.py", text)
+        self.assertRegex(text, r"src/lending/loans.py:\d+: BAD")
+        self.assertNotIn("report.py:", text.split("finds")[1])
+
+    def test_a_present_tool_needs_no_question(self):
+        self.put("pyproject.toml", "[tool.ruff]\n[tool.mypy]\n")
+        out = self.design()
+        self.assertIn("BRIEF", out)
+        self.assertEqual(self.state["checks"], {"want": ["lint", "format", "types"], "add": []})
+        self.assertIn("CHECKS Python lint=ruff format=ruff types=mypy", self.brief)
+
+
 class ReviewFlow(Flow):
     """The findings and the finished tasks that the review tests share."""
 
@@ -1908,7 +2002,8 @@ class NewProject(Flow):
 
     LIST = (
         "Q: | Need | Choice | Why |\n|---|---|---|\n| Server | FastAPI | the team knows Python |\n"
-        "| Database | PostgreSQL | more than one writer |\nA: yes, these"
+        "| Database | PostgreSQL | more than one writer |\n"
+        "| Lint, Python | Ruff | the default |\n| Format, Python | Ruff | the default |\nA: yes, these"
     )
     TREE = "Q: by layer, or by feature?\nA: by layer\n\n```text\nsrc/\n└── lending/   # the rules\ntests/\n```"
     SKILL = ".claude/skills/verify-lending"
@@ -1949,6 +2044,8 @@ class NewProject(Flow):
         self.assertIn("library list", self.stops(2, "approach", "--none", "one way"))
         self.assertIn("| Need | Choice | Why |", self.stops(2, "approach", "Q: FastAPI?\nA: yes"))
         self.assertIn("Database", self.stops(2, "approach", self.LIST.replace("more than one writer", "")))
+        no_lint = self.LIST.replace("| Lint, Python | Ruff | the default |\n", "")
+        self.assertIn("no row Lint", self.stops(2, "approach", no_lint))
         self.assertIn("approach has no answer", self.stops(2, "project", self.TREE))
         out = self.ok("approach", self.LIST)
         self.assertIn("phases/project.md", out)
@@ -1961,6 +2058,7 @@ class NewProject(Flow):
         out = self.ok("project", self.TREE, "--standards", "no", "--verify", "no")
         self.assertIn("phases/write.md", out)
         self.assertIn("FOLDERS src/ tests/", self.brief)
+        self.assertIn("CHECKS_ADD lint=Ruff\nCHECKS_ADD format=Ruff\nCHECKS_GUIDE ", self.brief)
         self.assertNotIn("VERIFY", self.brief)
         self.assertIn("A: by layer", (self.work / "interview.md").read_text())
         self.ok("gate")

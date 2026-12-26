@@ -82,6 +82,7 @@ Build an assets storage system that has a dashboard that allow user to upload as
 - The dashboard works with the keyboard only, because one member cannot use a mouse.
 - The tests of the dashboard run without a browser. No verify skill is necessary.
 - For the folders: you accept the layout that the agent recommends.
+- For the lint, format and type tools: you accept the tools that the agent recommends.
 - If the agent offers coding standards or a skill that drives the app: no, not in this project.
 - Out of scope: shared assets, albums, a public link, an edit of an asset, a trash, a storage limit, and the sign-in itself.
 - For another open detail: use your recommendation, also for the details that you did not ask about yet.

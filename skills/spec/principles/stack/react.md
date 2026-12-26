@@ -15,6 +15,9 @@ Checked: 2026-12-25
 | Common hooks | **usehooks-ts** · react-use · ahooks |
 | Tests | **Vitest** with Testing Library · Jest |
 | Tests of the full app | **Playwright** · Cypress |
+| Lint | ESLint (a plugin that Oxlint does not have) · **Oxlint** · Biome |
+| Format | Prettier · **Oxfmt** · Biome |
+| Types | **TypeScript** with `strict` |
 
 ## Layouts
 

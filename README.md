@@ -63,6 +63,8 @@ Select a workflow:
 | `bugfix` | The behavior is wrong today | one, for all three documents |
 | `quick` | The change is well understood, and the requirements and the design need no iteration | one, for all three documents |
 
+If the project has no linter, formatter or type check, the plugin offers one before the design. It also offers a hook before each commit and a hook for the agent. It asks one time, and it never replaces a tool that you have.
+
 The design is mostly code: signatures, types, pseudocode, trees and `diff` blocks. For a change with a screen, it also has the user flow, the component tree, the state, a call tree for each interaction, and its own errors and tests. Before the design, the agent shows 2 or 3 approaches with their new libraries, and you decide one time. In a repository with no code, it shows the full library list. Then it asks for the folder layout, the coding standards and a skill that drives the app. It has tables for Python servers, React, iOS and macOS, Android, Flutter, React Native, Electron, Tauri and Windows. For another stack, it reads the official docs. It also tells you when a part of your app no longer fits, for example a handmade task queue. You can ask "any better options for this?" at any time in a spec. The answer comes from these tables or from the official docs. To get a design of systems, ask for the level `high`.
 
 `bugfix` proves the bug before it writes an artifact. It uses the cheapest proof and stops at the first one that shows the symptom:

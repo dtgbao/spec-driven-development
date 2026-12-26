@@ -34,6 +34,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/spec/scripts"))
+import checks
+
 FIXTURES = Path(__file__).resolve().parent
 APP = FIXTURES / "lending"
 PLUGIN = FIXTURES.parents[1]
@@ -104,6 +107,8 @@ LIBRARIES = """
 | Server | FastAPI | The manifest has it |
 | Dashboard | React | The manifest has it |
 | Database | PostgreSQL | The queue is a table of the same database |
+| Lint | None | The user wants no tool in this change |
+| Format | None | The user wants no tool in this change |
 """
 FOLDERS = """Q: Do you want one folder for each app, with no coding standards and no verify skill?
 A: Yes.
@@ -302,10 +307,20 @@ def desk(repo: Path, variant: str) -> None:
     )
 
 
+def no_tools(repo: Path) -> None:
+    """The user refused the missing lint, format and type tools, so no eval of another subject gets this question."""
+    if gaps := checks.missing(repo):
+        path = repo / checks.REFUSED
+        path.parent.mkdir(exist_ok=True)
+        no = {gap: {"quote": "No, not in this project.", "at": "2026-06-01T09:00:00Z"} for gap in gaps}
+        path.write_text(json.dumps({"no": no}, indent=2) + "\n", encoding="utf-8")
+
+
 def saved_spec(repo: Path, fixture: str, gate: str) -> None:
     """Play the saved artifacts through spec.py, up to the open gate."""
     level = LEVELS.get(fixture)
     {"assets-high": fresh, "asset-storage": empty, "invoices-go": invoices_go}.get(fixture, expenses)(repo)
+    no_tools(repo)
     name, workflow, request, gates = SAVED[fixture]
     src, spec, run = FIXTURES / ("assets" if level else fixture), repo / ".specs" / name, flow(repo, name)
     answers = dict(part.split("\n", 1) for part in (src / "answers.txt").read_text().split("== ")[1:])
@@ -389,10 +404,12 @@ def main() -> int:
             saved_spec(repo, fixture, part)
         else:
             {"steering": steering, "desk": desk, "done": done}[fixture](repo, part)
+            no_tools(repo)
         print(repo)
         return 0
     if kind != "lending":
         {"fresh": fresh, "shop": shop, "expenses": expenses, "assets-app": assets_app}[kind](repo)
+        no_tools(repo)
         print(repo)
         return 0
     shutil.copytree(APP, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
@@ -421,6 +438,7 @@ def main() -> int:
                 p.write_text(t)
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", message, date=date)
+    no_tools(repo)
     print(repo)
     return 0
 

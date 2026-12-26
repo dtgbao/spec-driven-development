@@ -16,6 +16,9 @@ Checked: 2026-12-25
 | Retry of an outside call | **tenacity**, or the retry of the job queue · stamina |
 | Dependencies from outside | **`Depends`** of FastAPI · dependency-injector · dishka (jobs and routes share many parts) |
 | Tests | **pytest** |
+| Lint | **Ruff** · Flake8 · Pylint |
+| Format | **Ruff** · Black |
+| Types | mypy · **ty** (fast, from the team of Ruff) · Pyright |
 
 ## Layouts
 

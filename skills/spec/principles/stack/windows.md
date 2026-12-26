@@ -12,6 +12,8 @@ Checked: 2026-12-25
 | Secrets | **Credential Locker** (at most 20 for each app) · DPAPI (larger data) |
 | Updates | **Microsoft Store** · Velopack (outside the store) · AutoUpdater.NET |
 | Tests | **xUnit** · NUnit · MSTest |
+| Lint | **.NET analyzers** · SonarAnalyzer · Roslynator |
+| Format | **CSharpier** · `dotnet format` |
 
 ## Layouts
 

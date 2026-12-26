@@ -36,11 +36,12 @@ spec-driven-development/
   .claude-plugin/  .agents/plugins/    Claude Code manifest, and the local marketplaces
   agents/                      5 agents, Claude Code format. Source for the other formats
   skills/spec/SKILL.md         router, and the rules to ask the user. 70 lines maximum
-  skills/spec/phases/          requirements, approach, project, write, options, analyze, diagnose, sync, execute, review
+  skills/spec/phases/          requirements, approach, checks, project, write, options, analyze, diagnose, sync, execute, review
   skills/spec/templates/       one template for each artifact, user-interface.md (a part of design.md), rules.md, smells.md
   skills/spec/principles/      stack, backend, modules, contracts, retries, frontend, mobile, desktop: design principles, applied only on a signal
   skills/spec/principles/stack/  one table of libraries for each platform
-  skills/spec/scripts/         spec.py, spec_lint.py
+  skills/spec/checks/          guide.md (lint, format and type tools), check_file.py (the hook of the agent, copied to the repository of the user)
+  skills/spec/scripts/         spec.py, spec_lint.py, checks.py (finds the present and the missing tools)
   skills/spec-setup/           SKILL.md, verify.md (creates verify-<app>), templates/, scripts/spec_setup.py, scripts/verify_lint.py
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
   skills/spec-adr/             SKILL.md, templates/adr.md, scripts/adr.py (find, lint)
@@ -56,6 +57,7 @@ The scripts are inside the skill folders. Only the skill base folder is known in
 In the repository of the user:
 
 ```
+.specs/checks.json              the missing tools that the user refused, for all specs
 .specs/<name>/
   requirements.md | bugfix.md   design.md   tasks.md     the artifacts
   reviews/review-<n>.md         the review reports. They stay after the run
@@ -104,6 +106,7 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 | `asked` | Records that the request asks for options |
 | `research` | Writes the brief for a need that no table answers |
 | `approach` | Records the approach and the stack that the user selected, or why only one exists. Then it gives the brief of the document |
+| `checks` | Records which missing lint, format and type tools the user wants (§8, Static analysis) |
 | `gate` | Runs the lint. Opens the gate only with no error. Prints the facts to approve |
 | `diagnosed` | Runs the red command of `diagnosis.md` two times, and finds each probe that stays. Then starts the next phase |
 | `reason` | Records the reason for one warning |
@@ -158,7 +161,7 @@ flowchart LR
 | Chosen: the interview belongs to its document, and the document has the only gate | The user approves the text that counts, one time |
 | Rejected: an intake phase with its own gate and `intent.md` | The user approved the same content two times. Business and technical questions came in one list |
 
-- **`step`**: `spec.py` holds each phase at `understand` (no `agree` yet), `approach` (no answer yet) or `work`. A new project also has `project` and `standards` (§8, A new project). `next` prints the phase file of the step, and the brief comes only with `work`.
+- **`step`**: `spec.py` holds each phase at `understand` (no `agree` yet), `approach` (no answer yet) or `work`. A repository with a missing tool also has `checks` (§8, Static analysis). A new project also has `project` and `standards` (§8, A new project). `next` prints the phase file of the step, and the brief comes only with `work`.
 - **Explorers**: each one gets one focus and writes one file, so they run at the same time. `explore` refuses `architecture` and `stack` before the requirements exist. An empty repository needs no explorer.
 - **Rounds**: a round has at most 4 questions that do not depend on each other. The agent uses the question tool of the harness, for the gates too. The chat is only for a harness with no such tool. The first version asked one question in each message, and an interview took too many turns.
 - **What the agent asks**: it asks no question that the code answers, such as the error for an unknown id. For each decision of the history that the request conflicts with, it shows the decision and its reason, and asks which one applies.
@@ -431,6 +434,7 @@ OPEN: <decisions for the user, or none>
 - `lease`: stops two runs on the same spec.
 - `understanding`, `approach`: the confirmation of the user, and the selected approach. `null` stops the brief of the document. A finished spec that a sync opened has no key.
 - `project`: only in a new project. `null` until the round, then `{"folders": ["server", "web"], "standards": "wait", "verify": ".claude/skills/verify-app", "tool": "agent-browser"}`. `standards` is `wait`, `done` or `no`.
+- `checks`: `{"want": ["lint", "types"], "add": ["Python lint=Ruff"]}`. `null` until the user answers. `want` has the kinds that need a command in the final task. `first` has the old files with a finding, from the first wave.
 - `schema`: 2 since the main agent writes the documents. `spec.py` refuses an open spec of schema 1: its phases do not exist now. The user finishes it with the older version, or starts again. A finished spec has no state, so a sync still works.
 - `mode`: `parallel`, `serial` or `single`, with the exact words in `mode_choice`. A missing value means `parallel`.
 - `optional`: the choice after the required tasks, `{"property": true, "e2e": false, "quote": "…"}`. `null` until then.
@@ -621,6 +625,28 @@ flowchart LR
 | Rejected: the standards after the first code | The first code sets the pattern for all later code |
 | Rejected: a verify skill before the code | Its commands never ran, so it is only a draft |
 
+### Static analysis
+
+The app of the first full run of eval 1 had no linter, no formatter and no type check for Python after 26 tasks. No table named such a tool.
+
+| Where | What runs | On which files |
+|---|---|---|
+| Hook of the agent, after an edit | format, lint | The edited file. Format only a new file, or a file that was formatted in the last commit |
+| Hook before a commit | format, lint, types, Gitleaks | Staged files. The type check reads the full project |
+| Final task, after the full suite | lint, format, types | The full project. Only a file that this spec changed can stop the task |
+
+- **Selection:** the tables of `stack/` have the rows Lint, Format and Types. A new project selects them in the library list, and `approach` refuses a list with no row Lint or Format.
+- **Existing project:** `checks.py` reads the manifests and the settings. `next` gives the step `checks` only for a gap. It never offers to replace a tool. A no goes to `.specs/checks.json`, so no later spec asks again. A bugfix gets no offer.
+- **The first task** adds the tools, the settings and the two hooks. `checks/guide.md` has the forms for Claude Code, Codex, Copilot and Devin. If a CI file exists, the task adds the same commands to it.
+- **Old findings:** `wave` runs each check one time before the change is complete, and keeps the old files with a finding. `green` of the final task reads the paths in the output. It gives the number of the other findings, and they do not stop the task. An old file with an old form stays, because a full format hides the change in the diff.
+- **A review fix** opens the final task again, so the checks also run again.
+
+| Shape | Result |
+|---|---|
+| Chosen: one run in the final task, and a hook for each edit | A finding appears at once, and the full run costs its time only once |
+| Rejected: each check after each task | The type check reads the full project each time |
+| Rejected: format the full repository first | The diff of the change is hidden. A full cleanup is a change of its own |
+
 ### Tasks
 
 A task is a heading, the criteria, short checkboxes and one acceptance sentence. The task text shows only what the user approves.
@@ -651,7 +677,7 @@ _Requirements: 2.1, 2.2_
 ```
 ````
 
-- `details` holds only what the scripts need: `kind`, `design`, `files`, `verify`, and `start` on the setup task that makes a service. Inline fields would make each task longer.
+- `details` holds only what the scripts need: `kind`, `design`, `files`, `verify`, `start` on the setup task that makes a service, and `checks` on the final task. Inline fields would make each task longer.
 - The waves give the order, as in Kiro, so there is no `depends_on`.
 - The extract gets each test case and property that a step names. So `design` names only headings, such as a component signature.
 - A task must not name all of Testing Strategy, a test group or Correctness Properties. Else its extract holds all the test cases.
@@ -697,7 +723,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 | error, requirements | `REQ_READY` (no flow or no typical input in `### Ready when`), `REQ_HEADING`, `REQ_STORY`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT`, `VERIFY_MISSING` (a verify skill exists, and the design has no V case or the plan has no verify-app task. Also a new project whose user wants the skill, and no verify-skill task), `VERIFY_CASE` (a V case with no result, an unknown criterion or an unknown skill), `FOLDER_NEW` (a new project, and a top folder that the user did not select. Hidden folders and `docs/` are permitted) |
-| error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, a required step in the e2e task, or a V case outside the verify-app task), `TASK_FIELD` (also a verify-app task with a command, a test case, no V case or a file outside the feature map, a verify-skill task with a command, with a file outside its folder or with no yes of the user, an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` (also a verify-app task that is not directly after `final` and alone in the last wave, or a verify-skill task that is not between the two and alone in its wave) |
+| error, tasks | `CHECKS` (a `checks` value with a wrong form, one outside the final task, or no command for a kind that the project has), `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, a required step in the e2e task, or a V case outside the verify-app task), `TASK_FIELD` (also a verify-app task with a command, a test case, no V case or a file outside the feature map, a verify-skill task with a command, with a file outside its folder or with no yes of the user, an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` (also a verify-app task that is not directly after `final` and alone in the last wave, or a verify-skill task that is not between the two and alone in its wave) |
 | warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `REQ_TECHNICAL` (`requirements.md` has a name of the code: a class, a function, a setting, a route or a source file. An error class counts also with no backticks. A file that a person gets, such as `report.csv`, does not count), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `LEVEL_PART` (a design does not have a part of its level, or a bugfix at level low has no code in its fix), `CODE_FIRST` (at level low, a part has steps or long prose and no code), `UI_PART` (User Interface does not have a necessary part, or a view changes and the part is not there, or a theme has no reason or an open value, or the design has its own design system, or a component tree has only new components and signs), `UI_ERROR` (an error of the interface has no form or no component), `UI_BEHAVIOR` (an interaction has no component or no event), `FILE_CHANGES` (the file tree has no `diff` block with a changed line, or each file is new and the tree has signs), `UI_CASE` (a view state or an error of the interface has no test case), `MESSAGE_LOST` (at level high, a message has no receiver, or the component table does not have it), `START_MISSING` (a task makes a compose file, and no task or explorer gives the start command) |
 | info | `OPTIONAL` |
 

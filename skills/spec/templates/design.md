@@ -373,6 +373,7 @@ For any <inputs>, <result that is always true>.
 - The large seam names its framework. If the request does not name one, it is a decision of the user, with these options:
   - Playwright (recommended): a test runner with exit codes. It runs headless.
   - e2e (`e2e-inc/e2e`): TypeScript tests for web and mobile. Its natural-language steps need a model login or key.
+- For a `CHECKS_ADD` line, read the `CHECKS_GUIDE` file. File Changes then has the settings, the hook before a commit and the hook of the agent. Key Decisions names each tool with the reason of the user. Do not change a tool that a `CHECKS` line names.
 - App Verification is necessary if the brief has a `VERIFY` line. Else leave it out. `spec-e2e` does these cases in the running app after the full suite, as a developer who tests their own work.
   - A `VERIFY_SKILL` line says that the skill does not exist yet: a task of this plan creates it. Then write a V case for each main flow, and skip the next step.
   - Read each `VERIFY` skill and its `features/README.md`. Name the skill of the app that the change touches in the line above the list.

@@ -2,7 +2,7 @@
 
 Checked: 2026-12-25
 
-For the interface, use the table of React in the browser. Tauri 3 is an alpha.
+For the interface and its lint, format and types, use the table of React in the browser. Tauri 3 is an alpha.
 
 | Need | Options, most used first |
 |---|---|
@@ -13,6 +13,8 @@ For the interface, use the table of React in the browser. Tauri 3 is an alpha.
 | Secrets | **keyring** · Stronghold plugin (asks for its own password) |
 | Updates | **Updater plugin** |
 | Tests of the full app | **WebdriverIO** with its Tauri service |
+| Lint of the Rust part | **Clippy** |
+| Format of the Rust part | **rustfmt** |
 
 ## Layouts
 
