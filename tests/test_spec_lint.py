@@ -293,6 +293,9 @@ BAD = [
         "### Requirement 3: Keep",
         "Requirement 2",
     ),
+    ("REQ_READY", "error", F, "requirements.md", "### Ready when", "### Later", 'no "- **Flow:**'),
+    ("REQ_READY", "error", F, "requirements.md", "- **Flow:** A", "- A", 'no "- **Flow:**'),
+    ("REQ_READY", "error", F, "requirements.md", "- **Typical input:** One", "- One", 'no "- **Typical input:**'),
     ("REQ_STORY", "error", F, "requirements.md", ", so that I can finish the book", "", "requirement 1"),
     (
         "CRIT_NONE",

@@ -312,6 +312,13 @@ class Doc:
         return [c for c in self.sections if s.line < c.line <= s.end]
 
 
+def ready_when(doc: Doc) -> list[str]:
+    """The items of the quality bar: `Flow: …` and `Typical input: …`."""
+    part = doc.find(r"ready when", (3,))
+    found = re.findall(r"(?m)^\s*[-*]\s+\*\*(Flow|Typical input):?\*\*:?[ \t]*(\S.*)", doc.body(part)) if part else []
+    return [f"{kind}: {text}" for kind, text in found]
+
+
 def parse_criteria(doc: Doc, bugfix: bool) -> list[Criterion]:
     out: list[Criterion] = []
     current: Criterion | None = None
@@ -886,6 +893,20 @@ class Linter:
         self.ids(doc)
         self.wording(doc)
         self.technical(doc)
+        items = ready_when(doc)
+        for label, what in (
+            ("Flow", "a main flow that must work"),
+            ("Typical input", "an input that people really use"),
+        ):
+            if not any(i.startswith(label) for i in items):
+                self.add(
+                    doc,
+                    1,
+                    "error",
+                    "REQ_READY",
+                    f'"### Ready when" has no "- **{label}:** …" item. Name {what}. The review uses this list as its quality bar.',
+                    label,
+                )
         area = doc.find(r"requirements", (2,))
         heads = [s for s in doc.children(area) if s.level == 3] if area else []
         if area and not heads:

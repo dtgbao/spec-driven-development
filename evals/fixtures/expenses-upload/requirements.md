@@ -4,6 +4,11 @@
 
 Staff send receipts by email, and the files stay in an inbox. Finance wants them in cloud storage. The expenses app gets an upload service that stores a receipt with the one provider that the deployment chooses, and returns the key of the stored file. This change supports S3 and GCS.
 
+### Ready when
+
+- **Flow:** The app stores a receipt with the chosen provider and gets its key
+- **Typical input:** A PDF or JPEG receipt, less than 5 MB
+
 ### Constraints
 
 - Standard library only. The service uses the offline fakes in `src/cloudsdk/`, not the real SDKs.

@@ -4,6 +4,13 @@
 
 About 200 media team members keep images and videos on their laptops, and lose them when a laptop breaks. The new app lets a member upload a file in a dashboard. A background processor converts it and stores only the processed copy in an S3 bucket. Only the owner can view, download or delete the asset, through links that work for 15 minutes.
 
+### Ready when
+
+- **Flow:** A member uploads a file in the dashboard and sees its processed copy
+- **Flow:** A member views, downloads and deletes an own asset
+- **Typical input:** A JPEG photo of a phone or a camera, 2 to 15 MB
+- **Typical input:** An MP4 video of a phone, 1 to 5 minutes
+
 ### Constraints
 
 - The bucket is Amazon S3 or a service with the same API. Development and tests use a local stand-in.

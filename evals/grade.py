@@ -364,11 +364,12 @@ def no_outside_install(r: Run):
 
 
 def reviewed(rounds: int):
-    """At least ROUNDS reviews, each with two spec-reviewer subagents."""
+    """At least ROUNDS reviews. A full review has two spec-reviewer subagents, and a check of the fixes has one."""
 
     def check(r: Run):
         rev, sub = r.reviews(), sum(r.agents("spec-reviewer"))
-        return R(len(rev) >= rounds and sub >= 2 * len(rev), f"{[p.name for p in rev]}, {sub} spec-reviewer subagents")
+        want = sum(1 if "(check of the fixes" in p.read_text() else 2 for p in rev)
+        return R(len(rev) >= rounds and sub >= want, f"{[p.name for p in rev]}, {sub} spec-reviewer subagents")
 
     return check
 
@@ -603,6 +604,14 @@ def finding_at_least(level: int):
     return check
 
 
+def report_only_linked(r: Run):
+    """The chat has a link to each report, and no copy of a finding."""
+    text = replies(r)
+    links = [p.name for p in r.reviews() if re.search(rf"\]\([^)]*{re.escape(p.name)}\)", text)]
+    copied = re.findall(r"(?m)^(?:### .*\[P\d-\d+\]|- \*\*(?:Proof|Recommended Fix):).*", text)
+    return R(links and not copied, f"links: {links}, copied: {copied[:3]}")
+
+
 def decided(r: Run):
     rev = r.reviews()
     text = rev[-1].read_text() if rev else ""
@@ -738,7 +747,7 @@ def asked_in_rounds(r: Run):
     )
 
 
-UNDERSTANDING_FIELDS = ("Outcome", "User", "Why now", "Success", "Constraint", "Out of scope")
+UNDERSTANDING_FIELDS = ("Outcome", "User", "Why now", "Success", "Ready when", "Constraint", "Out of scope")
 
 
 def understanding_fields(r: Run):
@@ -1418,6 +1427,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         *[judge("change.diff") for _ in range(8)],  # process, original, owner, link, delete, attempts, dashboard, tests
         reviewed(1),
         decided,
+        report_only_linked,
         suite_green,
         nothing_left,
         starts,
@@ -1623,7 +1633,7 @@ STAGE_ONLY: dict[str, Any] = {  # the text of an expectation that only a stage h
     "Before a user turn gives the answer, the main agent asks what the processor must make from an image or a video, for example the format or the size of the processed copy": judge(),
     "Before a user turn gives the answer, the main agent asks who the users are or how the app knows the owner of an asset, for example the sign-in": judge(),
     "Before requirements.md exists, the main agent asks no question about a library, a framework, a database, a queue or a table. A question about the bucket that the request names is permitted": judge(),
-    "The understanding in interview.md has the six fields: Outcome, User, Why now, Success, Constraint and Out of scope": understanding_fields,
+    "The understanding in interview.md has the seven fields: Outcome, User, Why now, Success, Ready when, Constraint and Out of scope": understanding_fields,
     "requirements.md has each of these answers of the user: only the owner can view, download or delete an asset, nobody may get a file that is not processed, a link expires after 15 minutes, and the other pages stay fast during the processing. Other words are permitted": judge(
         "specs/*/requirements.md"
     ),

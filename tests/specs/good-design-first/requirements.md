@@ -4,6 +4,11 @@
 
 The design holds the confirmed intent.
 
+### Ready when
+
+- **Flow:** A member renews an active loan at the desk and gets the new due date
+- **Typical input:** One loan of 14 days, on or before its due date
+
 ## Glossary
 
 | Term | Definition |

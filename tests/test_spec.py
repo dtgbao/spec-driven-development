@@ -22,6 +22,7 @@ INTENT = """- **Outcome:** a member keeps a book longer.
 - **User:** a member.
 - **Why now:** 20 calls each day.
 - **Success:** the due date moves 14 days.
+- **Ready when:** a member renews one loan on its due date.
 - **Constraint:** standard library.
 - **Out of scope:** late loans.
 """
@@ -790,7 +791,9 @@ class VerifyTests(VerifyFlow):
         self.review(1)
         out = self.ok("gate")
         self.assertIn("FULL SUITE exit=0", out)
-        self.assertIn(f"V1 pass: the screen of V1 EVIDENCE {folder}/V1.txt", out)
+        self.assertIn(
+            f"- V1 pass: the screen of V1. Evidence: `{folder}/V1.txt`", (self.dir / "reviews/review-1.md").read_text()
+        )
 
     def test_a_report_with_no_proof_does_not_count(self):
         folder = self.to_verify()
@@ -1335,13 +1338,15 @@ class ReviewFlow(Flow):
             {"where": "src/lending/loans.py:82-84", "note": "no error; breaks criterion 1.2"},
         ],
         "impact": "A member keeps a book for ever.",
+        "blocker": "flow: renew a loan on its due date",
         "level": 2,
         "ran": "read loans.py:80",
         "proof": "loans.py:80 has no check",
         "fix": "// src/lending/loans.py:80-81\n+    check()",
     }
+    P2: ClassVar[dict] = {k: v for k, v in P1.items() if k != "blocker"} | {"severity": "P2"}
     P3: ClassVar[dict] = dict(
-        P1,
+        P2,
         severity="P3",
         title="Possible Mysterious Name",
         task="1",
@@ -1350,7 +1355,7 @@ class ReviewFlow(Flow):
         impact="Slower reading.",
     )
     P4: ClassVar[dict] = dict(
-        P1,
+        P2,
         severity="P4",
         title="Typo in a comment",
         task="1",
@@ -1372,7 +1377,7 @@ class ReviewTests(ReviewFlow):
         self.put(".claude/skills/coding-standards/references/api-standards.md", "# API\n")
         self.done()
         spec, standards = ((self.work / f"brief-review-{a}.md").read_text() for a in ("spec", "standards"))
-        self.assertIn("AXIS spec ROUND 1", spec)
+        self.assertIn("AXIS spec ROUND 1 KIND full", spec)
         self.assertRegex(spec, r"IN \S*interview.md \S*requirements.md \S*design.md \S*tasks.md")
         self.assertIn(f"DIFF git diff --merge-base {self.state['base_commit']}", spec)
         self.assertNotIn("SOURCES", spec)
@@ -1419,6 +1424,10 @@ class ReviewTests(ReviewFlow):
             ({"fix": "+    check()"}, "fix has no line //"),
             ({"description": "A second renewal raises no error."}, "must be {"),
             ({"description": [{"where": place}]}, "must be {"),
+            ({"blocker": ""}, "blocker must be"),
+            ({"blocker": "rare: a PNG with gamma"}, "blocker must be"),
+            ({"severity": "P2"}, "a finding with a blocker is P0 or P1"),
+            ({"same_as": "P1-2"}, "same_as must name"),
         )
         for change, message in bad:
             with self.subTest(message=message, change=change):
@@ -1435,96 +1444,184 @@ class ReviewTests(ReviewFlow):
             {"where": "app/[id]/my page.tsx:1-9", "note": "a; b"},
         ]
         self.review(1, spec=[self.P1 | {"description": good, "fix": "$ git add -f a.md"}])
-        out = self.ok("gate")
-        self.assertIn("  - `app/[id]/my page.tsx:1-9` - a; b", out)
-        self.assertIn("```bash\n$ git add -f a.md\n```", out)
+        self.ok("gate")
+        report = (self.dir / "reviews/review-1.md").read_text()
+        self.assertIn("  - `app/[id]/my page.tsx:1-9` - a; b", report)
+        self.assertIn("```bash\n$ git add -f a.md\n```", report)
 
-    def test_report_decisions_fix_and_next_review(self):
+    def report(self, n):
+        return (self.dir / f"reviews/review-{n}.md").read_text()
+
+    def test_the_chat_gets_the_verdict_and_a_link(self):
         self.done()
         self.review(1, spec=[self.P1], standards=[self.P3, self.P4])
         out = self.ok("gate")
+        link = f"[review-1.md](.specs/{self.name}/reviews/review-1.md)"
+        self.assertIn("SAY **Not ready to merge: 1 blocker.** Findings: P1 1 · P3 1 · P4 1. 2 go to later work.", out)
+        self.assertIn(link, out)
+        self.assertIn("BLOCKER P1-1 Second renewal keeps the old due date (flow: renew a loan on its due date)", out)
+        self.assertIn("LATER P3-1", out)
+        self.assertIn("a short check writes a second report, review-2.md", out)
+        for part in ("Proof", "Recommended Fix", "Safe because", "loans.py:80 has no check"):
+            self.assertNotIn(part, out)
+        report = self.report(1)
         for part in (
-            "## 🛑 Changes Required",
-            "- 🟠 [P1-1] [High] Second renewal keeps the old due date",
-            "### 🔵 [P3-1] [Low]",
-            "**Proof:** level 2 (pointed at the line): read loans.py:80\n```\nloans.py:80 has no check\n```",
             f"## Report: {self.name}\n",
+            "## 🛑 Not ready to merge: 1 blocker\n",
+            "**Blockers:**\n\n- 🟠 [P1-1] [High] Second renewal keeps the old due date\n\n**Later:**\n\n- 🔵 [P3-1]",
             "- **Description:**\n  - `src/lending/loans.py:80` - trigger: second renewal\n  - `src/lending/loans.py:82-84` - no error; breaks criterion 1.2\n- **Impact:** A member",
-            "AXIS spec P0=0 P1=1",
-            "AXIS standards P0=0 P1=0 P2=0 P3=1 P4=1",
-            "Safe because: renew changes only the due date (level 4",
+            "- **Blocks the merge:** flow: renew a loan on its due date",
+            "```diff",
+            "**Proof:** level 2 (pointed at the line): read loans.py:80\n```\nloans.py:80 has no check\n```",
+            "- Safe because: renew changes only the due date (level 4",
+            "- Cleared: late_fee: no caller changed",
+            "- Before you merge: python3 check.py",
         ):
-            self.assertIn(part, out)
-        report = (self.dir / "reviews/review-1.md").read_text()
-        self.assertNotIn("**Proof:**", report)
-        self.assertIn("```diff", report)
-        self.assertIn("decide each finding", self.stops(2, "approve", "--quote", "ship it"))
-        self.assertIn(
-            "no decision for P4-1",
-            self.stops(2, "decide", "--fix", "P1-1", "--wontfix", "P3-1=team style", "--quote", "x"),
-        )
-        self.assertIn(
-            "needs ID=reason",
-            self.stops(2, "decide", "--fix", "P1-1", "--wontfix", "P3-1", "--later", "P4-1", "--quote", "x"),
-        )
-        out = self.ok(
-            "decide",
-            "--fix",
-            "P1-1",
-            "--wontfix",
-            "P3-1=team style",
-            "--later",
-            "P4-1",
-            "--quote",
-            "fix the first, skip the name",
-        )
+            self.assertIn(part, report)
+
+    def test_a_blocker_gets_a_decision_a_fix_and_one_check(self):
+        self.done()
+        self.review(1, spec=[self.P1], standards=[self.P3, self.P4])
+        self.ok("gate")
+        self.assertIn("decide each blocker first (P1-1)", self.stops(2, "approve", "--quote", "ship it"))
+        self.stops(2, "review")
+        self.assertIn("no decision for P1-1", self.stops(2, "decide", "--later", "P4-1", "--quote", "x"))
+        self.assertIn("needs ID=reason", self.stops(2, "decide", "--fix", "P1-1", "--wontfix", "P3-1", "--quote", "x"))
+        out = self.ok("decide", "--fix", "P1-1", "--wontfix", "P3-1=team style", "--quote", "fix the first")
         self.assertIn("REWORK task 3", out)
+        self.assertIn("SAY A short check of the fixes follows. It writes a second report, review-2.md.", out)
         tasks = (self.dir / "tasks.md").read_text()
         self.assertIn("- [ ] 3.3 Fix [R1 P1-1] Second renewal keeps the old due date", tasks)
         self.assertIn("- Later: [R1 P4-1] Typo in a comment. See reviews/review-1.md.", tasks)
-        report = (self.dir / "reviews/review-1.md").read_text()
         for part in ("**Decision:** fix, in task 3", "**Decision:** won't fix: team style", "**Decision:** fix later"):
-            self.assertIn(part, report)
+            self.assertIn(part, self.report(1))
         self.assertEqual([t for t, v in self.state["tasks"].items() if v["status"] == "pending"], ["3", "4"])
         self.assertIn("TASK 3", self.ok("wave"))
         extract = (self.work / "extracts/task-3.md").read_text()
         self.assertIn("[P1-1] src/lending/loans.py:80", extract)
         self.assertIn("  - `src/lending/loans.py:82-84` - no error; breaks criterion 1.2", extract)
-        self.assertIn("fix the first, skip the name", extract)
+        self.assertIn("fix the first", extract)
+        self.change_code()
         self.ok("green", "3")
         out = self.ok("wave")
-        self.assertIn("FIXED review 1", out)
+        self.assertIn("REVIEW round 2 check.", out)
+        self.assertEqual(out.count("\nBRIEF "), 1)
         self.assertIn("- [x] 3.3 Fix [R1 P1-1]", (self.dir / "tasks.md").read_text())
-        self.assertIn("FIXED", self.ok("gate"))
-        self.assertIn("BRIEF", self.ok("review"))
-        standards = (self.work / "brief-review-standards.md").read_text()
-        self.assertIn("ROUND 2", standards)
-        self.assertIn(f"PREVIOUS .specs/{self.name}/reviews/review-1.md", standards)
-        self.assertIn("CHANGED ", standards)
-        self.review(2, standards=[dict(self.P3, new=True)])
+        brief = (self.work / "brief-review-spec.md").read_text()
+        self.assertIn("ROUND 2 KIND check", brief)
+        self.assertIn(f"PREVIOUS .specs/{self.name}/reviews/review-1.md", brief)
+        self.assertRegex(brief, r"KNOWN \[R1 P3-1\] src/lending/catalog.py:5: .* Decision: won't fix: team style")
+        self.assertIn("KNOWN [R1 P4-1]", brief)
+        self.assertNotIn("KNOWN [R1 P1-1]", brief)
+        diff = next(line for line in brief.splitlines() if line.startswith("DIFF "))[5:]
+        shown = subprocess.run(diff, shell=True, cwd=self.repo, capture_output=True, text=True, check=True).stdout
+        self.assertIn("+# the fix", shown)
+        self.assertEqual(shown.count("diff --git"), 1)
+        self.review(2)
         out = self.ok("gate")
-        self.assertIn(f"## Report: {self.name} (delta since review-1.md)", out)
-        self.assertIn("## ✅ Approved", out)
-        self.assertIn("[P3-1] [Low] Possible Mysterious Name · New", out)
-        self.ok("decide", "--wontfix", "P3-1=team style", "--quote", "no")
+        self.assertIn("SAY **Ready to merge.** Findings: none.", out)
+        self.assertIn(f"## Report: {self.name} (check of the fixes of review-1.md)", self.report(2))
         self.assertIn("DONE", self.ok("approve", "--quote", "ship it"))
         self.assertEqual(
             sorted(p.name for p in (self.dir / "reviews").glob("review-*.md")), ["review-1.md", "review-2.md"]
         )
 
-    def test_proven_p1_reworks_once(self):
+    def change_code(self):
+        path = self.repo / "src/lending/loans.py"
+        path.write_text(path.read_text() + "# the fix\n")
+
+    def test_no_blocker_is_ready_and_needs_no_decision(self):
+        self.done()
+        self.review(1, spec=[self.P2], standards=[self.P4])
+        out = self.ok("gate")
+        self.assertIn("SAY **Ready to merge.** Findings: P2 1 · P4 1. 2 go to later work.", out)
+        self.assertNotIn("BLOCKER", out)
+        self.assertIn("DONE", self.ok("approve", "--quote", "ship it"))
+        tasks = (self.dir / "tasks.md").read_text()
+        self.assertIn("- Later: [R1 P2-1]", tasks)
+        self.assertIn("- Later: [R1 P4-1]", tasks)
+        self.assertEqual(self.report(1).count("**Decision:** fix later: below the quality bar"), 2)
+
+    def test_the_user_can_fix_a_finding_below_the_bar(self):
+        self.done()
+        self.review(1, spec=[self.P2], standards=[self.P4])
+        self.ok("gate")
+        out = self.ok("decide", "--fix", "P2-1", "--quote", "fix the first one too")
+        self.assertNotIn("second report", out)
+        self.ok("wave")
+        self.ok("green", "3")
+        out = self.ok("wave")
+        self.assertIn("FIXED review 1", out)
+        self.assertIn("SAY **Ready to merge.**", out)
+        self.assertIn("FIXED", self.ok("gate"))
+        self.assertIn("DONE", self.ok("approve", "--quote", "ship it"))
+
+    def test_another_review_is_full_and_knows_the_later_findings(self):
+        self.done()
+        self.review(1, standards=[self.P4])
+        self.ok("gate")
+        self.assertIn("REVIEW round 2 full.", self.ok("review"))
+        standards = (self.work / "brief-review-standards.md").read_text()
+        self.assertIn("KNOWN [R1 P4-1]", standards)
+        self.assertIn("DIFF git diff --merge-base", standards)
+        self.assertIn("DONE", self.ok("approve", "--quote", "no, finish now"))
+        self.assertIn("**Review 2:** did not run to its end. The user said: no, finish now", self.report(1))
+
+    def test_the_first_review_cannot_be_skipped(self):
+        self.done()
+        self.assertIn("no gate is open", self.stops(2, "approve", "--quote", "ship it"))
+
+    def test_proven_blocker_reworks_once_and_the_message_says_so(self):
         self.done()
         proven = dict(self.P1, level=4, proof="$ python3 renew_twice.py\nno error")
-        self.review(1, spec=[proven])
-        self.assertIn("REWORK automatic, 1 round at most: P1-1 task 3", self.ok("gate"))
-        self.assertIn("fix (automatic", (self.dir / "reviews/review-1.md").read_text())
+        self.review(1, spec=[proven], standards=[self.P4])
+        out = self.ok("gate")
+        self.assertIn("REWORK automatic, 1 round at most: P1-1 task 3", out)
+        self.assertIn("SAY **Not ready to merge: 1 blocker.**", out)
+        self.assertIn("Then a short check of the fixes writes a second report, review-2.md.", out)
+        self.assertIn("fix (automatic", self.report(1))
+        self.assertIn("- Later: [R1 P4-1]", (self.dir / "tasks.md").read_text())
         self.assertIn("TASK 3", self.ok("wave"))
         self.ok("green", "3")
-        self.assertIn("ALL TASKS DONE. NEXT review", self.ok("wave"))
+        self.assertIn("REVIEW round 2 check.", self.ok("wave"))
         self.review(2, spec=[proven])
         out = self.ok("gate")
         self.assertIn("GATE review", out)
-        self.assertIn("[P1-1] [High]", out)
+        self.assertIn("BLOCKER P1-1", out)
+        self.ok("decide", "--fix", "P1-1", "--quote", "fix it")
+        self.ok("wave")
+        self.ok("green", "3")
+        self.assertIn("FIXED review 2", self.ok("wave"))
+
+    def test_the_user_can_finish_with_no_check_of_the_fix(self):
+        self.done()
+        self.review(1, spec=[dict(self.P1, level=4)])
+        self.ok("gate")
+        self.ok("wave")
+        self.assertIn("no gate is open", self.stops(2, "approve", "--quote", "finish"))
+        self.ok("green", "3")
+        self.assertIn("If the user wants no such review", self.ok("wave"))
+        self.assertIn("DONE", self.ok("approve", "--quote", "finish, no other review"))
+
+    def test_the_same_kind_again_needs_a_rule(self):
+        self.done()
+        self.review(1, spec=[self.P1])
+        self.ok("gate")
+        self.ok("decide", "--fix", "P1-1", "--quote", "fix it")
+        self.ok("wave")
+        self.ok("green", "3")
+        self.ok("wave")
+        self.review(2, spec=[dict(self.P1, level=4, same_as="R1 P1-1")])
+        out = self.ok("gate")
+        self.assertIn("SAME KIND P1-1 as R1 P1-1", out)
+        self.assertIn("- **Same kind as:** R1 P1-1", self.report(2))
+        self.assertIn("use --rule", self.stops(2, "decide", "--fix", "P1-1", "--quote", "fix it"))
+        self.assertIn("--rule needs ID=rule", self.stops(2, "decide", "--rule", "P1-1", "--quote", "x"))
+        self.ok("decide", "--rule", "P1-1=Refuse each renewal after the first", "--quote", "use the rule")
+        self.assertIn("with a general rule: Refuse each renewal after the first", self.report(2))
+        self.ok("wave")
+        extract = (self.work / "extracts/task-3.md").read_text()
+        self.assertIn("The rule of the user: Refuse each renewal after the first", extract)
 
     def test_fix_of_a_p4_finding_is_not_a_property(self):
         self.done()
@@ -1537,7 +1634,7 @@ class ReviewTests(ReviewFlow):
     def test_one_bug_of_two_axes_is_one_finding(self):
         self.done()
         twin = dict(
-            self.P3,
+            self.P2,
             severity="P2",
             title="Renew raises no error twice",
             where="src/lending/loans.py:79-81",
@@ -1546,7 +1643,8 @@ class ReviewTests(ReviewFlow):
         other = dict(self.P4, where="src/lending/catalog.py:3")
         self.review(1, spec=[self.P1], standards=[twin, other])
         out = self.ok("gate")
-        self.assertIn("AXIS standards P0=0 P1=0 P2=1 P3=0 P4=1 WORST P1-1", out)
+        self.assertIn("Findings: P1 1 · P4 1.", out)
+        out = self.report(1)
         self.assertIn(
             "- **Also found by the Standards axis (P2):** Renew raises no error twice\n  - `src/lending/loans.py:79-81` - breaks err-loan-error\n",
             out,
@@ -1580,7 +1678,7 @@ class ReviewTests(ReviewFlow):
     def test_no_finding_finishes_or_reviews_again(self):
         self.done()
         self.review(1)
-        self.assertIn("## ✅ Approved", self.ok("gate"))
+        self.assertIn("SAY **Ready to merge.**", self.ok("gate"))
         self.assertIn("ROUND 2", (self.ok("review"), (self.work / "brief-review-spec.md").read_text())[1])
 
     def test_reject_needs_a_task(self):
@@ -1595,7 +1693,7 @@ class ReviewTests(ReviewFlow):
         self.assertIn("not a commit", self.stops(2, "set", "base_commit", "no-such-ref"))
         out = self.ok("set", "base_commit", "HEAD")
         self.assertRegex(out, r"SET base_commit=[0-9a-f]{40}")
-        self.assertIn("REVIEW round 1.", out)
+        self.assertIn("REVIEW round 1 full.", out)
         head = self.state["base_commit"]
         self.assertIn(f"BASE {head}", (self.work / "brief-review-spec.md").read_text())
 
@@ -1638,7 +1736,7 @@ class ReviewSyncTests(ReviewFlow):
         out = self.run_open_tasks()
         self.assertIn("NEXT review", out)
         self.assertNotIn("FIXED", out)
-        self.assertIn("ROUND 2", (self.work / "brief-review-spec.md").read_text())
+        self.assertIn("ROUND 2 KIND full", (self.work / "brief-review-spec.md").read_text())
         self.stops(2, "approve", "--quote", "finish")
 
     def test_reports_from_before_a_sync_do_not_count(self):
@@ -1671,7 +1769,7 @@ class ReviewSyncTests(ReviewFlow):
         self.done()
         self.review(1, spec=[self.P1])
         self.ok("gate")
-        self.assertIn("decide each finding first", self.stops(2, "reject", "--note", "Rename it.", "--task", "1"))
+        self.assertIn("decide each blocker first", self.stops(2, "reject", "--note", "Rename it.", "--task", "1"))
         self.assertEqual(list((self.work / "reports").glob("feedback-review-*")), [])
         self.ok("decide", "--wontfix", "P1-1=accepted", "--quote", "no")
         self.assertIn("REWORK task 1", self.ok("reject", "--note", "Rename it.", "--task", "1"))

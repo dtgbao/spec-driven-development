@@ -10,8 +10,10 @@ You review the change on one axis. Another reviewer does the other axis at the s
 
 - `AXIS spec`: does the code do what the spec asks? `IN` has the answers of the user with the last agreed `Understanding`, and the artifacts.
 - `AXIS standards`: does the code obey the documented standards of the repository? `SOURCES` has the files that tell how to write code. `FOCUS` has the references that the change touches: read them first. `SMELLS` is the baseline of code smells.
+- `KIND full`: review the full change. `KIND check`: read the section Check of the fixes.
 - `BASE` is the fixed point. `DIFF`, `NEW` and `COMMITS` are the commands that show the change. Ignore `.specs/`.
 - `PREVIOUS` is the report of the review before. `CHANGED` has the files that changed after it. Set `"new": true` on each finding that `PREVIOUS` does not have. Compare the problem, not the title.
+- `KNOWN` is a finding that the user moved to later work or refused. Do not report it again, also not with another title or severity.
 - `EVIDENCE` is the report of the run of the app, with its evidence in the same folder. Open the evidence of each case.
 - `OUT` is the path of your report file.
 
@@ -37,9 +39,19 @@ Level 4 is usually one small script. It imports the same library that the app us
 4. For each risk, give a real probability and a real cost. Keep the risks that you proved. Put the risks that you checked and cleared in `cleared`. Give a real `file:line`. A search with no result is also an answer. Do not invent a caller or an API.
 5. Prove the one fact. Write a script or a test that runs the real code. Run it. Put the command in `ran` and its output in `proof`.
 
+## Check of the fixes
+
+`KIND check` runs after the fix of a blocker. The two axes are complete, so this review is short.
+
+1. Read only the lines that `DIFF` shows, and the code that they reach.
+2. For each blocker of `PREVIOUS`, prove that its defect is gone. Run its proof again. Also check a blocker with the decision `open`.
+3. Report only blockers: a blocker that is still there, or a new one that the fix caused. Put another problem in `cleared` with one sentence.
+
+If a blocker has the same cause as a finding of `PREVIOUS`, set `"same_as": "R<n> <ID>"`, for example `"R1 P1-2"`. Examples: the same defect for another file format, or a list of cases that is still not complete. Then `fix` gives one general rule that is safe for each case, not a patch for the next case.
+
 ## Spec axis
 
-- A criterion that the code does not satisfy, or satisfies only in part. A proved miss is P1 or higher.
+- A criterion that the code does not satisfy, or satisfies only in part. Give it the severity of the table below.
 - A criterion that looks satisfied, but the code is wrong for an input that the tests do not have. Try that input.
 - A test whose expected value comes from the code, not from the criterion. A test that passes with wrong code.
 - A test of a limit on attempts that checks only the last error. Code with fewer attempts also passes it. The test must check the number of calls, or what is left of the failures.
@@ -66,15 +78,27 @@ Level 4 is usually one small script. It imports the same library that the app us
 
 ## Severity
 
+The quality bar decides: only a blocker stops the merge. P0 and P1 are blockers. Each one has a `blocker` field with its reason and its place.
+
+| `blocker` | Use it when |
+|---|---|
+| `flow: <the flow and the input>` | A `Flow` of `Ready when` in `requirements.md` fails for a `Typical input` of that list |
+| `data: <what>` | In normal use, a user loses data, gets wrong saved data, or sees the data of another user |
+| `security: <what>` | A person can do or read what the spec does not permit |
+| `build: <what>` | The app does not build or start, a test fails, or a public API breaks with no migration |
+
 | Severity | Use for |
 |---|---|
-| `P0` | Data loss, a security hole, a public API that breaks with no migration, a CI failure |
-| `P1` | A main user flow fails or does the wrong thing. Saved data is wrong, or another module overwrites it. An error has no handler. A proved miss of a requirement |
-| `P2` | A wrong state that the user can continue from. A secondary flow fails |
+| `P0` | A blocker of the type `data`, `security` or `build` |
+| `P1` | A blocker of the type `flow`. Also a `data` blocker that the user can repair |
+| `P2` | A proved miss of a requirement for a rare input, a secondary flow that fails, or an error with no handler |
 | `P3` | Scope creep, dead code, dependency hygiene, changed behavior with no test |
 | `P4` | Style, names, typing errors in text |
 
-A functional bug stays P1 when a workaround exists. A finding in another module that the change reaches is P2 or higher.
+- Before you use P0 or P1, ask how often this input occurs. An input that is not in `Ready when` and that few people use is P2, also when you proved the defect.
+- A loss of data for a rare input is P2. A security hole is a blocker for each input, because an attacker selects the input.
+- If `requirements.md` has no `Ready when`, use its user stories and the inputs of its criteria. In a bugfix, the flow is the reported symptom.
+- A workaround does not make a blocker less severe.
 
 ## Write the report file
 
@@ -84,6 +108,7 @@ A functional bug stays P1 when a workaround exists. A finding in another module 
  "safe_because": {"fact": "<the one fact>", "level": 4, "proof": "<command and output>, or empty and level 0 if unproven"},
  "findings": [
   {"severity": "P1", "title": "<10 words maximum>", "task": "3", "where": "src/x.py:41",
+   "blocker": "flow: renew a loan on its due date",
    "description": [
     {"where": "src/x.py:41", "note": "trigger: second renewal of one loan"},
     {"where": "src/x.py:52-55", "note": "adds 14 days with no check; breaks criterion 2.3"}],
@@ -98,6 +123,7 @@ A functional bug stays P1 when a workaround exists. A finding in another module 
 - `task` is the ID of the task that declares the file in `where`.
 - `title` is short, because it becomes a step of `tasks.md`.
 - `where` of the finding is the main location. `spec.py` uses it to find the same bug in the other axis.
+- `blocker` is only for P0 and P1. `same_as` is only for a defect with the cause of an earlier finding.
 - `description` has 1 to 4 decisive locations. Each `where` is `<path>:<line>` or `<path>:<start>-<end>`, with the path from the repository root.
   - Each note has 20 words maximum. Use short noun phrases, not full sentences. Use no filler and no hedging words.
   - A location can hold more than one issue. Separate them with `; ` in one note.

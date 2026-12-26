@@ -134,12 +134,12 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
   - **Feedback of the user:**
     1. **An ADR has too much empty space.** ADR-0004 has 7 `##` sections for about 8 lines of facts.
     2. **An ADR must not name a file of `.specs/`.** Git can ignore that folder, so the link breaks. All 4 ADRs of the run name `.specs/asset-storage/design.md`.
-    3. **A review must not copy its report into the chat.** The message gives only the path of the report. `phases/review.md` now tells the agent to copy the full report.
+    3. **A review must not copy its report into the chat.** Built on 2026-12-26: `gate` prints a `SAY` line with the verdict and the link.
        - Proposal: the message has the verdict, the number of findings for each level, the path, and then the question. The question names a finding by its ID and title.
        - The user wants a link that opens the file with a click: `[Review 9](.specs/<name>/reviews/review-9.md)`. The path starts at the repository root. `spec.py gate` prints the finished link, so the agent only copies it. Use the same form at each gate for `requirements.md`, `design.md`, `tasks.md` and the ADRs.
        - `phases/review.md` keeps the `Proof` parts for the chat only. Move them into the report file, or the user cannot read them.
        - `spec.py gate` prints the same instruction, and prints the notes of each axis for the chat only. Change it too, and move the notes into the report file.
-    4. **Two reports confused the user.** They asked for one review and got `review-8.md` and `review-9.md`. The automatic fix of a P1 starts a second review. The message must say this before the fix starts.
+    4. **Two reports confused the user.** Built on 2026-12-26: the `SAY` line names the second report before the fix starts. The user asked for one review and got `review-8.md` and `review-9.md`. The automatic fix of a P1 starts a second review. The message must say this before the fix starts.
   - **The user agreed on this ADR format (2026-12-26). Build it after the run:**
 
     ```markdown
@@ -180,9 +180,11 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
     - **Verify skill:** after a yes, `design.md` gets the V cases. `tasks.md` gets a task between `final` and `verify-app`. The main agent then creates `verify-<app>`, and `spec-e2e` runs the V cases with it.
     - **No offer** if the skill exists. A no is recorded, and the question does not come again.
   - **The user agreed on this design for `coding-standards`, new and existing projects (2026-12-26). Build it after the run:**
-    - **Layout:** one file for each rule, as `vercel-react-best-practices` has: `SKILL.md`, `rules/_topics.md` and `rules/<rule ID>.md`.
-      - `_topics.md` has the title, the order, the prefix and the `Applies to` line of each topic. An area is a prefix, not a folder.
-      - `SKILL.md` has the generated index: one line for each rule. No compiled `REFERENCE.md` exists.
+    - **Layout:** one file for each rule, in one folder for each topic: `SKILL.md`, `rules/_topics.md` and `rules/<topic>/<area>-<rule>.md`. The user selected this in place of the flat layout of `vercel-react-best-practices`.
+      - A topic holds the rules of all areas. The area is the prefix of the file name, for example `rules/error-handling/be-missing-row.md` and `rules/error-handling/fe-catch-api-error.md`. A rule for all areas has no prefix.
+      - The rule ID is the topic and the file name: `error-handling/be-missing-row`.
+      - `_topics.md` has the title and the order of each topic, and one line of globs for each of its areas: `be`, `fe` or `all`. So a backend task gets no `fe-` rule.
+      - `SKILL.md` has the generated index, grouped by topic: one line for each rule. No compiled `REFERENCE.md` exists.
       - A rule file has `title` and `impact`, bullets, `Incorrect`, `Correct` and `Reference`.
     - **Leave a rule out if one of these catches it:** a test, a linter, a custom lint, a formatter, an ADR or a present rule. This holds for each source: guides, skills, code, docs and outside skills.
       - Test: a break gives a wrong result that a normal test of the feature shows. Examples are money, an error type and a status code.
@@ -224,7 +226,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
     - **Old code:** format only a new file, or a file that was formatted in the last commit. Lint and types fail only for the files that the spec changed. The report gives the number of the other findings. A full cleanup is a separate change.
     - **CI:** if a CI file exists, the setup task adds the same checks. It creates no CI file.
     - **Semgrep:** the agent offers it only for accounts, payments or private data.
-  - **The user agreed on this quality bar for the review (2026-12-26). Build it after the run:**
+  - **The user agreed on this quality bar for the review (2026-12-26). Built on 2026-12-26 (DESIGN.md §5), and no run has checked it yet:**
     - **Why:** the saved reports of this run have 17 High findings. All 7 of reviews 3, 5, 8 and 9 are about a rare form of a picture. `spec-reviewer` must give each proved miss of a requirement P1, and has no measure for how common the case is. Six findings that the user moved to later after review 2 came back in reviews 3 and 5.
     - **Ready to merge** means that no blocker is open. A blocker is one of these:
       - A main flow fails for a typical input.
@@ -247,7 +249,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
     - Review 9 found that the fix of review 8 made ordinary sRGB PNG files darker. The recommended fix of a report named three color chunks, and the implementer copied it. A list of the safe forms would end this series: keep the original for each other form.
     - After the last fix, `design.md` still says that the app optimizes each PNG. A fix that changes the design must go through `phases/sync.md`, but the agent only told the user about the gap.
     - `reviews/` has only the reports 1, 2, 3, 5 and 8, but reports 5 and 8 name 4 and 7 as their base. `spec.py` writes a report only when `gate` accepts it, and the title always names the round before. So check if rounds 4, 6 and 7 stopped before the gate.
-    - The spec did not finish with the tool. After the last fix, `spec.py` refused to finish until two new review reports exist, and the user wanted no other review. The agent moved `.flow/` out of the repository. The quality bar must have a path for this answer.
+    - The spec did not finish with the tool. After the last fix, `spec.py` refused to finish until two new review reports exist, and the user wanted no other review. The agent moved `.flow/` out of the repository. The quality bar has a path for this answer now: `approve` ends a check that did not run to its end.
     - The project has two branches. `mvp` has the app and its full spec (`ba40e64`). `main` has only `CLAUDE.md` and the `requirements.md` of the first gate (`2c4bafd`), for a new test of the design gate. The `.flow/` for that gate is in `iteration-6-snapshots/eval-1-asset-storage-workflow/claude-code/run-1/outputs/specs/asset-storage/`.
     - Review 2 lists the missing time limit of ffmpeg two times, as P2-4 and P3-1. `spec.py` did not join them.
 - After the redesign of the workflows (2026-12-25), no eval ran before iteration-6. The names `intake.md`, `phases/stack.md` and `spec-author` in the notes below are parts of the old version.

@@ -4,6 +4,11 @@
 
 Staff receipts arrive by email and stay in an inbox. Finance wants each receipt in the cloud storage of the customer's contract, and a new customer next month uses a different cloud. The upload service stores a receipt file with Amazon S3 or Google Cloud Storage, which one deployment setting selects, and gives the caller the same calls and errors for both.
 
+### Ready when
+
+- **Flow:** The app stores a receipt with the selected provider and gets its key
+- **Typical input:** A PDF or JPEG receipt, less than 5 MB
+
 ### Constraints
 
 - Standard library only, and no network. Tests use the offline fakes in `src/cloudsdk/`.

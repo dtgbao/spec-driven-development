@@ -59,6 +59,8 @@ Build an assets storage system that has a dashboard that allow user to upload as
 - The bucket is Amazon S3 or a service with the same API. Development and the tests use a local stand-in, because there is no cloud account.
 - The reason for the processor before the bucket: nobody may get a file that is not processed.
 - The original file: we do not need it after the processing.
+- The main flows that must work: a member uploads a file and sees its processed copy, and views, downloads and deletes an own asset.
+- The typical inputs: JPEG photos of a phone or a camera, 2 to 15 MB, and MP4 videos of a phone, 1 to 5 minutes.
 - If you show me different ways for a file to reach the processor: I select a private temporary area in the bucket, because our videos are large.
 - Only the member who uploaded an asset can view, download or delete it. There is no admin who sees all assets.
 - Another member must not learn that the asset exists: the answer is the same as for an unknown asset.
@@ -123,6 +125,8 @@ Build an assets storage system that has a dashboard that allow user to upload as
 6. BEFORE the design exists, THE PLUGIN SHALL record the approach that the user selected. (script)
 7. THE PLUGIN SHALL write a design with a file tree of the changes, and its top folders SHALL be the ones that the user selected. (script)
 8. BEFORE `requirements.md` exists, THE PLUGIN SHALL ask no technical question, and `requirements.md` SHALL have no name of the code. (script and judge)
+9. THE PLUGIN SHALL write the main flows and the typical inputs into `### Ready when`. (script)
+10. WHEN a review ends, THE PLUGIN SHALL give the verdict and a link to the report, and SHALL ask only about the blockers. (script and human)
 
 Eval 4 starts from the saved spec `fixtures/asset-storage/`, so it needs no earlier run. Its requirements come from the first run of eval 1. A person did not write them: Claude added the pages, the keyboard and the end of a stopped upload.
 

@@ -109,7 +109,7 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 | `reason` | Records the reason for one warning |
 | `approve` | Records the exact words of the user. Needs the hash that the gate showed |
 | `decisions` | Prints the selected shape and the Key Decisions of an approved or finished design, for `spec-adr` |
-| `reject` | Records the note, and opens the phase again. At the review gate, each finding needs its decision first |
+| `reject` | Records the note, and opens the phase again. At the review gate, each blocker needs its decision first |
 | `mode` | Records `parallel`, `serial` or `single` with the exact words |
 | `optional` | Records `property`, `e2e`, `both` or `none`, then queues the optional steps |
 | `extract` | Writes the extract of one task |
@@ -120,8 +120,8 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 | `wave-check` | Runs each done verify command again, and compares the changed files with the declared files |
 | `allow` | Records a file that the plan did not declare. The last gate shows it |
 | `unblock` | Queues a blocked task again, with an optional note |
-| `decide` | Records a decision for each review finding |
-| `review` | Starts the next review round |
+| `decide` | Records a decision for each blocker. The other findings go to later work |
+| `review` | Starts another full review |
 | `sync` | Finds the first changed artifact. Makes each later artifact stale |
 
 ## 4. Workflows
@@ -300,7 +300,7 @@ flowchart LR
 - `spec-e2e` runs `verified`. If it stops before that, `wave` records the report that it left. In old iteration-37 the agent did not record a failed case, and the main agent did the rework outside the workflow.
 - `verified` refuses a run that changed files of the repository. The next wave takes a new snapshot, so its check would not find them.
 - Each review fix also opens the final task and the verify-app task.
-- The evidence is in `.flow/evidence/`. The review gate shows its paths, and the approval deletes it.
+- The evidence is in `.flow/evidence/`. The review report gives its paths, and the approval deletes it.
 
 The plugin makes no commit in version 1. The last gate prints the files to commit.
 
@@ -310,17 +310,35 @@ After the last wave, two `spec-reviewer` agents review the diff since `BASE`. Th
 
 ```mermaid
 flowchart TD
-  N["next: two briefs"] --> S[spec-reviewer, Spec axis] & T[spec-reviewer, Standards axis]
+  N["full review: two briefs"] --> S[spec-reviewer, Spec axis] & T[spec-reviewer, Standards axis]
   S & T --> G{gate}
-  G -->|proven P0 or P1, once| X[execute: one implementer]
-  X --> N
-  G -->|report review-n.md| U([user decides each finding])
-  U -->|"decide: fix, won't fix, later"| F[fix steps in tasks.md]
-  F --> X2[execute: one implementer] --> C([user: another review?])
-  C -->|review| N
-  C -->|approve| D[done]
-  U -->|no fix| C
+  G -->|proven blocker, once| X[execute: one implementer]
+  G -->|blocker| U([user decides each blocker])
+  G -->|no blocker| R([ready to merge: finish?])
+  U -->|"fix, or one general rule"| X
+  X --> K["check: Spec axis, changed lines, blockers only"] --> G
+  U -->|"won't fix, later"| R
+  R -->|approve| D[done]
+  R -->|review| N
 ```
+
+**The quality bar.** The change is ready to merge when no blocker is open. A P0 or P1 finding is a blocker, and its field `blocker` gives the reason:
+
+| Reason | Meaning |
+|---|---|
+| `flow` | A main flow of `### Ready when` in `requirements.md` fails for a typical input |
+| `data` | In normal use, a user loses data or sees the data of another user |
+| `security` | A security hole |
+| `build` | The app does not build or start, or a test fails |
+
+- Each other finding goes to `## Notes` of `tasks.md` with no question. The user can name one to fix now.
+- Why: in iteration-6, reviews 3, 5, 8 and 9 had 7 High findings, all for a rare form of a picture. The old rule gave P1 to each proved miss of a requirement, so the reviews did not end.
+- One full review runs, then one `check` after the fix of a blocker. `DIFF` of the check compares two Git trees, so it shows only the lines of the fix. `spec.py` writes the trees with an own index, and makes no commit.
+- After the check, the fix of a blocker ends the review with no third one. Another review runs only if the user asks.
+- `same_as` marks a blocker with the cause of an earlier one. `decide` then refuses `--fix`, and `--rule` records one general rule for the implementer.
+- `KNOWN` lines give the later and the refused findings to the next reviewers, so that they do not come back.
+- `approve` also ends a check, or a review that the user asked for, before its report exists. The first review cannot be left out.
+- A plan change during the review starts a full review.
 
 | Axis | Reads | Looks for |
 |---|---|---|
@@ -329,18 +347,20 @@ flowchart TD
 
 - `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point and writes the briefs again.
 - Each finding has a severity P0 to P4 and a proof level 1 to 5.
-- Each reviewer writes JSON. `spec.py` numbers the findings, writes `reviews/review-<n>.md` without the proofs, and prints the report with the proofs for the chat.
+- Each reviewer writes JSON. `spec.py` numbers the findings, writes `reviews/review-<n>.md` with the proofs, the notes of each axis, the run of the app and the differences from the plan.
 - The description of a finding is a list of 1 to 4 decisive locations, `<path>:<line>` or `<path>:<start>-<end>`, each with a note. A note and the impact have 20 words maximum. Each hunk of the fix has a line `// <path>:<start>-<end>`. A fix that changes no line is a `$ <command>`: 6 of 14 findings of iterations 32 to 38 had such a fix. `gate` checks this form and stops with `FORM` lines for the reviewer.
 - The title is `## Report: <spec name>`, because the plugin makes no commit and no PR.
-- The gate puts `REPORT START` and `REPORT END` around the report. The main agent copies it unchanged, so that the user reads the same form in each review.
-- Two findings of different axes merge when they name the same file and their line ranges overlap. The more severe one leads, and an `Also found by` line names the other axis. Each reviewer has its own context, so both can find one bug. The `AXIS` lines still count each axis alone.
+- The chat gets no part of the report. The gate prints a `SAY` line: the verdict, the number of findings for each severity, and a Markdown link to the file. The agent copies it, and asks about each blocker by its ID and title.
+- When a second report follows, the `SAY` line says so before the fix starts.
+- Each gate of a document prints a `LINK` line in the same form, for example `[design.md](.specs/<name>/design.md)`.
+- Two findings of different axes merge when they name the same file and their line ranges overlap. The more severe one leads, and an `Also found by` line names the other axis. Each reviewer has its own context, so both can find one bug.
 - In one severity, the Spec findings come first.
-- The verdict comes from the severities: P0 or P1 is Changes Required, P2 is Conditionally Approved, else Approved.
-- Automatic rework runs once, and only for P0 and P1 findings with proof at level 4 or 5. After that, the user decides.
-- `decide` needs one decision for each finding. A fix becomes the step `Fix [R<n> <ID>] <title>` of the task that declares the file. Each file of the fix diff becomes an allowed file of that task, so that the implementer does not copy a helper to stay in its files. A later item becomes a line in `## Notes`.
+- The verdict has two values: Ready to merge, or Not ready to merge with the number of blockers.
+- Automatic rework runs once, and only for blockers with proof at level 4 or 5. After that, the user decides.
+- `decide` needs one decision for each blocker. A fix becomes the step `Fix [R<n> <ID>] <title>` of the task that declares the file. Each file of the fix diff becomes an allowed file of that task, so that the implementer does not copy a helper to stay in its files. A later item becomes a line in `## Notes`.
 - The lint reads `P4` in `[R1 P4-2]` as a finding, not as design property P4. It must pass on the new `tasks.md` before `decide` writes the report. The decision approves the new `tasks.md`.
 - One implementer fixes all the open tasks. Then the final task runs the full suite.
-- A review after the first one gets `PREVIOUS` and `CHANGED`, and marks each new finding.
+- A review after the first one gets `PREVIOUS`, `CHANGED` and `KNOWN`, and marks each new finding.
 
 ## 6. Subagents
 
@@ -425,7 +445,7 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 
 - **Style**: brief text. The Introduction has two or three sentences with the agreed understanding. Extra headings are optional. `LONG` limits the length of each item to the maximums of seven Kiro specs. `rules.md` lists the limits, and a test compares them with the lint. So the first draft can obey them.
 - **Layout**: an empty line after each heading. `---` between requirements and between the `##` parts of the design. A part starts with one sentence, then a table, code or a diagram.
-- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal is its own requirement, and it states what stays unchanged. An existing rule that stays and that the change can touch, such as a limit, gets a criterion. If two refusals can apply at the same time, a criterion says which one comes first. **Nothing technical**: the document names no class, function, table, route, setting or source file. The design has these names. `REQ_TECHNICAL` reports them. A name that the users type, such as a public function of a library, stays with a reason. A goal for the code is a constraint, and its criterion gives a result that a test can see.
+- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal is its own requirement, and it states what stays unchanged. An existing rule that stays and that the change can touch, such as a limit, gets a criterion. If two refusals can apply at the same time, a criterion says which one comes first. **Nothing technical**: the document names no class, function, table, route, setting or source file. The design has these names. `REQ_TECHNICAL` reports them. A name that the users type, such as a public function of a library, stays with a reason. A goal for the code is a constraint, and its criterion gives a result that a test can see. **Ready when**: the Introduction has the main flows and the typical inputs of the user. It is the quality bar of the review (§5). Each flow has a V case, and each typical input is the input of a test case.
 - **Design**: the Kiro parts stay at the `##` level. Architecture gets `### File Changes` (one file tree as a `diff`: `+` new, `-` removed, `!` edited), or `### Folder Structure` if each file is new (the same tree with no signs), an optional `### Call Tree`, and `### Alternatives Considered` (two shapes with signatures, and the reason). Testing Strategy gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`).
 - **Design principles**: `next` puts a `PRINCIPLES` line with the `skills/` folder in the brief of the phases `design` and `plan`. See Design principles below.
 - **Code first**: at level low, a design is signatures, types, pseudocode, trees and `diff` blocks. Prose is for what code cannot show. In old iteration-53, the process parts of old evals 77 and 79 had 73 to 160 words and no code. The Kiro low-level design of the same app had 260 words and 352 lines of code in its component, data, process and screen parts. See Code first below.
@@ -663,7 +683,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 
 | Artifact | Mandatory (reason) | Optional (the info message says when to add it) |
 |---|---|---|
-| requirements | Introduction (3/3, holds the understanding), Glossary (3/3, one word for one thing), Requirements (3/3) | none |
+| requirements | Introduction (3/3, holds the understanding) with `### Ready when` (not in the reference specs, §5), Glossary (3/3, one word for one thing), Requirements (3/3) | none |
 | bugfix | Introduction with reproduction steps, Current, Expected, Unchanged Behavior (1/1 and the Kiro docs) | Glossary (the bug uses domain terms) |
 | design | Overview, Architecture, Components and Interfaces, Data Models, Error Handling, Testing Strategy (4/4). Correctness Properties or a reason (3/4). Alternatives Considered, Blast Radius. File Changes or Folder Structure at level low | Key Decisions (2/4, more than one real choice). Migration and Compatibility (1/4, public interface or stored data changes). Glossary (1/4, new terms). User Interface (`UI_PART` reports it, not the info message) |
 | design, bugfix | Also Bug Details, Root Cause, Fix Implementation (1/1 and the Kiro docs). Not Architecture, Components and Interfaces, Data Models, Error Handling: the newest Kiro bugfix has none of them | |
@@ -674,7 +694,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 | Severity | Rules |
 |---|---|
 | error, all | `SECTION_MISSING`, `SECTION_EMPTY` |
-| error, requirements | `REQ_HEADING`, `REQ_STORY`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
+| error, requirements | `REQ_READY` (no flow or no typical input in `### Ready when`), `REQ_HEADING`, `REQ_STORY`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT`, `VERIFY_MISSING` (a verify skill exists, and the design has no V case or the plan has no verify-app task. Also a new project whose user wants the skill, and no verify-skill task), `VERIFY_CASE` (a V case with no result, an unknown criterion or an unknown skill), `FOLDER_NEW` (a new project, and a top folder that the user did not select. Hidden folders and `docs/` are permitted) |
 | error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, a required step in the e2e task, or a V case outside the verify-app task), `TASK_FIELD` (also a verify-app task with a command, a test case, no V case or a file outside the feature map, a verify-skill task with a command, with a file outside its folder or with no yes of the user, an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` (also a verify-app task that is not directly after `final` and alone in the last wave, or a verify-skill task that is not between the two and alone in its wave) |

@@ -376,11 +376,12 @@ For any <inputs>, <result that is always true>.
 - App Verification is necessary if the brief has a `VERIFY` line. Else leave it out. `spec-e2e` does these cases in the running app after the full suite, as a developer who tests their own work.
   - A `VERIFY_SKILL` line says that the skill does not exist yet: a task of this plan creates it. Then write a V case for each main flow, and skip the next step.
   - Read each `VERIFY` skill and its `features/README.md`. Name the skill of the app that the change touches in the line above the list.
-  - Write one V case for each user flow that the change adds or changes. Give the steps that a user can do, the exact data, and the result that a user can see. Name the side effect too, such as a saved row or a sent mail.
+  - Write one V case for each user flow that the change adds or changes. Each `Flow` of `Ready when` in `requirements.md` has a V case, with a `Typical input`. Give the steps that a user can do, the exact data, and the result that a user can see. Name the side effect too, such as a saved row or a sent mail.
   - If the change has no visible effect, write one V case for the flow that it can break.
   - A V case has no seam and does not replace a test case.
 - At a seam, use the real implementation. Then a fake (in memory), then a stub. Use a mock only for a slow or uncontrolled boundary, such as an external API. Test a rollback on the real database.
 - One test case checks one result. Two results are two cases.
+- Each `Typical input` of `Ready when` in `requirements.md` is the input of at least one test case. Use the example file of the user, if there is one.
 - Each case names its own inputs. The shared setup holds only data that all cases use.
 - Add a property only if a universal rule exists: round trip, limit, order, total. Else write `**No property:** <reason>`.
 - Optional sections: `Key Decisions` (more than one real choice that a reader can question, a selected pattern, or a practice that you left out), `Migration and Compatibility` (a public interface or stored data changes), `Glossary` (new terms).

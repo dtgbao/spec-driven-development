@@ -21,7 +21,8 @@ Run `TOOL gate <name>`.
 
 Show the gate to the user:
 
-- The path of each document, and the summary lines. Show each `App V` line in full: the flow and its result. The user approves these flows.
+- The links of the `LINK` line, copied with no change. Do not copy a part of a document into the chat.
+- The summary lines. Show each `App V` line in full: the flow and its result. The user approves these flows.
 - Each `BASELINE` line that is not `exit=0`, and each `PARKED` line.
 - Each `Not now` line: the practice that the design leaves out, and what would make it necessary.
 - Each warning with its reason. Each `INFO` line as one short item.
@@ -62,4 +63,4 @@ Each `DECISION` line of `approve` is a candidate for an architecture decision re
 1. Select the significant ones: a real alternative existed, and a later change of the choice is expensive. Examples are a dependency, a data model, a public interface, or the owner of a state.
 2. Ask one question: "Do you want to record these decisions in `docs/adr/`?" List each candidate in one line: record or skip, and the reason. If none is significant, recommend no. If the user already answered, do not ask.
 3. On a yes, read the file on the `ADR` line and do its steps for the decisions that the user selected.
-4. Then name each new file in one line, and go on in the same turn. The user reads the files later. `/spec-adr <name>` records the decisions later.
+4. Then give a link to each new file, for example `[0004-keep-sessions.md](docs/adr/0004-keep-sessions.md)`, and go on in the same turn. The user reads the files later. `/spec-adr <name>` records the decisions later.

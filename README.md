@@ -21,8 +21,8 @@ flowchart TD
   T[tasks] --> G5{{gate}} --> W
   W["wave: one implementer for each task<br/>red → code → green → wave check"] -->|next wave| W
   W --> E["verify the running app<br/>(with a verify-app skill)"] -->|a flow fails| W
-  E --> V["review: Spec and Standards axes, in parallel"] -->|proven P0/P1, once| W
-  V --> G6{{"gate: you decide each finding"}} -->|fix| W2[one implementer] --> G7{{another review?}}
+  E --> V["review: Spec and Standards axes, in parallel"] -->|proven blocker, once| W
+  V --> G6{{"gate: you decide each blocker"}} -->|fix| W2[one implementer] --> G7["one check of the fixes"]
   G7 -->|yes| V
   G7 -->|no| F[done, no commit]
   G6 -->|no fix| G7
@@ -203,7 +203,7 @@ Then it runs the skill one time to prove it. From that point, each design has ca
 - **V1**: renew loan 1 at the desk, then print the day report → the report shows the due date 2026-03-29 (1.1)
 ```
 
-The last task of each plan starts `spec-e2e`, which does these flows and keeps screenshots or output as evidence. A failed flow goes back to an implementer. You see the evidence at the review gate. Your approval deletes it.
+The last task of each plan starts `spec-e2e`, which does these flows and keeps screenshots or output as evidence. A failed flow goes back to an implementer. The review report gives its paths. Your approval deletes it.
 
 ## Subagents
 
@@ -220,7 +220,7 @@ The last task of each plan starts `spec-e2e`, which does these flows and keeps s
 ```
 .specs/<name>/
   requirements.md | bugfix.md   design.md   tasks.md     the result
-  reviews/review-<n>.md         each review report, with your decision for each finding
+  reviews/review-<n>.md         each review report, with the decision for each finding
   .flow/                        working files of an open run, not in Git
     request.md  interview.md  exploration/  options.md  diagnosis.md
     state.json                  only spec.py writes it

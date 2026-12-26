@@ -9,6 +9,11 @@ Headings are exact, because the lint reads them.
 
 <Two or three sentences: who has the problem, what goes wrong today, and what changes.>
 
+### Ready when
+
+- **Flow:** <Who does what, and what they see at the end>
+- **Typical input:** <The kind and the size that people really use, with an example file if the user gave one>
+
 ## Glossary
 
 | Term | Definition |
@@ -56,6 +61,9 @@ design.md holds the agreed understanding. The Introduction here is then one sent
 
 - One requirement is one rule with one to four criteria. A refusal is its own requirement: an unknown item and a closed item are two refusals. The title has eight words or less.
 - The Introduction gives the last `Understanding` of `interview.md` in your own short words. Do not copy the fields, and do not repeat a rule that a criterion states.
+- `Ready when` is the quality bar of the change. The app can go live when each flow works for each typical input.
+  - Write one `Flow` for each main flow, and one `Typical input` for each kind of input. Most changes need one to four of each.
+  - Take the items from the user. A rare form of an input does not go here. Its criterion still applies, but its defect does not stop the merge.
 - If constraints or excluded things matter to the reader, put them below the Introduction in a short list with its own `###` heading. Select the headings that this feature needs. Most small features need none.
 - EARS forms: `WHEN` (event), `WHILE` (state), `IF … THEN` (failure), `WHERE` (option), `THE` (always). Each criterion has one `SHALL`.
 - One criterion is one behavior that one test can prove. Write exact values: dates, limits, messages.
