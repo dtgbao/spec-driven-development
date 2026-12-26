@@ -16,3 +16,8 @@ Checked: 2026-12-25
 | Updates of a macOS app | **App Store** · Sparkle (outside the store) |
 | Tests | **Swift Testing** · XCTest · Snapshot Testing |
 | Tests of the full app | **XCUITest** |
+
+## Layouts
+
+- **By feature**: `<App>/App/`, `<App>/Features/<Feature>/`, `<App>/Core/`, `<App>/Resources/`, `<App>Tests/`, `<App>UITests/`
+- Local packages (more than one app target, or slow builds): `<App>/`, `Packages/<Feature>/`, `Packages/Core/`

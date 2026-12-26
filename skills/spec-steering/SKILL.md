@@ -1,7 +1,7 @@
 ---
 name: spec-steering
 description: Write or update a coding-standards skill for this repository, from its code, its docs, its other skills, the official docs of its versions and your answers. With readme, write the project overview in README.md.
-argument-hint: "[new|update|readme] [claude|codex|copilot|devin|shared]"
+argument-hint: "[new|new spec <name>|update|readme] [claude|codex|copilot|devin|shared]"
 disable-model-invocation: true
 ---
 
@@ -14,6 +14,8 @@ You write the project skill `coding-standards`. Each harness reads skills, so th
 The format is in `templates/SKILL.md` and `templates/reference.md`. The topics are in `topics.md`. The rules for the docs and for outside skills are in `sources.md`. Read the four files before you write.
 
 For `readme`, do only the section `Readme` at the end of this file.
+
+For `new spec <name>`, read the section `New project` first. It changes sections 1 to 6.
 
 Do the sections in order. Write no file before the yes of section 5. If you read this file after you started, go back to the first section that you did not do.
 
@@ -177,6 +179,24 @@ A kept docs form adds its docs page to `## Reference`. If the user does not know
 4. Compare the `STACK` versions with the versions in the docs URLs of the references. For a new major version, check its rules on the docs of that version again (step 8 of section 3).
 5. Do sections 2 to 4 only for the changed areas. Keep each rule that a person wrote.
 6. Show each change as a diff, and ask for each file. Then do section 6.
+
+## New project
+
+`new spec <name>` writes the standards of a project that has no code yet. The design of the spec `<name>` waits for them. Its session is a different one, so the files are your only source.
+
+Do the sections 1 to 6 with these changes:
+
+1. **Section 1:** read these files in `.specs/<name>/` in place of the manifests: `requirements.md`, `.flow/interview.md` and, if it exists, `.flow/options.md`. `interview.md` has the approach, the library list `| Need | Choice | Why |` and the folder tree that the user selected. These choices are final: do not ask about them again.
+   - `STEER detect` finds no project type here. Take the types from the library list and the tree, and the topics from `topics.md`.
+   - Take the version of each library from its package registry, for example `npm view <package> version`. Show the versions in the table.
+   - Propose only topics that the requirements and the libraries need. A topic with no rule today can come later, with `update`.
+2. **Section 2:** no code and no lint config exists, so skip steps 3 and 4. Do steps 1, 2, 5 and 6.
+3. **Section 3:** a rule comes from the docs, an outside skill, a guide or the user. The examples use the names of the requirements and the tree, not `foo`.
+   - `code-conventions` has one rule for the folders: what goes into each top folder, and which folder can import from which.
+   - The globs of `Applies to` use the folders of the tree.
+4. **Section 4:** only round 2 and round 3 have items. Ask about a choice that the docs leave open and that changes many files, for example the form of an error answer.
+5. **Section 6:** the warning `GLOB_NO_MATCH` is correct for now, because the files do not exist. Each other finding needs a correction.
+6. **The end:** change no file in `.specs/`. Tell the user that the standards are ready, and give `/sdd:spec continue <name>` for the session of the spec. If another session started you and you can send it a message, tell it the same.
 
 ## Readme
 

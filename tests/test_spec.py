@@ -11,6 +11,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import ClassVar
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_spec_lint import add_skill_task
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "skills/spec/scripts/spec.py"
 SPECS = ROOT / "tests/specs"
@@ -681,9 +684,7 @@ class E2ETests(Flow):
             self.assertIn(part, out)
 
 
-class VerifyTests(Flow):
-    """The verify-app task: spec-e2e drives the running app after the full suite."""
-
+class VerifyFlow(Flow):
     good = "good-design-first"  # the good spec with an App Verification part
     SKILL = ".claude/skills/verify-lending"
 
@@ -708,6 +709,10 @@ class VerifyTests(Flow):
         self.assertIn("CHOOSE", self.ok("wave"))
         self.ok("optional", "none", "--quote", "none")
         self.last_out = self.ok("wave")
+
+
+class VerifyTests(VerifyFlow):
+    """The verify-app task: spec-e2e drives the running app after the full suite."""
 
     def report(self, **results):
         folder = self.state["tasks"]["5"]["evidence"]
@@ -1798,6 +1803,178 @@ class Approach(Flow):
         self.ok("new", "--workflow", "quick", "--request", "x")
         self.assertNotIn("BRIEF", self.ok("approach", self.ANSWER))
         self.assertIn("phases/write.md", self.ok("agree", INTENT, "--quote", "yes"))
+
+
+class NewProject(Flow):
+    """A repository with no source code: the full library list, then the folders and the skills, then the design."""
+
+    LIST = (
+        "Q: | Need | Choice | Why |\n|---|---|---|\n| Server | FastAPI | the team knows Python |\n"
+        "| Database | PostgreSQL | more than one writer |\nA: yes, these"
+    )
+    TREE = "Q: by layer, or by feature?\nA: by layer\n\n```text\nsrc/\n└── lending/   # the rules\ntests/\n```"
+    SKILL = ".claude/skills/verify-lending"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name).resolve() / "repo"
+        self.repo.mkdir()
+        self.dir = self.repo / ".specs" / self.name
+        self.work = self.dir / ".flow"
+        self.put("README.md", "# Lending\n")
+        self.put("CLAUDE.md", "Use Python.\n")
+        self.put("package.json", "{}\n")
+        self.put("vite.config.ts", "export default {}\n")
+        git = ("git", "-c", "user.name=t", "-c", "user.email=t@example.com")
+        for args in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "start")):
+            subprocess.run([*git, *args], cwd=self.repo, check=True, capture_output=True)
+
+    def to_folders(self):
+        self.intake(approach=False)
+        self.phase("requirements")
+        self.ok("next", "--take")
+        return self.ok("approach", self.LIST)
+
+    def standards(self):
+        """The good skill of the tests. Its globs name files that do not exist here."""
+        shutil.copytree(ROOT / "tests/standards/coding-standards", self.repo / ".claude/skills/coding-standards")
+
+    def test_the_order_of_the_steps(self):
+        out = self.ok("new", "--workflow", "requirements-first", "--request", "x")
+        self.assertIn("NEW PROJECT", out)
+        self.agree()
+        self.phase("requirements")  # no explorer ran, and no suite exists
+        out = self.ok("next", "--take")
+        self.assertIn("phases/approach.md", out)
+        self.assertIn("NEW PROJECT", out)
+        self.assertIn("library list", self.stops(2, "approach", "--none", "one way"))
+        self.assertIn("| Need | Choice | Why |", self.stops(2, "approach", "Q: FastAPI?\nA: yes"))
+        self.assertIn("Database", self.stops(2, "approach", self.LIST.replace("more than one writer", "")))
+        self.assertIn("approach has no answer", self.stops(2, "project", self.TREE))
+        out = self.ok("approach", self.LIST)
+        self.assertIn("phases/project.md", out)
+        self.assertIn("ASK folders standards verify\n", out)
+        self.assertNotIn("BRIEF", out)
+        for path in re.findall(r"^(?:READ|STACK|VERIFY_GUIDE) (.+)$", out, re.MULTILINE):
+            self.assertTrue(Path(path).is_file(), path)
+        self.artifact("design")
+        self.assertIn("folders of the new project", self.stops(2, "gate"))
+        out = self.ok("project", self.TREE, "--standards", "no", "--verify", "no")
+        self.assertIn("phases/write.md", out)
+        self.assertIn("FOLDERS src/ tests/", self.brief)
+        self.assertNotIn("VERIFY", self.brief)
+        self.assertIn("A: by layer", (self.work / "interview.md").read_text())
+        self.ok("gate")
+
+    def test_an_answer_needs_each_part(self):
+        self.to_folders()
+        answers = ("--standards", "no", "--verify", "no")
+        for text in ("yes", "Q: x\nA: y", self.TREE.replace("A: by layer", "A:"), self.TREE.replace("/", "")):
+            with self.subTest(text=text):
+                self.stops(2, "project", text, *answers)
+        self.stops(2, "project", *answers)
+        self.assertIn("--verify", self.stops(2, "project", self.TREE, "--standards", "no"))
+        self.assertIn("--standards", self.stops(2, "project", self.TREE, "--verify", "no"))
+        self.assertIn("--tool", self.stops(2, "project", self.TREE, "--standards", "no", "--verify", self.SKILL))
+        self.stops(2, "project", self.TREE, "--standards", "no", "--verify", "skills/check", "--tool", "curl")
+        self.assertIsNone(self.state["project"])
+
+    def test_the_design_waits_for_the_standards(self):
+        self.to_folders()
+        out = self.ok("project", self.TREE, "--standards", "yes", "--verify", self.SKILL, "--tool", "the shell")
+        self.assertIn("phases/project.md", out)
+        self.assertIn("WAIT no coding-standards skill", out)
+        self.assertIn("COMMAND /sdd:spec-steering new spec loan-renewal", out)
+        self.assertIn("CONTINUE /sdd:spec continue loan-renewal", out)
+        prompt = re.findall(r"(?m)^PROMPT Read (.+) and do: new spec loan-renewal$", out)[0]
+        self.assertIn("new spec <name>", Path(prompt).read_text())
+        self.artifact("design")
+        self.assertIn("waits for the coding-standards", self.stops(2, "gate"))
+        self.put(".claude/skills/coding-standards/SKILL.md", "---\nname: coding-standards\n---\n")
+        self.assertIn("SECTION_MISSING", self.ok("next"))  # the other session is not ready
+        shutil.rmtree(self.repo / ".claude")
+        self.standards()
+        self.assertIn("phases/write.md", self.ok("next"))
+        self.assertIn("STANDARDS .claude/skills/coding-standards/SKILL.md", self.brief)
+        self.assertIn(f"VERIFY {self.SKILL}/SKILL.md", self.brief)
+        self.assertIn(f"VERIFY_SKILL {self.SKILL} does not exist yet", self.brief)
+
+    def test_the_user_stops_the_wait(self):
+        self.to_folders()
+        self.ok("project", self.TREE, "--standards", "yes", "--verify", "no")
+        self.assertIsNone(self.state["lease"])
+        self.assertIn("phases/write.md", self.ok("project", "--standards", "no"))
+        self.assertEqual(self.state["project"]["folders"], ["src", "tests"])
+
+    def test_no_question_for_a_skill_that_exists(self):
+        self.standards()
+        self.put(f"{self.SKILL}/SKILL.md", "---\nname: verify-lending\n---\n")
+        self.put(f"{self.SKILL}/features/README.md", "# Features\n")
+        self.assertIn("ASK folders\n", self.to_folders())
+        self.assertIn("phases/write.md", self.ok("project", self.TREE))
+        self.assertIn(f"VERIFY {self.SKILL}/SKILL.md", self.brief)
+        self.assertNotIn("VERIFY_SKILL", self.brief)
+
+    def test_which_repository_is_new(self):
+        for path, new in (("db/x.sql", False), ("src/app.py", False), ("docs/x.py", True), (".github/x.js", True)):
+            with self.subTest(path=path):
+                self.put(path, "x\n")
+                self.assertEqual("NEW PROJECT" in self.ok("new", "--workflow", "quick", "--request", "x"), new)
+                shutil.rmtree(self.dir)
+                (self.repo / path).unlink()
+        self.assertNotIn("NEW PROJECT", self.ok("new", "--workflow", "bugfix", "--request", "x"))
+
+    def test_the_other_workflows_have_the_step(self):
+        for args in (("quick",), ("design-first", "--design-level", "low")):
+            with self.subTest(workflow=args[0]):
+                self.ok("new", "--workflow", *args, "--request", "x")
+                self.agree()
+                self.assertIn("phases/project.md", self.ok("approach", self.LIST))
+                shutil.rmtree(self.dir)
+
+
+class VerifySkillTask(VerifyFlow):
+    """The task that creates the verify skill of a new project. The main agent does it, after the full suite."""
+
+    def setUp(self):
+        super().setUp()
+        shutil.rmtree(self.repo / ".claude")
+
+    def phase(self, kind):
+        """The code of the fixture app stands for the code of the first tasks."""
+        state = self.state
+        state["project"] = {"folders": ["src", "tests"], "standards": "no", "verify": self.SKILL, "tool": "the shell"}
+        (self.work / "state.json").write_text(json.dumps(state))
+        return super().phase(kind)
+
+    def artifact(self, kind):
+        super().artifact(kind)
+        if kind == "tasks":
+            add_skill_task(self.dir, self.SKILL)
+
+    def skill(self):
+        shutil.copytree(ROOT / "tests/verify/verify-shop", self.repo / self.SKILL)
+        for p in (self.repo / self.SKILL).rglob("*"):
+            if p.is_file():
+                p.write_text(p.read_text().replace("verify-shop", "verify-lending"))
+
+    def test_the_main_agent_creates_the_skill(self):
+        self.to_execute()
+        self.all_waves()
+        self.assertIn("MAIN 5 kind=verify-skill", self.last_out)
+        self.assertNotIn("AGENT", self.last_out.split("MAIN 5")[1])
+        text = (self.work / "extracts/task-5.md").read_text()
+        for part in ("spec-setup/verify.md", "the shell", self.SKILL, "- V1: ", "green loan-renewal 5"):
+            self.assertIn(part, text)
+        self.assertIn("NOT GREEN 5", self.stops(1, "green", "5"))
+        self.assertEqual(self.state["tasks"]["5"]["attempts"], 0)
+        self.skill()
+        self.ok("green", "5")
+        out = self.ok("wave")
+        self.assertIn("WAVE 3 OK", out)
+        self.assertIn("TASK 6 kind=verify-app", out)
+        self.assertEqual(self.state["verify_skills"], [f"{self.SKILL}/SKILL.md"])
 
 
 class Explore(Flow):

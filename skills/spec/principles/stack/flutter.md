@@ -17,3 +17,8 @@ Checked: 2026-12-25
 | Work in the background | **workmanager** · background_fetch |
 | Tests | **flutter_test** with mocktail · flutter_test with mockito |
 | Tests of the full app | **Patrol** |
+
+## Layouts
+
+- **Screens by feature, data by type** (the Flutter docs): `lib/ui/<feature>/`, `lib/ui/core/`, `lib/domain/`, `lib/data/repositories/`, `lib/data/services/`, `test/`
+- By feature: `lib/features/<feature>/` with its data and screens, `lib/core/`, `test/`

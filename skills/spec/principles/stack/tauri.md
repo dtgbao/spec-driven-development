@@ -13,3 +13,8 @@ For the interface, use the table of React in the browser. Tauri 3 is an alpha.
 | Secrets | **keyring** · Stronghold plugin (asks for its own password) |
 | Updates | **Updater plugin** |
 | Tests of the full app | **WebdriverIO** with its Tauri service |
+
+## Layouts
+
+- **The Tauri default**: `src/` for the interface, `src-tauri/src/commands/`, `src-tauri/src/domain/`, `src-tauri/capabilities/`, `tests/`
+- A Cargo workspace (Rust code that a second program uses): `src/`, `src-tauri/`, `crates/<name>/`, `tests/`

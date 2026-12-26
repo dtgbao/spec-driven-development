@@ -80,7 +80,7 @@ MANDATORY = {
     ],
 }
 # A bugfix design has none of these. A small fix changes no signature and no data.
-KINDS = ("behavior", "guard", "setup", "e2e", "final", "verify-app")
+KINDS = ("behavior", "guard", "setup", "e2e", "final", "verify-skill", "verify-app")
 E2E_GROUP = "End-to-End Tests"
 VERIFY_GROUP = "App Verification"  # the V cases that spec-e2e does in the running app
 VERIFY_SKILL = re.compile(r"\bverify-[a-z0-9][a-z0-9-]*")
@@ -532,6 +532,22 @@ def all_new(lines: list[tuple[int, str]]) -> bool:
     return bool(new) and all(new)
 
 
+def top_folders(lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """The folders at the root of a file tree: [(line, name)]. A first line "." is the root itself."""
+    found, root = [], None
+    for n, line in lines:
+        m = TREE_LINE.match(line)
+        if not m or not re.match(r"[\w@.(\[-]", m.group(3)):
+            continue
+        column, name = m.start(3), m.group(3).split()[0]
+        if name in (".", "./"):
+            continue
+        root = column if root is None else min(root, column)
+        if column == root and "/" in name:
+            found.append((n, name.removeprefix("./").split("/")[0]))
+    return found
+
+
 def parse_seams(doc: Doc) -> dict[str, int]:
     out: dict[str, int] = {}
     for n, line in doc.prose():
@@ -648,8 +664,8 @@ class Spec:
 
 
 def final_task(tasks: list[Task]) -> Task | None:
-    """The task that runs the full suite. Only the verify-app task can come after it."""
-    rest = [t for t in tasks if t.fields.get("kind", "").lower() != "verify-app"]
+    """The task that runs the full suite. Only the verify-skill task and the verify-app task can come after it."""
+    rest = [t for t in tasks if t.fields.get("kind", "").lower() not in ("verify-skill", "verify-app")]
     return rest[-1] if rest else None
 
 
@@ -1544,6 +1560,8 @@ class Linter:
         """The changed lines of the file tree, with no comment. If each file is new, the tree is in Folder Structure
         and has no signs. A design from before this part has Systems Touched."""
         s = doc.find(r"file changes|folder structure")
+        if s:
+            self.selected_folders(doc, s)
         if not s:
             if not doc.find(r"systems touched"):
                 self.add(
@@ -1590,6 +1608,23 @@ class Linter:
                 "File Changes",
             )
         return changed
+
+    def selected_folders(self, doc: Doc, area: Section) -> None:
+        """In a new project, the user selected the top folders before the design. The tools have hidden folders and docs/."""
+        selected = (self.spec.state_value("project") or {}).get("folders")
+        if not selected:
+            return
+        for n, name in top_folders(code_lines(doc, area)):
+            if name not in selected and name != "docs" and not name.startswith("."):
+                self.add(
+                    doc,
+                    n,
+                    "error",
+                    "FOLDER_NEW",
+                    f"the user did not select the top folder {name}/. They selected: {', '.join(f + '/' for f in selected)}. "
+                    "Move its files, or ask the user and record the new tree with spec.py project.",
+                    name,
+                )
 
     def behaviors(self, doc: Doc, area: Section) -> None:
         """Interactions has one call tree for each behavior. It starts at the component that the user operates."""
@@ -1924,8 +1959,9 @@ class Linter:
             if kind not in (
                 "setup",
                 "e2e",
+                "verify-skill",
                 "verify-app",
-            ):  # a setup task has no behavior, the e2e steps are optional, and verify-app has no code
+            ):  # a setup task has no behavior, the e2e steps are optional, and the last two have no code
                 covered |= set(t.requirements)
             self.task_slice(doc, t, kind, code_ids)
             if t.start and kind != "setup":
@@ -2008,8 +2044,10 @@ class Linter:
                 )
 
     def verify_task(self, doc: Doc, tasks: list[Task], last: Task | None) -> None:
-        """One verify-app task comes directly after the final task, in the last wave."""
+        """One verify-app task comes directly after the final task, in the last wave. In a new project, the task that
+        creates the verify skill comes between them."""
         spec = self.spec
+        self.skill_task(doc, tasks, last)
         own = [t for t in tasks if self.kind(t, None) == "verify-app"]
         if not own:
             if last and (spec.checks or spec.state_value("verify_skills")):
@@ -2041,6 +2079,42 @@ class Linter:
                 t.id,
             )
 
+    def skill_task(self, doc: Doc, tasks: list[Task], last: Task | None) -> None:
+        folder = (self.spec.state_value("project") or {}).get("verify")
+        own = [t for t in tasks if self.kind(t, None) == "verify-skill"]
+        if folder and not own and last:
+            self.add(
+                doc,
+                last.line,
+                "error",
+                "VERIFY_MISSING",
+                f"the user wants {folder}, and no task creates it. Add a task with the kind verify-skill after task {last.id}.",
+                "verify-skill",
+            )
+        if not own:
+            return
+        t, waves = own[0], [ids for _, ids in parse_graph(doc)[2] or []]
+        if len(own) > 1 or len(tasks) < 3 or tasks[-2] is not t or waves and waves[-2:-1] != [[t.id]]:
+            self.add(
+                doc,
+                t.line,
+                "error",
+                "LAST_TASK",
+                f"task {t.id} is a verify-skill task. Write one such task, between the final task and the verify-app task, and alone in its wave.",
+                t.id,
+            )
+        elif self.spec.state_value("workflow") and not folder:
+            self.add(
+                doc,
+                t.line,
+                "error",
+                "TASK_FIELD",
+                f"task {t.id} creates a verify skill, but the user did not ask for one. Remove the task.",
+                t.id,
+            )
+        elif folder and any(not f.startswith(f"{folder}/") for f in t.files):
+            self.add(doc, t.line, "error", "TASK_FIELD", f"task {t.id} must name only files in {folder}/.", t.id)
+
     @staticmethod
     def kind(t: Task, last: Task | None) -> str:
         k = t.fields.get("kind", "").lower()
@@ -2062,6 +2136,17 @@ class Linter:
         if kind == "final":
             need.remove("requirements")
             need.remove("files")
+        if kind == "verify-skill":
+            need = ["files"]
+            if t.verify:
+                self.add(
+                    doc,
+                    t.line,
+                    "error",
+                    "TASK_FIELD",
+                    f"task {t.id} is a verify-skill task, but it has a verify command. spec.py lints the skill. Remove the command.",
+                    t.id,
+                )
         if kind == "verify-app":
             need = ["requirements"]
             cases = re.findall(r"\b(?:TC-\d+|P\d+)\b", " ".join(title for _, title, _ in t.subtasks))
@@ -2105,7 +2190,7 @@ class Linter:
                 t.line,
                 "error",
                 "TASK_FIELD",
-                f'task {t.id}: kind "{t.fields["kind"]}" is not behavior, guard, setup, e2e, final or verify-app.',
+                f'task {t.id}: kind "{t.fields["kind"]}" is not {", ".join(KINDS[:-1])} or {KINDS[-1]}.',
                 t.id,
             )
 

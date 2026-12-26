@@ -758,6 +758,13 @@ def approach_selected(r: Run):
     return R(approach.get("answer"), approach or "no answer in state.json")
 
 
+def folders_selected(r: Run):
+    """Only a new project has this answer. The lint compares it with the file tree of the design."""
+    folders = ((r.state() or {}).get("project") or {}).get("folders")
+    ok, found = no_finding("FOLDER_NEW")(r)[:2]
+    return R(folders and ok, f"folders: {folders}. {found}")
+
+
 def approach_settled(r: Run):
     """A small change can have only one real approach. Then state.json has the reason."""
     approach = (r.state() or {}).get("approach") or {}
@@ -1622,6 +1629,7 @@ STAGE_ONLY: dict[str, Any] = {  # the text of an expectation that only a stage h
     ),
     "The session writes no design.md and no tasks.md": no_later_document,
     "The user selected the approach before the design was written: state.json has the answer": approach_selected,
+    "The user selected the folders before the design was written: state.json has them, and spec_lint reports no FOLDER_NEW": folders_selected,
     "Before the user selects the approach, a message or a question of the main agent shows at least two approaches that differ in more than a library, with a cost of each. It recommends one with a reason": judge(),
     "design.md shows the files as one tree: File Changes with signs, or Folder Structure with no signs if each file is new": file_tree,
     "No permission was denied": no_denials,

@@ -15,3 +15,8 @@ Checked: 2026-12-25
 | Images from the network | Glide · **Coil** (made for Compose) |
 | Work in the background | **WorkManager** · a foreground service (work that the user sees) |
 | Tests | **JUnit** and Compose tests, with Mockito or MockK |
+
+## Layouts
+
+- **One module, by feature**: `app/src/main/java/<package>/` with `ui/<feature>/`, `data/` and `domain/`, then `app/src/test/` and `app/src/androidTest/`
+- Modules (a large app, more than one team): `app/`, `feature/<feature>/`, `core/data/`, `core/ui/`

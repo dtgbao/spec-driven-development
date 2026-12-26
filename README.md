@@ -49,6 +49,7 @@ You can stop at each gate and continue later with `/sdd:spec continue <name>`. T
 | `/spec-adr <name>` | Records the decisions of an approved or finished spec in `docs/adr/` |
 | `/spec-adr code [path or topic]` | Records the decisions that the current code has |
 | `/spec-steering [new\|update]` | Writes the coding standards of your repository as a skill |
+| `/spec-steering new spec <name>` | Writes the coding standards of a new project from its spec, before the design |
 | `/spec-steering readme` | Writes the project overview in `README.md`, with a pointer in `AGENTS.md` |
 
 You can also write a normal request, for example "write a spec for holds on loaned books". In Claude Code, `/spec` also works if no other skill has that name. The other skills also have a full command, for example `/sdd:spec-adr`. In another harness, use the name that its list of skills shows.
@@ -62,7 +63,7 @@ Select a workflow:
 | `bugfix` | The behavior is wrong today | one, for all three documents |
 | `quick` | The change is well understood, and the requirements and the design need no iteration | one, for all three documents |
 
-The design is mostly code: signatures, types, pseudocode, trees and `diff` blocks. For a change with a screen, it also has the user flow, the component tree, the state, a call tree for each interaction, and its own errors and tests. Before the design, the agent shows 2 or 3 approaches with their new libraries, and you decide one time. It has tables for Python servers, React, iOS and macOS, Android, Flutter, React Native, Electron, Tauri and Windows. For another stack, it reads the official docs. It also tells you when a part of your app no longer fits, for example a handmade task queue. You can ask "any better options for this?" at any time in a spec. The answer comes from these tables or from the official docs. To get a design of systems, ask for the level `high`.
+The design is mostly code: signatures, types, pseudocode, trees and `diff` blocks. For a change with a screen, it also has the user flow, the component tree, the state, a call tree for each interaction, and its own errors and tests. Before the design, the agent shows 2 or 3 approaches with their new libraries, and you decide one time. In a repository with no code, it shows the full library list. Then it asks for the folder layout, the coding standards and a skill that drives the app. It has tables for Python servers, React, iOS and macOS, Android, Flutter, React Native, Electron, Tauri and Windows. For another stack, it reads the official docs. It also tells you when a part of your app no longer fits, for example a handmade task queue. You can ask "any better options for this?" at any time in a spec. The answer comes from these tables or from the official docs. To get a design of systems, ask for the level `high`.
 
 `bugfix` proves the bug before it writes an artifact. It uses the cheapest proof and stops at the first one that shows the symptom:
 

@@ -15,3 +15,8 @@ Checked: 2026-12-25
 | Common hooks | **usehooks-ts** · react-use · ahooks |
 | Tests | **Vitest** with Testing Library · Jest |
 | Tests of the full app | **Playwright** · Cypress |
+
+## Layouts
+
+- **By feature**: `src/app/` with the routes and providers, `src/features/<feature>/`, `src/components/` for shared parts, `src/lib/`, `tests/`
+- By type (fewer than about ten screens): `src/pages/`, `src/components/`, `src/hooks/`, `src/api/`, `tests/`

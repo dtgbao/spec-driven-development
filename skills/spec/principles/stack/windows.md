@@ -12,3 +12,8 @@ Checked: 2026-12-25
 | Secrets | **Credential Locker** (at most 20 for each app) · DPAPI (larger data) |
 | Updates | **Microsoft Store** · Velopack (outside the store) · AutoUpdater.NET |
 | Tests | **xUnit** · NUnit · MSTest |
+
+## Layouts
+
+- **By feature**: `src/<App>/Features/<Feature>/` with its view and view model, `src/<App>/Services/`, `src/<App>.Core/`, `tests/<App>.Tests/`
+- By type (few screens): `src/<App>/Views/`, `src/<App>/ViewModels/`, `src/<App>/Services/`, `tests/<App>.Tests/`

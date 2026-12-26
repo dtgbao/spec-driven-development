@@ -16,3 +16,9 @@ Checked: 2026-12-25
 | Retry of an outside call | **tenacity**, or the retry of the job queue · stamina |
 | Dependencies from outside | **`Depends`** of FastAPI · dependency-injector · dishka (jobs and routes share many parts) |
 | Tests | **pytest** |
+
+## Layouts
+
+- **By layer** (one domain, a small app): `app/api/`, `app/services/`, `app/repositories/`, `app/models/`, `app/core/`, `migrations/`, `tests/`
+- By feature (more than about five domains): `app/<feature>/` with its routes, service, repository and models, `app/core/`, `migrations/`, `tests/`
+- Package in `src/` (a library or a command): `src/<package>/`, `tests/`

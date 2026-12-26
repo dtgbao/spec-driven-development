@@ -151,8 +151,10 @@ def collect(
     stages: list | None = None,
     keep: Sequence[str] = (),
     start_app: tuple[int, str] | None = None,
+    from_first: bool = False,
 ) -> dict:
-    """START_APP: the port and the command, for start.py. Only a run that is done gets this check."""
+    """START_APP: the port and the command, for start.py. Only a run that is done gets this check.
+    FROM_FIRST: change.diff starts at the first commit, not at HEAD, for a run that has commits."""
     repo, target = work / run, run_dir / "outputs"
     shutil.rmtree(target, ignore_errors=True)
     (target / "turns").mkdir(parents=True)
@@ -247,9 +249,15 @@ def collect(
         paths = ["--", ".", ":(exclude).specs", ":(exclude)coding-standards-draft"]
         paths += [f":(exclude,glob)**/{f}" for f in LOCKS]
         subprocess.run(["git", "add", "-N", *paths], cwd=repo, check=True)
+        first = ["git", "rev-list", "--max-parents=0", "HEAD"]
+        base = subprocess.run(first, cwd=repo, capture_output=True, text=True, check=True).stdout.split()[-1]
         (target / "change.diff").write_text(
             subprocess.run(
-                ["git", "diff", "HEAD", *paths], cwd=repo, capture_output=True, text=True, check=False
+                ["git", "diff", base if from_first else "HEAD", *paths],
+                cwd=repo,
+                capture_output=True,
+                text=True,
+                check=False,
             ).stdout
         )
     found = list((repo / ".specs").glob("*/.flow/state.json")) + list((repo / ".specs").glob("*/state.json"))

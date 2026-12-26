@@ -9,6 +9,7 @@ You write the documents yourself. The phase `plan` has three documents and one g
 3. Ask before you write, not after. If a decision of the user is open, ask one round, and record it with `TOOL log`. For a difference between the agreed understanding and the code, show both values.
    - `requirements` in design-first: get the criteria from `design.md`. Ask only about gaps of the business. Then do the check in the template: each defect of the design is a question.
    - `tasks`: there is no interview. Write it at once.
+   - A `FOLDERS` line: the user selected these top folders and the tree in `ANSWERS`. Put each file into them. For another top folder, ask, and record the new tree with `TOOL project`.
 4. If an answer changes an approved document, change that document first: read `sync.md`.
 
 ## 2. Open the gate

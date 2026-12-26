@@ -8,6 +8,8 @@ The reader of the skill is an agent that has never seen the app. Write each step
 
 `VERIFY_LINT` is `python3 <folder of this file>/scripts/verify_lint.py`. The forms are in `templates/verify-skill.md` and `templates/verify-feature.md`. Read both before you write.
 
+If a task of a spec sent you here, its extract has the tool, the folder and the flows. Skip section 2, but check the tool with its `--version`, and ask before an install. Do not ask which app to start with. Section 6 is one line for the user.
+
 Do the sections in order. If the skill exists already, do section 1 to find what changed, change only those parts, and then do sections 5 and 6.
 
 ## 1. Read the repository

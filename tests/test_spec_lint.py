@@ -742,6 +742,15 @@ BAD = [
     ("LONG", "warning", F, "tasks.md", "1.1 Write failing tests", "1.1 Write failing tests" + " word" * 20, "subtask"),
     ("OPTIONAL", "info", F, "tasks.md", "## Notes", "## Other", "Notes"),
     (
+        "FOLDER_NEW",
+        "error",
+        D,
+        ".flow/state.json",
+        '"verify_skills"',
+        '"project": {"folders": ["src"]}, "verify_skills"',
+        "top folder tests/",
+    ),
+    (
         "VERIFY_MISSING",
         "error",
         D,
@@ -823,6 +832,31 @@ BAD = [
         "alone in the last wave",
     ),
 ]
+
+
+VERIFY_FOLDER = ".claude/skills/verify-lending"
+
+
+def add_skill_task(folder, skill=VERIFY_FOLDER):
+    """Give the good design-first spec the task that creates the verify skill, before the verify-app task."""
+    p = Path(folder) / "tasks.md"
+    text = p.read_text(encoding="utf-8")
+    for old, new in (
+        ("### 5. Verify", "### 6. Verify"),
+        ("- [ ] 5.1 Drive", "- [ ] 6.1 Drive"),
+        ('{ "id": 3, "tasks": ["5"] }', '{ "id": 3, "tasks": ["5"] },\n    { "id": 4, "tasks": ["6"] }'),
+        (
+            '"5": {\n',
+            f'"5": {{\n      "kind": "verify-skill",\n      "files": ["{skill}/SKILL.md"]\n    }},\n    "6": {{\n',
+        ),
+        (
+            "### 6. Verify",
+            "### 5. Create the skill that drives the app\n\n- [ ] 5.1 Create `verify-lending`\n\n**Acceptance:** the skill passes its lint.\n\n### 6. Verify",
+        ),
+    ):
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    p.write_text(text, encoding="utf-8")
 
 
 def add_e2e(folder, required=False, group="End-to-End Tests", files=("design", "tasks")):
@@ -1153,6 +1187,57 @@ class FormatTests(LintCase):
             [(f.rule, f.file) for f in spec_lint.lint(folder) if f.severity == "error"],
             [("VERIFY_MISSING", "design.md"), ("VERIFY_MISSING", "tasks.md")],
         )
+
+    def new_project(self, **project):
+        """The good design-first spec as the spec of a new project that wants a verify skill."""
+        folder = self.copy(D)
+        add_skill_task(folder)
+        p = folder / ".flow" / "state.json"
+        plan = {"folders": ["src", "tests"], "verify": VERIFY_FOLDER, "tool": "the shell"} | project
+        p.write_text(json.dumps(json.loads(p.read_text()) | {"project": plan}))
+        return folder
+
+    def test_the_task_that_creates_the_verify_skill(self):
+        folder = self.new_project()
+        self.assertEqual([str(f) for f in spec_lint.lint(folder) if f.severity != "info"], [])
+        waves = '{ "id": 3, "tasks": ["5"] },\n    { "id": 4, "tasks": ["6"] }'
+        for rule, message, old, new in (
+            ("VERIFY_MISSING", "no task creates it", '"kind": "verify-skill"', '"kind": "guard"'),
+            ("LAST_TASK", "between the final task", waves, '{ "id": 3, "tasks": ["5", "6"] }'),
+            ("TASK_FIELD", "must name only files in", f"{VERIFY_FOLDER}/SKILL.md", "src/lending/loans.py"),
+            (
+                "TASK_FIELD",
+                "Remove the command",
+                '"kind": "verify-skill",',
+                '"kind": "verify-skill", "verify": "true",',
+            ),
+            ("TASK_FIELD", "does not have", f'"files": ["{VERIFY_FOLDER}/SKILL.md"]', '"design": []'),
+        ):
+            with self.subTest(message=message):
+                folder = self.new_project()
+                p = folder / "tasks.md"
+                self.assertEqual(p.read_text().count(old), 1)
+                p.write_text(p.read_text().replace(old, new))
+                found = [f for f in spec_lint.lint(folder) if f.rule == rule and f.severity == "error"]
+                self.assertTrue([f for f in found if message in f.message], [str(f) for f in spec_lint.lint(folder)])
+        found = spec_lint.lint(self.new_project(verify=None))
+        self.assertTrue([f for f in found if f.rule == "TASK_FIELD" and "did not ask" in f.message])
+
+    def test_the_top_folders_are_the_selected_ones(self):
+        found = [f for f in spec_lint.lint(self.new_project(folders=["src"])) if f.rule == "FOLDER_NEW"]
+        self.assertEqual([(f.severity, f.file, f.subject) for f in found], [("error", "design.md", "tests")])
+        self.assertIn("They selected: src/", found[0].message)
+
+    def test_the_root_of_a_tree(self):
+        for tree, names in (
+            ("server/\n├── app/\n│   └── main.py\nweb/", ["server", "web"]),
+            (".\n├── server/\n│   └── app/\n├── web/\n└── README.md", ["server", "web"]),
+            ("+server/app/\n+└── main.py\n+docs/", ["server", "docs"]),
+            (" src/lending/\n!└── loans.py\n tests/\n+└── test_renew.py", ["src", "tests"]),
+        ):
+            with self.subTest(tree=tree):
+                found = spec_lint.top_folders(list(enumerate(tree.splitlines())))
+                self.assertEqual([name for _, name in found], names)
 
     def test_a_complete_spec_with_a_verify_task_needs_no_state(self):
         """The approval of the review deletes .flow/, so the lint does not know the skills."""

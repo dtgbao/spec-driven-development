@@ -98,6 +98,20 @@ SAVED["invoices-go"] = (
     ),
     {"understanding": "Yes, that is correct.", "requirements": "Yes, I approve requirements.md. No analysis."},
 )
+LIBRARIES = """
+| Need | Choice | Why |
+|---|---|---|
+| Server | FastAPI | The manifest has it |
+| Dashboard | React | The manifest has it |
+| Database | PostgreSQL | The queue is a table of the same database |
+"""
+FOLDERS = """Q: Do you want one folder for each app, with no coding standards and no verify skill?
+A: Yes.
+
+```text
+backend/
+frontend/
+```"""
 LEVELS = {
     "assets-high": "high",
 }  # the design-first fixtures. They start from fresh and share assets/
@@ -307,7 +321,11 @@ def saved_spec(repo: Path, fixture: str, gate: str) -> None:
         state = json.loads((spec / ".flow/state.json").read_text(encoding="utf-8"))
         # The saved design has the approach that the user selected.
         if phase == "design" and state["approach"] is None:
-            run("approach", "Q: Do you want the approach and the stack of this design?\nA: Yes, use them.")
+            run(
+                "approach", f"Q: Do you want the approach and the stack of this design?\n{LIBRARIES}\nA: Yes, use them."
+            )
+            if "project" in state:  # no source code exists
+                run("project", FOLDERS, "--standards", "no", "--verify", "no")
         shutil.copy(src / f"{phase}.md", spec / f"{phase}.md")
         if phase == "requirements" and fixture == "expenses-upload":  # older than the rule
             run("reason", "REQ_TECHNICAL", "requirements.md", "*", "The callers of this app are developers.")

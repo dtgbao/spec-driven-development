@@ -17,3 +17,8 @@ For the data of a server, the state of the whole app, forms and the check of an 
 | Work in the background | **expo-background-task** · react-native-background-fetch |
 | Tests | **React Native Testing Library** with Jest |
 | Tests of the full app | **Maestro** · Detox |
+
+## Layouts
+
+- **Expo Router with features**: `src/app/` with only the routes, `src/features/<feature>/`, `src/components/`, `src/lib/`, `tests/`
+- Expo Router by type (few screens): `src/app/`, `src/components/`, `src/hooks/`, `src/constants/`, `tests/`

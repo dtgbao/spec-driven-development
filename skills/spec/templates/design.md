@@ -56,6 +56,7 @@ A request rarely names an outbox, a migration or a request cache. The author mus
 
 The user selected the approach and its new parts before this phase. The answer is the last `Approach` of the `ANSWERS` file. If two answers are about one part, the last one wins.
 
+- A `FOLDERS` line has the top folders that the user selected, and `ANSWERS` has the tree. The file tree uses only them, `docs/` and the hidden folders of tools.
 - The approach is the frame. The two shapes of step 3 are two ways to build it, not two other approaches.
 - If the approach cannot satisfy a criterion or a stated rule, stop. It is a decision of the user.
 - Write one row in Key Decisions for each new library or server: the need, the choice with its version, and the reason with the rejected alternative.
@@ -373,6 +374,7 @@ For any <inputs>, <result that is always true>.
   - Playwright (recommended): a test runner with exit codes. It runs headless.
   - e2e (`e2e-inc/e2e`): TypeScript tests for web and mobile. Its natural-language steps need a model login or key.
 - App Verification is necessary if the brief has a `VERIFY` line. Else leave it out. `spec-e2e` does these cases in the running app after the full suite, as a developer who tests their own work.
+  - A `VERIFY_SKILL` line says that the skill does not exist yet: a task of this plan creates it. Then write a V case for each main flow, and skip the next step.
   - Read each `VERIFY` skill and its `features/README.md`. Name the skill of the app that the change touches in the line above the list.
   - Write one V case for each user flow that the change adds or changes. Give the steps that a user can do, the exact data, and the result that a user can see. Name the side effect too, such as a saved row or a sent mail.
   - If the change has no visible effect, write one V case for the flow that it can break.

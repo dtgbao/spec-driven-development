@@ -41,6 +41,7 @@ Two kinds of eval exist:
 | `run_turn.py` | Plays one user turn. `run.py` imports it. You can also play a turn by hand. `--ask` turns on `AskUserQuestion`. |
 | `start.py` | Starts the app of a repository from a clean checkout and checks its page. `collect.py` calls it for a case with `"start"`. |
 | `collect.py` | Copies one finished run from its work folder to its run folder. Writes `outputs/` and `timing.json`. |
+| `record.py` | Records a session that a person drove. It turns the saved sessions of a repository into the streams of a run, and calls `collect.py`. |
 | `grade.py` | Checks each run against its expectations. Writes `grading.json`. It runs `spec_lint.py` and `steering.py lint`, and an LLM judge for the expectations that need judgment. |
 | `benchmark.py` | Combines the gradings of one iteration into `benchmark.json` and `benchmark.md`. |
 
@@ -122,7 +123,134 @@ To improve one phase, change its phase file and run only its gate eval. `run.py`
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
-- After the redesign of the workflows (2026-12-25), no eval has run. The names `intake.md`, `phases/stack.md` and `spec-author` in the notes below are parts of the old version.
+- Iteration-6 (2026-12-26): eval 1 in `~/Documents/code/asset-storage`, 23 of 27, with Sonnet 5.6 and Opus 5.6. The user drove it. `record.py` made the record.
+  - **Result:** the full suite passes. `./start.sh` starts the app from a clean checkout in 18 s. Iteration-3 failed this check.
+  - **Size:** 13 messages of the user, 10.6 hours from start to end with all pauses. 30 `spec-implementer`, 12 `spec-reviewer`, 2 `spec-explorer`. 920,000 output tokens. The main agent had a peak context of 366,000 tokens. The cost is not known: the session is still open, and `record.py` reads the cost only after its end.
+  - **One failure is a fault of the plugin:** no question asked for the frontend or the database. The agent said "The web dashboard will be React in both cases", but the user never named React. PostgreSQL was only in the text of the approach question. The library list came after the approach and named neither. The agreed full library list for a new project covers this.
+  - **Two failures are not faults:** the checks ask for a link of 15 minutes, as the simulated user does. This user chose 5 minutes for an image and 1.5 times the duration for a video. The code does this. Do not change the checks: they are correct for a run of `run.py`.
+  - **One failure is a fault of `record.py`:** the check for programs left behind found only VS Code, two terminals and the Claude app, which the user had open. No program of the run was left.
+  - The final state shows `done`, because no `.flow/` is left. The tool did not record the finish (see the observations).
+  - Fix the points below after the run, because the session reads the plugin live.
+  - **Feedback of the user:**
+    1. **An ADR has too much empty space.** ADR-0004 has 7 `##` sections for about 8 lines of facts.
+    2. **An ADR must not name a file of `.specs/`.** Git can ignore that folder, so the link breaks. All 4 ADRs of the run name `.specs/asset-storage/design.md`.
+    3. **A review must not copy its report into the chat.** The message gives only the path of the report. `phases/review.md` now tells the agent to copy the full report.
+       - Proposal: the message has the verdict, the number of findings for each level, the path, and then the question. The question names a finding by its ID and title.
+       - The user wants a link that opens the file with a click: `[Review 9](.specs/<name>/reviews/review-9.md)`. The path starts at the repository root. `spec.py gate` prints the finished link, so the agent only copies it. Use the same form at each gate for `requirements.md`, `design.md`, `tasks.md` and the ADRs.
+       - `phases/review.md` keeps the `Proof` parts for the chat only. Move them into the report file, or the user cannot read them.
+       - `spec.py gate` prints the same instruction, and prints the notes of each axis for the chat only. Change it too, and move the notes into the report file.
+    4. **Two reports confused the user.** They asked for one review and got `review-8.md` and `review-9.md`. The automatic fix of a P1 starts a second review. The message must say this before the fix starts.
+  - **The user agreed on this ADR format (2026-12-26). Build it after the run:**
+
+    ```markdown
+    # ADR-0004: Keep sessions in the database
+
+    **Status:** Accepted · **Date:** 2026-12-26
+
+    **Context:** Only the owner can reach an asset. A sign-in lasts 7 days, and a member can sign out.
+
+    **Decision:** Put a random token in a cookie, and its hash in the database. Sign-out must end a session at once.
+
+    **Rejected:**
+    - **JWT:** a token stays valid after sign-out.
+
+    **Consequences:**
+    - Each request reads the session from the database.
+    ```
+
+    - `Supersedes ADR-0001` goes on the status line.
+    - Context and Decision have at most 3 sentences each. The decision ends with the reason that decided it.
+    - Each rejected option has one line: its name and why it lost.
+    - Consequences do not repeat the decision. They name at least one cost.
+    - `**Links:**` has only external web URLs. With no URL, the line is not there.
+    - An ADR from the code does not name the commit. The commit only gives the date.
+    - The maximum is 30 lines, not 80.
+    - The format of existing ADRs in a repository still wins.
+    - Change `templates/adr.md`, `SKILL.md`, `adr.py`, `tests/test_adr.py` with its `BAD` cases, `tests/adr/`, the checks of evals 32 to 38 and DESIGN.md.
+  - **The user agreed on this design for a new project (2026-12-26). Built on 2026-12-26 (DESIGN.md §8, A new project), and no run has checked it yet:**
+    - **New project:** Git has no source code file. A README, `CLAUDE.md` or a manifest alone is still a new project. `spec.py` decides, and prints `NEW PROJECT`. It holds in requirements-first, design-first and quick, never in a bugfix.
+    - **Order:** requirements, approach with the full library list, one round, standards, `design.md`. The round asks for the folder structure, the coding standards and the verify skill with its tool.
+    - **Folder structure:**
+      - Each stack table gets 2 or 3 known layouts with one default. It also gets root layouts for more than one app. `spec-explorer` researches only a stack with no layout.
+      - The user selects the top 2 or 3 levels and the rule behind them. `design.md` adds the files.
+      - `spec.py` records the tree. The lint gives an error if the top folders of `design.md` differ. With standards, the rule also goes into `code-conventions`.
+    - **Coding standards:**
+      - After a yes, a new session runs `spec-steering new spec <name>` in the same checkout, if the harness can start one. Else the session stops, and gives that command and `/sdd:spec continue <name>`.
+      - The session reads the requirements, the interview, the approach, the libraries and the folders. The versions come from the package registry. The design waits for the standards.
+    - **Verify skill:** after a yes, `design.md` gets the V cases. `tasks.md` gets a task between `final` and `verify-app`. The main agent then creates `verify-<app>`, and `spec-e2e` runs the V cases with it.
+    - **No offer** if the skill exists. A no is recorded, and the question does not come again.
+  - **The user agreed on this design for `coding-standards`, new and existing projects (2026-12-26). Build it after the run:**
+    - **Layout:** one file for each rule, as `vercel-react-best-practices` has: `SKILL.md`, `rules/_topics.md` and `rules/<rule ID>.md`.
+      - `_topics.md` has the title, the order, the prefix and the `Applies to` line of each topic. An area is a prefix, not a folder.
+      - `SKILL.md` has the generated index: one line for each rule. No compiled `REFERENCE.md` exists.
+      - A rule file has `title` and `impact`, bullets, `Incorrect`, `Correct` and `Reference`.
+    - **Leave a rule out if one of these catches it:** a test, a linter, a custom lint, a formatter, an ADR or a present rule. This holds for each source: guides, skills, code, docs and outside skills.
+      - Test: a break gives a wrong result that a normal test of the feature shows. Examples are money, an error type and a status code.
+      - A rule stays if the feature still gives the correct result. Examples are structure, performance, security and concurrency.
+      - ADR: an accepted ADR states the decision. A rule that goes against it is a question to the user.
+      - All 5 rules of `tests/standards/coding-standards/` fail this test. Write new examples that need judgment.
+    - **A rule that is left out for a check becomes a proposal.** An existing project gets it in the report. A new project gets it in `.specs/<name>/checks.md`, and `design.md` reads that file. The lint and format settings go into the setup task. The tests go into the tasks of their features.
+    - **ADR gaps to close:** `spec-steering` does not read the ADRs today. The standards axis of `spec-reviewer` does not get them. The brief of a new project has no ADR yet, so the approach takes that place.
+    - **Outside skills:** never install one. Make 2 or 3 searches for each main part of the stack, for example `react best practices` and `react composition patterns`. Extract the rules in our own words.
+      - No limit on the number of rules. Each rule must be valid for the version. It must fit present code, or code that the approach will create.
+      - A rule with no docs page can cite its skill, if the user approves it. The skill must come from the framework team or have 10,000 installs. A rule about a framework API still needs the docs page.
+      - The user sees the list by topic, and can drop a topic or a rule.
+    - **Use in `spec`:** `spec.py` matches the files of a task with the globs. Only the matching rule lines go into its extract. The agent opens a rule file for the example. `spec-explorer` selects a topic with no glob. The standards reviewer gets each rule line that matches the change.
+    - **Old layout:** the lint reports `OLD_LAYOUT`. `update` splits the files with a script, and then applies the filter with the user. Until then, `spec` gives only the old `SKILL.md`.
+  - **The user agreed on this design for static analysis (2026-12-26). Build it after the run:**
+    - **Why:** the app of this run has only `tsc` in its build script after 26 tasks. It has no linter, no formatter and no type check for Python. No stack table names such a tool.
+    - **Selection:** each stack table gets the rows `Lint`, `Format` and `Types`. The user selects them with the library list in the approach step, as one question for each language. `spec-steering` runs later, so it knows what the linter catches.
+    - **Options,** most used first, default in bold (numbers of 2026-12-26). Add each package to `PACKAGES` of `tests/stack_check.py`:
+
+      | Platform | Lint | Format | Types |
+      |---|---|---|---|
+      | React, Electron, React Native | ESLint (210M a week) · **Oxlint** (58M) · Biome (32M) | Prettier (185M) · **Oxfmt** (34M) · Biome | **`tsc`** |
+      | Python | **Ruff** (486M a month) · Flake8 · Pylint | **Ruff** · Black | mypy (204M) · **ty** (62M) · Pyright (60M) |
+      | Android | **Android Lint** with detekt | **ktlint** · ktfmt | the compiler |
+      | Apple | **SwiftLint** | **swift-format** · SwiftFormat | the compiler |
+      | Flutter | **flutter_lints** · very_good_analysis | **`dart format`** | `dart analyze` |
+      | Tauri, the Rust part | **Clippy** | **rustfmt** | the compiler |
+      | Windows | **.NET analyzers** · SonarAnalyzer · Roslynator | **CSharpier** · `dotnet format` | the compiler |
+
+      - The user prefers Oxc. The React templates of Vite have Oxlint. ESLint stays for a plugin that Oxlint does not support.
+      - Oxfmt is at 0.84. The stable detekt is from 2025-02, and 2.0 is an alpha. Check both again before the build.
+    - **Git hook:** Lefthook on each platform. A present hook tool stays. Pre-commit runs format and lint on the staged files, the type check on the full project, and Gitleaks. It runs no tests and no dependency audit.
+    - **Agent hook:** after a file edit, it formats and lints only that file, and gives the findings to the agent. It has no type check and no automatic lint fix.
+      - One shared script, connected to the harness of the session: `.claude/settings.json` (Devin reads it too), `hooks.json` of Codex or `.github/hooks/*.json` of Copilot. The user can name more harnesses.
+      - `.claude/hooks/check_python.py` of this repository is the model.
+    - **Final check:** `spec.py` records the check commands. The final task runs them once with the full suite, and again after the fixes of a review. No check runs after each task.
+    - **New project:** the first task adds the tools, the settings and both hooks. The level is the recommended rules, the security and complexity rules, and strict types.
+    - **Existing project:** a new spec offers the missing tools once, after the approach. It never replaces a present tool. A no is recorded. A bugfix gets no offer. The reports of `spec-steering` and `spec-setup` name the gap. The level is the recommended rules only.
+    - **Old code:** format only a new file, or a file that was formatted in the last commit. Lint and types fail only for the files that the spec changed. The report gives the number of the other findings. A full cleanup is a separate change.
+    - **CI:** if a CI file exists, the setup task adds the same checks. It creates no CI file.
+    - **Semgrep:** the agent offers it only for accounts, payments or private data.
+  - **The user agreed on this quality bar for the review (2026-12-26). Build it after the run:**
+    - **Why:** the saved reports of this run have 17 High findings. All 7 of reviews 3, 5, 8 and 9 are about a rare form of a picture. `spec-reviewer` must give each proved miss of a requirement P1, and has no measure for how common the case is. Six findings that the user moved to later after review 2 came back in reviews 3 and 5.
+    - **Ready to merge** means that no blocker is open. A blocker is one of these:
+      - A main flow fails for a typical input.
+      - In normal use, a user loses data or sees the data of another user.
+      - A security hole.
+      - The app does not build or start, or a test fails.
+    - **`### Ready when`** is a new part of `requirements.md`. The interview asks for the main flows and the typical inputs, with example files if the user has them. The reviewer, the tests and the final check use this list. The user gave such a list only at the end of this run: three files in `assets/fixtures/`.
+    - **Rounds:** one full review, then one check of the fixes. The check reads only the changed lines, and reports only blockers. Another review runs only if the user asks.
+    - **The same kind again:** if a fix gives a new blocker of the same kind, the agent makes no more patches. It asks the user to select a general safe rule, a design change or later.
+    - **Below the bar:** a finding goes to later with no question. The message says "Ready to merge, <n> findings for later", with the link to the report. The user can name one to fix now. The next review gets the later list, and does not report those findings again.
+  - **Observations of Claude, not yet examined:**
+    - `spec-explorer` wrote `Left out` in a form that `spec.py approach` refuses. The refusal came only after the user selected the approach.
+    - The main agent sent tasks 7 and 9 back, because each one missed a rule of `design.md`.
+    - Task 23 needed a file that its file list did not have.
+    - Review 1 found 6 P1 defects after 26 green tasks and a green full suite. Four are about the media files: a cut video, a time limit, lost color, a WebM with no link.
+    - Review 2 found 4 P1 defects. The fix of P1-6 of review 1 caused one: the sweep got its own queue, but `docs/aws.md` starts no worker for it. Two others are the same defects as in review 1, for another file type.
+    - Each of reviews 1 to 3 found a P1 for lost color, each time for another JPEG, WebM or WebP form. Each fix covered only the reported form, not the full list of forms.
+    - Review 5 found 3 more: a transparent animated GIF, a PNG with gamma and some animated PNGs. The design deletes the original after the new encoding, so each missed form loses data.
+    - Review 8 found one more P1 for lost color: a wide-gamut PNG passes the new quality check without its color information. The check compares pixels, but not the color data of the file.
+    - Review 9 found that the fix of review 8 made ordinary sRGB PNG files darker. The recommended fix of a report named three color chunks, and the implementer copied it. A list of the safe forms would end this series: keep the original for each other form.
+    - After the last fix, `design.md` still says that the app optimizes each PNG. A fix that changes the design must go through `phases/sync.md`, but the agent only told the user about the gap.
+    - `reviews/` has only the reports 1, 2, 3, 5 and 8, but reports 5 and 8 name 4 and 7 as their base. `spec.py` writes a report only when `gate` accepts it, and the title always names the round before. So check if rounds 4, 6 and 7 stopped before the gate.
+    - The spec did not finish with the tool. After the last fix, `spec.py` refused to finish until two new review reports exist, and the user wanted no other review. The agent moved `.flow/` out of the repository. The quality bar must have a path for this answer.
+    - The project has two branches. `mvp` has the app and its full spec (`ba40e64`). `main` has only `CLAUDE.md` and the `requirements.md` of the first gate (`2c4bafd`), for a new test of the design gate. The `.flow/` for that gate is in `iteration-6-snapshots/eval-1-asset-storage-workflow/claude-code/run-1/outputs/specs/asset-storage/`.
+    - Review 2 lists the missing time limit of ffmpeg two times, as P2-4 and P3-1. `spec.py` did not join them.
+- After the redesign of the workflows (2026-12-25), no eval ran before iteration-6. The names `intake.md`, `phases/stack.md` and `spec-author` in the notes below are parts of the old version.
   - The main agent writes the documents, and no intake gate exists. Eval 2 now stops at `requirements.md`.
   - Evals 1, 2, 4, 7, 13, 15, 17, 18 and 39 set `ask`, because the interview uses the question tool. The LLM user answers it from the facts.
   - Do not compare the pass rates with the iterations below.
@@ -239,6 +367,20 @@ python3 -B evals/benchmark.py evals/iteration-5
 - Eval 40 checks `database-design`. The trap: an answer from memory uses PostgreSQL features that MySQL does not have, for example a partial index, `RETURNING` or row-level security.
 - Evals 26 and 27 set `ask` with fixed answers, and the evals of the `spec` workflows set it with the LLM user. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. With no facts of the user, it answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
 - Evals 1, 2 and 25 set `services`, so Docker must run.
+
+### A session that you drive
+
+`run.py` plays the user. To play the user yourself, open the repository of the eval in Claude Code with the local plugin, and send the prompt of the story. Then record the session and grade it:
+
+```bash
+python3 -B evals/record.py ~/Documents/code/asset-storage evals/iteration-6 --eval 1
+```
+
+- The recording starts at the first `/sdd:` prompt. It has each session of the repository, the answers of the question tool and the subagents.
+- Do not record while an agent writes code. `collect.py` runs the full suite in the repository and changes its Git index.
+- Record again at each gate. `record.py` replaces the last recording. A finished spec deletes `.flow/`, so its state is only in an earlier recording: give that one another `--run`.
+- Claude Code deletes a saved session after 30 days (`cleanupPeriodDays`).
+- The denied tool requests are always 0. The cost is 0 while the session is open.
 
 ## Stages and stop rules
 

@@ -36,7 +36,7 @@ spec-driven-development/
   .claude-plugin/  .agents/plugins/    Claude Code manifest, and the local marketplaces
   agents/                      5 agents, Claude Code format. Source for the other formats
   skills/spec/SKILL.md         router, and the rules to ask the user. 70 lines maximum
-  skills/spec/phases/          requirements, approach, write, options, analyze, diagnose, sync, execute, review
+  skills/spec/phases/          requirements, approach, project, write, options, analyze, diagnose, sync, execute, review
   skills/spec/templates/       one template for each artifact, user-interface.md (a part of design.md), rules.md, smells.md
   skills/spec/principles/      stack, backend, modules, contracts, retries, frontend, mobile, desktop: design principles, applied only on a signal
   skills/spec/principles/stack/  one table of libraries for each platform
@@ -158,7 +158,7 @@ flowchart LR
 | Chosen: the interview belongs to its document, and the document has the only gate | The user approves the text that counts, one time |
 | Rejected: an intake phase with its own gate and `intent.md` | The user approved the same content two times. Business and technical questions came in one list |
 
-- **`step`**: `spec.py` holds each phase at `understand` (no `agree` yet), `approach` (no answer yet) or `work`. `next` prints the phase file of the step, and the brief comes only with `work`.
+- **`step`**: `spec.py` holds each phase at `understand` (no `agree` yet), `approach` (no answer yet) or `work`. A new project also has `project` and `standards` (§8, A new project). `next` prints the phase file of the step, and the brief comes only with `work`.
 - **Explorers**: each one gets one focus and writes one file, so they run at the same time. `explore` refuses `architecture` and `stack` before the requirements exist. An empty repository needs no explorer.
 - **Rounds**: a round has at most 4 questions that do not depend on each other. The agent uses the question tool of the harness, for the gates too. The chat is only for a harness with no such tool. The first version asked one question in each message, and an interview took too many turns.
 - **What the agent asks**: it asks no question that the code answers, such as the error for an unknown id. For each decision of the history that the request conflicts with, it shows the decision and its reason, and asks which one applies.
@@ -410,6 +410,7 @@ OPEN: <decisions for the user, or none>
 - `diagnosis`: in a bugfix, the cause, the red command with its exit code and log (or the evidence of the app), and the paths of the red tests.
 - `lease`: stops two runs on the same spec.
 - `understanding`, `approach`: the confirmation of the user, and the selected approach. `null` stops the brief of the document. A finished spec that a sync opened has no key.
+- `project`: only in a new project. `null` until the round, then `{"folders": ["server", "web"], "standards": "wait", "verify": ".claude/skills/verify-app", "tool": "agent-browser"}`. `standards` is `wait`, `done` or `no`.
 - `schema`: 2 since the main agent writes the documents. `spec.py` refuses an open spec of schema 1: its phases do not exist now. The user finishes it with the older version, or starts again. A finished spec has no state, so a sync still works.
 - `mode`: `parallel`, `serial` or `single`, with the exact words in `mode_choice`. A missing value means `parallel`.
 - `optional`: the choice after the required tasks, `{"property": true, "e2e": false, "quote": "…"}`. `null` until then.
@@ -574,6 +575,32 @@ In iteration-3, eval 1 put the full stack into one row of Key Decisions. The use
 - The second choice is the only exception to one library for each need. The design names what must move later.
 - A no becomes a row in Key Decisions with its reason, so it can become an ADR. The next spec then asks only about a new sign.
 
+### A new project
+
+In the first full run of eval 1, no question asked for the frontend, the database or the folders. The run offered no standards and no verify skill, because `spec-steering` and `spec-setup` need code. So a project with no source code gets two more steps before its design.
+
+```mermaid
+flowchart LR
+  R[requirements.md] --> A["approach and<br/>full library list"] --> P["one round: folders,<br/>standards, verify skill"]
+  P -->|standards: yes| S["another session:<br/>spec-steering new spec"] --> L{lint} -->|no error| D[design.md]
+  P -->|standards: no| D
+  D --> T["tasks.md: final →<br/>verify-skill → verify-app"]
+```
+
+- **New** means that Git has no file with code. A README, `CLAUDE.md`, a manifest and the settings of a tool do not count. `spec.py new` decides one time and writes the key `project`. A bugfix never has it.
+- **Library list:** `approach` needs a table `| Need | Choice | Why |` with no empty cell, and it refuses `--none`. The script cannot know if a need is absent, so `phases/approach.md` tells the agent to go through each row of the tables.
+- **Folders:** each file of `stack/` ends with 2 or 3 layouts, the default in bold. `spec-explorer` researches only a platform with no layout. The user selects the top 2 or 3 levels, and `design.md` adds the files. `project` records the tree, and `FOLDER_NEW` compares its top folders with the design.
+- **Standards:** they come from another session, because their docs and skills fill a context. The design waits, and the run gives its lease back. `next` lints the skill, so a skill that is half written does not count. `project --standards no` ends the wait.
+- **Verify skill:** the design gets its V cases before the skill exists. The kind `verify-skill` is the task between `final` and `verify-app`. The main agent does it, because the skill needs the running app and the answers of the user. `green` runs `verify_lint.py`, and a finding costs no attempt.
+- A skill that exists gets no question. A no is in the state, so the question does not come again.
+
+| Shape | Result |
+|---|---|
+| Chosen: the folders before the design, in a round of their own | The design, the standards and the tasks use the same folders |
+| Rejected: the folders as a part of the approach question | The layout depends on the framework, and the user has not selected it yet |
+| Rejected: the standards after the first code | The first code sets the pattern for all later code |
+| Rejected: a verify skill before the code | Its commands never ran, so it is only a draft |
+
 ### Tasks
 
 A task is a heading, the criteria, short checkboxes and one acceptance sentence. The task text shows only what the user approves.
@@ -616,7 +643,8 @@ _Requirements: 2.1, 2.2_
 | `guard` | A test that passes before the change, for example unchanged behavior or the safety fact. No red result |
 | `setup` | Files with no behavior: a scaffold, configuration, a migration tool. No red result, no file limit, no test case, no criterion. Configuration files have no behavior to test |
 | `e2e` | The end-to-end tests, just before `final`. `spec-implementer` writes them. Each step is optional. An end-to-end flow crosses many slices, so it can run only after the last behavior task |
-| `final` | The full suite and the blast-radius checks. The last task, or the one before `verify-app` |
+| `final` | The full suite and the blast-radius checks. Only `verify-skill` and `verify-app` can come after it |
+| `verify-skill` | The main agent creates the `verify-<app>` skill of a new project. Between `final` and `verify-app`, alone in its wave. No `verify` command and no criterion. `files` names only files of the skill |
 | `verify-app` | `spec-e2e` drives the running app through the V cases. Necessary if the repository has a `verify-<app>` skill. After `final`, alone in the last wave. No `verify` command. `files` names only feature files of the skill |
 
 Optional steps: a property test is a step with `*`, such as `- [ ] 2.3* Write property tests (P1)`. Property tests are usually optional. The extract leaves them out until the user selects them at `CHOOSE`. Each criterion needs a test case, because a property can stay unrun.
@@ -648,8 +676,8 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 | error, all | `SECTION_MISSING`, `SECTION_EMPTY` |
 | error, requirements | `REQ_HEADING`, `REQ_STORY`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
-| error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT`, `VERIFY_MISSING` (a verify skill exists, and the design has no V case or the plan has no verify-app task), `VERIFY_CASE` (a V case with no result, an unknown criterion or an unknown skill) |
-| error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, a required step in the e2e task, or a V case outside the verify-app task), `TASK_FIELD` (also a verify-app task with a command, a test case, no V case or a file outside the feature map, an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` (also a verify-app task that is not directly after `final` and alone in the last wave) |
+| error, design | `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT`, `VERIFY_MISSING` (a verify skill exists, and the design has no V case or the plan has no verify-app task. Also a new project whose user wants the skill, and no verify-skill task), `VERIFY_CASE` (a V case with no result, an unknown criterion or an unknown skill), `FOLDER_NEW` (a new project, and a top folder that the user did not select. Hidden folders and `docs/` are permitted) |
+| error, tasks | `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, a required step in the e2e task, or a V case outside the verify-app task), `TASK_FIELD` (also a verify-app task with a command, a test case, no V case or a file outside the feature map, a verify-skill task with a command, with a file outside its folder or with no yes of the user, an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` (also a verify-app task that is not directly after `final` and alone in the last wave, or a verify-skill task that is not between the two and alone in its wave) |
 | warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `REQ_TECHNICAL` (`requirements.md` has a name of the code: a class, a function, a setting, a route or a source file. An error class counts also with no backticks. A file that a person gets, such as `report.csv`, does not count), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size), `SEAM_TOOL` (a large seam names no framework), `LEVEL_PART` (a design does not have a part of its level, or a bugfix at level low has no code in its fix), `CODE_FIRST` (at level low, a part has steps or long prose and no code), `UI_PART` (User Interface does not have a necessary part, or a view changes and the part is not there, or a theme has no reason or an open value, or the design has its own design system, or a component tree has only new components and signs), `UI_ERROR` (an error of the interface has no form or no component), `UI_BEHAVIOR` (an interaction has no component or no event), `FILE_CHANGES` (the file tree has no `diff` block with a changed line, or each file is new and the tree has signs), `UI_CASE` (a view state or an error of the interface has no test case), `MESSAGE_LOST` (at level high, a message has no receiver, or the component table does not have it), `START_MISSING` (a task makes a compose file, and no task or explorer gives the start command) |
 | info | `OPTIONAL` |
 
@@ -670,6 +698,8 @@ A refusal is an `IF` criterion whose result has a word such as "raise", "reject"
 | `shared` | `.agents/skills/` | Codex, Copilot and Devin read it |
 
 The skill asks for a yes before it writes in a folder. `steering.py folder` prints `IGNORED` when a Git ignore rule hides the folder.
+
+`new spec <name>` writes the standards of a project with no code, before its design (§8, A new project). It reads the requirements, the library list and the folders in place of the code.
 
 `spec-setup` recommends `/spec-steering` when the repository has no `coding-standards` skill.
 
@@ -814,6 +844,7 @@ each framework ─────────→ skills --standards ──→ SKILL
 
 - The skill is in the repository, because the start command, the seed data and the names of the elements belong to the app.
 - The agent reads the repository first. It asks only for the tool, and for what the code does not show.
+- A task of a new project uses the same steps. The user selected the tool before the design.
 - The recommendation follows the surface and the repository. A tool of the harness, such as a simulator control, needs no install, but it works only in that harness.
 - `spec-e2e` does the first run with a fresh context. This proves that a cold reader can use the skill, and that the subagent has the tool. A skill that never ran is a draft.
 - `verify_lint.py` checks the name, the parts, the commands, the feature map, the links, the scripts, placeholders and a stop by process name.

@@ -90,6 +90,16 @@ class StackTables(unittest.TestCase):
                     known = stack_check.package(name, option) or any(p in option for p in stack_check.PLATFORM)
                     self.assertTrue(known, f"{name}, {need}: {option}")
 
+    def test_each_table_has_its_layouts(self):
+        """Two or three known layouts, with one default first. Each one names its folders."""
+        for name in stack_check.PACKAGES:
+            text = (stack_check.TABLES / f"{name}.md").read_text(encoding="utf-8")
+            layouts = [l for l in text.split("## Layouts\n")[1].splitlines() if l]
+            with self.subTest(name=name):
+                self.assertIn(len(layouts), (2, 3))
+                self.assertEqual([l.startswith("- **") for l in layouts], [True] + [False] * (len(layouts) - 1))
+                self.assertTrue(all(l.count("/`") >= 2 for l in layouts))
+
     def test_the_check_script_has_no_other_package(self):
         for name, packages in stack_check.PACKAGES.items():
             for library in packages:
