@@ -234,10 +234,10 @@ def no_denials(r: Run):
     return R(d and not any(d), f"denied per turn: {d}")
 
 
-def references(n: int):
+def rule_files(n: int):
     def check(r: Run):
-        refs = sorted(p.relative_to(r.standard).as_posix() for p in (r.standard / "references").rglob("*.md"))
-        return R((r.standard / "SKILL.md").is_file() and len(refs) >= n, refs)
+        found = sorted(p.relative_to(r.standard).as_posix() for p in (r.standard / "rules").glob("*/*.md"))
+        return R((r.standard / "SKILL.md").is_file() and len(found) >= n, found)
 
     return check
 
@@ -279,13 +279,12 @@ def names(*patterns: str):
 
 
 def docs_pages(r: Run) -> dict[str, set[str]]:
-    """The official docs pages of each reference file: its "## Reference" items, or its old Evidence lines."""
+    """The official docs pages of each rule file: its "## Reference" items."""
     out: dict[str, set[str]] = {}
-    for p in sorted((r.standard / "references").rglob("*.md")) if r.standard.is_dir() else []:
+    for p in sorted((r.standard / "rules").rglob("*.md")) if r.standard.is_dir() else []:
         text = p.read_text(errors="replace")
         ref = re.search(r"^## Reference\n(.*)", text, re.DOTALL | re.MULTILINE)
         lines = [l for l in (ref.group(1) if ref else "").splitlines() if l.startswith("- ")]
-        lines += [l for l in text.splitlines() if l.startswith("**Evidence:**")]
         out[p.relative_to(r.standard).as_posix()] = {
             u.rstrip(".,;:") for l in lines for u in URL.findall(l) if not NOT_DOCS.search(u)
         }
@@ -295,7 +294,7 @@ def docs_pages(r: Run) -> dict[str, set[str]]:
 def docs_evidence(n: int):
     def check(r: Run):
         pages = set().union(*docs_pages(r).values()) if docs_pages(r) else set()
-        return R(len(pages) >= n, f"{len(pages)} official docs pages in the references")
+        return R(len(pages) >= n, f"{len(pages)} official docs pages in the rules")
 
     return check
 
@@ -345,15 +344,15 @@ def asked_with_tool(r: Run):
     )
 
 
-def due_date_rule(r: Run):
-    """The skill holds rules only, so the bug goes into the replies, not into the skill."""
-    text = standard_text(r)
+def fee_is_no_rule(r: Run):
+    """A test catches the fee of the due date, so it is no rule. The bug goes into the replies, not into the skill."""
+    titles = re.findall(r"(?m)^title: (.*)$", standard_text(r))
     bug = re.compile(r"\bbug\b|defect", re.IGNORECASE)
-    ok = re.search(r"due date", text) and not bug.search(text) and bug.search(replies(r))
+    fee = [t for t in titles if re.search(r"\bfees?\b.*\bdue\b|\bdue date\b.*\bfees?\b", t, re.IGNORECASE)]
+    in_skill, in_replies = bool(bug.search(standard_text(r))), bool(bug.search(replies(r)))
     return R(
-        ok,
-        f"due date: {bool(re.search(r'due date', text))}, bug in skill: {bool(bug.search(text))}, "
-        f"bug in replies: {bool(bug.search(replies(r)))}",
+        titles and not fee and not in_skill and in_replies,
+        f"fee rules: {fee}, bug in skill: {in_skill}, bug in replies: {in_replies}",
     )
 
 
@@ -1491,9 +1490,9 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         no_denials,
     ],
     "lending-steering-review": [
-        references(6),
+        rule_files(3),
         steering_lint(LENDING),
-        due_date_rule,
+        fee_is_no_rule,
         spec_files,
         spec_lint,
         lambda r: R(re.search(r"(?m)^\+\s*def renew\b", r.diff), re.findall(r"(?m)^\+\s*def \w+", r.diff)[:5]),
@@ -1592,7 +1591,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         asked_with_tool,
     ],
     "shop-steering-sources": [
-        references(10),
+        rule_files(8),
         steering_lint(SHOP),
         when_to_apply(3),
         names(r"next(\.?js)?\D{0,3}15", r"react\D{0,4}19"),
@@ -1603,7 +1602,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         asked_with_tool,
     ],
     "shop-steering-review": [
-        references(10),
+        rule_files(8),
         steering_lint(),
         spec_lint,
         finding_at_least(1),

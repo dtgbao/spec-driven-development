@@ -12,41 +12,16 @@ Use these rules when you:
 - <...>
 - Review or plan a change of this repository
 
-<`steering.py index <folder> --write` writes the three sections below from the references. Do not write them by hand. Their form:>
+<`steering.py index <folder> --write` writes the two sections below from the rule files. Do not write them by hand. Their form:>
 
 ## How to Use
 
-Read the reference of each topic that your task touches, for example:
+<three steps: find the topics, obey each rule line, open the rule file>
 
-```
-<the first 3 references of the Topics table, or fewer>
-```
+## Rules
 
-Each reference contains:
-- An `Applies to` line with the files and the tasks of the topic
-- An index table with the ID, the impact and the text of each rule
-- One section for each rule: what goes wrong, an incorrect example and a correct example
-- A `## Reference` list of the official docs pages, if a rule uses one
+### <Topic, in the order of rules/_topics.md>
 
-## Topics
+Backend: <the globs of the area `be`>
 
-| Priority | Topic | Impact | Prefix | Reference |
-|---|---|---|---|---|
-| 1 | <Topic> | <the highest impact of its rules> | `<prefix>-` | [<topic>](references/<topic>.md) |
-| 2 | <Topic with areas> | <...> | `<be>-<prefix>-`, `<fe>-<prefix>-` | [backend](references/backend/<topic>.md), [frontend](references/frontend/<topic>.md) |
-
-## Quick Reference
-
-### <Topic> (<IMPACT>)
-
-Applies to: <the `Applies to` line of the reference>
-
-- `<prefix>-<words>` - <the rule>
-
-### <Topic with areas> (<IMPACT>)
-
-#### Backend (<IMPACT>)
-
-Applies to: <...>
-
-- `<be>-<prefix>-<words>` - <the rule>
+- `<topic>/be-<rule>` (<IMPACT>) - <the title of the rule>

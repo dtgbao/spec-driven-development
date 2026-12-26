@@ -470,18 +470,37 @@ class SuiteTests(Flow):
         self.assertIn("START failed", self.stops(5, "red", "3"))
         self.assertEqual(self.state["tasks"]["3"]["attempts"], 0)
 
-    def test_standards_reach_the_brief_and_the_extract(self):
-        ref = ".claude/skills/coding-standards/references/testing-standards.md"
-        self.put(ref, "# Testing standards\n")
-        self.explore(
-            f"**Test command:** `{SUITE}` (exit 0)\n**Standards:** `{ref}`, `.claude/skills/coding-standards/references/gone.md`\n"
-        )
+    def test_only_the_matching_rules_reach_the_extract(self):
+        skill = ".claude/skills/coding-standards"
+        shutil.copytree(ROOT / "tests/standards/coding-standards", self.repo / skill)
+        self.explore(f"**Test command:** `{SUITE}` (exit 0)\n**Standards:** `git-workflow`, `gone`\n")
         self.ok("gate")
-        self.assertEqual(self.state["standards"], [ref])
+        self.assertEqual(self.state["standard_topics"], ["git-workflow", "gone"])
+        self.plan()
+        self.assertIn(f"STANDARDS {skill}/SKILL.md", self.brief)
+        self.ok("wave")
+        task = (self.work / "extracts/task-1.md").read_text()
+        for rule in (
+            "- code-conventions/loan-changes-in-library (HIGH) Change a loan only",
+            "- testing-standards/one-rule-in-each-test (MEDIUM) ",
+            "- git-workflow/reason-in-the-commit (LOW) ",
+        ):
+            self.assertIn(rule, task)
+        self.assertIn(f"`{skill}/rules/<ID>.md`", task)
+        guard = (self.work / "extracts/task-2.md").read_text()  # its files are only tests
+        self.assertIn("one-rule-in-each-test", guard)
+        self.assertNotIn("loan-changes-in-library", guard)
+
+    def test_the_old_layout_gives_only_its_skill(self):
+        self.put(".claude/skills/coding-standards/SKILL.md", "# Coding standards\n")
+        self.put(".claude/skills/coding-standards/references/testing-standards.md", "# Testing standards\n")
+        self.explore(TESTS)
+        self.ok("gate")
         self.plan()
         self.ok("wave")
-        self.assertIn(f"- `{ref}`", (self.work / "extracts/task-1.md").read_text())
-        self.assertIn(f"STANDARDS {ref}", (self.work / "brief.md").read_text())
+        task = (self.work / "extracts/task-1.md").read_text()
+        self.assertIn("Obey the rules of `.claude/skills/coding-standards/SKILL.md`", task)
+        self.assertNotIn("references/", task)
 
     def test_adrs_reach_the_explorer_and_the_documents(self):
         adr = "docs/adr/0001-allow-unlimited-loans.md"
@@ -1467,8 +1486,8 @@ class ReviewTests(ReviewFlow):
     def test_two_briefs_with_their_sources(self):
         self.put("CLAUDE.md", "# Rules\n")
         self.put("CODING_STANDARDS.md", "# Rules\n")
-        self.put(".claude/skills/coding-standards/SKILL.md", "---\n")
-        self.put(".claude/skills/coding-standards/references/api-standards.md", "# API\n")
+        skill = ".claude/skills/coding-standards"
+        shutil.copytree(ROOT / "tests/standards/coding-standards", self.repo / skill)
         self.done()
         spec, standards = ((self.work / f"brief-review-{a}.md").read_text() for a in ("spec", "standards"))
         self.assertIn("AXIS spec ROUND 1 KIND full", spec)
@@ -1476,9 +1495,13 @@ class ReviewTests(ReviewFlow):
         self.assertIn(f"DIFF git diff --merge-base {self.state['base_commit']}", spec)
         self.assertNotIn("SOURCES", spec)
         self.assertIn(
-            "SOURCES .claude/skills/coding-standards/SKILL.md .claude/skills/coding-standards/references/api-standards.md CLAUDE.md CODING_STANDARDS.md",
+            f"SOURCES {skill}/SKILL.md CLAUDE.md CODING_STANDARDS.md",
             standards,
         )
+        self.assertIn(f"\nRULES {skill}/rules\nRULE code-conventions/loan-changes-in-library (HIGH) ", standards)
+        self.assertIn("\nRULE testing-standards/one-rule-in-each-test (MEDIUM) ", standards)
+        self.assertNotIn("RULE git-workflow", standards)  # no note selected it
+        self.assertNotIn("RULE", spec)
         self.assertRegex(standards, r"SOURCES .* README\.md")
         self.assertIn("templates/smells.md", standards)
         self.assertNotIn("PREVIOUS", standards)
@@ -2095,6 +2118,35 @@ class NewProject(Flow):
         self.assertIn("STANDARDS .claude/skills/coding-standards/SKILL.md", self.brief)
         self.assertIn(f"VERIFY {self.SKILL}/SKILL.md", self.brief)
         self.assertIn(f"VERIFY_SKILL {self.SKILL} does not exist yet", self.brief)
+
+    def test_what_the_standards_leave_to_a_tool_reaches_the_setup_task(self):
+        self.to_folders()
+        self.ok("project", self.TREE, "--standards", "no", "--verify", "no")
+        settings = "- `ASYNC210` in `pyproject.toml`: no blocking call in a coroutine"
+        (self.dir / "checks.md").write_text(
+            f"# Checks\n\n## Lint and format\n\n{settings}\n\n## Tests\n\n- A price has 2 decimals\n"
+        )
+        self.artifact("design")
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.ok("next")
+        self.assertIn("PROPOSALS .specs/loan-renewal/checks.md\n", self.brief)
+        self.artifact("tasks")
+        self.change(
+            "tasks", '"kind": "final",', '"kind": "final",\n      "checks": {"lint": ["true"], "format": ["true"]},'
+        )
+        self.change("tasks", '"tests/test_fee_guard.py"', '"tests/test_fee_guard.py", "lefthook.yml"')
+        self.change("tasks", '"kind": "guard"', '"kind": "setup"')
+        self.stops(1, "gate")  # a setup task has no test case, but the extract needs only its kind and its files
+        path = self.work / "state.json"
+        state = json.loads(path.read_text())
+        state["tasks"] = {"2": {"kind": "setup", "status": "pending"}}
+        path.write_text(json.dumps(state))
+        self.ok("extract", "2")
+        text = (self.work / "extracts/task-2.md").read_text()
+        self.assertIn("## Checks", text)
+        self.assertIn(settings, text)
+        self.assertNotIn("A price has 2 decimals", text)
 
     def test_the_user_stops_the_wait(self):
         self.to_folders()

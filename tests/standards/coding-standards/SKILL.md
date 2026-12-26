@@ -15,39 +15,33 @@ Use these rules when you:
 
 ## How to Use
 
-Read the reference of each topic that your task touches, for example:
+1. Find each topic below that has your files or your task on an area line.
+2. Obey each rule of that area. A rule line is the full rule.
+3. Open `rules/<ID>.md` for the reason, an incorrect example and a correct example.
 
-```
-references/code-conventions.md
-references/testing-standards.md
-```
+## Rules
 
-Each reference contains:
-- An `Applies to` line with the files and the tasks of the topic
-- An index table with the ID, the impact and the text of each rule
-- One section for each rule: what goes wrong, an incorrect example and a correct example
-- A `## Reference` list of the official docs pages, if a rule uses one
+### Code conventions
 
-## Topics
+All areas: `src/**/*.py`
 
-| Priority | Topic | Impact | Prefix | Reference |
-|---|---|---|---|---|
-| 1 | Code conventions | CRITICAL | `code-` | [code-conventions](references/code-conventions.md) |
-| 2 | Testing standards | HIGH | `test-` | [testing-standards](references/testing-standards.md) |
+- `code-conventions/loan-changes-in-library` (HIGH) - Change a loan only in a method of Library
+- `code-conventions/report-stores-no-figure` (MEDIUM) - Calculate each figure of a report from the loans
 
-## Quick Reference
+### Data access
 
-### Code conventions (CRITICAL)
+Backend: `src/lending/loans.py`, `src/lending/catalog.py`
 
-Applies to: `src/**/*.py`, or when you add a module or a function
+- `data-access/be-find-by-key` (MEDIUM) - Get a loan or a book by its key from the dictionary
 
-- `code-decimal-money` - Keep each amount of money in a Decimal
-- `code-date-argument` - Get the date from the caller
-- `code-loan-error` - Raise LoanError for each broken loan rule
+### Testing standards
 
-### Testing standards (HIGH)
+All areas: `tests/**/*.py`
 
-Applies to: `tests/**/*.py`, or when you add or change a test
+- `testing-standards/one-rule-in-each-test` (MEDIUM) - Test one loan rule in each test
 
-- `test-fixed-day` - Use one constant date in each test
-- `test-public-entry` - Test through the package entry
+### Git workflow
+
+All areas: when you write a commit
+
+- `git-workflow/reason-in-the-commit` (LOW) - Give the reason for a changed loan rule in the commit message

@@ -179,7 +179,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
       - The session reads the requirements, the interview, the approach, the libraries and the folders. The versions come from the package registry. The design waits for the standards.
     - **Verify skill:** after a yes, `design.md` gets the V cases. `tasks.md` gets a task between `final` and `verify-app`. The main agent then creates `verify-<app>`, and `spec-e2e` runs the V cases with it.
     - **No offer** if the skill exists. A no is recorded, and the question does not come again.
-  - **The user agreed on this design for `coding-standards`, new and existing projects (2026-12-26). Build it after the run:**
+  - **The user agreed on this design for `coding-standards`, new and existing projects (2026-12-26). Built on 2026-12-26 (DESIGN.md §10), and no run has checked it yet:**
     - **Layout:** one file for each rule, in one folder for each topic: `SKILL.md`, `rules/_topics.md` and `rules/<topic>/<area>-<rule>.md`. The user selected this in place of the flat layout of `vercel-react-best-practices`.
       - A topic holds the rules of all areas. The area is the prefix of the file name, for example `rules/error-handling/be-missing-row.md` and `rules/error-handling/fe-catch-api-error.md`. A rule for all areas has no prefix.
       - The rule ID is the topic and the file name: `error-handling/be-missing-row`.
@@ -260,7 +260,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
   - Evals 1 and 4: 5 core checks of `design.md` replace the detailed ones. A person judges the rest.
   - Eval 2: a question can have a second question mark. A new check asks for the team, the host or the budget, because `intake.md` has the topic Stack now.
   - Eval 39: no exact number of options, signs or choices. An option that breaks a limit is only in `Left out`, as `spec-explorer` says now.
-  - Evals 24 to 38 did not change. `spec-steering`, `spec-setup` and `spec-adr` have the same steps as before. Evals 24, 25 and 35 also run `spec`, but they check only its gates, its lint and its results.
+  - Evals 24 to 38 did not change on that day. On 2026-12-26, evals 24, 25 and 27 got checks for the layout with one file for each rule, and eval 24 for the filter. On 2026-12-24, `spec-steering`, `spec-setup` and `spec-adr` kept their steps. Evals 24, 25 and 35 also run `spec`, but they check only its gates, its lint and its results.
 - Iteration-4 (2026-12-25): the first run of eval 39, 15 of 16, $1.56, 4 turns, 438 s, with Sonnet 5.5 and Opus 5.5.
   - The agent read `phases/options.md` after "check for alternative options", and showed the options before the design. It recommended River, which keeps its jobs in the PostgreSQL of the app. `design.md` uses the version of the options.
   - **The one failure:** the table had a fourth option, Asynq, with the note "Not an option". It needs Redis, which breaks a limit of the user. `options.md` had it too.

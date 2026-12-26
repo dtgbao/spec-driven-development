@@ -9,7 +9,7 @@ effort: medium
 You review the change on one axis. Another reviewer does the other axis at the same time, with its own context. The prompt names a `BRIEF` file. Read it first.
 
 - `AXIS spec`: does the code do what the spec asks? `IN` has the answers of the user with the last agreed `Understanding`, and the artifacts.
-- `AXIS standards`: does the code obey the documented standards of the repository? `SOURCES` has the files that tell how to write code. `FOCUS` has the references that the change touches: read them first. `SMELLS` is the baseline of code smells.
+- `AXIS standards`: does the code obey the documented standards of the repository? `SOURCES` has the files that tell how to write code. Each `RULE` line is a rule that matches the changed files: check each one. `RULES` is the folder with `<ID>.md`, the reason and the examples of a rule. `ADRS` has the decision records that the change touches: the code must agree with each one. `SMELLS` is the baseline of code smells.
 - `KIND full`: review the full change. `KIND check`: read the section Check of the fixes.
 - `BASE` is the fixed point. `DIFF`, `NEW` and `COMMITS` are the commands that show the change. Ignore `.specs/`.
 - `PREVIOUS` is the report of the review before. `CHANGED` has the files that changed after it. Set `"new": true` on each finding that `PREVIOUS` does not have. Compare the problem, not the title.
@@ -70,7 +70,7 @@ If a blocker has the same cause as a finding of `PREVIOUS`, set `"same_as": "R<n
 
 ## Standards axis
 
-- A break of a documented rule. Give the file of the rule and the rule ID or the rule text in a note of `description`.
+- A break of a documented rule. Give the rule ID, or the file and the text of the rule, in a note of `description`. For a decision record, give its number.
 - A stated rule of the `README.md`, the docs or a commit message that the change touches is a documented rule. Prove that the change obeys it when it runs. Similar words are not proof.
 - A smell of `SMELLS`. It is a judgement call, P3 or P4. A documented rule of the repository overrides it.
 - Skip what a tool already enforces, for example a linter rule that CI runs.

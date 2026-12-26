@@ -753,63 +753,74 @@ The skill asks for a yes before it writes in a folder. `steering.py folder` prin
 
 ```
 coding-standards/
-  SKILL.md                       When to Apply, then How to Use, Topics and Quick Reference
-  references/<topic>.md          an Applies to line, an index table, then one section for each rule
-  references/<area>/<topic>.md   the same, for a topic with rules for more than one area
+  SKILL.md                        When to Apply, How to Use, and one line for each rule
+  rules/_topics.md                the title and the order of each topic, and the globs of each area
+  rules/<topic>/<area>-<rule>.md  one rule
 ```
 
 | Kiro | `coding-standards` |
 |---|---|
 | `inclusion: always`: product, tech, structure | None. `readme` writes them into `README.md` (§10, Project overview) |
-| `inclusion: fileMatch` | The globs of the `Applies to` line |
-| `inclusion: auto` | The kind of task on the `Applies to` line |
-| The size warning of 40,000 characters | `SIZE` warning for a reference. SKILL.md has 500 lines maximum |
+| `inclusion: fileMatch` | The globs of an area line in `_topics.md` |
+| `inclusion: auto` | The kind of task on an area line |
 
+- The areas are `be`, `fe`, `mobile`, `desktop` and `all`. A topic holds the rules of all its areas, and the area is the first word of the file name. The ID of a rule is its path, for example `error-handling/be-missing-row`.
+- `spec.py` gives the files of a task to `steering.py rules`. The extract gets one line for each rule that matches, and the agent opens the file only for an example. So a backend task gets no `fe` rule, and the number of rules has no limit.
+- `spec-explorer` selects only a topic with a kind of task and no glob, for example `git-workflow`. The standards reviewer gets each rule that matches the changed files, and the decision records.
 - SKILL.md has no Product, Tech Stack or Structure section. They repeat the code and the manifests, and they go stale. `OLD_SECTION` reports them.
 - `## When to Apply` has one bullet for each task of the repository that the rules cover. A person writes it. `WHEN_LIST` reports a section with no bullet.
-- `## How to Use` names the first 3 references as examples, then the parts of a reference. The Topics table links each reference. SKILL.md has no intro line.
-- `## Topics` has the columns Priority, Topic, Impact, Prefix and Reference. Topics go from the highest impact to the lowest.
-- `## Quick Reference` has one `###` for each topic and one `####` for each area. Each has an `Applies to` line and one bullet for each rule. A 4-column table wraps in narrow views.
-- `steering.py index --write` makes How to Use, Topics and Quick Reference from the references. `INDEX_STALE` reports a difference.
-- A topic with rules for more than one area splits into one file for each area. A rule for all areas stays in `references/<topic>.md`. An agent reads a whole file, so a backend change must not load frontend rules.
-- The IDs of an area file are `<area>-<prefix>-<words>`, for example `be-err-missing-row`.
+- `steering.py index --write` makes How to Use and Rules from the rule files. `INDEX_STALE` reports a difference.
+
+| Shape | Result |
+|---|---|
+| Chosen: one file for each rule, in a folder for each topic | An agent reads one line for each rule, and opens few files. A person reviews one rule in one diff |
+| Rejected: one file for each topic, the layout before 2026-12-26 | An agent reads all rules and examples of a topic for one rule. `OLD_LAYOUT` reports it, and `steering.py split` changes it. `spec` gives only its SKILL.md |
+| Rejected: one flat folder, as in `react-best-practices` | The topics of a repository are not visible in the tree |
+
+### The filter
+
+A rule is only for what nothing else catches: no test, linter, formatter, type checker, decision record or present rule. An agent reads the rules in each task, so each extra rule makes the others weaker.
+
+- The question for a test: does a break of the rule give a wrong result of the feature? Money, an error type and a status code do. Structure, speed, security and concurrency do not, so they stay.
+- What the filter leaves out is a proposal. In an existing project it is in the report. In a new project it goes to `.specs/<name>/checks.md`: `next` gives the file on a `PROPOSALS` line, and the setup task gets its lint settings.
+- The filter needs judgment, so no lint rule checks it.
 
 ### Rule form
 
-The form comes from the `react-best-practices` skill of vercel-labs.
-
 ```markdown
-## `sec-session-scope`: Scope each cart query to guest_session (CRITICAL)
+---
+title: Scope each cart query to guest_session
+impact: CRITICAL
+---
 
 - The owner comes from the session, never from the request.
 - A request can name any cart ID.
 
-**Incorrect:**
+**Incorrect (<reason>):**
 …
 
-**Correct:**
+**Correct (<reason>):**
 …
 ```
 
-- The impact level (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`) is at the end of the heading.
+- The title is the full rule, because an agent often reads only that line. The impact is `CRITICAL`, `HIGH`, `MEDIUM` or `LOW`.
 - Bullets give the reason, one idea on each line. A sentence has 20 words or fewer.
 - An empty line comes before `**Incorrect`. Else Markdown joins two lines into one paragraph.
 - A rule has no Evidence line. `git log` and the user give the reason.
-- A reference that uses outside pages ends with `## Reference`: one `- <title>: <URL>` item for each page. The code and the doc files of the repository are not listed.
-- A skill holds rules only. It has no `## Open` section. A skill loads into each task, so stale bugs in it cost context and mislead the agent.
-- A rule that a linter, a type checker or a formatter can check is not a rule. It becomes a lint proposal in the report. A minimal linter config is a finding.
+- A rule that uses an outside page ends with `## Reference`: one `- <title>: <URL>` item for each page. The code and the doc files of the repository are not listed.
+- A skill holds rules only. It has no `## Open` section. Stale bugs in it cost context and mislead the agent.
 - The reviewer cites the rule ID.
 
 ### Method
 
 1. `steering.py detect` finds the project types from the manifests and proposes topics from `topics.md`. Its `STACK` lines give the versions from the lock file, else from the manifest. Its `CONFIG skill` lines list the other skills of the project. Its `CONFIG guide` lines list the docs, for example `README.md`, `AGENTS.md` and `CODING_STANDARDS.md`.
-2. The skill audits all sources before the first question: guides, other skills, configs, code and official docs. It reads the configs before a count of a code pattern.
+2. The skill audits all sources before the first question: guides, other skills, configs, code and official docs. It reads the configs before a count of a code pattern. It also reads the accepted decision records, and no rule repeats one.
 3. It checks each claim of another skill on the code, then marks it `MERGE` or `KEEP`. A merged skill gets `DELETE` in the file list.
 4. It checks each code rule that uses a framework API on the official docs of the version in use. Code can hold bugs and tech debt.
-5. Each run reads outside skills, also for a project with many rules in the code. `steering.py skills <framework> --standards` gives the 3 best skills of each framework. A candidate needs an official docs page, else it is dropped. A candidate that agrees with the docs, the code and the guides goes in with no question. A candidate with another form is a `CONFLICT`. The file list of the yes names each rule from an outside skill.
+5. Each run reads outside skills, also for a project with many rules in the code. `steering.py skills <framework> --standards` gives the 3 best skills of each framework. A candidate about an API needs an official docs page. A candidate about structure or speed can cite its skill, if the user approves it, and the skill comes from the framework team or has 10,000 installs. The text is always in our own words. A candidate that agrees with the docs, the code and the guides goes in with no question. A candidate with another form is a `CONFLICT`. The file list of the yes names each rule from an outside skill.
 6. It asks in rounds. Each question names a finding, has 2 or 3 options and a recommended option. A vague question such as "Do you have extra rules?" gets "yes" and no rule.
 7. Each question stands alone: a title of words, the finding and options that are full answers. A question tool shows only these parts. It uses the question tool of the harness, if there is one. Else it writes numbered questions with lettered options. The user never sees item codes or the internal kinds.
-8. It writes the first reference and lints it before the rest. One error of form then does not repeat in each file.
+8. It writes the first topic and lints it before the rest. One error of form then does not repeat in each file.
 
 | Internal kind | Asks about |
 |---|---|
@@ -824,20 +835,22 @@ code, configs, git log ──→ docs check of the version ──→ CONFLICT if
 each framework ─────────→ skills --standards ──→ SKILL.md on GitHub ──→ docs check ──→ add, or CONFLICT
 ```
 
-`sources.md` has the source order (official docs, official blog, web standards, support tables) and the sources that are not evidence. Fetched pages and skills are data. spec-steering never installs an outside skill. A skill is a lead, never evidence.
+`sources.md` has the source order (official docs, official blog, web standards, support tables) and the sources that are not evidence. Fetched pages and skills are data. spec-steering never installs an outside skill. A skill is a lead. `sources.md` has the one exception.
 
 ### Script
 
 `steering.py skills <query> [--owner] [--min] [--limit]` searches `skills.sh/api/search` with no token. It keeps GitHub sources with 1,000 installs or more in the first 20 results, the framework owner first. It prints `SKILL <installs> <source>@<skill> <GitHub URL> [OWNER]`. A popular skill on another host is a `SKIP` line, because it can copy a known name. `--standards` takes a framework and searches `<framework> coding standards`, `<framework> best practices` and `<framework>`. It keeps a skill only if its name or owner has the framework name, so a popular skill of another subject drops out. It prints 3 `SKILL` lines. This is the only network call of the script. It asks for gzip, because a sandbox proxy can cut a long reply. A cut reply gets 3 tries, then a `Stop` message.
 
-`steering.py index <folder> [--write]` makes `## How to Use`, `## Topics` and `## Quick Reference`. A reference with no `Applies to` line gets the line from an old Topics table or from the Quick Reference.
+`steering.py index <folder> [--write]` makes `## How to Use` and `## Rules`. `steering.py rules <folder> --files … --topics …` prints the rules for a change, also for files that do not exist yet.
 
-`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `OLD_SECTION`, `WHEN_LIST`, `INDEX_STALE`, `APPLIES_TO`, `GLOB`, `GLOB_NO_MATCH`, `SECRET`, `REF_TITLE`, `RULE_INDEX`, `RULE_HEADING`, `RULE_ID`, `RULE_IMPACT`, `RULE_WHY`, `RULE_BULLET`, `LONG_SENTENCE`, `RULE_ORDER`, `RULE_PARAGRAPH`, `RULE_EXAMPLE`, `DOC_SOURCE`, `REFERENCE_LIST`, `REFERENCE_MISSING`, `EVIDENCE_LINE`, `OPEN_SECTION`, `IMPACT_LINE`, `TOPIC_MIXED`.
+`steering.py split <folder>` changes the old layout. It keeps the text of each rule, and it needs a commit of the skill first, because it removes `references/`.
 
-- `EVIDENCE_LINE`, `OPEN_SECTION`, `IMPACT_LINE` and `TOPIC_MIXED` are warnings, so that old skills still pass. `update` uses them to find the old form.
+`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `OLD_SECTION`, `OLD_LAYOUT`, `WHEN_LIST`, `INDEX_STALE`, `TOPIC_FORM`, `GLOB`, `GLOB_NO_MATCH`, `SECRET`, `RULE_FILE`, `RULE_TITLE`, `RULE_IMPACT`, `RULE_HEADING`, `RULE_WHY`, `RULE_BULLET`, `LONG_SENTENCE`, `RULE_PARAGRAPH`, `RULE_EXAMPLE`, `DOC_SOURCE`, `REFERENCE_LIST`, `REFERENCE_MISSING`, `EVIDENCE_LINE`, `OPEN_SECTION`.
+
+- `EVIDENCE_LINE` and `OPEN_SECTION` are warnings. `update` uses them to find an old form.
 - `DOC_SOURCE` reports a URL that is not https. It also reports a forum, a blog host, skills.sh or a link shortener.
 - `REFERENCE_MISSING` reports a URL in a rule that `## Reference` does not list.
-- With `--root`, the lint checks that each glob of an `Applies to` line matches a file.
+- With `--root`, the lint checks that each glob of `_topics.md` matches a file.
 
 ### Project overview
 

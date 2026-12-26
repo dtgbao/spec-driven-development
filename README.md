@@ -152,13 +152,18 @@ Start a new session after setup. `spec_setup.py models <harness>` lists the mode
 
 ```
 .claude/skills/coding-standards/      .agents/skills/ for Codex and Devin, .github/skills/ for Copilot
-  SKILL.md                           When to Apply, a table of topics and a quick reference
-  references/<topic>.md              rules with an impact, a reason, and an Incorrect and a Correct example
+  SKILL.md                           When to Apply, and one line for each rule
+  rules/_topics.md                   the topics, and the files of each area: be, fe, mobile, desktop or all
+  rules/<topic>/<area>-<rule>.md     one rule: an impact, a reason, and an Incorrect and a Correct example
 ```
 
 It proposes topics for each project type: backend, frontend, web, desktop, mobile and library. It shows each path and writes only after your yes. Commit the folder and review it as code. `/spec-steering update` refreshes it after the code changes.
 
-`spec-explorer` selects the topics that a change touches. The main agent, the implementer and the reviewer then obey those rules.
+It writes a rule only if no test, linter, formatter or decision record catches a break of it. The rest goes into its report as proposals.
+
+`spec.py` gives each task only the rules that match its files. The main agent, the implementer and the reviewer then obey those rules.
+
+A skill of an older version has one file for each topic. `/spec-steering update` splits it.
 
 `/spec-steering readme` writes the product, the structure, the stack and the commands into `README.md`. These are the three Kiro files `product.md`, `structure.md` and `tech.md` in one file. It keeps the sections that a person wrote. Then it adds the line `Project overview: README.md` to `AGENTS.md`. `steering.py readme` checks the sections, the tree paths, the command paths, the versions and the pointer.
 

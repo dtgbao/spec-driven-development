@@ -24,7 +24,11 @@ APP = ROOT / "evals/fixtures/lending"
 sys.path.insert(0, str(SCRIPT.parent))
 import steering
 
-S, C, T = "SKILL.md", "references/code-conventions.md", "references/testing-standards.md"
+S, P = "SKILL.md", "rules/_topics.md"
+LOAN = "rules/code-conventions/loan-changes-in-library.md"
+KEY = "rules/data-access/be-find-by-key.md"
+TEST = "rules/testing-standards/one-rule-in-each-test.md"
+PAGE = "https://docs.python.org/3.14/library/stdtypes.html#mapping-types-dict"
 # rule, severity, file, text to replace, new text, subject text in the message
 BAD = [
     ("FRONTMATTER", "error", S, "name: coding-standards", "name: standards", "name: coding-standards"),
@@ -44,50 +48,21 @@ BAD = [
         "description:",
         "description",
     ),
-    ("SIZE", "error", S, "## When to Apply", "-\n" * 500 + "## When to Apply", "500 lines"),
-    ("SIZE", "warning", T, "## `test-public-entry`", "x" * 40_000 + "\n\n## `test-public-entry`", "40,000"),
+    ("SIZE", "error", S, "## How to Use", "\n" * 60 + "## How to Use", "60 lines"),
     (
-        "OPEN_SECTION",
+        "SIZE",
         "warning",
-        S,
-        "## When to Apply",
-        "## Open\n\n- Time zone: local or UTC.\n\n## When to Apply",
-        "rules only",
+        TEST,
+        "```python\ndef test_loan_limit",
+        "```python\n" + "#\n" * 120 + "def test_loan_limit",
+        "120 lines",
     ),
-    (
-        "OPEN_SECTION",
-        "warning",
-        T,
-        "## `test-public-entry`",
-        "## Open\n\n- Coverage limit: none.\n\n## `test-public-entry`",
-        "rules only",
-    ),
+    ("OPEN_SECTION", "warning", S, "## When to Apply", "## Open\n\n- Local time.\n\n## When to Apply", "rules only"),
+    ("OPEN_SECTION", "warning", TEST, "**Incorrect", "## Open\n\n**Incorrect", "rules only"),
     ("SECTION_MISSING", "error", S, "## When to Apply", "## When to Use", "When to Apply"),
-    ("SECTION_MISSING", "error", S, "## How to Use", "## Use", "How to Use"),
-    (
-        "OLD_SECTION",
-        "error",
-        S,
-        "## When to Apply",
-        "## Tech Stack\n\n| Area | Use | Docs |\n|---|---|---|\n\n## When to Apply",
-        "Tech Stack",
-    ),
-    (
-        "OLD_SECTION",
-        "error",
-        S,
-        "## When to Apply",
-        "## Product\n\nThe loan rules of one branch.\n\n## When to Apply",
-        "Product",
-    ),
-    (
-        "OLD_SECTION",
-        "error",
-        S,
-        "## When to Apply",
-        "## Structure\n\n```\nlending/\n```\n\n## When to Apply",
-        "Structure",
-    ),
+    ("SECTION_MISSING", "error", S, "## Rules", "## Each rule", "Rules"),
+    ("OLD_SECTION", "error", S, "## When to Apply", "## Tech Stack\n\n## When to Apply", "Tech Stack"),
+    ("OLD_SECTION", "error", S, "## When to Apply", "## Product\n\n## When to Apply", "Product"),
     (
         "WHEN_LIST",
         "error",
@@ -99,49 +74,46 @@ BAD = [
         "Use these rules for each change.",
         "one bullet",
     ),
-    ("INDEX_STALE", "error", S, "references/testing-standards.md\n```", "```", "index <folder> --write"),
+    ("INDEX_STALE", "error", S, "- Test one loan rule in each test", "- Test one rule", "index <folder> --write"),
+    ("INDEX_STALE", "error", TEST, "impact: MEDIUM", "impact: HIGH", "index <folder> --write"),
+    ("INDEX_STALE", "error", P, "- all: `tests/**/*.py`", "- all: `tests/*.py`", "index <folder> --write"),
+    ("TOPIC_FORM", "error", P, "## data-access: Data access", "## Data access", "a topic heading"),
+    ("TOPIC_FORM", "error", P, "## data-access: Data access", "## code-conventions: Data access", "already"),
+    ("TOPIC_FORM", "error", P, "- be: `src", "- server: `src", "The areas are all, be, fe"),
+    ("TOPIC_FORM", "error", P, "- all: when you write a commit", "- all:", "no kind of task"),
+    ("TOPIC_FORM", "error", P, "- all: when you write a commit\n", "", "no area line"),
     (
-        "INDEX_STALE",
+        "TOPIC_FORM",
         "error",
-        S,
-        "- `test-fixed-day` - Use one constant date in each test",
-        "- `test-fixed-day` - Use one date",
-        "index <folder> --write",
+        P,
+        "- all: `tests/**/*.py`",
+        "- all: `tests/**/*.py`\n- fe: `web/**`",
+        "no rule of testing-standards",
     ),
+    ("RULE_FILE", "error", P, "## testing-standards: Testing", "## test-form: Testing", "has no topic"),
+    ("RULE_FILE", "error", P, "- be: `src", "- all: `src", "no line for the area be"),
+    ("RULE_TITLE", "error", TEST, "title: Test one loan rule in each test\n", "", "frontmatter"),
     (
-        "INDEX_STALE",
+        "RULE_TITLE",
         "error",
-        S,
-        "| 2 | Testing standards | HIGH | `test-` | [testing-standards](references/testing-standards.md) |\n",
-        "",
-        "index <folder> --write",
+        TEST,
+        "Test one loan rule in each test",
+        "Change a loan only in a method of Library",
+        "same title",
     ),
-    (
-        "APPLIES_TO",
-        "error",
-        T,
-        "Applies to: `tests/**/*.py`, or when you add or change a test\n\n",
-        "",
-        "between the title and the index table",
-    ),
-    (
-        "APPLIES_TO",
-        "error",
-        T,
-        "Applies to: `tests/**/*.py`, or when you add or change a test",
-        "Applies to:",
-        "is empty",
-    ),
-    ("GLOB", "error", T, "`tests/**/*.py`", "`/tests/**/*.py`", "absolute"),
-    ("GLOB", "error", T, "`tests/**/*.py`", "`tests/[a-z/*.py`", "bracket"),
-    ("GLOB_NO_MATCH", "warning", T, "`tests/**/*.py`", "`spec/**/*.rb`", "spec/**/*.rb"),
+    ("RULE_TITLE", "error", TEST, "Test one loan rule in each test", "Test one rule " * 7, "20 words"),
+    ("RULE_IMPACT", "error", TEST, "impact: MEDIUM", "impact: URGENT", "CRITICAL, HIGH"),
+    ("RULE_HEADING", "error", TEST, "**Incorrect", "## Example\n\n**Incorrect", "only heading"),
+    ("GLOB", "error", P, "`tests/**/*.py`", "`/tests/**/*.py`", "absolute"),
+    ("GLOB", "error", P, "`tests/**/*.py`", "`tests/[a-z/*.py`", "bracket"),
+    ("GLOB_NO_MATCH", "warning", P, "`tests/**/*.py`", "`spec/**/*.rb`", "spec/**/*.rb"),
     (
         "LONG_SENTENCE",
         "error",
-        T,
-        "- A test of a private name breaks when the module changes inside.",
-        "- A test of a private name breaks when the module changes inside, and the team then has to change each test of the module again.",
-        "25 words",
+        TEST,
+        "- A test of two rules stops at the first failure and hides the second.",
+        "- A test of two rules stops at the first failure and hides the second, so the team then has to run each test of the module again.",
+        "27 words",
     ),
     (
         "LONG_SENTENCE",
@@ -151,166 +123,89 @@ BAD = [
         "- Add or change a test at the front desk, in the back office or in the mobile van of the branch on any day of the week\n",
         "27 words",
     ),
-    ("RULE_BULLET", "error", T, "- A test of a private name breaks", "A test of a private name breaks", "bullet"),
-    (
-        "SECRET",
-        "error",
-        C,
-        "## `code-decimal-money`",
-        'api_key = "Zk29dk3jfK2LmA"\n\n## `code-decimal-money`',
-        "secret",
-    ),
-    ("REF_TITLE", "error", T, "# Testing standards", "Testing standards", "title"),
-    ("RULE_INDEX", "error", T, "| ID | Impact | Rule |", "| Rule | Level |", "index table"),
-    ("RULE_INDEX", "error", T, "| HIGH | Use one constant date in each test |", "| HIGH |", "3 cells"),
-    ("RULE_INDEX", "error", T, "| `test-public-entry` | MEDIUM | Test through the package entry |\n", "", "no row"),
-    (
-        "RULE_INDEX",
-        "error",
-        T,
-        "## `test-public-entry`: Test through the package entry",
-        "## `test-public-entry`: Test the package",
-        "the heading says",
-    ),
-    (
-        "RULE_INDEX",
-        "error",
-        T,
-        "| `test-public-entry` | MEDIUM |",
-        "| `test-public-entry` | MEDIUM |\n| `test-no-sleep` | LOW | Wait for no clock |\n| `test-x` | MEDIUM |",
-        "no section",
-    ),
-    ("RULE_HEADING", "error", T, "## `test-public-entry`: Test", "## Test", "rule heading"),
-    ("RULE_ID", "error", T, "## `test-fixed-day`", "## `TestFixedDay`", "lowercase"),
-    ("RULE_ID", "error", T, "## `test-public-entry`", "## `unit-public-entry`", 'start with "test-"'),
-    ("RULE_ID", "error", T, "## `test-public-entry`", "## `code-loan-error`", "unique"),
-    ("RULE_ID", "error", T, "## `test-fixed-day`", "## `code-fixed-day`", "also the prefix"),
-    ("RULE_IMPACT", "error", T, "| `test-fixed-day` | HIGH |", "| `test-fixed-day` | URGENT |", "one of"),
-    (
-        "RULE_IMPACT",
-        "error",
-        T,
-        "Use one constant date in each test (HIGH)",
-        "Use one constant date in each test",
-        "level at the end",
-    ),
-    (
-        "RULE_IMPACT",
-        "error",
-        T,
-        "Use one constant date in each test (HIGH)",
-        "Use one constant date in each test (URGENT)",
-        "one of",
-    ),
-    (
-        "RULE_IMPACT",
-        "error",
-        T,
-        "Use one constant date in each test (HIGH)",
-        "Use one constant date in each test (MEDIUM)",
-        "the index says HIGH",
-    ),
+    ("RULE_BULLET", "error", TEST, "- A test of two rules", "A test of two rules", "bullet"),
+    ("SECRET", "error", KEY, "loan = self._loans.get(loan_id)", 'api_key = "Zk29dk3jfK2LmA"', "secret"),
     (
         "RULE_WHY",
         "error",
-        T,
-        "- A test with today's date fails on some days, for example at the end of a month.\n\n",
+        LOAN,
+        "- Each loan rule then has one place to read and to change.\n- A second writer of a loan can go past a rule that comes later.\n\n",
         "",
         "what goes wrong",
     ),
-    (
-        "IMPACT_LINE",
-        "warning",
-        T,
-        "- A test with today's date fails",
-        "**Impact:** HIGH.\n\n- A test with today's date fails",
-        "into the heading",
-    ),
-    ("RULE_ORDER", "error", T, "| `test-fixed-day` | HIGH |", "| `test-fixed-day` | LOW |", "CRITICAL to LOW"),
-    (
-        "RULE_ORDER",
-        "error",
-        T,
-        "| `test-fixed-day` | HIGH | Use one constant date in each test |\n| `test-public-entry` | MEDIUM | Test through the package entry |",
-        "| `test-public-entry` | MEDIUM | Test through the package entry |\n| `test-fixed-day` | MEDIUM | Use one constant date in each test |",
-        "order of the index",
-    ),
-    (
-        "DOC_SOURCE",
-        "error",
-        C,
-        "https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize",
-        "https://vercel-react-kit.surge.sh/rules",
-        "surge.sh is not evidence",
-    ),
-    (
-        "DOC_SOURCE",
-        "error",
-        C,
-        "https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize",
-        "http://docs.python.org/3.11/library/decimal.html",
-        "not https",
-    ),
-    (
-        "RULE_PARAGRAPH",
-        "error",
-        T,
-        "\n\n**Incorrect (the result depends on the day of the run):**",
-        "\n**Incorrect (the result depends on the day of the run):**",
-        "empty line",
-    ),
-    (
-        "EVIDENCE_LINE",
-        "warning",
-        T,
-        "**Correct (one constant day for the file):**",
-        "**Evidence:** `tests/test_loans.py:7`\n\n**Correct (one constant day for the file):**",
-        "no Evidence line",
-    ),
-    (
-        "REFERENCE_MISSING",
-        "error",
-        T,
-        "**Correct (one constant day for the file):**",
-        "See https://docs.python.org/3.11/library/datetime.html.\n\n**Correct (one constant day for the file):**",
-        "not in",
-    ),
-    ("REFERENCE_LIST", "error", C, "- decimal, Decimal.quantize: https", "- https", "one URL"),
-    ("REFERENCE_LIST", "error", C, "\n## Reference\n", "\n## Reference\n\n## `code-x-y`: X\n", "last section"),
-    (
-        "REFERENCE_LIST",
-        "error",
-        C,
-        "\n- decimal, Decimal.quantize: https://docs.python.org/3.11/library/decimal.html#decimal.Decimal.quantize\n",
-        "\n",
-        "empty",
-    ),
-    (
-        "TOPIC_MIXED",
-        "warning",
-        C,
-        "\n## Reference\n",
-        "\n```tsx\nconst fee = 0.5;\n```\n\n## Reference\n",
-        "Python and TypeScript",
-    ),
-    ("RULE_EXAMPLE", "error", T, "**Correct (one constant day for the file):**", "Correct:", "Incorrect"),
+    ("DOC_SOURCE", "error", KEY, PAGE, "https://vercel-react-kit.surge.sh/rules", "surge.sh is not evidence"),
+    ("DOC_SOURCE", "error", KEY, PAGE, "http://docs.python.org/3.14/", "not https"),
+    ("RULE_PARAGRAPH", "error", LOAN, "\n\n**Incorrect", "\n**Incorrect", "empty line"),
+    ("EVIDENCE_LINE", "warning", LOAN, "**Correct", "**Evidence:** `a.py:7`\n\n**Correct", "no Evidence line"),
+    ("REFERENCE_MISSING", "error", LOAN, "**Correct", "See https://docs.python.org/3/.\n\n**Correct", "not in"),
+    ("REFERENCE_LIST", "error", KEY, "- Mapping types, dict: https", "- https", "one URL"),
+    ("REFERENCE_LIST", "error", KEY, "\n## Reference\n", "\n## Reference\n\n## More\n", "last section"),
+    ("REFERENCE_LIST", "error", KEY, f"\n- Mapping types, dict: {PAGE}\n", "\n", "empty"),
+    ("RULE_EXAMPLE", "error", LOAN, "**Correct (the method has the rules of a return):**", "Correct:", "Incorrect"),
     (
         "RULE_EXAMPLE",
         "error",
-        T,
-        "**Correct (one constant day for the file):**",
+        LOAN,
+        "**Correct (the method has the rules of a return):**",
         "**Correct:**",
-        "reason in parentheses",
+        "in parentheses",
     ),
     (
         "RULE_EXAMPLE",
         "error",
-        T,
-        "**Incorrect (the result depends on the day of the run):**\n\n```python",
-        "**Incorrect (the result depends on the day of the run):**\n\nToday:\n\n```python",
+        LOAN,
+        "changes the loan):**\n\n```python",
+        "changes the loan):**\n\nToday:\n\n```python",
         "code block",
     ),
 ]
+OLD_FILE = """# Error handling
+
+Errors of the loans.
+
+Applies to: `src/**/*.py`, or when you add an error
+
+| ID | Impact | Rule |
+|---|---|---|
+| `err-wrap-driver` | HIGH | Hide the driver |
+| `err-one-log` | LOW | Log one time |
+
+## `err-wrap-driver`: Hide the driver (HIGH)
+
+- A caller must not know the driver.
+
+**Incorrect (x):**
+
+```python
+## not a heading
+```
+
+**Correct (y):**
+
+```python
+b
+```
+
+## `err-one-log`: Log one time (LOW)
+
+- Two logs hide the cause.
+
+**Incorrect (x):**
+
+```python
+a
+```
+
+**Correct (y):**
+
+```python
+b
+```
+
+## Reference
+
+- logging: https://docs.python.org/3.14/library/logging.html
+"""
 
 
 def run(*args):
@@ -363,194 +258,153 @@ class LintTests(unittest.TestCase):
 
     def test_table_has_each_rule_of_the_script(self):
         rules = set(re.findall(r"add\(.*?'([A-Z][A-Z_]{2,})'", ONE_LINE))
-        self.assertEqual(rules, {b[0] for b in BAD})
+        self.assertEqual(rules, {b[0] for b in BAD} | {"OLD_LAYOUT"})
 
     def test_code_fences_are_not_structure(self):
-        p = self.dir / T
+        p = self.dir / LOAN
         p.write_text(
-            p.read_text(encoding="utf-8").replace("DAY = date(2026, 3, 1)\n", "## Not a heading\n"), encoding="utf-8"
+            p.read_text(encoding="utf-8").replace("loan.returned = today", "## Not a heading"), encoding="utf-8"
         )
         self.assertEqual(steering.lint(self.dir), [])
 
-    def test_old_evidence_line_is_a_warning_only(self):
-        p = self.dir / C
-        text = p.read_text(encoding="utf-8")
-        p.write_text(
-            text.replace(
-                "**Correct (a Decimal",
-                "**Evidence:** `src/lending/loans.py:10`, https://docs.python.org/3.11/library/decimal.html\n\n**Correct (a Decimal",
-                1,
-            ),
-            encoding="utf-8",
-        )
-        found = steering.lint(self.dir, APP)
-        self.assertTrue(found)
-        self.assertEqual({(f.rule, f.severity) for f in found}, {("EVIDENCE_LINE", "warning")})
-        p.write_text(
-            p.read_text(encoding="utf-8").replace(
-                "\n## Reference\n", "\nSee https://docs.python.org/3.11/library/decimal.html.\n\n## Reference\n"
-            ),
-            encoding="utf-8",
-        )
-        self.assertEqual({f.rule for f in steering.lint(self.dir, APP)}, {"EVIDENCE_LINE"})
+    def test_the_path_of_a_rule(self):
+        for path in ("rules/loose.md", "rules/data-access/deep/x.md", "rules/data-access/be-Upper.md"):
+            with self.subTest(path=path):
+                p = self.dir / path
+                p.parent.mkdir(exist_ok=True)
+                shutil.copy(self.dir / KEY, p)
+                found = {(f.file, f.rule) for f in steering.lint(self.dir)}
+                self.assertIn((path, "RULE_FILE"), found)
+                p.unlink()
 
-    def area_split(self, old="test-", new="be-test-"):
-        """Move the testing topic into references/backend/, as a topic of one area."""
-        (self.dir / "references/backend").mkdir()
-        src, dst = self.dir / T, self.dir / "references/backend/testing-standards.md"
-        dst.write_text(src.read_text(encoding="utf-8").replace(f"`{old}", f"`{new}"), encoding="utf-8")
-        src.unlink()
-        steering.write_index(self.dir)
-        return dst
-
-    def test_area_file_lints_clean(self):
-        self.area_split()
-        self.assertEqual(steering.lint(self.dir, APP), [])
-
-    def test_area_id_needs_the_area_prefix(self):
-        self.area_split(new="")  # `fixed-day`: only two words
-        self.assertTrue(
-            any(f.rule == "RULE_ID" and "<area>-<prefix>-<words>" in f.message for f in steering.lint(self.dir, APP))
+    def test_the_rules_for_a_change(self):
+        cases = (
+            ((["src/lending/loans.py"], []), {"loan-changes-in-library", "report-stores-no-figure", "be-find-by-key"}),
+            ((["src/lending/new/module.py"], []), {"loan-changes-in-library", "report-stores-no-figure"}),
+            ((["tests/test_new.py"], []), {"one-rule-in-each-test"}),
+            ((["README.md"], ["git-workflow"]), {"reason-in-the-commit"}),
+            ((["README.md"], ["data-access"]), set()),  # a topic with globs needs a file
         )
-
-    def test_area_files_share_one_short_name(self):
-        dst = self.area_split()
-        other = dst.with_name("api.md")
-        other.write_text(
-            dst.read_text(encoding="utf-8").replace("`be-test-", "`back-api-").replace("# Testing standards", "# API"),
-            encoding="utf-8",
-        )
-        steering.write_index(self.dir)
-        self.assertTrue(
-            any(
-                f.rule == "RULE_ID" and "the prefix of the area backend/" in f.message
-                for f in steering.lint(self.dir, APP)
-            )
-        )
-
-    def test_index_groups_the_area_files_of_a_topic(self):
-        self.area_split()
-        (self.dir / "references/frontend").mkdir()
-        fe = self.dir / "references/frontend/testing-standards.md"
-        fe.write_text(
-            (self.dir / "references/backend/testing-standards.md")
-            .read_text(encoding="utf-8")
-            .replace("`be-test-", "`fe-test-")
-            .replace("`tests/**/*.py`", "`src/**/*.py`")
-            .replace("| HIGH |", "| CRITICAL |")
-            .replace("(HIGH)", "(CRITICAL)"),
-            encoding="utf-8",
-        )
-        steering.write_index(self.dir)
-        text = (self.dir / S).read_text(encoding="utf-8")
-        self.assertIn(
-            "| 1 | Code conventions | CRITICAL | `code-` | [code-conventions](references/code-conventions.md) |\n"
-            "| 2 | Testing standards | CRITICAL | `be-test-`, `fe-test-` | [backend](references/backend/testing-standards.md), "
-            "[frontend](references/frontend/testing-standards.md) |\n",
-            text,
-        )
-        self.assertIn("### Testing standards (CRITICAL)\n\n#### Backend (HIGH)\n\nApplies to: `tests/**/*.py`", text)
-        self.assertIn(
-            "#### Frontend (CRITICAL)\n\nApplies to: `src/**/*.py`, or when you add or change a test\n\n- `fe-test-fixed-day` - ",
-            text,
-        )
-        self.assertEqual(steering.lint(self.dir, APP), [])
-
-    def test_index_moves_the_old_topics_table(self):
-        s = self.dir / S
-        text = s.read_text(encoding="utf-8")
-        s.write_text(
-            text[: text.index("## Topics")]
-            + "## Topics\n\n| Topic | Read when you touch | Or when you | File |\n|---|---|---|---|\n"
-            "| Code conventions | `src/**/*.py` | add a module or a function | references/code-conventions.md |\n"
-            "| Testing | `tests/**/*.py` | add or change a test | references/testing-standards.md |\n\n"
-            "Generated by spec-steering from commit 5c4bfcd.\n",
-            encoding="utf-8",
-        )
-        for name in (C, T):
-            p = self.dir / name
-            p.write_text(re.sub(r"Applies to: .*\n\n", "", p.read_text(encoding="utf-8")), encoding="utf-8")
-        self.assertEqual(
-            {f.rule for f in steering.lint(self.dir, APP)}, {"INDEX_STALE", "APPLIES_TO", "SECTION_MISSING"}
-        )
-        code, out, _ = run("index", self.dir, "--write")
+        for (files, names), want in cases:
+            with self.subTest(files=files, names=names):
+                self.assertEqual({r.path.stem for r in steering.rules_for(self.dir, files, names)}, want)
+        code, out, _ = run("rules", self.dir, "--files", "tests/a.py", "--topics", "git-workflow")
         self.assertEqual(code, 0)
-        self.assertIn(f"APPLIES {C}", out)
-        self.assertEqual(s.read_text(encoding="utf-8"), (GOOD / S).read_text(encoding="utf-8"))
-        self.assertEqual(steering.lint(self.dir, APP), [])
-
-    def test_index_takes_the_applies_line_of_the_quick_reference(self):
-        p = self.dir / T
-        good = p.read_text(encoding="utf-8")
-        p.write_text(re.sub(r"Applies to: .*\n\n", "", good), encoding="utf-8")
         self.assertEqual(
-            run("index", self.dir, "--write")[1].splitlines()[0], f"APPLIES {T}: the line comes from the old SKILL.md"
+            out,
+            "RULE testing-standards/one-rule-in-each-test (MEDIUM) Test one loan rule in each test\n"
+            "RULE git-workflow/reason-in-the-commit (LOW) Give the reason for a changed loan rule in the commit message\n",
         )
-        self.assertEqual(p.read_text(encoding="utf-8"), good)
 
-    def test_index_keeps_the_order_of_topics_with_one_impact(self):
-        p = self.dir / T
-        p.write_text(
-            p.read_text(encoding="utf-8").replace("| HIGH |", "| CRITICAL |").replace("(HIGH)", "(CRITICAL)"),
-            encoding="utf-8",
-        )
-        steering.write_index(self.dir)
-        self.assertIn("| 1 | Code conventions |", (self.dir / S).read_text(encoding="utf-8"))
-        s = self.dir / S
-        s.write_text(
-            s.read_text(encoding="utf-8")
-            .replace("| 1 | Code conventions |", "| 0 | Code conventions |")
-            .replace(
-                "| 2 | Testing standards | CRITICAL | `test-` | [testing-standards](references/testing-standards.md) |\n",
-                "",
-            )
-            .replace(
-                "| 0 | Code conventions |",
-                "| 2 | Testing standards | CRITICAL | `test-` | [testing-standards](references/testing-standards.md) |\n| 1 | Code conventions |",
-            ),
-            encoding="utf-8",
-        )
-        steering.write_index(self.dir)
-        self.assertIn("| 1 | Testing standards | CRITICAL |", s.read_text(encoding="utf-8"))
+    def test_a_glob_can_have_braces(self):
+        p = self.dir / P
+        p.write_text(p.read_text(encoding="utf-8").replace("`tests/**/*.py`", "`web/**/*.{ts,tsx}`"), encoding="utf-8")
+        self.assertEqual(len(steering.rules_for(self.dir, ["web/a/b.tsx"], [])), 1)
 
-    def test_how_to_use_names_3_references_only(self):
-        for name in ("dates", "errors"):
-            t = (
-                (self.dir / T)
-                .read_text(encoding="utf-8")
-                .replace("test-", f"{name}-")
-                .replace("# Testing standards", f"# {name.capitalize()}")
-            )
-            (self.dir / f"references/{name}.md").write_text(t, encoding="utf-8")
+    def test_a_backend_task_gets_no_frontend_rule(self):
+        p = self.dir / P
+        text = p.read_text(encoding="utf-8")
+        p.write_text(text.replace("- be: `src", "- fe: `web/**/*.ts`\n- be: `src"), encoding="utf-8")
+        shutil.copy(self.dir / KEY, self.dir / "rules/data-access/fe-find-by-key.md")
         steering.write_index(self.dir)
         text = (self.dir / S).read_text(encoding="utf-8")
-        block = text.split("## How to Use", 1)[1].split("```")[1].split()
-        self.assertEqual(block, ["references/code-conventions.md", "references/dates.md", "references/errors.md"])
-        self.assertEqual(text.count("](references/"), 4)
+        self.assertLess(text.index("Backend: `src"), text.index("Frontend: `web"))
+        found = {r.path.stem for r in steering.rules_for(self.dir, ["src/lending/loans.py"], [])}
+        self.assertIn("be-find-by-key", found)
+        self.assertNotIn("fe-find-by-key", found)
 
-    def test_index_needs_an_applies_line(self):
-        for name in (T, S):
-            p = self.dir / name
-            p.write_text(re.sub(r"Applies to: `tests.*\n\n", "", p.read_text(encoding="utf-8")), encoding="utf-8")
-        code, _, err = run("index", self.dir, "--write")
-        self.assertEqual(code, 2)
-        self.assertIn('has no "Applies to:" line', err)
-        self.assertEqual(
-            run("index", GOOD)[1], "## How to Use" + (GOOD / S).read_text(encoding="utf-8").split("## How to Use", 1)[1]
+    def test_index_sorts_the_rules_of_an_area_by_impact(self):
+        p = self.dir / "rules/code-conventions/report-stores-no-figure.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("impact: MEDIUM", "impact: CRITICAL"), encoding="utf-8")
+        steering.write_index(self.dir)
+        text = (self.dir / S).read_text(encoding="utf-8")
+        self.assertLess(text.index("report-stores-no-figure"), text.index("loan-changes-in-library"))
+        self.assertEqual(steering.lint(self.dir, APP), [])
+        self.assertEqual(run("index", self.dir)[1], "## How to Use" + text.split("## How to Use", 1)[1])
+
+    def old(self) -> Path:
+        """A skill of the layout before 2026-12-26, with a topic of one area."""
+        shutil.rmtree(self.dir / "rules")
+        s = self.dir / S
+        head = s.read_text(encoding="utf-8").split("## How to Use")[0]
+        s.write_text(
+            head
+            + "## Topics\n\n| 1 | [api](references/backend/api-standards.md) |\n| 2 | references/error-handling.md |\n",
+            encoding="utf-8",
         )
+        api = (
+            OLD_FILE.replace("`err-", "`be-api-")
+            .replace("Hide the driver", "Hide the table")
+            .replace("Log one time", "Trace one time")
+            .replace("`src/**/*.py`, or when you add an error", "`src/lending/*.py`")
+        )
+        make(self.dir, {"references/error-handling.md": OLD_FILE, "references/backend/api-standards.md": api})
+        return s
+
+    def test_the_old_layout_is_one_error(self):
+        self.old()
+        self.assertEqual([f.rule for f in steering.lint(self.dir, APP)], ["OLD_LAYOUT"])
+        self.assertEqual(run("rules", self.dir)[0], 2)
+        self.assertEqual(run("index", self.dir, "--write")[0], 2)
+
+    def test_split_writes_one_file_for_each_rule(self):
+        s = self.old()
+        code, out, _ = run("split", self.dir)
+        self.assertEqual(code, 0)
+        self.assertIn("WROTE rules/api-standards/be-wrap-driver.md\n", out)
+        self.assertFalse((self.dir / "references").exists())
+        self.assertEqual(steering.lint(self.dir, APP), [])
+        rule = (self.dir / "rules/error-handling/wrap-driver.md").read_text(encoding="utf-8")
+        self.assertTrue(rule.startswith("---\ntitle: Hide the driver\nimpact: HIGH\n---\n\n- A caller must"))
+        self.assertIn("## not a heading", rule)
+        self.assertNotIn("Log one time", rule)
+        self.assertTrue(rule.endswith("- logging: https://docs.python.org/3.14/library/logging.html\n"))
+        topics = (self.dir / P).read_text(encoding="utf-8")
+        self.assertIn("## api-standards: API standards\n\n- be: `src/lending/*.py`\n", topics)
+        self.assertIn("- all: `src/**/*.py`, or when you add an error\n", topics)
+        self.assertLess(topics.index("api-standards"), topics.index("error-handling"))
+        self.assertNotIn("## Topics", s.read_text(encoding="utf-8"))
+        self.assertEqual(run("split", self.dir)[0], 2)
+
+    def test_split_takes_the_globs_of_the_first_layout(self):
+        s = self.old()
+        shutil.rmtree(self.dir / "references/backend")
+        p = self.dir / "references/error-handling.md"
+        text = p.read_text(encoding="utf-8").replace("Applies to: `src/**/*.py`, or when you add an error\n\n", "")
+        p.write_text(text.replace(" (HIGH)\n", "\n\n**Impact:** HIGH. The driver changes.\n"), encoding="utf-8")
+        s.write_text(
+            s.read_text(encoding="utf-8").split("## Topics")[0]
+            + "## Topics\n\n| Topic | Read when you touch | Or when you | File |\n|---|---|---|---|\n"
+            "| Errors | `src/**/*.py` | add an error | references/error-handling.md |\n\nGenerated by spec-steering from commit 5c4bfcd.\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(run("split", self.dir)[0], 0)
+        self.assertEqual(steering.lint(self.dir, APP), [])
+        self.assertIn("- all: `src/**/*.py`, or when you add an error", (self.dir / P).read_text(encoding="utf-8"))
+        self.assertIn("- The driver changes.", (self.dir / "rules/error-handling/wrap-driver.md").read_text())
+
+    def test_split_needs_a_commit_first(self):
+        self.old()
+        git = ("git", "-C", str(self.dir), "-c", "user.name=t", "-c", "user.email=t@example.com")
+        subprocess.run([*git, "init", "-q"], check=True)
+        code, _, err = run("split", self.dir)
+        self.assertEqual(code, 2)
+        self.assertIn("Commit them first", err)
+        self.assertTrue((self.dir / "references/error-handling.md").is_file())
+        subprocess.run([*git, "add", "-A"], check=True)
+        subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
+        self.assertEqual(run("split", self.dir)[0], 0)
 
     def test_exit_codes_and_output(self):
         self.assertEqual(run("lint", GOOD)[0], 0)
-        p = self.dir / C
-        p.write_text(
-            p.read_text(encoding="utf-8").replace("- decimal, Decimal.quantize: https", "- https"), encoding="utf-8"
-        )
+        p = self.dir / KEY
+        p.write_text(p.read_text(encoding="utf-8").replace("- Mapping types, dict: https", "- https"), encoding="utf-8")
         code, out, err = run("lint", self.dir)
         self.assertEqual(code, 1)
-        self.assertRegex(out, r"^references/code-conventions\.md:\d+ error REFERENCE_LIST ")
+        self.assertRegex(out, r"^rules/data-access/be-find-by-key\.md:\d+ error REFERENCE_LIST ")
         self.assertIn("errors=1 warnings=0", err)
         self.assertEqual(json.loads(run("lint", self.dir, "--json")[1])[0]["rule"], "REFERENCE_LIST")
-        self.assertEqual(run("lint", self.dir / "references")[0], 2)
+        self.assertEqual(run("lint", self.dir / "rules")[0], 2)
 
 
 class DetectTests(unittest.TestCase):
@@ -714,12 +568,12 @@ class DetectTests(unittest.TestCase):
         self.assertEqual(r["skills"], [".claude/skills/coding-standard"])
         self.assertEqual(r["configs"], [])
 
-    def test_each_topic_row_has_a_prefix(self):
+    def test_each_topic_row_is_a_folder_name(self):
         rows = [r for kind in steering.topics().values() for r in kind]
-        self.assertTrue(rows)
-        prefixes = [r["prefix"] for r in rows]
-        self.assertEqual(len(prefixes), len(set(prefixes)))
-        self.assertTrue(all(re.fullmatch(r"[a-z0-9]+", p) for p in prefixes))
+        names = [r["topic"] for r in rows]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertTrue(all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", n) for n in names))
+        self.assertTrue(all(r["cover"] and r["evidence"] for r in rows))
         self.assertEqual(set(steering.topics()), {"all", *steering.TYPES})
 
     def test_folder_of_each_harness(self):

@@ -34,6 +34,7 @@ PHASE_DIR = SKILL / "phases"
 ADR_SKILL = SKILL.parent / "spec-adr" / "SKILL.md"
 STEERING_SKILL = SKILL.parent / "spec-steering" / "SKILL.md"
 VERIFY_GUIDE = SKILL.parent / "spec-setup" / "verify.md"
+PROPOSALS = "checks.md"  # what spec-steering leaves to a tool or a test, in the folder of a new project
 CHECK_FILE = re.compile(r"(?:check_file\.py|checks\.json|lefthook\.ya?ml|\.pre-commit-config\.yaml)$")
 CHECKS_GUIDE = SKILL / "checks" / "guide.md"  # the settings and the hooks of the lint, format and type tools
 BAD_REPORT = (ValueError, KeyError, TypeError, AssertionError)  # a report that does not have its form
@@ -999,8 +1000,10 @@ def write_brief(store: Store, state: dict) -> Path:
     lines += [f"TEST {c}" for c in test_commands(state)]
     if state.get("start_command"):
         lines.append(f"START {state['start_command']} (spec.py runs it before each verify command)")
-    if state.get("standards"):
+    if state.get("standards") and phase in (*APPROACH_PHASES, "tasks"):
         lines.append(f"STANDARDS {' '.join(state['standards'])}")
+    if (store.dir / PROPOSALS).is_file() and phase in (*APPROACH_PHASES, "tasks"):
+        lines.append(f"PROPOSALS {store.rel(store.dir / PROPOSALS)}")
     if state.get("adrs") and phase not in ("diagnose", "tasks"):  # the design already obeys them
         lines.append(f"ADRS {' '.join(state['adrs'])}")
     if state.get("design_level") and phase in APPROACH_PHASES:
@@ -1289,12 +1292,12 @@ def read_facts(store: Store, state: dict) -> None:
         )
     if not state.get("start_command"):
         state["start_command"] = next((m[1] for line in lines("Start") if (m := re.match(r"\s*`([^`]+)`", line))), None)
-    if lines("Standards"):  # the references of the coding-standards skill that the change touches
-        state["standards"] = paths("Standards")
-    elif (
-        "standards" not in state and state["phase"] in APPROACH_PHASES and step(state) == "work"
-    ):  # nobody selected one
-        state["standards"] = [store.rel(p / "SKILL.md") for p in standards_skills(store)[:1]]
+    if lines("Standards"):  # the topics that have a kind of task and no glob, for example the text of a commit
+        state["standard_topics"] = [t for line in lines("Standards") for t in re.findall(r"`([a-z0-9-]+)`", line)]
+    if step(state) == "work":
+        state["standards"] = [
+            store.rel(p / "SKILL.md") for p in standards_skills(store)[:1] if (p / "SKILL.md").is_file()
+        ]
     if lines("ADRs"):  # the decision records that the change touches
         state["adrs"] = paths("ADRs")
 
@@ -1884,10 +1887,8 @@ def first_checks(store: Store, state: dict) -> None:
         now_["checks"]["first"] = known_
 
 
-def run_checks(store: Store, state: dict) -> tuple[str, list[str]]:
-    """The lint, format and type checks of the final task. Return (what fails, the lines for the user)."""
-    base = base_files(store, state)
-    now_ = snapshot(store)
+def changed_files(store: Store, state: dict) -> set[str]:
+    """Each file that differs from the base, and each new file."""
     r = subprocess.run(
         ["git", "diff", "--name-only", "-z", state.get("base_commit") or "HEAD"],
         cwd=store.root,
@@ -1895,7 +1896,12 @@ def run_checks(store: Store, state: dict) -> tuple[str, list[str]]:
         text=True,
         check=False,
     )
-    changed = {f for f in r.stdout.split("\0") if f} | (set(now_) - base)
+    return {f for f in r.stdout.split("\0") if f} | (set(snapshot(store)) - base_files(store, state))
+
+
+def run_checks(store: Store, state: dict) -> tuple[str, list[str]]:
+    """The lint, format and type checks of the final task. Return (what fails, the lines for the user)."""
+    changed = changed_files(store, state)
     bad, notes_ = [], []
     for kind, command in final_checks(store):
         first = ((state.get("checks") or {}).get("first") or {}).get(command, {})
@@ -2228,15 +2234,7 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
             "",
             f"The fix is in `{store.rel(fix_path)}`. Read it only after `RED` is accepted. Write the test from the expected behavior, not from the fix.",
         ]
-    if state.get("standards"):
-        out += [
-            "",
-            "## Standards",
-            "",
-            "Obey the rules of these files. Read the index table of each file, then the rules that apply to your files.",
-            "",
-        ]
-        out += [f"- `{s}`" for s in state["standards"]]
+    out += standards_part(store, state, task.files)
     commands = test_commands(state)
     out += ["", "## Full test commands", ""] + (
         [f"- `{c}`" for c in commands] or ["None yet. The last task runs the suites that the tasks create."]
@@ -2247,6 +2245,8 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
             f"Read `{CHECKS_GUIDE}`. Its folder has `check_file.py`. Add these tools, their settings and the two hooks:"
         )
         out += ["", "## Checks", "", guide, "", *plan]
+        if settings := proposed_settings(store):
+            out += ["", "Turn on these rules too. The coding standards leave them to the tools:", "", *settings]
     if task.start:
         out += [
             "",
@@ -2845,11 +2845,46 @@ def standards_skills(store: Store) -> list[Path]:
     ]
 
 
-def standards_sources(store: Store) -> list[str]:
-    """Each file of the repository that tells how to write code."""
-    found = []
+def standard_rules(store: Store, state: dict, files: Collection[str]) -> tuple[str, list[str]]:
+    """(the folder of the rules, one line for each rule that matches the files). steering.py knows the globs. A skill of
+    the old layout has no rules/ folder, so the agent reads its SKILL.md."""
+    script = STEERING_SKILL.parent / "scripts" / "steering.py"
     for skill in standards_skills(store):
-        found += [skill / "SKILL.md"] * (skill / "SKILL.md").is_file() + sorted((skill / "references").rglob("*.md"))
+        if not (skill / "rules" / "_topics.md").is_file() or not script.is_file():
+            continue
+        command = [sys.executable, "-B", str(script), "rules", str(skill), "--files", *files]
+        command += ["--topics", *state.get("standard_topics", [])]
+        r = subprocess.run(command, cwd=store.root, capture_output=True, text=True, check=False)
+        found = [l.removeprefix("RULE ") for l in r.stdout.splitlines() if l.startswith("RULE ")]
+        return store.rel(skill / "rules"), found
+    return "", []
+
+
+def standards_part(store: Store, state: dict, files: Collection[str]) -> list[str]:
+    """Only the rules that match the files of the task, so that the extract stays small."""
+    if not state.get("standards"):
+        return []
+    folder, rules = standard_rules(store, state, files)
+    if not folder:
+        text = f"Obey the rules of `{state['standards'][0]}` that apply to your files."
+        return ["", "## Standards", "", text]
+    if not rules:
+        return []
+    text = f"Obey each rule. `{folder}/<ID>.md` has the reason and the examples. Open it if a rule is not clear."
+    return ["", "## Standards", "", text, "", *(f"- {r}" for r in rules)]
+
+
+def proposed_settings(store: Store) -> list[str]:
+    """The part "Lint and format" of checks.md, which spec-steering writes for a new project."""
+    file = store.dir / PROPOSALS
+    text = file.read_text(encoding="utf-8") if file.is_file() else ""
+    part = re.search(r"^## Lint and format[ \t]*\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    return [l for l in (part[1] if part else "").splitlines() if l.startswith("- ")]
+
+
+def standards_sources(store: Store) -> list[str]:
+    """Each file of the repository that tells how to write code. The rule files are on RULE lines, not here."""
+    found = [skill / "SKILL.md" for skill in standards_skills(store)]
     found += [store.root / f for f in STANDARD_FILES]
     for pattern in STANDARD_GLOBS:
         found += [p for p in sorted(store.root.glob(pattern)) if "node_modules" not in p.parts]
@@ -3022,8 +3057,9 @@ def write_review_briefs(store: Store, state: dict) -> list[Path]:
             lines += [f"EVIDENCE {p}" for p in app_reports(state)]
         else:
             lines.append(f"SOURCES {' '.join(standards_sources(store)) or 'none'}")
-            if state.get("standards"):
-                lines.append(f"FOCUS {' '.join(state['standards'])}")
+            folder, rules = standard_rules(store, state, changed_files(store, state))
+            lines += [f"RULES {folder}"] * bool(folder) + [f"RULE {r}" for r in rules]
+            lines += [f"ADRS {' '.join(state['adrs'])}"] if state.get("adrs") else []
             lines.append(f"SMELLS {SKILL / 'templates' / 'smells.md'}")
         if n > 1 and review_path(store, n - 1).is_file():
             lines.append(f"PREVIOUS {store.rel(review_path(store, n - 1))}")

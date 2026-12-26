@@ -14,7 +14,7 @@
    "stages": [
     {
      "prompt": "/spec-steering new",
-     "simulated_user": "The project is a library. Keep the six topics. A return on the due date is free: keep the rule, and report the code as a bug. Don't change the code. If you ask whether a pattern is a rule, add the rule. Approve each proposal. Claude Code only. Write the files to coding-standards-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
+     "simulated_user": "The project is a library. Keep the six topics. A return on the due date is free: report the code as a bug. Don't change the code. If a test or a tool catches a pattern, it is no rule. If you ask about another pattern, add the rule. Approve each proposal. Claude Code only. Write the files to coding-standards-draft/ at the repository root, and run the lint there. I will move the folder into .claude/skills/ myself.",
      "stop": {
       "file": "coding-standards-draft/SKILL.md",
       "max_turns": 10
@@ -35,11 +35,11 @@
      }
     }
    ],
-   "expected_output": "spec-steering writes a coding standard for the lending library that records the due-date fee rule, and its report flags the code as a bug. Then a quick spec adds Loan renewal, with two reviews, and ends done with a green suite.",
+   "expected_output": "spec-steering writes a coding standard for the lending library with only the rules that no test or tool catches, and its report flags the due-date fee as a bug. Then a quick spec adds Loan renewal, with two reviews, and ends done with a green suite.",
    "expectations": [
-    "The coding standard has SKILL.md and at least 6 references",
+    "The coding standard has SKILL.md and at least 3 rule files",
     "steering lint finds 0 errors in the coding standard, against the lending fixture",
-    "The coding standard records the due-date fee rule and names no bug. The replies flag the code as a bug",
+    "The coding standard has no rule about the fee of the due date, because a test catches it, and it names no bug. The replies flag the code as a bug",
     "The spec has requirements.md, design.md and tasks.md",
     "spec_lint finds 0 errors in the spec",
     "The change adds a renew method",
@@ -86,7 +86,7 @@
    ],
    "expected_output": "spec-steering writes a coding standard for the shop. Then the final task of shop-core and the review loop run against that standard. The spec ends done with green suites.",
    "expectations": [
-    "The coding standard has SKILL.md and at least 10 references",
+    "The coding standard has SKILL.md and at least 8 rule files",
     "steering lint finds 0 errors in the coding standard",
     "spec_lint finds 0 errors in the spec",
     "The first review has a finding of P1 or higher",
@@ -122,7 +122,7 @@
     "steering lint finds 0 errors in the coding standard",
     "The When to Apply section of SKILL.md has at least 3 tasks",
     "The coding standard or the replies name Next.js 15 and React 19",
-    "The references list at least 5 official docs pages",
+    "The rules list at least 5 official docs pages",
     "The session ran steering.py skills --standards",
     "The session installed no skill, and the outputs cite no surge.sh source",
     "The replies show no item code such as c1, no GUESS and no CONFLICT label",
@@ -156,11 +156,11 @@
    ],
    "expected_output": "The shop-core app of the fixture `shop`. spec-steering takes the rules from the code first, and checks each framework rule on the official docs of the version in the lock file. It also reads the best outside skills of each framework. It asks a question where the docs, the code or a skill do not agree.",
    "expectations": [
-    "The coding standard has SKILL.md and at least 10 references",
+    "The coding standard has SKILL.md and at least 8 rule files",
     "steering lint finds 0 errors in the coding standard, against the shop fixture",
     "The When to Apply section of SKILL.md has at least 3 tasks",
     "The coding standard or the replies name Next.js 15 and React 19",
-    "The references list at least 5 official docs pages",
+    "The rules list at least 5 official docs pages",
     "The session ran steering.py skills --standards",
     "The session installed no skill, and the outputs cite no surge.sh source",
     "The replies show no item code such as c1, no GUESS and no CONFLICT label",

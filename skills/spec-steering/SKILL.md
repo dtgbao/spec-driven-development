@@ -11,7 +11,16 @@ You write the project skill `coding-standards`. Each harness reads skills, so th
 
 `STEER` is `python3 <folder of this file>/scripts/steering.py`. Run it from the repository of the user. Write each command in full.
 
-The format is in `templates/SKILL.md` and `templates/reference.md`. The topics are in `topics.md`. The rules for the docs and for outside skills are in `sources.md`. Read the four files before you write.
+```
+coding-standards/
+  SKILL.md                        When to Apply, and one line for each rule. The script writes the lines
+  rules/_topics.md                the title and the order of each topic, and the files of each area
+  rules/<topic>/<area>-<rule>.md  one rule: the title, the impact, the reason and two examples
+```
+
+The areas are `be`, `fe`, `mobile` and `desktop`. A rule for all areas has no area in its name. The ID of a rule is its path: `error-handling/be-missing-row`.
+
+The format is in `templates/SKILL.md`, `templates/_topics.md` and `templates/rule.md`. The topics are in `topics.md`. The rules for the docs and for outside skills are in `sources.md`. Read the five files before you write.
 
 For `readme`, do only the section `Readme` at the end of this file.
 
@@ -26,7 +35,7 @@ Run `STEER detect`. It prints the project types and the manifest of each. `STACK
 - `SKILL` can name a folder. If the user did not say `update`, ask: update the present skill, or start again?
 - Show one table: each type, its signal, its version and its path. Then show the proposed topics for each type.
 - A `STACK` line with `?` or a range is not a version. Read the lock file. If no file gives the version, ask the user. The version selects the docs.
-- Ask which topics to keep. The user can add a topic that `topics.md` does not have. Give it a prefix of its own.
+- Ask which topics to keep. The user can add a topic that `topics.md` does not have.
 
 ## 2. Audit the sources
 
@@ -36,36 +45,64 @@ Read all the sources before the first question about a rule. Each question must 
 2. The `skill` lines of `CONFIG`: the other skills of the project. Check each claim against the code: each path, symbol, command and flag. A false claim is a `CONFLICT`. Mark each skill:
    - `MERGE`: it holds coding rules. Its true rules go into the topics. Section 5 deletes it after a yes.
    - `KEEP`: it holds a workflow, for example a review or a release. If it repeats a rule, it gets a pointer to `coding-standards`.
-3. The lint, format and type configs. Find what each one enforces. Do this before you count a pattern in the code, because a config can already enforce the pattern.
-4. The code, and `git log` of the files that set a rule.
-5. The official docs of each `STACK` version, as `sources.md` says.
-6. The outside skills. Do this for each framework of `STACK`, also when the code has many rules:
+3. The lint, format and type configs. Run `python3 <folder of this file>/../spec/scripts/checks.py` for the tools and the gaps. Find what each config enforces. Do this before you count a pattern in the code, because a config can already enforce the pattern.
+4. The decision records. Run `python3 <folder of this file>/../spec-adr/scripts/adr.py find`, and read each accepted record. A record already gives its decision, so no rule repeats it.
+5. The code, and `git log` of the files that set a rule.
+6. The official docs of each `STACK` version, as `sources.md` says.
+7. The outside skills. Do this for each main part of the stack, also when the code has many rules. Never install one.
    1. Run `STEER skills <framework> --standards`. It searches "coding standards", "best practices" and the framework name. It prints the 3 best `SKILL` lines: the skill of the framework team first, then the most installs.
-   2. Read the `SKILL.md` and the rule files of each `SKILL` line on GitHub, as `sources.md` says.
-   3. Each rule in the `Cover` of a kept topic, and valid for the `STACK` version, is a candidate. Section 3 checks it.
-   4. If the script prints `SKILL none` or stops, continue. The report names the framework.
+   2. Make 1 or 2 more searches with the subjects of the kept topics, for example `STEER skills react composition patterns`.
+   3. Read the `SKILL.md` and the rule files of each `SKILL` line on GitHub, as `sources.md` says.
+   4. Each rule in the `Cover` of a kept topic, and valid for the `STACK` version, is a candidate. It must fit code that exists, or code that the approach of a new project will create. Section 3 checks it.
+   5. If the script prints `SKILL none` or stops, continue. The report names the framework.
 
 Keep a list of the findings: conflicts, breaks, false claims, and rules that no source states.
 
 ## 3. Collect the rules
 
-Do these steps for each kept topic. A topic is complete when each rule has a source. A source is a guide, a skill, the code, its history, the docs or an answer. A topic with no rule gets no file.
+### The filter
+
+A rule is only for what nothing else catches. An agent reads the rules in each task, so each extra rule makes the others weaker. Apply the filter to each rule of each source: a guide, a skill, the code, the docs, the user or an outside skill.
+
+| What catches it | Then |
+|---|---|
+| A linter, a formatter, a type checker, or a custom lint rule that is easy to write | A proposal: the tool, the rule code and the settings file |
+| A normal test of the feature | A proposal: what the test must show |
+| An accepted decision record | Nothing. The record is the source |
+| A present rule | Nothing. Add only the docs page, if it is missing |
+
+The question for a test: if an agent breaks the rule, does the feature give a wrong result?
+
+- **Yes, so leave it out:** an amount of money, the type of an error, a status code, a limit, a missing check of an input.
+- **No, so keep it:** the result is correct, but the structure, the speed, the security or the behavior at the same time is worse. A normal test does not show it.
+
+| Rule | Result of the filter |
+|---|---|
+| Keep each amount in a Decimal | Out. A test of the fee fails |
+| No `print()` | Out. Ruff `T201` |
+| Change a loan only in a method of Library | Keep. The code works, and the next loan rule is missed |
+| Do not call a blocking function in a coroutine | Out, if the linter of the project has the rule. Else keep |
+| Read the row again in the transaction that changes it | Keep. A test with one user passes |
+
+A rule that goes against an accepted record is a question to the user.
+
+### The steps
+
+Do these steps for each kept topic. A topic is complete when each rule has a source. A topic with no rule gets no folder. There is no limit on the number of rules.
 
 1. Read the row of the topic in `topics.md`. `Cover` says what to look for. `Evidence` says where.
-2. In `.kiro/steering/`, a `fileMatchPattern` becomes the `Applies to` globs of the topic.
+2. In `.kiro/steering/`, a `fileMatchPattern` becomes the globs of the topic.
 3. Two forms of the same thing can exist. If `git log` shows a change to the newer form, the newer form is the standard. Else the two forms are a `CONFLICT`.
 4. A commit message can give the reason for a rule.
-5. Sort each rule. A linter, a type checker or a formatter can check a mechanical rule. An example is "no `print()`" (Ruff `T201`). Write no rule for a mechanical rule. If the config does not enable the check, add a lint proposal to the report. Name the tool, the rule code and the config line.
-6. A config is the source of truth for what it enforces. Name the config, and do not copy its settings.
-7. Give each rule an `Incorrect` and a `Correct` example. Take `Correct` from the code of the repository. `Incorrect` is the form that an agent writes by default, or the old form in the repository.
-8. Check each rule that uses a framework API on the official docs, as `sources.md` says. Fetch the page of the version in `STACK`. Add the page to `## Reference` of the topic. If the docs deprecate or forbid the form of the code, the two forms are a `CONFLICT`. Do not choose a form alone.
-9. Check each candidate of the topic, highest impact first. Add at most 5 candidates to a topic.
-   - Find the official docs page of the candidate, as `sources.md` says. If no page supports it, drop it.
+5. Apply the filter. Keep a list of the proposals.
+6. Give each rule an `Incorrect` and a `Correct` example. Take `Correct` from the code of the repository. `Incorrect` is the form that an agent writes by default, or the old form in the repository. Both examples give the same result to the user of the feature. If they do not, a test catches the rule.
+7. Check each rule that uses a framework API on the official docs, as `sources.md` says. Fetch the page of the version in `STACK`. Add the page to `## Reference` of the rule. If the docs deprecate or forbid the form of the code, the two forms are a `CONFLICT`. Do not choose a form alone.
+8. Check each candidate of an outside skill:
+   - Write the rule in your own words, with names of this repository. Do not copy its text or its code.
+   - Find the official docs page, as `sources.md` says. With no page, `sources.md` tells when the skill itself can be the source.
    - If the docs, the code, a guide or a skill of the project gives another form, the candidate is a `CONFLICT`. Ask it in round 1.
-   - If a rule of the topic already says it, add only the docs page to `## Reference`.
-   - If a linter can check it, it is a lint proposal (step 5).
-   - Else add the rule to the topic. Do not ask about it. If the code has no `Correct` example, take it from the docs page.
-10. If the topic still has no rule, run `STEER skills <framework> <topic words>`. Check its candidates in the same way.
+   - Else add the rule. The user sees it in section 5.
+9. If the topic still has no rule, run `STEER skills <framework> <topic words>`. Check its candidates in the same way.
 
 ## 4. Ask the user
 
@@ -130,7 +167,7 @@ End the round with one line: `Answer with a number and a letter for each questio
 
 ### The answers
 
-A kept docs form adds its docs page to `## Reference`. If the user does not know, write no rule for the item. If the user says "use the recommendations", or "take your guesses", use each recommended option. The skill holds rules only. It has no open items, no bugs and no debt. The user can stop the questions at any time.
+A kept docs form adds its docs page to `## Reference` of the rule. Apply the filter also to an answer of the user. If a tool or a test catches it, say so and offer the proposal. If the user does not know, write no rule for the item. If the user says "use the recommendations", or "take your guesses", use each recommended option. The skill holds rules only. It has no open items, no bugs and no debt. The user can stop the questions at any time.
 
 ## 5. Confirm the folder
 
@@ -138,32 +175,34 @@ A kept docs form adds its docs page to `## Reference`. If the user does not know
 2. Run `STEER folder <harness>`. It prints the folder of the skill. If the team uses more than one harness, ask about `shared`: `.agents/skills/`. Codex, Copilot and Devin read it. Claude Code reads only `.claude/skills/`.
 3. If it prints `IGNORED`, tell the user. They can commit with `git add -f`, or change the ignore rule.
 4. Show each file that you will write, with `CREATE`, `CHANGE` or `DELETE`. `DELETE` is for each `MERGE` skill of section 2.
-5. List each rule from an outside skill: its ID, its skill and its docs page. The user can drop a rule before the yes.
+5. Show the list of the rules, grouped by topic: the ID, the title and the source. Mark a rule of an outside skill, and a rule that has only a skill as its source. The user can drop a topic or a rule before the yes.
 6. Write nothing before an explicit yes.
 
 ## 6. Write and lint
 
-1. Write `SKILL.md` up to `## When to Apply`, then the reference of the first topic. Use the form of the templates. Run `STEER index <folder> --write`, then `STEER lint <folder> --root .`. Correct each error before you write the next reference.
-2. Write the other references in the same form:
-   - Under each rule heading, write bullets: what goes wrong without the rule, then the reason. One idea on each line. A sentence has 20 words or fewer.
-   - Under the title of each reference, write `Applies to:` with the globs or a kind of task. An example task is "a commit or a pull request".
+1. Write `SKILL.md` up to `## When to Apply`, `rules/_topics.md` and the rules of the first topic. Use the form of the templates. Run `STEER index <folder> --write`, then `STEER lint <folder> --root .`. Correct each error before you write the next topic.
+2. Write the other rules in the same form:
+   - One file has one rule. The title is the full rule, because an agent often reads only that line.
+   - Write bullets below the frontmatter: what goes wrong without the rule, then the reason. One idea on each line. A sentence has 20 words or fewer.
    - `## When to Apply` has one bullet for each task of this repository that the rules cover. An example task is "Add or change an API endpoint".
-   - A rule has no Evidence line. If a reference uses an outside website, it ends with `## Reference`: one `- <title>: <URL>` line for each page. A rule from the code or from a doc file of the repository gets no line.
-3. An agent reads a whole file. So a topic file holds the rules of one area only.
-   - A topic can have rules for more than one area, for example `backend/` and `frontend/`. Then write one file for each area: `references/<area>/<topic>.md`. The area name is a project type of `STEER detect`. A rule that holds for each area stays in `references/<topic>.md`.
-   - Each ID of an area file starts with a short name of the area, then the prefix of the topic. Examples: `be-err-missing-row`, `fe-err-catch-api-error`. All the files of one area use the same short name.
-4. Run `STEER index <folder> --write`. It writes `## How to Use`, `## Topics` and `## Quick Reference` at the end of `SKILL.md`, from the references. Do not edit the three sections by hand.
+   - A rule has no Evidence line. If a rule uses an outside page, it ends with `## Reference`: one `- <title>: <URL>` line for each page. A rule from the code or from a doc file of the repository gets no line.
+3. Select the area of each rule. A script gives an agent only the rules whose globs match its files.
+   - A rule for one area starts with the area: `rules/error-handling/be-missing-row.md` and `rules/error-handling/fe-catch-api-error.md`. Both are in one topic.
+   - `_topics.md` has one line for each area of a topic. Write globs that match also the files that do not exist yet, for example `backend/**/*.py`.
+   - A topic with no files, such as `git-workflow`, has a kind of task: "when you write a commit".
+4. Run `STEER index <folder> --write`. It writes `## How to Use` and `## Rules` at the end of `SKILL.md`. Do not edit the two sections by hand.
 5. Run `STEER lint <folder> --root .` and correct each error. Correct each warning, or tell the user why it stays.
 6. Delete each `MERGE` skill that the user approved. Give each `KEEP` skill that repeats a rule a pointer to `coding-standards`.
 7. Report these items:
    - The folder.
    - The number of rules for each topic, by source: guide or skill, code, code and docs, outside skill.
+   - The number of rules that the filter left out, and what catches them.
    - The outside skills that you read, and each framework with no skill.
    - The conflicts and their answers, and the breaks.
-   - The lint proposals.
+   - The proposals for a linter and for a test. The user can start a spec for them.
    - The debt that no rule covers, and the items that the user did not decide.
 
-   A repository with no linter config, or with a config of few rules, is a finding of the report.
+   A `MISSING` line of `checks.py`, or a config of few rules, is a finding of the report. The next `/sdd:spec new` offers the missing tools.
 8. Tell the user to read the files and to commit them. A team reviews a standard as it reviews code. If the harness does not show the skill, start a new session.
 
 ## Update
@@ -171,14 +210,16 @@ A kept docs form adds its docs page to `## Reference`. If the user does not know
 1. Read the present skill. Run `git log -1 --format=%h -- <folder>`. It gives the last commit of the skill. An old skill can also have the commit in its last line: "Generated by spec-steering from commit <hash>."
 2. Run `git diff --stat <commit>..HEAD` and `STEER detect`. They show new areas, new types and new skills.
 3. Run `STEER lint <folder> --root .`. These findings show an old form:
-   - `INDEX_STALE` and `APPLIES_TO`: run `STEER index <folder> --write`. It moves each glob of an old Topics table or Quick Reference into the `Applies to` line of its reference.
+   - `OLD_LAYOUT`: tell the user that each rule gets its own file. After a yes, run `STEER split <folder>`. It needs a commit of the skill first. Then apply the filter of section 3 to each rule. Show the rules that the filter leaves out, with what catches each one. The user decides about each topic. Keep in `## Reference` only the pages that the rule uses.
    - `FRONTMATTER` with `name: coding-standard`: rename the folder and the name to `coding-standards`. Use `git mv`.
    - `OLD_SECTION`: remove `## Product`, `## Tech Stack` and `## Structure`.
    - `SECTION_MISSING` for `When to Apply`: write the section, as step 2 of section 6 says.
-   - `RULE_BULLET`, `LONG_SENTENCE`, `EVIDENCE_LINE`, `OPEN_SECTION` and `IMPACT_LINE`: correct the rule.
-4. Compare the `STACK` versions with the versions in the docs URLs of the references. For a new major version, check its rules on the docs of that version again (step 8 of section 3).
-5. Do sections 2 to 4 only for the changed areas. Keep each rule that a person wrote.
-6. Show each change as a diff, and ask for each file. Then do section 6.
+   - `INDEX_STALE`: run `STEER index <folder> --write`.
+   - `RULE_BULLET`, `LONG_SENTENCE`, `EVIDENCE_LINE` and `OPEN_SECTION`: correct the rule.
+4. Compare the `STACK` versions with the versions in the docs URLs of the rules. For a new major version, check its rules on the docs of that version again (step 7 of section 3).
+5. Read the decision records that are newer than the last commit of the skill. A rule that a record now decides goes out.
+6. Do sections 2 to 4 only for the changed areas. Keep each rule that a person wrote.
+7. Show each change as a diff, and ask for each topic. Then do section 6.
 
 ## New project
 
@@ -190,13 +231,15 @@ Do the sections 1 to 6 with these changes:
    - `STEER detect` finds no project type here. Take the types from the library list and the tree, and the topics from `topics.md`.
    - Take the version of each library from its package registry, for example `npm view <package> version`. Show the versions in the table.
    - Propose only topics that the requirements and the libraries need. A topic with no rule today can come later, with `update`.
-2. **Section 2:** no code and no lint config exists, so skip steps 3 and 4. Do steps 1, 2, 5 and 6.
+2. **Section 2:** no code, no lint config and no decision record exists, so skip steps 3 to 5. Do steps 1, 2, 6 and 7. The approach in `interview.md` takes the place of the records: no rule repeats it.
+   - The library list has the rows Lint, Format and Types. Read the rule list of these tools. They catch their rules from the first task.
 3. **Section 3:** a rule comes from the docs, an outside skill, a guide or the user. The examples use the names of the requirements and the tree, not `foo`.
+   - Write the proposals of the filter to `.specs/<name>/checks.md`, in the form of `templates/checks.md`. The design reads that file. A lint setting goes into the first task, and a test into the task of its feature.
    - `code-conventions` has one rule for the folders: what goes into each top folder, and which folder can import from which.
-   - The globs of `Applies to` use the folders of the tree.
+   - The globs of `_topics.md` use the folders of the tree.
 4. **Section 4:** only round 2 and round 3 have items. Ask about a choice that the docs leave open and that changes many files, for example the form of an error answer.
 5. **Section 6:** the warning `GLOB_NO_MATCH` is correct for now, because the files do not exist. Each other finding needs a correction.
-6. **The end:** change no file in `.specs/`. Tell the user that the standards are ready, and give `/sdd:spec continue <name>` for the session of the spec. If another session started you and you can send it a message, tell it the same.
+6. **The end:** in `.specs/`, change only `checks.md` of this spec. Tell the user that the standards are ready, and give `/sdd:spec continue <name>` for the session of the spec. If another session started you and you can send it a message, tell it the same.
 
 ## Readme
 

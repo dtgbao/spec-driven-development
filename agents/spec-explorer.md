@@ -80,12 +80,12 @@ How the code is built where the change goes.
 2. Find who owns each state, the interfaces that others call, the stored data and its migrations.
 3. Find the tests that cover the behavior, and the interface that they use.
 4. If the brief has `ADR` lines, do steps 2 to 5 of the part history for the records of this architecture.
-5. Look for `coding-standards/SKILL.md`, or the old `coding-standard/SKILL.md`, in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it exists, read its Quick Reference. Select each reference whose `Applies to` line matches the change: a glob or a kind of task. Read the index table of each selected reference.
+5. Look for `coding-standards/SKILL.md`, or the old `coding-standard/SKILL.md`, in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it exists, read `rules/_topics.md` next to it. Select each topic that has a kind of task and no glob, if the change has such a task. A script selects the topics with globs.
 
 ```markdown
 # Exploration: architecture
 
-**Standards:** `<path of each selected reference>`, or none
+**Standards:** `<folder name of each selected topic>`, or none
 **ADRs:** `<path of each selected record that is Accepted>`, or none
 
 ## How it is built
