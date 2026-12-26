@@ -78,42 +78,24 @@ A stated rule says what the app must do, or how the team must build it. Find the
 - If the rule decides between the shapes, give the rule and its source in **Reason**.
 - If each shape breaks a rule, or two rules conflict, it is a decision of the user. Give the rule, its source and the cost of each shape.
 
-## Level
+## Content
 
-The `LEVEL` line of the brief selects the content. The headings stay the same. `low` is the default. The user selects `high` for a design of systems. If the brief has no `LEVEL` line, keep the level of the draft.
+The brief names one more template for a bugfix, for design-first and for `LEVEL high`. It changes the parts below. If the brief has no `LEVEL` line, keep the level of the draft.
 
-| Part | `LEVEL low`: the code | `LEVEL high`: the systems |
-|---|---|---|
-| Architecture | File Changes, or Folder Structure if each file is new. A diagram only for a flow with branches or more than one process | No file tree. A diagram of all systems and the data flow between them |
-| Alternatives Considered | A code block with the typed signatures of each shape | A code block with the components and messages of each shape |
-| Components and Interfaces | One `###` part for each interface: its typed signature, and pseudocode if it has branches or an order of work | A component table and a message table |
-| Topic parts | Pseudocode of the process | The states, and who moves them |
-| User Interface | The parts of `user-interface.md` | User Flow, Component Tree, State, and the errors and tests |
-| Data Models | The exact type or schema: fields, types, defaults, constraints | The owner of each entity, a state diagram, and what deletes each stored item |
-| Error Handling | Each error: its condition, its type with its base class, its code and its message | Each system that fails or is slow, and what the user sees |
-| Leave out | Hosting, deployment, and code that a signature makes clear | Function bodies, private names, field types |
-
-At level high, Components and Interfaces has these two tables:
-
-```markdown
-| Component | Responsibility |
+| Part | Content |
 |---|---|
-| Mail Worker | Sends one mail for each message |
-
-### Messages
-
-| Message | From | To | Data | On failure |
-|---|---|---|---|---|
-| `mail.due` | Daily Job | Mail Worker | Loan ID, due date | 3 attempts, then the mail is `failed` |
-```
-
-- A message is a route, a call to an outside system, an event or a job.
-- `To` names a component of the component table. Put each outside system in that table too.
-- `On failure` says what occurs after the last attempt.
+| Architecture | File Changes, or Folder Structure if each file is new. A diagram only for a flow with branches or more than one process |
+| Alternatives Considered | A code block with the typed signatures of each shape |
+| Components and Interfaces | One `###` part for each interface: its typed signature, and pseudocode if it has branches or an order of work |
+| Topic parts | Pseudocode of the process |
+| User Interface | The parts of `user-interface.md` |
+| Data Models | The exact type or schema: fields, types, defaults, constraints |
+| Error Handling | Each error: its condition, its type with its base class, its code and its message |
+| Leave out | Hosting, deployment, and code that a signature makes clear |
 
 ## Show it as code
 
-At level low, select the smallest view that shows the point:
+Select the smallest view that shows the point:
 
 | To show | Write |
 |---|---|
@@ -387,21 +369,3 @@ For any <inputs>, <result that is always true>.
 - Add a property only if a universal rule exists: round trip, limit, order, total. Else write `**No property:** <reason>`.
 - Optional sections: `Key Decisions` (more than one real choice that a reader can question, a selected pattern, or a practice that you left out), `Migration and Compatibility` (a public interface or stored data changes), `Glossary` (new terms).
 - Do not write a task plan here.
-
-## Bugfix workflow
-
-Use these `##` parts, with `---` between them: Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy, Correctness Properties. Leave out Architecture, Components and Interfaces, Data Models and Error Handling, unless the fix changes them.
-
-- `## Bug Details`: one sentence, then the defective code in a code block. A comment shows the value that goes wrong.
-- `## Root Cause`: the confirmed cause of `diagnosis.md`: the line that is wrong, and why it is there. Use `git log -S` for the reason. Name each other cause that a probe proved false, in one line each. `diagnosis.md` is deleted at the end.
-- `## Fix Implementation`: one sentence, then the fix as a `diff` block. The first lines name the file: `--- a/<path>` and `+++ b/<path>`. A comment gives the reason. `### Alternatives Considered` goes here. There is no File Changes.
-  - If the bug breaks a stated rule, the fix makes the code obey that rule. It is not sufficient that the symptom goes away.
-
-Group the test cases as `### Exploration Tests` (they fail before the fix) and `### Preservation Tests` (they pass before and after it). The safety fact covers the unchanged behavior.
-
-- The first exploration test is the red test of `diagnosis.md`. Its file is in `.flow/repro/`.
-- If the brief has a `VERIFY` line and the bug has a visible effect, V1 is `Steps` of `diagnosis.md`.
-
-## Design-first workflow
-
-The design is the first artifact. Put `## Introduction` before Overview: two or three sentences with the last `Understanding` of `interview.md`. Add a short list of limits only if the reader needs it. Write `pending` in the criteria cells, and leave out the `**Validates:**` lines. The requirements phase fills them. The user selected the level.

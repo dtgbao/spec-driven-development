@@ -37,7 +37,7 @@ spec-driven-development/
   agents/                      5 agents, Claude Code format. Source for the other formats
   skills/spec/SKILL.md         router, and the rules to ask the user. 70 lines maximum
   skills/spec/phases/          requirements, approach, checks, project, write, options, analyze, diagnose, sync, execute, review
-  skills/spec/templates/       one template for each artifact, user-interface.md (a part of design.md), rules.md, smells.md
+  skills/spec/templates/       one template for each artifact, design-bugfix.md, design-first.md and design-high.md (each changes design.md), user-interface.md (a part of design.md), rules.md, smells.md
   skills/spec/principles/      stack, backend, modules, contracts, retries, frontend, mobile, desktop: design principles, applied only on a signal
   skills/spec/principles/stack/  one table of libraries for each platform
   skills/spec/checks/          guide.md (lint, format and type tools), check_file.py (the hook of the agent, copied to the repository of the user)
@@ -462,6 +462,7 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - **Inputs of a criterion**: the interface takes each input that a criterion names, and the test case gives it. To remove such an input is a decision of the user, because the criterion can then never fail. The requirements then change first, with a sync. This rule needs judgment, so the author and the Spec reviewer apply it, not the lint.
 - **Test groups**: Unit Tests, Integration Tests, Edge Cases, User Interface Tests (cases through a rendered component) and, for a user flow, End-to-End Tests. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. Cases at a large seam go only in End-to-End Tests. The lint also reads the old case table.
 - **Correctness Properties**: properties, or `**No property:** <reason>`. Kiro accepts no reason, so its agent invented a property to clear the warning.
+- **Design forms**: `design.md` was 6,500 tokens, the largest rule file. The forms for a bugfix, for design-first and for level high are in files of their own, and the `TEMPLATE` line of the brief names only those that apply. The example document and its rules stay together, because each design needs both.
 - **Design levels**: `LEVEL` selects the content below the same headings. `new` sets `low`, and design-first asks the user. High has a diagram, a component table and a message table. Low has typed signatures, pseudocode and exact types. The brief of the phases `design` and `plan` has the line. The lint checks these parts (`LEVEL_PART`), and that each message goes to a component of the table (`MESSAGE_LOST`). They are warnings, because a small change can have a reason to leave a part out. `state.json` has the level, so a complete spec gets no level check.
 - **Design check**: `templates/requirements.md` has a table of defects for design-first, for example a message with no receiver or a retry whose input is gone. Two reference designs had such defects, and no step found them. This check needs judgment, so the main agent does it, not the lint.
 - **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties.
@@ -611,8 +612,9 @@ flowchart LR
   D --> T["tasks.md: final →<br/>verify-skill → verify-app"]
 ```
 
+- **One file:** `phases/project.md` has all the rules of a new project. `next` names it only for such a project. In the first full run, these rules were 1,400 of 245,000 tokens at the design gate, so the file is for one owner of the rules, not for a small context.
 - **New** means that Git has no file with code. A README, `CLAUDE.md`, a manifest and the settings of a tool do not count. `spec.py new` decides one time and writes the key `project`. A bugfix never has it.
-- **Library list:** `approach` needs a table `| Need | Choice | Why |` with no empty cell, and it refuses `--none`. The script cannot know if a need is absent, so `phases/approach.md` tells the agent to go through each row of the tables.
+- **Library list:** `approach` needs a table `| Need | Choice | Why |` with no empty cell, and it refuses `--none`. The script cannot know if a need is absent, so `phases/project.md` tells the agent to go through each row of the tables.
 - **Folders:** each file of `stack/` ends with 2 or 3 layouts, the default in bold. `spec-explorer` researches only a platform with no layout. The user selects the top 2 or 3 levels, and `design.md` adds the files. `project` records the tree, and `FOLDER_NEW` compares its top folders with the design.
 - **Standards:** they come from another session, because their docs and skills fill a context. The design waits, and the run gives its lease back. `next` lints the skill, so a skill that is half written does not count. `project --standards no` ends the wait.
 - **Verify skill:** the design gets its V cases before the skill exists. The kind `verify-skill` is the task between `final` and `verify-app`. The main agent does it, because the skill needs the running app and the answers of the user. `green` runs `verify_lint.py`, and a finding costs no attempt.

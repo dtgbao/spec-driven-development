@@ -1,10 +1,39 @@
-# Phase: the folders and the skills of a new project
+# Phase: a new project
 
-Goal: the user selects the folders, and says if the project gets coding standards and a verify skill, before the design exists. `next` gives the brief only after the answers. This step runs only in a repository with no source code.
+Goal: the user selects each library, the folders, the coding standards and the verify skill, before the design exists. Only a repository with no source code needs this file.
 
-If `next` printed `WAIT`, go to section 3.
+| Output of `next` | Do |
+|---|---|
+| `NEW PROJECT` | Section 1, together with `approach.md` |
+| `ASK folders` | Sections 2 and 3 |
+| `WAIT` | Section 4 |
 
-## 1. Prepare the folders
+## 1. The library list
+
+No code uses a library yet, so the user sees the full list. Show it below the approaches of `approach.md`, for the recommended one:
+
+| Need | Choice | Why |
+|---|---|---|
+| Language of the server | Python 3.14 | The team knows it. TypeScript is the other option |
+| Framework of the server | FastAPI | … |
+| Lint, Python | Ruff | … |
+| Format, Python | Ruff | … |
+| Types, Python | ty | … |
+
+- Go through each row of the tables of the platforms. Give one row for each need that the requirements have: languages, frameworks, database, servers, components, tests. A need with no use stays out.
+- Give the rows `Lint`, `Format` and `Types` for each language. A language with a compiler needs no row `Types`. If the user wants no tool, the choice is `None`. `approach` refuses a list with no row `Lint` or `Format`.
+- `Why` has a fact of the user, and the next option of the table. Never write a choice as a fact, for example "the dashboard will be React".
+- A library that a manifest or `CLAUDE.md` names is a decision of the user. Its `Why` names the file, and you ask no question about it.
+- Check each version in the package registry. Your memory is old.
+
+Ask two rounds:
+
+1. The approach, and one question for each main part with a real alternative: the language and framework of the server, the frontend, the database. Give 2 or 3 options, with your choice first.
+2. The rest of the list, after you changed it for the answers of round 1: "Do you want these libraries?" Name each one in the question. In the same round, ask one question for each language about its lint, format and type tools. If the project has accounts, payments or private data, also offer Semgrep.
+
+Then write the final list into the `Q:` text, as the table `| Need | Choice | Why |`. `approach` refuses a new project with no such table, and it refuses `--none`. After it, `next` gives the step for the folders: section 2.
+
+## 2. Prepare the folders
 
 1. Read `## Layouts` in the table of each platform that the user selected.
    - More than one app: give each app its own folder with its own manifest and tests, such as `server/`, `web/` and `e2e/`. This is the default.
@@ -14,7 +43,7 @@ If `next` printed `WAIT`, go to section 3.
 4. A tree has the top 2 or 3 levels only. Each folder has a comment that says what goes into it. `design.md` adds the files.
 5. Recommend one, with a fact of the user or of the requirements as the reason.
 
-## 2. Ask one round
+## 3. Ask one round
 
 Ask only the parts on the `ASK` line. A part that is not there exists already. Use one call of the question tool:
 
@@ -48,7 +77,7 @@ ANSWER
 - `<folder>` is the folder of the new skill: `.claude/skills/verify-<app>` in Claude Code, `.github/skills/verify-<app>` in Copilot, and `.agents/skills/verify-<app>` in Codex, Devin or a team with more than one harness.
 - Leave out `--standards` or `--verify` if the `ASK` line does not have it.
 
-## 3. Wait for the coding standards
+## 4. Wait for the coding standards
 
 `WAIT` says what is not complete. The skill `coding-standards` comes from another session, because its work would fill this one. Write no design before it.
 

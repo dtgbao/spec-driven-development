@@ -13,6 +13,8 @@ Read `.flow/diagnosis.md`. The fix is critical if it changes one of these: a pub
 - Not critical: run `TOOL approach <name> --none "local fix: <file and reason>"`. Do not ask the user. Do what it prints.
 - Critical: do the steps below. The approaches are ways to fix the cause. One of them is the smallest fix that is safe.
 
+**`NEW PROJECT` on the output of `next`:** read section 1 of the file on that line. It adds a library list to section 5 and a round to section 6.
+
 ## 3. Explore
 
 Read the files on the `IN` line first. Then start the explorers that you need, all in one message, 3 at most with the research:
@@ -62,34 +64,11 @@ Show them in the chat before you ask: one small diagram or call tree for each ap
 - An approach that breaks a limit of the user has no column. Name it and the limit in one line below the table.
 - Recommend one, with a fact of the user as the reason.
 
-**`NEW PROJECT` on the output of `next`:** no code uses a library yet, so the user sees the full list. Show it below the approaches, for the recommended one:
-
-| Need | Choice | Why |
-|---|---|---|
-| Language of the server | Python 3.14 | The team knows it. TypeScript is the other option |
-| Framework of the server | FastAPI | … |
-| Lint, Python | Ruff | … |
-| Format, Python | Ruff | … |
-| Types, Python | ty | … |
-
-- Go through each row of the tables of the platforms. Give one row for each need that the requirements have: languages, frameworks, database, servers, components, tests. A need with no use stays out.
-- Give the rows `Lint`, `Format` and `Types` for each language. A language with a compiler needs no row `Types`. If the user wants no tool, the choice is `None`. `approach` refuses a list with no row `Lint` or `Format`.
-- `Why` has a fact of the user, and the next option of the table. Never write a choice as a fact, for example "the dashboard will be React".
-- A library that a manifest or `CLAUDE.md` names is a decision of the user. Its `Why` names the file, and you ask no question about it.
-- Check each version in the package registry. Your memory is old.
-
 If only one real approach exists, say so and why. If it also adds no library or server, run `TOOL approach <name> --none "<reason>"`. Do not ask.
 
 ## 6. Ask and record
 
 Ask: "Which approach do you want?" Each option is one approach with its new parts. Add the option "Dig deeper" if fewer than 4 options exist: it starts `spec-analyst`, see `analyze.md`. If a part stays open, ask it in a second round.
-
-A new project needs two rounds:
-
-1. The approach, and one question for each main part with a real alternative: the language and framework of the server, the frontend, the database. Give 2 or 3 options, with your choice first.
-2. The rest of the list, after you changed it for the answers of round 1: "Do you want these libraries?" Name each one in the question. In the same round, ask one question for each language about its lint, format and type tools. If the project has accounts, payments or private data, also offer Semgrep.
-
-Then write the final list into the `Q:` text, as the table `| Need | Choice | Why |`. `approach` refuses a new project with no such table, and it refuses `--none`. After it, `next` gives the step for the folders: read the file on its `READ` line.
 
 In a repository with code, `next` can give the step for missing lint, format or type tools. Read the file on its `READ` line.
 

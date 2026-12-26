@@ -1981,6 +1981,30 @@ class Level(Flow):
         self.ok("next")
         self.assertIn("LEVEL low", self.brief)
 
+    def test_the_brief_names_only_the_forms_that_the_design_needs(self):
+        import spec
+
+        folder = ROOT / "skills/spec/templates"
+        self.assertEqual(
+            sorted(p.stem for p in folder.glob("design-*.md")), ["design-bugfix", "design-first", "design-high"]
+        )
+        for workflow, level, forms in (
+            ("requirements-first", "low", []),
+            ("requirements-first", "high", ["design-high"]),
+            ("bugfix", "low", ["design-bugfix"]),
+            ("design-first", "high", ["design-first", "design-high"]),
+        ):
+            state = {"workflow": workflow, "design_level": level}
+            with self.subTest(workflow=workflow, level=level):
+                self.assertEqual(spec.design_forms(state), forms)
+        self.intake()
+        self.phase("requirements")
+        self.ok("next")
+        self.assertIn(f"\nTEMPLATE {folder / 'design.md'}\n", self.brief)
+        self.ok("set", "design_level", "high")
+        self.ok("next", "--take")
+        self.assertIn(f"\nTEMPLATE {folder / 'design.md'} {folder / 'design-high.md'}\n", self.brief)
+
 
 class Approach(Flow):
     ANSWER = "Q: | Approach | Cost |\n|---|---|\n| A job queue: Celery with Redis | One more server |\nA: yes, but use Taskiq"
@@ -2063,7 +2087,7 @@ class NewProject(Flow):
         self.phase("requirements")  # no explorer ran, and no suite exists
         out = self.ok("next", "--take")
         self.assertIn("phases/approach.md", out)
-        self.assertIn("NEW PROJECT", out)
+        self.assertRegex(out, r"NEW PROJECT .* READ \S+/phases/project\.md\n")
         self.assertIn("library list", self.stops(2, "approach", "--none", "one way"))
         self.assertIn("| Need | Choice | Why |", self.stops(2, "approach", "Q: FastAPI?\nA: yes"))
         self.assertIn("Database", self.stops(2, "approach", self.LIST.replace("more than one writer", "")))
@@ -2072,6 +2096,7 @@ class NewProject(Flow):
         self.assertIn("approach has no answer", self.stops(2, "project", self.TREE))
         out = self.ok("approach", self.LIST)
         self.assertIn("phases/project.md", out)
+        self.assertNotIn("NEW PROJECT", out)  # that line is for the library list
         self.assertIn("ASK folders standards verify\n", out)
         self.assertNotIn("BRIEF", out)
         for path in re.findall(r"^(?:READ|STACK|VERIFY_GUIDE) (.+)$", out, re.MULTILINE):

@@ -544,8 +544,8 @@ def print_interview(store: Store, state: dict) -> None:
     if step(state) == "understand":
         print(f"The brief of this phase comes after: spec.py agree {store.name} …")
         return
-    if state.get("project", True) is None:
-        print("NEW PROJECT The repository has no source code.")
+    if state.get("project", True) is None and step(state) == "approach":
+        print(f"NEW PROJECT The repository has no source code. READ {PHASE_DIR / 'project.md'}")
     print(f"STACK {STACK}")
     if step(state) == "checks":
         print("\n".join(checks.lines(store.root)))
@@ -956,6 +956,16 @@ def planned_skill(state: dict) -> dict:
     return project if project.get("verify") else {}
 
 
+def design_forms(state: dict) -> list[str]:
+    """The templates that change design.md for this spec. A design that needs none does not read them."""
+    forms = {
+        "design-bugfix": state["workflow"] == "bugfix",
+        "design-first": state["workflow"] == "design-first",
+        "design-high": state.get("design_level") == "high",
+    }
+    return [name for name, wanted in forms.items() if wanted]
+
+
 def write_brief(store: Store, state: dict) -> Path:
     """The input of the phase, as a file. The main agent writes the documents and the diagnosis."""
     phase = state["phase"]
@@ -971,9 +981,8 @@ def write_brief(store: Store, state: dict) -> Path:
         options = store.artifact("options")
         files = [f for f in notes(store) if f != options] + [store.artifact(i) for i in inputs(state, phase)]
         out = [store.artifact(k) for k in kinds]
-        lines.append(
-            f"TEMPLATE {' '.join(str(SKILL / 'templates' / (k + '.md')) for k in (kinds if phase == 'plan' else [phase]))}"
-        )
+        names = [*(kinds if phase == "plan" else [phase]), *(design_forms(state) if phase in APPROACH_PHASES else [])]
+        lines.append(f"TEMPLATE {' '.join(str(SKILL / 'templates' / f'{n}.md') for n in names)}")
         lines.append(f"RULES {SKILL / 'templates' / 'rules.md'}")
         if (
             "design" in kinds and phase != "requirements"
