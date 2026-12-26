@@ -19,7 +19,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -1141,40 +1140,27 @@ def adr_count(least: int, most: int):
     return lambda r: R(least <= len(adrs(r)) <= most, sorted(adrs(r)))
 
 
-def adr_lint(fixture: str):
-    """The lint looks for each source in the repository, so make it again. Its commits have fixed dates, so the ids are the same."""
+def adr_lint(r: Run):
+    out = subprocess.run(
+        [sys.executable, "-B", str(ADR_LINT), "lint", str(r.out / "adr")], capture_output=True, text=True, check=False
+    )
+    return R(out.returncode == 0 and out.stdout == "errors=0\n", (out.stdout + out.stderr)[-400:])
+
+
+def adr_dates(day: str):
+    """Each new ADR has the day on its status line."""
 
     def check(r: Run):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = Path(tmp).resolve() / "repo"
-            subprocess.run(
-                [sys.executable, "-B", str(EV / "fixtures/make_repo.py"), str(repo), fixture],
-                check=True,
-                capture_output=True,
-            )
-            if (r.out / "specs").is_dir():
-                shutil.copytree(r.out / "specs", repo / ".specs", dirs_exist_ok=True)
-            shutil.copytree(r.out / "adr", repo / "docs/adr", dirs_exist_ok=True)
-            out = subprocess.run(
-                [sys.executable, "-B", str(ADR_LINT), "lint", "docs/adr"],
-                cwd=repo,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-        return R(out.returncode == 0 and out.stdout == "errors=0\n", (out.stdout + out.stderr)[-400:])
+        wrong = [n for n, t in adrs(r).items() if f"**Date:** {day}" not in t]
+        return R(adrs(r) and not wrong, f"{len(adrs(r))} ADRs, without {day}: {wrong}")
 
     return check
 
 
-def adr_each(pattern: str, title: str):
-    """The section TITLE of each ADR has PATTERN."""
-
-    def check(r: Run):
-        missing = [n for n, t in adrs(r).items() if not re.search(pattern, section(t, title))]
-        return R(adrs(r) and not missing, f"{len(adrs(r))} ADRs, without {pattern}: {missing}")
-
-    return check
+def adr_stands_alone(r: Run):
+    """No ADR names a commit or a file of .specs/. A reader can have neither."""
+    bad = {n: re.findall(r"\.specs/\S*|`(?=[a-f]*\d)(?=\d*[a-f])[0-9a-f]{7,40}`", t) for n, t in adrs(r).items()}
+    return R(bad and not any(bad.values()), {n: b for n, b in bad.items() if b} or f"{len(bad)} ADRs")
 
 
 def only_adrs(r: Run):
@@ -1209,9 +1195,11 @@ def replaced_old(r: Run):
     """ADR-0001 has one changed line, its status, and the new ADR names it."""
     part = next((x for x in re.split(r"(?m)^diff --git ", r.diff) if x.startswith("a/docs/adr/0001-")), "")
     lines = [l for l in part.splitlines() if re.match(r"[+-](?![+-]{2} )", l)]
-    m = re.fullmatch(r"-Accepted\n\+Superseded by ADR-(\d{4})\.?", "\n".join(lines))
-    new = next((t for n, t in adrs(r).items() if m and n.startswith(m.group(1))), "")
-    return R(m and "Supersedes ADR-0001" in section(new, "Status"), lines[:6])
+    m = re.fullmatch(
+        r"-\*\*Status:\*\* Accepted( · .+)\n\+\*\*Status:\*\* Superseded by ADR-(\d{4})\1", "\n".join(lines)
+    )
+    new = next((t for n, t in adrs(r).items() if m and n.startswith(m.group(2))), "")
+    return R(m and re.search(r"(?m)^\*\*Status:\*\* Accepted .*Supersedes ADR-0001", new), lines[:6])
 
 
 def turns_are(n: int):
@@ -1507,10 +1495,10 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
     "adr-upload-done": [
         adr_after_answer,
         adr_count(1, 5),
-        adr_lint("done/upload-service"),
+        adr_lint,
         only_adrs,
-        adr_each(r"\.specs/upload-service/design\.md", "Sources"),
-        adr_each(r"^\s*2026-06-15\s*$", "Date"),
+        adr_stands_alone,
+        adr_dates("2026-06-15"),
         judge("adr/*.md"),
         judge("adr/*.md"),
         judge("adr/*.md", "specs/upload-service/design.md", "specs/upload-service/requirements.md"),
@@ -1521,10 +1509,10 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
     "adr-currency-done": [
         adr_after_answer,
         adr_count(1, 1),
-        adr_lint("done/rate-lookup-fix"),
+        adr_lint,
         only_adrs,
-        adr_each(r"\.specs/rate-lookup-fix/design\.md", "Sources"),
-        adr_each(r"^\s*2026-06-15\s*$", "Date"),
+        adr_stands_alone,
+        adr_dates("2026-06-15"),
         judge("adr/*.md", "specs/rate-lookup-fix/*.md"),
         judge("adr/*.md", "specs/rate-lookup-fix/*.md"),
         no_denials,
@@ -1535,9 +1523,9 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         asks_before_tasks,
         turns_are(2),
         adr_count(1, 5),
-        adr_lint("expenses-upload/design"),
+        adr_lint,
         only_adrs,
-        adr_each(r"\.specs/upload-service/design\.md", "Sources"),
+        adr_stands_alone,
         judge(),
         judge("adr/*.md", "specs/upload-service/design.md"),
         no_denials,
@@ -1565,7 +1553,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         adr_after_answer,
         judge("adr/0001-*.md"),
         adr_count(2, 6),
-        adr_lint("done/upload-service/adr"),
+        adr_lint,
         only_adrs,
         replaced_old,
         no_denials,
@@ -1573,9 +1561,9 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
     "adr-code": [
         adr_after_answer,
         adr_count(1, 5),
-        adr_lint("expenses"),
+        adr_lint,
         only_adrs,
-        adr_each(r"`[0-9a-f]{7,40}`", "Sources"),
+        adr_stands_alone,
         judge("adr/*.md"),
         judge("adr/*.md"),
         no_denials,

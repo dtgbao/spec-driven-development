@@ -19,7 +19,7 @@ Run both from the repository of the user. Write each command in full. Read `temp
 |---|---|
 | `<spec name>`, or a yes in the `spec` skill | The spec. Section 3 |
 | `code`, a path or a topic | The code. Section 4 |
-| Nothing | List the specs in `.specs/` that no ADR names, and the option `code`. Ask which one |
+| Nothing | List the approved specs in `.specs/` whose decisions have no ADR, and the option `code`. Ask which one |
 
 ## 2. Find the convention
 
@@ -35,7 +35,7 @@ Run `ADR find`. It prints each ADR folder with the next number and the format, t
 1. Run `SPEC decisions <name>`. If it stops, show its message and stop. A decision without an approval is not a record.
 2. Each `DECISION` line is a candidate. Read these parts of `design.md`: Key Decisions, Alternatives Considered, Blast Radius, and Migration and Compatibility.
 3. Read the Introduction of `requirements.md` or `bugfix.md` for the context.
-4. Take the rejected options only from the design. If it names none for a decision, write the `No alternative recorded` line. An option that you infer is not a rejected option.
+4. Take the rejected options only from the design. If it names none for a decision, write `No alternative recorded` with the reason. An option that you infer is not a rejected option.
 5. For a `finished` spec, compare each decision with the code of today. The code is the source of truth. If they differ, tell the user, and use section 4 for that decision.
 
 ## 4. Read the code
@@ -43,8 +43,8 @@ Run `ADR find`. It prints each ADR folder with the next number and the format, t
 The code is the source of truth for the decision. It does not give the reason.
 
 1. If the user gave no path or topic, look at these places: the manifests, the storage and its schema, the public interfaces, the module boundaries, the authentication, and the deployment files.
-2. Find the decision in the code. Note its path.
-3. Find the reason. Run `git log -S '<symbol>' -- <path>` and read the commit messages. Then read the comments, the docs and the specs in `.specs/`.
+2. Find the decision in the code.
+3. Find the reason. Run `git log -S '<symbol>' -- <path>` and read the commit messages. Then read the comments, the docs and the specs in `.specs/`. The commit that made the choice gives the date. The record names no commit.
 4. If a document and the code differ, record what the code does. Tell the user about the difference.
 5. If no source gives the reason or the rejected options, ask the user. Ask one question in each turn, and give your best guess as a guess.
 6. If the user does not know, write that no source gives the reason. Never invent a reason, an option or a number.
@@ -63,7 +63,7 @@ The code is the source of truth for the decision. It does not give the reason.
 3. Write nothing before the yes. Then write one file for each decision, with the next number.
 4. The status is `Accepted` for an approved design and for a decision that the code has. Use `Proposed` only if the user says that the decision is open.
 5. Run `ADR lint <folder>`. Correct each error in the files that you wrote. For an error in an older ADR, tell the user and do not change it.
-6. Show the path and the decision of each file. Ask the user to read and commit them. Make no commit.
+6. Give a link to each file, for example `[0004-keep-sessions.md](docs/adr/0004-keep-sessions.md)`, with its decision. Ask the user to read and commit them. Make no commit.
 7. If `AGENTS.md` or `CLAUDE.md` exists and does not name the folder, end the report with the line that the user can add: `Architecture decisions: docs/adr/`. Agents then find the records. Do not ask about it, and do not change the file.
 8. If the `spec` skill started this, go back to its phase file in the same turn. Do not wait for the user.
 
@@ -73,8 +73,8 @@ If a folder `.specs/*/.flow/` exists, run `SPEC status`. If a spec is in the pha
 
 An ADR in `HEAD` is history. Do not delete it, and do not change its reasons.
 
-1. Write a new ADR. Its status is `Accepted. Supersedes ADR-<old number>.`
-2. In the old ADR, change only the status: `Superseded by ADR-<new number>`.
+1. Write a new ADR. Its status line is `**Status:** Accepted · **Date:** <date> · Supersedes ADR-<old number>`.
+2. In the old ADR, change only the status: `Superseded by ADR-<new number>`. Its date stays.
 3. If a decision ends with no replacement, change its status to `Deprecated`.
 
 An ADR that is not in a commit yet is a draft. Correct it in place.

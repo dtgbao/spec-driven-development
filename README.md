@@ -6,7 +6,7 @@ A plugin that turns a request into tested code through three artifacts: requirem
 2. Each artifact passes a lint before you see it.
 3. Each task proves its own work. A script runs the test: it must fail before the code and pass after it.
 
-Version 0.10.0. It needs Python 3.14 or later, and Git for the history and the review. The scripts use only the standard library.
+Version 0.11.0. It needs Python 3.14 or later, and Git for the history and the review. The scripts use only the standard library.
 
 ## Workflow
 
@@ -173,7 +173,7 @@ After you approve the design, the agent asks if you want to record its significa
 
 ```
 docs/adr/0003-keep-the-renewal-in-library.md
-  Status, Date, Context, Decision, Alternatives Considered, Consequences, Sources
+  Status, Date, Context, Decision, Rejected, Consequences, and Links to the web: 30 lines or fewer
 ```
 
 The next spec uses these records. `spec-explorer` reads each ADR that the request touches. If the request goes against one, the interview asks which one applies. The design obeys the others.
@@ -183,7 +183,7 @@ You can also start `spec-adr` yourself:
 - `/spec-adr <name>` uses an approved or finished spec in `.specs/`.
 - `/spec-adr code src/payments` uses the current code. It takes the reasons from the Git history and the docs, and asks you for the others. It invents no reason.
 
-If the repository has ADRs in another folder or form, the skill copies that convention. A changed decision gets a new file, and the old one points to it. `adr.py lint docs/adr` checks the sections, the numbers, the links between the records and the sources.
+If the repository has ADRs in another folder or form, the skill copies that convention. A changed decision gets a new file, and the old one points to it. `adr.py lint docs/adr` checks the labels, the numbers, the length and the links between the records.
 
 ## Verify the running app
 

@@ -132,15 +132,15 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
   - The final state shows `done`, because no `.flow/` is left. The tool did not record the finish (see the observations).
   - Fix the points below after the run, because the session reads the plugin live.
   - **Feedback of the user:**
-    1. **An ADR has too much empty space.** ADR-0004 has 7 `##` sections for about 8 lines of facts.
-    2. **An ADR must not name a file of `.specs/`.** Git can ignore that folder, so the link breaks. All 4 ADRs of the run name `.specs/asset-storage/design.md`.
+    1. **An ADR has too much empty space.** Built on 2026-12-26. ADR-0004 has 7 `##` sections for about 8 lines of facts.
+    2. **An ADR must not name a file of `.specs/`.** Built on 2026-12-26. Git can ignore that folder, so the link breaks. All 4 ADRs of the run name `.specs/asset-storage/design.md`.
     3. **A review must not copy its report into the chat.** Built on 2026-12-26: `gate` prints a `SAY` line with the verdict and the link.
        - Proposal: the message has the verdict, the number of findings for each level, the path, and then the question. The question names a finding by its ID and title.
        - The user wants a link that opens the file with a click: `[Review 9](.specs/<name>/reviews/review-9.md)`. The path starts at the repository root. `spec.py gate` prints the finished link, so the agent only copies it. Use the same form at each gate for `requirements.md`, `design.md`, `tasks.md` and the ADRs.
        - `phases/review.md` keeps the `Proof` parts for the chat only. Move them into the report file, or the user cannot read them.
        - `spec.py gate` prints the same instruction, and prints the notes of each axis for the chat only. Change it too, and move the notes into the report file.
     4. **Two reports confused the user.** Built on 2026-12-26: the `SAY` line names the second report before the fix starts. The user asked for one review and got `review-8.md` and `review-9.md`. The automatic fix of a P1 starts a second review. The message must say this before the fix starts.
-  - **The user agreed on this ADR format (2026-12-26). Build it after the run:**
+  - **The user agreed on this ADR format (2026-12-26). Built on 2026-12-26 (DESIGN.md §11), and no run has checked it yet:**
 
     ```markdown
     # ADR-0004: Keep sessions in the database
@@ -260,7 +260,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
   - Evals 1 and 4: 5 core checks of `design.md` replace the detailed ones. A person judges the rest.
   - Eval 2: a question can have a second question mark. A new check asks for the team, the host or the budget, because `intake.md` has the topic Stack now.
   - Eval 39: no exact number of options, signs or choices. An option that breaks a limit is only in `Left out`, as `spec-explorer` says now.
-  - Evals 24 to 38 did not change on that day. On 2026-12-26, evals 24, 25 and 27 got checks for the layout with one file for each rule, and eval 24 for the filter. On 2026-12-24, `spec-steering`, `spec-setup` and `spec-adr` kept their steps. Evals 24, 25 and 35 also run `spec`, but they check only its gates, its lint and its results.
+  - Evals 24 to 38 did not change on that day. On 2026-12-26, evals 24, 25 and 27 got checks for the layout with one file for each rule, and eval 24 for the filter. Evals 32, 34, 35, 37 and 38 got checks for the compact ADR. On 2026-12-24, `spec-steering`, `spec-setup` and `spec-adr` kept their steps. Evals 24, 25 and 35 also run `spec`, but they check only its gates, its lint and its results.
 - Iteration-4 (2026-12-25): the first run of eval 39, 15 of 16, $1.56, 4 turns, 438 s, with Sonnet 5.5 and Opus 5.5.
   - The agent read `phases/options.md` after "check for alternative options", and showed the options before the design. It recommended River, which keeps its jobs in the PostgreSQL of the app. `design.md` uses the version of the options.
   - **The one failure:** the table had a fourth option, Asynq, with the note "Not an option". It needs Redis, which breaks a limit of the user. `options.md` had it too.

@@ -1,59 +1,39 @@
 # How to write an ADR
 
-The file is `docs/adr/<number>-<title>.md`, for example `docs/adr/0003-use-postgresql.md`. The number has four digits and continues the sequence. Headings are exact, because the lint reads them.
+The file is `docs/adr/<number>-<title>.md`, for example `docs/adr/0003-use-postgresql.md`. The number has four digits and continues the sequence. The labels are exact, because the lint reads them.
 
-- One file has one decision. A reader needs two minutes: 80 lines or fewer.
+- One file has one decision. A reader needs one minute: 30 lines or fewer.
 - The title is the choice, not the topic: "Use PostgreSQL for the primary database", not "Database".
-- Write facts from the sources. Do not invent an advantage, a number or an option. Leave out a `Pros` or `Cons` line that no source supports.
+- Write facts from the sources. Do not invent a reason, a number or an option.
 - Write short sentences: 20 words or fewer, one idea in each. No promotion words.
-- Do not copy the design or the code. Name them in Sources.
+- Do not name a file of `.specs/`, because Git can ignore that folder. Do not name a commit. Write the fact itself.
 
-| Section | Content |
+| Label | Content |
 |---|---|
-| Status | `Proposed`, `Accepted`, `Accepted. Supersedes ADR-0001.`, `Deprecated` or `Superseded by ADR-0002` |
+| Status | `Proposed`, `Accepted`, `Deprecated` or `Superseded by ADR-0002`. A record that replaces another one ends the line with ` · Supersedes ADR-0001` |
 | Date | The day of the decision, `YYYY-MM-DD`. For an approved design, the day of the approval. For the code, the day of the commit that made the choice |
-| Context | The problem, the requirements and the limits at that time. Not the solution |
-| Decision | What you use and how, in one to three sentences. Then the reason that decided it |
-| Alternatives Considered | One `###` part for each real option, with a `- Rejected:` line. If no source names one, write `**No alternative recorded:** <reason>` |
-| Consequences | What becomes easier, what becomes harder, and the work that follows. Name at least one cost |
-| Sources | The spec, the code, the commit or the person. Put each path in backticks. For code, name the commit too, because the code changes |
+| Context | The problem and the limits that decided the choice, in 3 sentences or fewer. Not the solution |
+| Decision | What you use and how, in 3 sentences or fewer. The last sentence is the reason that decided it |
+| Rejected | One line for each real option: its name and why it lost. If no source names one, write `**Rejected:** No alternative recorded: <reason>` |
+| Consequences | What becomes easier, what becomes harder, and the work that follows. Name at least one cost. Do not repeat the decision |
+| Links | Only pages of the web, for example the docs of the library. With no page, leave the label out |
 
 ````markdown
 # ADR-<number>: <The choice, in the imperative>
 
-## Status
+**Status:** Accepted · **Date:** <YYYY-MM-DD>
 
-Accepted
+**Context:** <The problem.> <The limits that decided the choice.>
 
-## Date
+**Decision:** <What you use and how.> <The reason that decided it.>
 
-<YYYY-MM-DD>
+**Rejected:**
+- **<Option>:** <why it lost>
 
-## Context
-
-<The problem in one or two sentences.>
-
-- <A requirement or a limit that decided the choice>
-
-## Decision
-
-<What you use and how.> <The reason that decided it.>
-
-## Alternatives Considered
-
-### <Option>
-
-- Pros: <a fact>
-- Cons: <a fact>
-- Rejected: <the reason>
-
-## Consequences
-
+**Consequences:**
 - <What becomes easier>
 - <What becomes harder, or a cost>
 
-## Sources
-
-- `.specs/<name>/design.md`: Alternatives Considered
-- `<path>` at `<commit>`: <what it shows>
+**Links:**
+- <title of the page>: <URL>
 ````

@@ -23,15 +23,16 @@ FOLDERS = {"adr", "adrs", "decisions", "decision-records"}
 FILE = re.compile(r"(?:adr[-_]?)?(\d{3,4})[-_].+\.(?:md|rst|adoc)", re.IGNORECASE)
 NAME = re.compile(r"(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md")
 TITLE = re.compile(r"# ADR-(\d{4}): \S")
-SECTIONS = ("Status", "Date", "Context", "Decision", "Alternatives Considered", "Consequences", "Sources")
-STATUS = re.compile(
-    r"(?:Proposed|Deprecated|Accepted(?:\. Supersedes ADR-\d{4}(?:, ADR-\d{4})*)?|Superseded by ADR-\d{4})\.?"
-)
+LABELS = ("Status", "Context", "Decision", "Rejected", "Consequences", "Links")  # Links is optional
+LABEL = re.compile(r"\*\*([A-Z][A-Za-z ]*):\*\* ?(.*)$")
+HEAD = re.compile(r"(.+?) · \*\*Date:\*\* (\S+(?: \S+){0,2}?)(?: · (Supersedes ADR-\d{4}(?:, ADR-\d{4})*))?")
+STATUS = re.compile(r"Proposed|Accepted|Deprecated|Superseded by ADR-\d{4}")
 PLACEHOLDER = re.compile(r"\b(TBD|TODO|FIXME|XXX)\b|\?\?\?|<[A-Za-z][^<>=\n]* [^<>=\n]*>")  # not in inline code
 FIELD = re.compile(r"<(?:number|name|path|commit|Option|YYYY-MM-DD)>")  # a field of the template, also in inline code
-PATH = re.compile(r"[\w.@+()\[\]-]+(/[\w.@+()\[\]-]*)+")
-COMMIT = re.compile(r"[0-9a-f]{7,40}")
-MAX_LINES = 80
+OPTION = re.compile(r"- \*\*[^*]+:\*\* \S")
+LINK = re.compile(r"- \S.*: https://\S+")
+MAX_SENTENCES = 3
+MAX_LINES = 30
 
 
 def git(root: Path, *args: str) -> str | None:
@@ -44,20 +45,21 @@ def repo_root(start: Path) -> Path:
     return Path(out.strip()) if out else start
 
 
-def sections(lines: list[str]) -> list[tuple[str, int, str]]:
-    """Each ## part: (title, line, body). A heading in a code fence is not a part."""
+def parts(lines: list[str]) -> list[tuple[str, int, str]]:
+    """Each label at the start of a line: (label, line, text). The text goes on to the next label."""
     out: list[tuple[str, int, str]] = []
-    fence = ""
     for n, line in enumerate(lines, 1):
-        m = re.match(r"\s*(```+|~~~+)", line)
-        if m and (not fence or m.group(1).startswith(fence)):
-            fence = "" if fence else m.group(1)
-        if not fence and (h := re.match(r"##\s+(.+?)\s*$", line)):
-            out.append((h.group(1), n, ""))
+        if m := LABEL.match(line):
+            out.append((m[1], n, m[2] + "\n"))
         elif out:
-            title, at, body = out[-1]
-            out[-1] = (title, at, body + line + "\n")
-    return out
+            label, at, text = out[-1]
+            out[-1] = (label, at, text + line + "\n")
+    return [(label, at, text.strip()) for label, at, text in out]
+
+
+def sentences(text: str) -> int:
+    """A period in inline code or in a number does not end a sentence."""
+    return len(re.findall(r"[.!?](?=\s|$)", re.sub(r"`[^`]*`", "x", text)))
 
 
 # --- find
@@ -89,7 +91,7 @@ def describe(path: Path) -> tuple[str, str]:
         r"^(?:#+ *Status *\n+|Status\n[-=~]+\n+|[-*\s]*\**Status:?\**:? *)([^\n]+)", text, re.IGNORECASE | re.MULTILINE
     )
     title = re.search(r"^# +(.+)$|^(.+)\n[=]{3,}$", text, re.MULTILINE)
-    return status.group(1).strip() if status else "?", (
+    return status.group(1).split(" · ")[0].strip() if status else "?", (
         title.group(1) or title.group(2)
     ).strip() if title else path.stem
 
@@ -99,8 +101,10 @@ def cmd_find(root: Path) -> int:
     for folder, files in found.items():
         numbers = [m.group(1) for p in files if (m := FILE.fullmatch(p.name))]
         width = len(numbers[-1]) if numbers else 4
+        texts = [(p.name, p.read_text(encoding="utf-8", errors="replace")) for p in files]
         ours = all(
-            NAME.fullmatch(p.name) and TITLE.match(p.read_text(encoding="utf-8", errors="replace")) for p in files
+            NAME.fullmatch(name) and TITLE.match(text) and re.search(r"(?m)^\*\*Status:\*\* .* · \*\*Date:\*\* ", text)
+            for name, text in texts
         )
         print(
             f"FOLDER {folder} ADRS {len(files)} NEXT {max(map(int, numbers), default=0) + 1:0{width}d} FORMAT {'template' if ours else 'other'}"
@@ -118,7 +122,6 @@ def cmd_find(root: Path) -> int:
 
 def lint(folder: Path) -> list[str]:
     found: list[str] = []
-    root = repo_root(folder)
 
     def add(path: Path, line: int, rule: str, message: str) -> None:
         found.append(f"{path.name}:{line} error {rule} {message}")
@@ -134,54 +137,85 @@ def lint(folder: Path) -> list[str]:
             add(p, 1, "NAME", 'the file name must be "<4 digits>-<lowercase words>.md".')
         elif not title or title.group(1) != name.group(1):
             add(p, 1, "NAME", f'the first line must be "# ADR-{name.group(1)}: <the choice>".')
-        parts = sections(lines)
-        have = {t: (n, body.strip()) for t, n, body in parts}
-        for s in SECTIONS:
-            if s not in have:
-                add(p, 1, "SECTION", f'no "## {s}".')
-            elif not have[s][1]:
-                add(p, have[s][0], "SECTION", f'"## {s}" has no content.')
-        order = [t for t, _, _ in parts if t in SECTIONS]
-        if order != [s for s in SECTIONS if s in order]:
-            add(p, 1, "SECTION", f"the order must be: {', '.join(SECTIONS)}.")
-        at, status = have.get("Status", (1, ""))
-        if status and not STATUS.fullmatch(status):
-            add(p, at, "STATUS", f'"{status.splitlines()[0]}" is not a status of the template.')
+        labels = parts(lines)
+        have = {label: (n, text) for label, n, text in labels}
+        for label in LABELS:
+            if label not in have and label != "Links":
+                add(p, 1, "LABEL", f'no "**{label}:**".')
+            elif label in have and not have[label][1]:
+                add(p, have[label][0], "LABEL", f'"**{label}:**" has no content.')
+        for label, n, _ in labels:
+            if label not in LABELS:
+                add(p, n, "LABEL", f'"**{label}:**" is not a label of the template: {", ".join(LABELS)}.')
+        order = [label for label, _, _ in labels if label in LABELS]
+        if order != [label for label in LABELS if label in order]:
+            add(p, 1, "LABEL", f"each label occurs one time, in this order: {', '.join(LABELS)}.")
+        for n, line in enumerate(lines[1:], 2):
+            if line.startswith("#"):
+                add(p, n, "LABEL", "a heading takes space. The template has only the title and the labels.")
+        at, text = have.get("Status", (1, ""))
+        m = HEAD.fullmatch(text)
+        status = f"{m[1]}{'. ' + m[3] if m[3] else ''}" if m else text
+        if text and not (m and STATUS.fullmatch(m[1]) and (not m[3] or m[1] == "Accepted")):
+            add(
+                p,
+                at,
+                "STATUS",
+                'the line must be "**Status:** <status> · **Date:** <YYYY-MM-DD>". The status is Proposed, Accepted, '
+                'Deprecated or "Superseded by ADR-0002". After an accepted date, " · Supersedes ADR-0001" can follow.',
+            )
         if name:
             if name.group(1) in statuses:
                 add(p, 1, "NUMBER", f"{statuses[name.group(1)][0].name} has the same number.")
             else:
                 statuses[name.group(1)] = (p, at, status)
-        at, day = have.get("Date", (1, ""))
-        if day:
+        if m:
             try:
-                ok = date.fromisoformat(day).isoformat() == day
+                ok = date.fromisoformat(m[2]).isoformat() == m[2]
             except ValueError:
                 ok = False
             if not ok:
-                add(p, at, "DATE", f'"{day.splitlines()[0]}" is not a date in the form YYYY-MM-DD.')
-        at, options = have.get("Alternatives Considered", (1, ""))
-        if options and not re.search(r"^\*\*No alternative recorded:\*\* *\S", options, re.MULTILINE):
-            blocks = re.split(r"^### +", options, flags=re.MULTILINE)[1:]
-            if not blocks:
-                add(p, at, "ALTERNATIVE", 'no "### <option>", and no "**No alternative recorded:** <reason>".')
-            for b in blocks:
-                if not re.search(r"^[-*] Rejected: *\S", b, re.MULTILINE):
-                    add(p, at, "ALTERNATIVE", f'"{b.splitlines()[0]}" has no "- Rejected: <reason>".')
-        at, sources = have.get("Sources", (1, ""))
-        for line in sources.splitlines():
-            for message in lost_sources(root, line):
-                add(p, at, "SOURCE", message)
+                add(p, at, "DATE", f'"{m[2]}" is not a date in the form YYYY-MM-DD.')
+        for label in ("Context", "Decision"):
+            at, text = have.get(label, (1, ""))
+            if (k := sentences(text)) > MAX_SENTENCES or re.search(r"^[-*] ", text, re.MULTILINE):
+                add(p, at, "LONG", f'"**{label}:**" has {k} sentences. Use {MAX_SENTENCES} or fewer, and no list.')
+        at, text = have.get("Rejected", (1, ""))
+        if text and not re.fullmatch(r"No alternative recorded: \S.*", text):
+            for line in text.splitlines():
+                if line.strip() and not OPTION.match(line):
+                    add(
+                        p,
+                        at,
+                        "REJECTED",
+                        'each option is one line "- **<option>:** <why it lost>". With no option in a source, write '
+                        '"**Rejected:** No alternative recorded: <reason>".',
+                    )
+                    break
+        at, text = have.get("Consequences", (1, ""))
+        if text and not all(l.startswith("- ") for l in text.splitlines() if l.strip()):
+            add(p, at, "CONSEQUENCE", 'write each consequence as one "- " line.')
+        at, text = have.get("Links", (1, ""))
+        for line in text.splitlines():
+            if line.strip() and not LINK.fullmatch(line.strip()):
+                add(
+                    p,
+                    at,
+                    "LINK",
+                    f'"{line.strip()[:60]}" is not "- <title>: https://…". Links has only pages of the web.',
+                )
         for n, line in enumerate(lines, 1):
+            if ".specs/" in line:
+                add(
+                    p,
+                    n,
+                    "SPEC_FILE",
+                    "Git can ignore .specs/, so a reader cannot open the file. Write the fact itself.",
+                )
             if m := FIELD.search(line) or PLACEHOLDER.search(re.sub(r"`[^`]*`", "", line)):
                 add(p, n, "PLACEHOLDER", f'"{m.group()}" is not final text.')
         if len(lines) > MAX_LINES:
-            add(
-                p,
-                MAX_LINES + 1,
-                "LONG",
-                f"{len(lines)} lines. The maximum is {MAX_LINES}. Name the design in Sources, and do not copy it.",
-            )
+            add(p, MAX_LINES + 1, "LONG", f"{len(lines)} lines. The maximum is {MAX_LINES}. Do not copy the design.")
     for number, (p, at, status) in statuses.items():
         new = status.startswith("Accepted")
         for other in re.findall(r"ADR-(\d{4})", status):
@@ -198,27 +232,6 @@ def lint(folder: Path) -> list[str]:
             ):
                 add(p, at, "SUPERSEDE", f'the status of ADR-{other} must say "{back}".')
     return found
-
-
-def lost_sources(root: Path, line: str) -> list[str]:
-    """Each path in backticks must exist: in the commit that the line names, else in the working tree."""
-    tokens = re.findall(r"`([^`]+)`", line)
-    commits = [t for t in tokens if COMMIT.fullmatch(t)]
-    lost = [
-        f"{c} is not a commit of this repository."
-        for c in commits
-        if git(root, "cat-file", "-e", f"{c}^{{commit}}") is None
-    ]
-    if lost:
-        return lost
-    for path in (re.sub(r":\d+(-\d+)?$", "", t) for t in tokens):
-        if not PATH.fullmatch(path):
-            continue
-        if commits and git(root, "cat-file", "-e", f"{commits[0]}:{path.rstrip('/')}") is None:
-            lost.append(f"{path} is not in commit {commits[0]}.")
-        elif not commits and not (root / path).exists():
-            lost.append(f"{path} does not exist. If an old commit has it, name the commit.")
-    return lost
 
 
 def main(argv: list[str] | None = None) -> int:

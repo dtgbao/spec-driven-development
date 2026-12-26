@@ -1,34 +1,14 @@
 # ADR-0001: Store receipts in Amazon S3 only
 
-## Status
+**Status:** Accepted · **Date:** 2026-05-25
 
-Accepted
+**Context:** Staff send their receipts by email, and the files stay in an inbox. The contract of the present customer names Amazon S3.
 
-## Date
+**Decision:** The upload code calls the S3 client directly. The app has one customer, so one provider is sufficient.
 
-2026-05-25
+**Rejected:**
+- **An interface for more than one provider:** no customer needs another provider, and it is one more layer.
 
-## Context
-
-Staff send their receipts by email, and the files stay in an inbox. The contract of the present customer names Amazon S3.
-
-## Decision
-
-The upload code calls the S3 client directly. The app has one customer, so one provider is sufficient.
-
-## Alternatives Considered
-
-### An interface for more than one provider
-
-- Pros: another provider needs no change of the upload code.
-- Cons: one more layer for one provider.
-- Rejected: no customer needs another provider.
-
-## Consequences
-
+**Consequences:**
 - The upload code stays small.
 - A customer with another cloud needs a change of the upload code.
-
-## Sources
-
-- `src/cloudsdk/s3.py`: the client

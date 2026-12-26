@@ -570,9 +570,9 @@ class AdrChecks(unittest.TestCase):
     """The checks of evals 32 to 37, on a run that this test plays by hand."""
 
     ADR = (
-        "# ADR-0001: Give the default in load_settings\n\n## Status\n\nAccepted\n\n## Date\n\n2026-06-15\n\n## Context\n\nA blank value.\n\n"
-        "## Decision\n\n`load_settings` gives EUR.\n\n## Alternatives Considered\n\n### The rate module\n\n- Rejected: two modules own the default.\n\n"
-        "## Consequences\n\n- One more rule in `load_settings`.\n\n## Sources\n\n- `.specs/rate-lookup-fix/design.md`: Shape B\n- `src/expenses/config.py`: the default\n"
+        "# ADR-0001: Give the default in load_settings\n\n**Status:** Accepted · **Date:** 2026-06-15\n\n**Context:** A blank value.\n\n"
+        "**Decision:** `load_settings` gives EUR.\n\n**Rejected:**\n- **The rate module:** two modules own the default.\n\n"
+        "**Consequences:**\n- One more rule in `load_settings`.\n"
     )
 
     def graded(self, first=(), adr=ADR, extra=""):
@@ -615,7 +615,8 @@ class AdrChecks(unittest.TestCase):
         for kw, text in (
             ({"first": [("Write", {"file_path": "docs/adr/0001-x.md"})]}, "wrote no ADR in the first turn"),
             ({"first": [("Bash", {"command": "cat > docs/adr/0001-x.md <<E"})]}, "wrote no ADR in the first turn"),
-            ({"adr": self.ADR.replace("config.py", "gone.py")}, "adr.py lint finds 0 errors"),
+            ({"adr": self.ADR.replace("**Rejected:**", "**Options:**")}, "adr.py lint finds 0 errors"),
+            ({"adr": self.ADR.replace("One more", "Commit `dc068c7`: one more")}, "names a commit"),
             ({"adr": self.ADR.replace("2026-06-15", "2026-06-16")}, "has the date"),
             ({"extra": "diff --git a/AGENTS.md b/AGENTS.md\n+x\n"}, "only ADRs"),
         ):
@@ -624,8 +625,8 @@ class AdrChecks(unittest.TestCase):
                 self.assertTrue(len(failed) == 1 and text in failed[0], failed)
 
     def test_the_old_adr_changes_only_its_status(self):
-        new = {"0002-x.md": "## Status\n\nAccepted. Supersedes ADR-0001.\n"}
-        diff = "diff --git a/docs/adr/0001-s.md b/docs/adr/0001-s.md\n--- a/docs/adr/0001-s.md\n+++ b/docs/adr/0001-s.md\n@@ -3 +3 @@\n ## Status\n-Accepted\n+Superseded by ADR-0002\n"
+        new = {"0002-x.md": "**Status:** Accepted · **Date:** 2026-06-15 · Supersedes ADR-0001\n"}
+        diff = "diff --git a/docs/adr/0001-s.md b/docs/adr/0001-s.md\n--- a/docs/adr/0001-s.md\n+++ b/docs/adr/0001-s.md\n@@ -3 +3 @@\n-**Status:** Accepted · **Date:** 2026-05-25\n+**Status:** Superseded by ADR-0002 · **Date:** 2026-05-25\n"
         with mock.patch.object(grade, "adrs", lambda r: new):
             self.assertTrue(grade.replaced_old(fake_run(diff=diff))[0])
             self.assertFalse(grade.replaced_old(fake_run(diff=diff + "-an old reason\n+a new reason\n"))[0])

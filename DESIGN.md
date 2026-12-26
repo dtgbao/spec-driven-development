@@ -918,9 +918,11 @@ each framework ─────────→ skills --standards ──→ SKILL
 | Code | The code of today. It wins over each document | `git log -S`, comments, docs, then the user. Never a guess |
 
 - The default folder is `docs/adr`, not `docs/decisions` of the source. `adr.py find` reports another folder or format that the repository uses, and that one wins.
-- `## Sources` is an addition. It has the spec, or the path and the commit, so that a reader can check the record after the code changes.
-- If no source names a rejected option, the record says so: `**No alternative recorded:** <reason>`. Without this line, an agent invents an option.
-- `adr.py lint` checks: `NAME`, `NUMBER`, `SECTION`, `STATUS`, `SUPERSEDE` (both records name each other), `DATE`, `ALTERNATIVE`, `SOURCE` (the path or the commit exists), `PLACEHOLDER` and `LONG` (80 lines).
+- The record is compact: bold labels in place of headings, and 30 lines or fewer. In the first full run of eval 1, one record had 7 headings for about 8 lines of facts.
+- It names no file of `.specs/` and no commit. Git can ignore `.specs/`, and a reader needs the fact, not the place. `**Links:**` has only pages of the web.
+- If no source names a rejected option, the record says so: `**Rejected:** No alternative recorded: <reason>`. Without this line, an agent invents an option.
+- `adr.py lint` checks: `NAME`, `NUMBER`, `LABEL`, `STATUS`, `SUPERSEDE` (both records name each other), `DATE`, `REJECTED`, `CONSEQUENCE`, `LINK`, `SPEC_FILE`, `PLACEHOLDER` and `LONG` (30 lines, and 3 sentences in Context and Decision).
+- A repository with records of the form before 2026-12-26 keeps that form. `adr.py find` prints `FORMAT other` for it.
 - The lint cannot see if a decision is significant or if a reason is true. The user selects the decisions and reads the files.
 
 ## 12. Context plan
