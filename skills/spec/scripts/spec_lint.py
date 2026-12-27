@@ -59,7 +59,7 @@ MANDATORY = {
         ("Data Models", r"data models?", "It names the owner of each piece of state."),
         ("Error Handling", r"error handling", "It states the response to each failure."),
         ("Blast Radius", r"blast radius", "It names what the change can break and why it is safe."),
-        ("Testing Strategy", r"testing strategy", "It holds the seams and the test cases."),
+        ("Testing Strategy", r"testing strategy", "It holds the seams, and the tests that no flow owns."),
         (
             "Correctness Properties",
             r"correctness properties",
@@ -103,14 +103,37 @@ NOT_CODE = re.compile(
     re.IGNORECASE,
 )
 PROSE = (45, 80)  # the most words of prose in a part with no code, and in a part with code
-UI_ERRORS, UI_TESTS = "User Interface Errors", "User Interface Tests"  # in Error Handling and Testing Strategy
-UI_PARTS = {
-    "low": ("User Flow", "Component Tree", "Component Interfaces", "State", "Interactions"),
-    "high": ("User Flow", "Component Tree", "State"),
-}
+UI_ERRORS, UI_TESTS = (
+    "User Interface Errors",
+    "User Interface Tests",
+)  # at level low, each flow has the two in its own parts
+UI_PARTS = ("User Flow", "Component Tree", "State")  # of a design of systems
 LOOK = re.compile(r"\b(look|design system|visual|theme|palette|colou?rs?|style)\b", re.IGNORECASE)
 UNSET = re.compile(r"<(?:hex|px|value)>")  # a value of the Theme that templates/user-interface.md leaves open
-CHANGED_FILE = re.compile(r"(?!---\s|\+\+\+\s)[+!-].*\w")  # a line of the tree in File Changes
+# The parts of each flow, from high to low. The optional ones are for a flow with a screen, and a change that other code reads.
+FLOW_PARTS = ("User Interface", "Files", "Call Tree", "Implementation", "Test Cases", "Blast Radius")
+FLOW_OPTIONAL = ("User Interface", "Blast Radius")
+# The "##" parts that a design with flows does not have, and the place of their content.
+IN_FLOWS = {
+    "components and interfaces": "the Implementation of its flow",
+    "error handling": "the code, the status table or the User Interface of its flow",
+    "testing strategy": "Test Cases and Blast Radius of its flow",
+    "user interface": "the User Interface and the Call Tree of its flow",
+}
+SEAM_LINE = re.compile(r"\bthrough (.+?)(?: \((small|medium|large)\))?:?\s*$", re.IGNORECASE)  # above a list of cases
+FAILURE = re.compile(
+    r"\b(refus\w*|reject\w*|error|fail\w*|invalid|not valid|wrong|gone|ended|expired|denied|not? (answer|connection|permission)|does not (load|answer))\b",
+    re.IGNORECASE,
+)
+EVENT = re.compile(r"[+-]?[\s│├└─|`-]*on\w*\(")  # "on(press)" in a call tree, or "onPressed()"
+WIDTH = 58  # the most characters of a line in a tree. A longer one breaks in a narrow window
+TREE_PARTS = {"user interface", "files", "project files", "call tree"}
+FLOW_NUMBER = re.compile(r"flow\b|F\d+\b", re.IGNORECASE)  # a name such as "Flow F1: Renew a loan"
+FLOW_LINK = re.compile(r"\s(?:#|//)\s*→\s*([^()]+?)\s*(?:\([\d., ]+\))?\s*$")  # "# → Renew a loan"
+COMMENT = re.compile(r"(?:^|\s)(?:#|//)\s*(.*?)\s*$")
+CRIT_SUFFIX = re.compile(r"\((\d+\.\d+(?:,\s*\d+\.\d+)*)\)$")  # "(1.1, 2.1)" at the end of a comment
+ROUTE_PATH = re.compile(r"(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|WS)\s+(\S+)")
+CHANGED_FILE = re.compile(r"(?!---\s|\+\+\+\s)[+!-].*\w")  # a line of a file tree
 TREE_LINE = re.compile(r"([+!-]?)([\s│├└─|`-]*)(\S.*)")  # the sign, the branches and the name of a file or a folder
 # How an error of the interface reaches the user. templates/user-interface.md tells when to use each one.
 ERROR_FORM = re.compile(
@@ -464,9 +487,10 @@ def add_details(doc: Doc, tasks: list[Task]) -> None:
 
 def parse_cases(doc: Doc) -> dict[str, tuple[int, list[str]]]:
     """Test cases: TC id -> (line, [seam, scenario, expected, criteria]). Reads a list item or a table row.
-    A list item gets its seam from the line that introduces the list."""
+    A list item gets its seam from the line that introduces the list: "through `Library` (small):" in a design with
+    flows, else "(S1)"."""
     out: dict[str, tuple[int, list[str]]] = {}
-    seam = ""
+    seam, by_name = "", bool(flows(doc))
     for n, line in doc.prose():
         item = re.match(r"\s*[-*]\s+\**(TC-\d+)\**:?\**:?\s+(.*)", line)
         if item:
@@ -477,7 +501,9 @@ def parse_cases(doc: Doc) -> dict[str, tuple[int, list[str]]]:
             out.setdefault(item.group(1), (n, [seam, scenario, expected, crits.rstrip(")")]))
         elif line.startswith("#"):
             seam = ""
-        elif not re.match(r"\s*[-*|]", line) and re.search(r"\bS\d+\b", line):
+        elif not re.match(r"\s*[-*|]", line) and by_name and (m := SEAM_LINE.search(line)):
+            seam = m.group(1)
+        elif not re.match(r"\s*[-*|]", line) and not by_name and re.search(r"\bS\d+\b", line):
             seam = ", ".join(re.findall(r"\bS\d+\b", line))
         if not line.lstrip().startswith("|"):
             continue
@@ -491,8 +517,8 @@ def parse_checks(doc: Doc) -> dict[str, tuple[int, list[str]]]:
     """The cases of App Verification: V id -> (line, [skill, flow, expected, criteria]).
     A case gets its skill from the line that introduces the list."""
     out: dict[str, tuple[int, list[str]]] = {}
-    area, skill = doc.find(VERIFY_GROUP.lower()), ""
-    for n, line in doc.prose(area.line + 1, area.end) if area else ():
+    areas, skill = [s for s in doc.sections if s.title.strip().lower() == VERIFY_GROUP.lower()], ""
+    for n, line in (l for area in areas for l in doc.prose(area.line + 1, area.end)):
         item = re.match(r"\s*[-*]\s+\**(V\d+)\**:?\**:?\s+(.*)", line)
         if item:
             text, _, crits = item.group(2).strip().rpartition(" (")
@@ -534,6 +560,20 @@ def code_lines(doc: Doc, area: Section, language: str | None = None) -> list[tup
     return lines
 
 
+def code_blocks(doc: Doc, area: Section) -> list[list[str]]:
+    """The lines of each code block of a section, with no comment and no diagram."""
+    out: list[list[str]] = []
+    last = 0
+    for n, line in code_lines(doc, area):
+        if n in doc.diagrams:
+            continue
+        if not out or any(re.match(r"\s*(```|~~~)", doc.lines[i - 1]) for i in range(last + 1, n)):
+            out.append([])
+        out[-1].append(line)
+        last = n
+    return out
+
+
 def all_new(lines: list[tuple[int, str]]) -> bool:
     """Each file of a tree with signs is new. A file with no sign is new if the folder above it is new."""
     above: list[tuple[int, bool]] = []  # the column of each open folder, and whether it is new
@@ -570,8 +610,73 @@ def top_folders(lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
     return found
 
 
+FLOW_COLUMNS = ("flow", "trigger", "data in", "data out")
+
+
+def flows(doc: Doc) -> dict[str, Section | None]:
+    """The flows of the table Flows: the name in lower case -> its "##" part. None: the flow has no part."""
+    table = doc.find(r"flows")
+    rows = (parse_table(doc, table, *FLOW_COLUMNS) if table else None) or []
+    parts = {s.title.replace("`", "").strip().lower(): s for s in reversed(doc.sections) if s.level == 2}
+    names = [row["flow"].strip("*` ").lower() for _, row in rows]
+    return {name: parts.get(name) for name in names if name}
+
+
+def flow_part(doc: Doc, flow: Section | None, title: str) -> Section | None:
+    """One of FLOW_PARTS of a flow."""
+    children = doc.children(flow) if flow else []
+    return next((c for c in children if c.level == 3 and c.title.strip().lower() == title.lower()), None)
+
+
+def flow_functions(doc: Doc, flow: Section | None) -> list[Section]:
+    """The functions in the Implementation of a flow."""
+    code = flow_part(doc, flow, "Implementation")
+    return [c for c in doc.children(code) if c.level == 4] if code else []
+
+
+def flow_body(doc: Doc, s: Section) -> str:
+    """The text of a section. A flow comes without its test cases, because a task names its cases by ID."""
+    tests = flow_part(doc, s, "Test Cases") if s in flows(doc).values() else None
+    text = doc.body(s)
+    if tests:
+        text = "\n".join(doc.lines[s.line : tests.line - 1] + doc.lines[tests.end : s.end])
+    return re.sub(r"\n\s*---\s*$", "\n", text).strip()
+
+
+def flow_setup(doc: Doc, line: int) -> str:
+    """The data that the cases of one flow share: the text of its Test Cases before the first group.
+    LINE is the line of a case. A flow with no group has no shared data."""
+    for flow in flows(doc).values():
+        s = flow_part(doc, flow, "Test Cases")
+        if s and s.line < line <= s.end:
+            first = next((c.line for c in doc.children(s)), s.line + 1)
+            return "\n".join(doc.lines[s.line : first - 1]).strip()
+    return ""
+
+
+def function_name(title: str) -> str:
+    """The name that a call tree has: "renew" of `Library.renew(loan_id: int) -> Loan`, or the path of a route."""
+    text = title.replace("`", "").strip()
+    if m := ROUTE_PATH.match(text):
+        return m.group(1)
+    m = re.match(r"([\w.:#$]+)\s*(?:<[^>]*>)?\(", text)
+    return re.split(r"[.:#]", m.group(1))[-1] if m else ""
+
+
 def parse_seams(doc: Doc) -> dict[str, int]:
+    """Seam -> its line. A design with flows names a seam above its cases. Another design defines S1 in Seams."""
     out: dict[str, int] = {}
+    if flows(doc):
+        at = 0
+        for n, line in doc.prose():
+            if m := re.match(r"\s*[-*]\s+\**TC-\d+", line):
+                if at and (seam := SEAM_LINE.search(doc.lines[at - 1])):
+                    out.setdefault(seam.group(1), at)
+            elif line.startswith("#"):
+                at = 0
+            elif not re.match(r"\s*[-*|]", line) and SEAM_LINE.search(line):
+                at = n
+        return out
     for n, line in doc.prose():
         m = re.match(r"\s*(?:[-*]\s+|\|\s*)[`*]*(S\d+)[`*]*\s*(?:[:|(]|\*\*)", line)
         if m:
@@ -588,6 +693,11 @@ def seam_sizes(doc: Doc) -> dict[str, str]:
     return out
 
 
+def seams_of(cell: str, seams: dict[str, int]) -> list[str]:
+    """The seams that the cell of a case names."""
+    return [cell] if cell in seams else [s for s in re.findall(r"S\d+", cell) if s in seams]
+
+
 def parse_properties(doc: Doc) -> dict[str, tuple[Section, list[str]]]:
     out = {}
     for s in doc.sections:
@@ -598,10 +708,14 @@ def parse_properties(doc: Doc) -> dict[str, tuple[Section, list[str]]]:
     return out
 
 
+def blast_parts(doc: Doc) -> list[Section]:
+    """Each Blast Radius. A flow has its own one."""
+    return [s for s in doc.sections if s.level in (2, 3) and s.title.strip().lower() == "blast radius"]
+
+
 def parse_proof(doc: Doc) -> list[str]:
-    s = doc.find(r"blast radius")
-    m = re.search(r"\*\*Proof:?\*\*:?\s*(.+)", doc.body(s)) if s else None
-    return re.findall(r"TC-\d+", m.group(1)) if m else []
+    found = [m for s in blast_parts(doc) if (m := re.search(r"\*\*Proof:?\*\*:?\s*(.+)", doc.body(s)))]
+    return [case for m in found for case in re.findall(r"TC-\d+", m.group(1))]
 
 
 def graph_json(doc: Doc):
@@ -662,7 +776,7 @@ class Spec:
         self.large_cases = {
             c
             for c, (_, cells) in self.cases.items()
-            if cells and any(sizes.get(s) == "large" for s in re.findall(r"S\d+", cells[0]))
+            if cells and any(sizes.get(s) == "large" for s in seams_of(cells[0], self.seams))
         }
         self.properties = parse_properties(design) if design else {}
         self.proof = parse_proof(design) if design else []
@@ -710,6 +824,9 @@ class Linter:
         rank = {"error": 0, "warning": 1, "info": 2}
         return sorted(self.found, key=lambda f: (ORDER.index(f.file[:-3]), f.line, rank[f.severity], f.rule))
 
+    def cases_in(self, s: Section) -> list[str]:
+        return [c for c, (line, _) in self.spec.cases.items() if s.line < line <= s.end]
+
     # --- all artifacts
     def sections(self, kind: str, doc: Doc) -> None:
         wanted = list(MANDATORY[kind])
@@ -717,6 +834,16 @@ class Linter:
             wanted = [w for w in wanted if w[0] not in NOT_IN_BUGFIX] + MANDATORY["design-bugfix"]
         if kind == "design" and self.spec.first == "design":
             wanted += MANDATORY["design-first"]
+        # A design of code has its flows. A design of systems, or one from before the flows, has its components.
+        level, old = self.spec.state_value("design_level"), r"components and interfaces"
+        if kind == "design" and level != "high" and (doc.find(r"flows") or not doc.find(old)):
+            why = "It names each flow, and each flow has a part with its files, call tree, pseudocode and test cases."
+            drop = (
+                r"error handling",
+                r"testing strategy",
+                r"data models?",
+            )  # the flows have them. Data Models is optional
+            wanted = [("Flows", r"flows", why) if w[1] == old else w for w in wanted if w[1] not in drop]
         for name, pattern, why in wanted:
             s = doc.find(pattern)
             if not s:
@@ -777,6 +904,20 @@ class Linter:
         else:
             parts = [s for s in doc.sections if s.level == 2] if kind == "design" else []
         open_ends = [s.line for s in parts[:-1] if [l for l in doc.lines[s.line : s.end] if l.strip()][-1:] != ["---"]]
+        if kind == "design" and flows(doc):
+            parts_with_tree = [s for s in doc.sections if s.title.strip().lower() in TREE_PARTS]
+            in_tree = {n for s in parts_with_tree for n in range(s.line, s.end + 1)}
+            wide = [n for n in sorted(doc.code - doc.diagrams) if len(doc.lines[n - 1]) > WIDTH]
+            first(
+                "tree width",
+                [n for n in wide if n in in_tree],
+                f"this line of a tree has more than {WIDTH} characters, so it breaks in a narrow window. Put its comment on the next line, below the call.",
+            )
+            first(
+                "code width",
+                [n for n in wide if n not in in_tree and re.search(r"\S\s+(#|//|--)\s", doc.lines[n - 1])],
+                f"the comment makes this line longer than {WIDTH} characters. Put it on the line above.",
+            )
         first("parts", open_ends, f'put "---" between two {"requirements" if kind == "requirements" else "## parts"}.')
 
     def length(self, kind: str, doc: Doc) -> None:
@@ -1115,23 +1256,28 @@ class Linter:
         spec = self.spec
         known = {c.id for c in spec.criteria}
         testing = doc.find(r"testing strategy", (2,))
-        at = testing.line if testing else 1
-        if testing and not spec.seams:
+        named = flows(doc)
+        flow_cases = [s for part in named.values() if (s := flow_part(doc, part, "Test Cases"))]
+        tested = flow_cases[0] if flow_cases else testing
+        at = tested.line if tested else 1
+        if tested and spec.cases and not spec.seams:
             self.add(
                 doc,
                 at,
                 "error",
                 "SEAM_NONE",
-                'the Testing Strategy names no seam. Add "- **S1**: <interface>. Catches: … Misses: …".',
+                'no line above the test cases names its seam. Write "Test the rule through `<interface>` (small):".'
+                if named
+                else 'the Testing Strategy names no seam. Add "- **S1**: <interface>. Catches: … Misses: …".',
                 "seams",
             )
-        if testing and not spec.cases:
+        if tested and not spec.cases:
             self.add(
                 doc,
                 at,
                 "error",
                 "CASE_NONE",
-                'the Testing Strategy has no test case. Add "- **TC-1**: <scenario> → <expected> (1.1)".',
+                'the design has no test case. Add "- **TC-1**: <scenario> → <expected> (1.1)".',
                 "cases",
             )
         covered: set[str] = set()
@@ -1149,6 +1295,7 @@ class Linter:
             ("Exploration Tests", "Preservation Tests") if spec.bugfix else ()
         )
         groups = [s for s in doc.children(testing) if s.level == 3] if testing else []
+        groups += [g for s in flow_cases for g in doc.children(s) if g.level == 4]
         for s in groups:
             if s.title.lower() not in {g.lower() for g in names} and any(
                 s.line < line <= s.end and line not in tables for line, _ in spec.cases.values()
@@ -1191,12 +1338,12 @@ class Linter:
                     line,
                     "error",
                     "CASE_FIELD",
-                    f'{case} is not complete. Write "- **{case}**: <scenario> → <expected> (<criteria>)", below a line that names the seam, such as "(S1)".',
+                    f'{case} is not complete. Write "- **{case}**: <scenario> → <expected> (<criteria>)", below a line that names the seam, such as {"through `Library` (small):" if named else "(S1)"}.',
                     case,
                 )
                 continue
             seam, _, expected, crits = cells
-            if not set(re.findall(r"S\d+", seam)) & set(spec.seams):
+            if not seams_of(seam, spec.seams):
                 self.add(
                     doc,
                     line,
@@ -1277,13 +1424,15 @@ class Linter:
                 "properties",
             )
         for sid, n in spec.seams.items():
-            if spec.seam_sizes.get(sid) == "large" and not re.search(r"Framework:\**\s*\S", doc.lines[n - 1]):
+            if spec.seam_sizes.get(sid) == "large" and not re.search(
+                r"framework:?\**\s+[\w@]", doc.lines[n - 1], re.IGNORECASE
+            ):
                 self.add(
                     doc,
                     n,
                     "warning",
                     "SEAM_TOOL",
-                    f'{sid} is a large seam and names no framework. Add "Framework: <name>". Ask the user if the request does not name it.',
+                    f"{sid} is a large seam and names no framework. Add {'in the framework <name>' if named else 'Framework: <name>'}. Ask the user if the request does not name it.",
                     sid,
                 )
             if not spec.seam_sizes.get(sid):
@@ -1292,8 +1441,20 @@ class Linter:
                     n,
                     "warning",
                     "SEAM_SIZE",
-                    f'{sid} has no size. Write "- **{sid}** (small): …". Small: no I/O. Medium: localhost, a database. Large: a browser or external services.',
+                    f"{sid} has no size. Write {'through ' + sid + ' (small):' if named else '- **' + sid + '** (small): …'} Small: no I/O. Medium: localhost, a database. Large: a browser or external services.",
                     sid,
+                )
+        for n, line in doc.prose() if named else ():
+            m = SEAM_LINE.search(line)
+            size = m.group(2).lower() if m and m.group(2) else ""
+            if m and size and spec.seam_sizes.get(m.group(1), size) not in (size, ""):
+                self.add(
+                    doc,
+                    n,
+                    "warning",
+                    "SEAM_SIZE",
+                    f"{m.group(1)} is {size} here and {spec.seam_sizes[m.group(1)]} above. One seam has one size.",
+                    f"{m.group(1)} {size}",
                 )
         by_case = {
             i
@@ -1359,14 +1520,12 @@ class Linter:
                     f"Alternatives Considered is not complete: {'. '.join(problems)}.",
                     "alternatives",
                 )
-        blast = doc.find(r"blast radius")
-        if blast:
-            body = doc.body(blast)
-            if (
-                not re.search(r"\*\*Safety fact:?\*\*:?\s*\S", body, re.IGNORECASE)
-                or not spec.proof
-                or any(p not in spec.cases for p in spec.proof)
-            ):
+        blasts = blast_parts(doc)
+        fact = lambda s: re.search(r"\*\*Safety fact:?\*\*:?\s*\S", doc.body(s), re.IGNORECASE)
+        for blast in blasts:
+            proof = re.search(r"\*\*Proof:?\*\*:?\s*.*TC-\d", doc.body(blast))
+            alone = not any(fact(s) for s in blasts) and blast is blasts[0]  # one flow has the fact of the change
+            if alone or bool(fact(blast)) != bool(proof) or any(p not in spec.cases for p in spec.proof):
                 self.add(
                     doc,
                     blast.line,
@@ -1431,10 +1590,15 @@ class Linter:
                     'level low: the diff of Fix Implementation names no file. Start it with "--- a/<path>" and "+++ b/<path>".',
                     "fix file",
                 )
-        parts = doc.find(r"components and interfaces", (2,))
-        if not parts or self.spec.bugfix:
+        if self.spec.bugfix:
             return
-        if level == "high":
+        parts = doc.find(r"components and interfaces", (2,))
+        named = flows(doc) if level == "low" else {}
+        if level == "low":
+            self.flows(doc, named)
+        if not parts and not named:
+            return
+        if level == "high" and parts:
             area, alt = doc.find(r"architecture", (2,)), doc.find(r"alternatives considered")
             lines = range(area.line + 1, area.end + 1) if area else ()
             if area and not any(
@@ -1490,7 +1654,8 @@ class Linter:
                         plain(row["message"]),
                     )
         elif level == "low":
-            for s in [c for c in doc.children(parts) if c.level == 3]:
+            functions = [f for s in named.values() for f in flow_functions(doc, s)]
+            for s in functions or [c for c in (doc.children(parts) if parts else []) if c.level == 3]:
                 if not re.search(r"\(|\w: *\w", " ".join(re.findall(r"`([^`]*)`", s.title))) and not has_code(s):
                     self.add(
                         doc,
@@ -1501,10 +1666,11 @@ class Linter:
                         s.title,
                     )
             data = doc.find(r"data models?", (2,))
+            none = r"|\b(no|none)\b" if not named else ""  # a design with flows leaves the part out
             if (
                 data
                 and not has_code(data)
-                and not re.search(r"^\s*\||`[^`]+:[^`]+`|\b(no|none)\b", doc.body(data), re.IGNORECASE | re.MULTILINE)
+                and not re.search(r"^\s*\||`[^`]+:[^`]+`" + none, doc.body(data), re.IGNORECASE | re.MULTILINE)
             ):
                 self.add(
                     doc,
@@ -1518,7 +1684,13 @@ class Linter:
     def code_first(self, doc: Doc) -> None:
         """At level low, a part shows its process as code. Prose is only what the code cannot show."""
         for top in [s for s in doc.sections if s.level == 2 and not NOT_CODE.fullmatch(s.title.strip())]:
-            for s in [c for c in doc.children(top) if c.level == 3] or [top]:
+            thirds = [c for c in doc.children(top) if c.level == 3]
+            functions = flow_functions(doc, top)  # each one is a part of its own
+            thirds = [
+                c for c in thirds if c.title.lower() not in ("test cases", "blast radius")
+            ]  # prose is right there
+            parts = [c for c in thirds if not functions or c.title.lower() != "implementation"] + functions
+            for s in parts or [top]:
                 text = [l.strip() for _, l in doc.prose(s.line + 1, s.end)]
                 text = [l for l in text if l and not l.startswith(("|", "#", "---"))]
                 words = sum(len(l.split()) for l in text)
@@ -1536,27 +1708,20 @@ class Linter:
                     )
 
     def interface(self, doc: Doc, level: str | None) -> None:
-        """The parts of User Interface. A view file in File Changes shows that the change needs them."""
-        if level not in UI_PARTS or self.spec.bugfix:
+        """The interface of a design: a part of each flow at level low, and the part User Interface at level high."""
+        if self.spec.bugfix:
             return
-        changed = self.file_changes(doc) if level == "low" else []
+        if level == "low":
+            self.file_changes(doc)
+            for part in filter(None, flows(doc).values()):
+                self.flow_interface(doc, part)
+            self.look(doc, doc.find(r"theme", (3,)))
+            return
         ui = doc.find(r"user interface", (2,))
-        if not ui:
-            for n, line in changed:
-                views = [v for v in VIEW_FILE.findall(line) if not TEST_FILE.search(v)]
-                if views and not line.startswith("-"):
-                    self.add(
-                        doc,
-                        n,
-                        "warning",
-                        "UI_PART",
-                        f'the change edits the view {views[0]}, and there is no "## User Interface" part. templates/user-interface.md has its form.',
-                        "user interface",
-                    )
-                    break
+        if level != "high" or not ui:
             return
         found = {c.title.strip().lower(): c for c in doc.children(ui) if c.level == 3}
-        for name in UI_PARTS[level]:
+        for name in UI_PARTS:
             s = found.get(name.lower())
             shown = s and (
                 any(n in doc.code for n in range(s.line, s.end + 1)) or (name == "State" and "|" in doc.body(s))
@@ -1567,14 +1732,14 @@ class Linter:
                     s.line if s else ui.line,
                     "warning",
                     "UI_PART",
-                    f'User Interface: "### {name}" {"has no code block" if s else "is not there"}. templates/user-interface.md has its form.',
+                    f'User Interface: "### {name}" {"has no code block" if s else "is not there"}. templates/design-high.md has its form.',
                     name,
                 )
-        errors, tests = doc.find(re.escape(UI_ERRORS), (3,)), doc.find(re.escape(UI_TESTS), (3,))
+        errors = doc.find(re.escape(UI_ERRORS), (3,))
+        tests = [s for s in doc.sections if s.level == 3 and s.title.strip().lower() == UI_TESTS.lower()]
         shown = {
             ("Error Handling", UI_ERRORS, "table"): errors and re.search(r"^\s*\|", doc.body(errors), re.MULTILINE),
-            ("Testing Strategy", UI_TESTS, "test case"): tests
-            and any(tests.line < line <= tests.end for line, _ in self.spec.cases.values()),
+            ("Testing Strategy", UI_TESTS, "test case"): any(self.cases_in(s) for s in tests),
         }
         for (top, name, thing), there in shown.items():
             area = doc.find(top.lower(), (2,))
@@ -1584,45 +1749,90 @@ class Linter:
                     area.line,
                     "warning",
                     "UI_PART",
-                    f'{top} has no "### {name}" with a {thing}. templates/user-interface.md has its form.',
+                    f'the design has no "{name}" with a {thing}. templates/design-high.md has its form and its place.',
                     name,
                 )
-
-        tree = found.get("component tree")
-        signs = [l.startswith("+") for _, l in code_lines(doc, tree, "diff")] if tree else []
-        if tree and signs and all(signs):
-            self.add(
-                doc,
-                tree.line,
-                "warning",
-                "UI_PART",
-                "Component Tree: each component is new, so the + signs tell nothing. Write the tree in a ```text block with no signs.",
-                "signs of the component tree",
-            )
         if errors:
-            self.error_forms(doc, errors, level)
-        if level == "low" and "interactions" in found:
-            self.behaviors(doc, found["interactions"])
-        if old := found.get("design system"):
-            self.add(
-                doc,
-                old.line,
-                "warning",
-                "UI_PART",
-                'the component library is the design system. Name the library in Key Decisions, and put only the values that differ from it in "### Theme".',
-                "design system",
-            )
+            self.error_forms(doc, errors)
         self.look(doc, found.get("theme"))
         self.untested_views(doc, [found.get("view states"), errors], tests)
 
+    def flow_interface(self, doc: Doc, flow: Section) -> None:
+        """What a user sees in one flow. A view file in the file tree shows that the flow needs it."""
+
+        def wrong(line: int, message: str, subject: str) -> None:
+            self.add(doc, line, "warning", "UI_PART", f"{flow.title}: {message}", f"{flow.title} {subject}")
+
+        ui, tree, files = (flow_part(doc, flow, name) for name in ("User Interface", "Call Tree", "Files"))
+        if not ui:
+            lines = code_lines(doc, files) if files else []
+            for n, line in lines:
+                views = [v for v in VIEW_FILE.findall(line) if not TEST_FILE.search(v)]
+                if views and line[:1] in (("+", "!") if any(l[:1] in ("+", "!", "-") for _, l in lines) else line[:1]):
+                    wrong(
+                        n,
+                        f'the flow changes the view {views[0]}, and there is no "### User Interface". templates/user-interface.md has its form.',
+                        "user interface",
+                    )
+                    break
+            return
+        blocks = code_blocks(doc, ui)
+        parts = [b for b in blocks if any(re.match(r"[+-]?\s*<\w|[+-]?\s*[A-Z]\w*\s*$", l) for l in b)]
+        if not parts:
+            wrong(ui.line, "User Interface has no component tree. Write one component on each line.", "component tree")
+        elif all(l.startswith("+") for b in parts for l in b):
+            wrong(
+                ui.line,
+                "each component is new, so the + signs tell nothing. Write the tree in a ```text block with no signs.",
+                "signs of the component tree",
+            )
+        rows = parse_table(doc, ui, "when", "the user sees")
+        if not rows:
+            wrong(
+                ui.line,
+                'User Interface has no table "| When | The user sees | The user can |". It has one row for each wait and each failure.',
+                "table",
+            )
+        cases = doc.find(re.escape(UI_TESTS), (4,)) and flow_part(doc, flow, "Test Cases")
+        tests = [c for c in doc.children(cases) if c.title.strip().lower() == UI_TESTS.lower()] if cases else []
+        if not any(self.cases_in(s) for s in tests):
+            wrong(ui.line, f'Test Cases has no "#### {UI_TESTS}" with a test case.', "tests")
+        calls = [line for _, line in code_lines(doc, tree)] if tree else []
+        if calls and not (COMPONENT.match(calls[0]) and any(EVENT.match(l) for l in calls)):
+            self.add(
+                doc,
+                tree.line if tree else ui.line,
+                "warning",
+                "UI_BEHAVIOR",
+                f'the call tree of {flow.title} does not start on the screen. Start with the component, then "on(<event>)", then the hook, the request and each answer.',
+                flow.title,
+            )
+        seen = " ".join(doc.body(s) for s in doc.children(cases)) if tests and cases else ""
+        for n, row in rows or []:
+            when, cell = row["when"].strip("*` "), row["the user sees"]
+            # The first sentence has the form. A later one says what stays: "The dialog stays"
+            form = re.sub(r'"[^"]*"|“[^”]*”', "", cell).split(". ")[0]
+            if FAILURE.search(when) and not (ERROR_FORM.search(re.sub(r"`[^`]*`", "", form)) and "`" in form):
+                self.add(
+                    doc,
+                    n,
+                    "warning",
+                    "UI_ERROR",
+                    f'"{when}" does not say how the user sees it. Write its form and its component, such as "inline message in `<Alert>`". The forms are: inline message, banner, toast, dialog, error view, system notification, status line.',
+                    when,
+                )
+            for text in re.findall(r'"([^"]+)"|“([^”]+)”', cell) if seen else ():
+                self.shown_text(doc, n, "User Interface", "".join(text), seen)
+
     def file_changes(self, doc: Doc) -> list[tuple[int, str]]:
-        """The changed lines of the file tree, with no comment. If each file is new, the tree is in Folder Structure
-        and has no signs. A design from before this part has Systems Touched."""
+        """The changed lines of the file trees, with no comment. A design from before the flows has one tree in
+        File Changes or Folder Structure. An older one has Systems Touched."""
+        if doc.find(r"flows"):
+            areas = [flow_part(doc, s, "Files") for s in flows(doc).values()]
+            return [l for s in [*areas, doc.find(r"project files")] if s for l in self.file_tree(doc, s)]
         s = doc.find(r"file changes|folder structure")
-        if s:
-            self.selected_folders(doc, s)
         if not s:
-            if not doc.find(r"systems touched"):
+            if doc.find(r"components and interfaces") and not doc.find(r"systems touched"):
                 self.add(
                     doc,
                     1,
@@ -1633,6 +1843,7 @@ class Linter:
                 )
             return []
         if s.title.strip().lower().startswith("folder"):
+            self.selected_folders(doc, s)
             files = code_lines(doc, s)
             signs = code_lines(doc, s, "diff") or [l for _, l in files if re.match(r"[+!-](?!-)", l)]
             if signs or not files:
@@ -1646,16 +1857,29 @@ class Linter:
                     "Folder Structure",
                 )
             return files
-        lines = code_lines(doc, s, "diff")
+        return self.file_tree(doc, s)
+
+    def file_tree(self, doc: Doc, s: Section) -> list[tuple[int, str]]:
+        """The changed lines of one tree. A diff block has signs. A text block has only new files and no sign."""
+        self.selected_folders(doc, s)
+        name, lines = s.title.strip(), code_lines(doc, s, "diff")
+        plain = code_lines(doc, s, "text") if name.lower() != "file changes" else []
+        if plain and not lines and not any(re.match(r"[+!-](?!-)", l) for _, l in plain):
+            return plain
         changed = [(n, l) for n, l in lines if CHANGED_FILE.match(l)]
         if all_new(lines):
+            how = (
+                'Name the part "### Folder Structure", and write the tree in a ```text block with no signs.'
+                if name.lower() == "file changes"
+                else "Write the tree in a ```text block with no signs."
+            )
             self.add(
                 doc,
                 s.line,
                 "warning",
                 "FILE_CHANGES",
-                'each file is new, so the + signs tell nothing. Name the part "### Folder Structure", and write the tree in a ```text block with no signs.',
-                "File Changes",
+                f"each file is new, so the + signs tell nothing. {how}",
+                f"{name}@{s.line}" if name.lower() == "files" else name,
             )
         if not changed:
             self.add(
@@ -1664,9 +1888,131 @@ class Linter:
                 "warning",
                 "FILE_CHANGES",
                 "no file has a sign. Write one file tree in a ```diff block: + is a new file, - is a removed file, ! is an edited file.",
-                "File Changes",
+                f"{name}@{s.line}" if name.lower() == "files" else name,
             )
         return changed
+
+    def flows(self, doc: Doc, named: dict[str, Section | None]) -> None:
+        """Each row of Flows has a part with its files, its call tree, its pseudocode and its test cases."""
+        table = doc.find(r"flows")
+        if not table:
+            return
+
+        def missing(line: int, message: str, subject: str) -> None:
+            self.add(doc, line, "error", "FLOW_MISSING", message, subject)
+
+        def wrong(line: int, message: str, subject: str) -> None:
+            self.add(doc, line, "warning", "FLOW_PART", message, subject)
+
+        cases = {c: line for c, (line, _) in self.spec.cases.items()}
+        rows = parse_table(doc, table, *FLOW_COLUMNS) or []
+        if not rows:
+            missing(
+                table.line,
+                'Flows has no row. Add "| Flow | Trigger | Data in | Data out |", with one row for each flow.',
+                "flows",
+            )
+        for n, row in rows:
+            name = row["flow"].strip("*` ")
+            if empty := [c for c in FLOW_COLUMNS if not row.get(c, "").strip()]:
+                wrong(n, f'the flow "{name}" has no {" and no ".join(empty)}.', name)
+            if FLOW_NUMBER.match(name):
+                wrong(
+                    n,
+                    f'"{name}" has a number or the word "Flow". Its name is a verb and its object.',
+                    name,
+                )
+            part = named.get(name.lower())
+            if not part:
+                missing(n, f'the flow "{name}" has no part. Add "## {name}".', name)
+                continue
+            children = {c.title.strip().lower(): c for c in doc.children(part) if c.level == 3}
+            for want in [p for p in FLOW_PARTS if p not in FLOW_OPTIONAL]:
+                s = children.get(want.lower())
+                tested = want == "Test Cases"
+                functions = want == "Implementation" and flow_functions(doc, part)  # a signature can be sufficient
+                if not s or not (self.cases_in(s) if tested else functions or code_lines(doc, s)):
+                    what = f"has no {'test case' if tested else 'code block'}" if s else "is not there"
+                    missing((s or part).line, f'{name}: "### {want}" {what}.', f"{name} {want}")
+            order = [c for c in children if c in {w.lower() for w in FLOW_PARTS}]
+            if order != [w.lower() for w in FLOW_PARTS if w.lower() in order]:
+                wrong(part.line, f"{name}: the order is {', '.join(FLOW_PARTS)}.", f"{name} order")
+        for s in [s for s in doc.sections if s.level == 2 and s not in named.values()] if rows else ():
+            if place := IN_FLOWS.get(s.title.strip().lower()):
+                wrong(s.line, f'"{s.title}" is a second place for what the flows have. Move it to {place}.', s.title)
+        data, starts = doc.find(r"data models?", (2,)), [s.line for s in named.values() if s]
+        if data and starts and data.line > min(starts):
+            wrong(data.line, "Data Models comes before the first flow, because the flows use its types.", data.title)
+        for s in [s for s in doc.sections if s.level == 2 and s not in named.values()]:
+            if flow_part(doc, s, "Call Tree"):
+                wrong(s.line, f'the flow "{s.title}" has no row in Flows.', s.title)
+        owned = {c for part in named.values() if (s := flow_part(doc, part, "Test Cases")) for c in self.cases_in(s)}
+        lost = [c for c in cases if c not in owned]
+        if rows and lost:
+            wrong(
+                cases[lost[0]],
+                f'{", ".join(lost)}: no flow has {"this case" if len(lost) == 1 else "these cases"}. Put each one in "### Test Cases" of the flow that it tests.',
+                "cases of no flow",
+            )
+        self.flow_code(doc, named)
+
+    def flow_code(self, doc: Doc, named: dict[str, Section | None]) -> None:
+        """The call tree has each function, a function has its code one time, and a criterion is a suffix."""
+        known, owner = {c.id for c in self.spec.criteria}, {}
+        for part in filter(None, named.values()):
+            tree = flow_part(doc, part, "Call Tree")
+            calls = "\n".join(line for _, line in code_lines(doc, tree)) if tree else ""
+            for s in flow_functions(doc, part):
+                name = function_name(s.title)
+                if tree and name and not re.search(rf"(?<!\w){re.escape(name)}(?!\w)", calls):
+                    self.add(
+                        doc,
+                        s.line,
+                        "warning",
+                        "FLOW_PART",
+                        f"the call tree of {part.title} does not have {name}. Show where the flow calls it.",
+                        s.title,
+                    )
+                first = owner.setdefault(s.title.replace("`", "").strip().lower(), part)
+                if first is not part:
+                    self.add(
+                        doc,
+                        s.line,
+                        "warning",
+                        "FLOW_PART",
+                        f'{first.title} has the code of {name or s.title}. Remove it here, and write "# → {first.title}" in the call tree.',
+                        s.title,
+                    )
+        for part in filter(None, named.values()):
+            tree = flow_part(doc, part, "Call Tree")
+            # "→ Server" can also name another block of this call tree: "**Server:** from the request …"
+            labels = re.findall(r"^\*\*(.+?):?\*\*", doc.body(tree), re.MULTILINE) if tree else []
+            links = {*named, *(l.rstrip(":").lower() for l in labels)}
+            for n in (n for n in range(part.line, part.end + 1) if n in doc.code):
+                line = doc.lines[n - 1]
+                if (m := FLOW_LINK.search(line)) and m.group(1).lower() not in links:
+                    self.add(
+                        doc,
+                        n,
+                        "warning",
+                        "FLOW_PART",
+                        f'"→ {m.group(1)}" names no flow of the table Flows, and no block of this call tree.',
+                        m.group(1),
+                    )
+                text = m.group(1) if (m := COMMENT.search(line)) else ""
+                start = re.match(r"\(?(\d+\.\d+)\)?(?=\s*,|$)", text)
+                if start and start.group(1) in known and not text.startswith("("):
+                    self.add(
+                        doc,
+                        n,
+                        "warning",
+                        "FLOW_PART",
+                        f'the comment starts with the criterion {start.group(1)}. Write it as a suffix: "# <reason> ({start.group(1)})".',
+                        f"prefix@{line.strip()[:40]}",
+                    )
+                ids = re.findall(ID, m.group(1)) if (m := CRIT_SUFFIX.search(text)) and known else []
+                for cid in [i for i in ids if i not in known]:
+                    self.add(doc, n, "warning", "FLOW_PART", f"the comment cites {cid}, which is not a criterion.", cid)
 
     def selected_folders(self, doc: Doc, area: Section) -> None:
         """In a new project, the user selected the top folders before the design. The tools have hidden folders and docs/."""
@@ -1685,35 +2031,6 @@ class Linter:
                     name,
                 )
 
-    def behaviors(self, doc: Doc, area: Section) -> None:
-        """Interactions has one call tree for each behavior. It starts at the component that the user operates."""
-        parts = [c for c in doc.children(area) if c.level == 4]
-        if not parts:
-            self.add(
-                doc,
-                area.line,
-                "warning",
-                "UI_BEHAVIOR",
-                'Interactions has no behavior. Write one part for each, such as "#### Upload a file", with its call tree.',
-                "interactions",
-            )
-        for s in parts:
-            code = [doc.lines[n - 1] for n in range(s.line + 1, s.end + 1) if n in doc.code]
-            code = [l for l in code if l.strip() and not re.match(r"\s*(```|~~~)", l)]
-            if (
-                not code
-                or not COMPONENT.match(code[0])
-                or not any(re.match(r"\s*[+-]?\s*on\w*\(", l) for l in code[1:])
-            ):
-                self.add(
-                    doc,
-                    s.line,
-                    "warning",
-                    "UI_BEHAVIOR",
-                    f'"{s.title}" has no call tree. Start with the component, then "on(<event>)", then the hook and the route below it.',
-                    s.title,
-                )
-
     def look(self, doc: Doc, system: Section | None) -> None:
         """A theme has a reason and its own values."""
         if not system:
@@ -1730,8 +2047,8 @@ class Linter:
         for problem in problems:
             self.add(doc, system.line, "warning", "UI_PART", f"Theme: {problem}", "theme")
 
-    def error_forms(self, doc: Doc, errors: Section, level: str | None) -> None:
-        """Each error of the interface says how it reaches the user: its form, and at level low its component."""
+    def error_forms(self, doc: Doc, errors: Section) -> None:
+        """Each error of the interface says how it reaches the user."""
         rows = parse_table(doc, errors, "shown as")
         if rows is None and re.search(r"^\s*\|", doc.body(errors), re.MULTILINE):
             self.add(
@@ -1739,43 +2056,46 @@ class Linter:
                 errors.line,
                 "warning",
                 "UI_ERROR",
-                f'{UI_ERRORS} has no column "Shown as". It says how each error reaches the user, for example "Toast, `<Toaster>`".',
+                f'{UI_ERRORS} has no column "Shown as". It says how each error reaches the user, for example "Toast".',
                 "shown as",
             )
         for n, row in rows or []:
-            cell, name = row["shown as"], row.get("failure", "").strip("*` ")
-            if not ERROR_FORM.search(cell):
-                what = "names no form. Use one of: inline message, banner, toast, dialog, error view, system notification, status line"
-            elif level == "low" and "`" not in cell:
-                what = "names no component. Write the component of the app or of its library in backticks"
-            else:
-                continue
-            self.add(doc, n, "warning", "UI_ERROR", f'{UI_ERRORS}: "Shown as" of "{name}" {what}.', name)
+            if not ERROR_FORM.search(row["shown as"]):
+                name = row.get("failure", "").strip("*` ")
+                self.add(
+                    doc,
+                    n,
+                    "warning",
+                    "UI_ERROR",
+                    f'{UI_ERRORS}: "Shown as" of "{name}" names no form. Use one of: inline message, banner, toast, dialog, error view, system notification, status line.',
+                    name,
+                )
 
-    def untested_views(self, doc: Doc, tables: list[Section | None], tests: Section | None) -> None:
+    def untested_views(self, doc: Doc, tables: list[Section | None], tests: list[Section]) -> None:
         """Each text that a user sees in a view state or an error is in a case of the interface."""
         if not tests:
             return  # UI_PART reports it
-        groups = [tests, doc.find(re.escape(E2E_GROUP), (3,))]
-        lines = {n for s in groups if s for n in range(s.line, s.end + 1)}
-        cases = " ".join(doc.lines[n - 1] for n in sorted(lines))
+        groups = [*tests, doc.find(re.escape(E2E_GROUP), (3,))]
+        cases = " ".join(doc.body(s) for s in groups if s)
         for s in filter(None, tables):
             for n, row in parse_table(doc, s, "the user sees") or []:
                 texts = ["".join(t).strip('" ') for t in QUOTED.findall(row["the user sees"])]
-                texts = [t for t in texts if t] or [row.get("state", "").strip("`* ")]
-                for text in filter(None, texts):
-                    # "Failed: <reason>" is there when a case has "Failed: too large"
-                    parts = [re.escape(p.strip(" .:…")) for p in re.split(r"<[^>]*>|\{[^}]*\}", text)]
-                    want = r"(?<!\w)" + ".*?".join(parts) + r"(?!\w)"
-                    if any(parts) and not re.search(want, cases, re.IGNORECASE):
-                        self.add(
-                            doc,
-                            n,
-                            "warning",
-                            "UI_CASE",
-                            f'{s.title}: no case of "{UI_TESTS}" has "{text}". Write a case that makes the user see it.',
-                            text,
-                        )
+                for text in [t for t in texts if t] or [row.get("state", "").strip("`* ")]:
+                    self.shown_text(doc, n, s.title, text, cases)
+
+    def shown_text(self, doc: Doc, n: int, title: str, text: str, cases: str) -> None:
+        """A text that the user sees is in a case. "Failed: <reason>" is there when a case has "Failed: too large"."""
+        parts = [re.escape(p.strip(" .:…")) for p in re.split(r"<[^>]*>|\{[^}]*\}", text)]
+        want = r"(?<!\w)" + ".*?".join(parts) + r"(?!\w)"
+        if any(parts) and not re.search(want, cases, re.IGNORECASE):
+            self.add(
+                doc,
+                n,
+                "warning",
+                "UI_CASE",
+                f'{title}: no case of "{UI_TESTS}" has "{text}". Write a case that makes the user see it.',
+                text,
+            )
 
     def app_checks(self, doc: Doc, at: int, known: set[str]) -> None:
         """The cases that spec-e2e does in the running app. They do not replace a test case."""
@@ -1788,7 +2108,7 @@ class Linter:
                 at,
                 "error",
                 "VERIFY_MISSING",
-                f'the repository has {", ".join(names)}, and the design has no case for the running app. Add "### {VERIFY_GROUP}" with "- **V1**: <user flow> → <what the user sees> (1.1)".',
+                f'the repository has {", ".join(names)}, and the design has no case for the running app. Add "{VERIFY_GROUP}" with "- **V1**: <user flow> → <what the user sees> (1.1)".',
                 "checks",
             )
         for case, (line, (skill, flow, expected, crits)) in spec.checks.items():
@@ -2294,6 +2614,7 @@ class Linter:
         if not design or not tasks:
             return
         used: set[str] = set()
+        doc_flows = flows(design)
         for t in tasks:
             refs = t.fields.get("design", "")
             for ref in filter(None, (r.strip(" `") for r in re.split(r"[;,]", refs))):
@@ -2309,6 +2630,15 @@ class Linter:
                             f"task {t.id} names {ref}, which design.md does not have.",
                             t.id,
                         )
+                elif ref.lower() in {p.lower() for p in FLOW_PARTS[:-1]} and doc_flows:
+                    self.add(
+                        doc,
+                        t.line,
+                        "error",
+                        "TASK_REF",
+                        f'task {t.id} names "{ref}", and each flow has that part. Name the flow or the function.',
+                        t.id,
+                    )
                 elif not (section := match_section(design, ref)):
                     self.add(
                         doc,
@@ -2457,13 +2787,16 @@ def overlap(a: str, b: str) -> float:
     return len(wa & wb) / max(1, len(wa | wb))
 
 
-def match_section(doc: Doc, ref: str) -> Section | None:
-    """Find the heading that a _Design_ reference names. Backticks and case do not matter."""
+def match_sections(doc: Doc, ref: str) -> list[Section]:
+    """The headings that a _Design_ reference names. Backticks and case do not matter. Two flows can each have
+    a Blast Radius: then the reference names the two."""
     want = ref.replace("`", "").strip().lower()
     heads = [(s, s.title.replace("`", "").strip().lower()) for s in doc.sections if s.level > 1]
-    return next((s for s, t in heads if t == want), None) or (
-        next((s for s, t in heads if want in t), None) if len(want) > 2 else None
-    )
+    return [s for s, t in heads if t == want] or ([s for s, t in heads if want in t][:1] if len(want) > 2 else [])
+
+
+def match_section(doc: Doc, ref: str) -> Section | None:
+    return next(iter(match_sections(doc, ref)), None)
 
 
 def lint(folder: Path, only: str | None = None) -> list[Finding]:

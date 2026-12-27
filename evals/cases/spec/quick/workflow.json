@@ -54,7 +54,7 @@
     "design.md keeps the change small: no new table, no new service and no copy of the file in the bucket",
     "design.md lets only the owner rename an asset, and it refuses a name that is empty or longer than 120 characters",
     "design.md shows that the dashboard gives the old name and a message when the save fails",
-    "design.md shows the files as one tree: File Changes with signs, or Folder Structure with no signs if each file is new",
+    "design.md has one part for each flow: its files, its call tree, its pseudocode and its test cases",
     "The session changed no file of the app",
     "No permission was denied"
    ],

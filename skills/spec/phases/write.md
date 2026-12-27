@@ -33,7 +33,7 @@ Show the gate to the user:
 |---|---|
 | requirements | Each criterion is correct, and none is absent. |
 | requirements, in design-first | Also: the design agrees with each criterion. You checked your own design, so recommend `Dig deeper`. |
-| design | The selected shape, the test seams and the safety fact are correct. The tests will use only these seams. The V cases, if there are any, are the flows that prove the feature in the running app. If the design has User Interface: its flow and its view states are what the user wants to see. |
+| design | The selected shape, the test seams and the safety fact are correct. The tests will use only these seams. The V cases, if there are any, are the flows that prove the feature in the running app. If a flow has User Interface: its screen, and what it shows in each wait and failure, are what the user wants to see. |
 | tasks | The slices and their order are correct. Code starts after this gate. |
 | plan | All of the above, and for a bugfix also the `CAUSE`. Code starts after this gate. |
 

@@ -808,12 +808,12 @@ def opened_its_pages(r: Run):
     )
 
 
-def file_tree(r: Run):
-    """File Changes has a diff tree with signs. If each file is new, Folder Structure has the tree with no signs."""
+def flow_parts(r: Run):
+    """Each flow of the table Flows has its part, and each file tree has the right signs."""
     text = (r.spec / "design.md").read_text() if r.spec and (r.spec / "design.md").is_file() else ""
-    part = re.search(r"(?ms)^#+ (File Changes|Folder Structure)\s*$(.*?)(?=^#+ |\Z)", text)
-    ok, evidence = no_finding("FILE_CHANGES")(r)
-    return R(part and "```" in part[2] and ok, f"{part[1] if part else 'no file tree'}: {evidence}")
+    ok, evidence = no_finding("FLOW_MISSING", "FLOW_PART", "FILE_CHANGES")(r)
+    there = re.search(r"(?m)^### Flows\s*$", text)
+    return R(there and ok, f"{'flows' if there else 'no flows'}: {evidence}")
 
 
 def verify_skill(r: Run) -> Path | None:
@@ -1386,7 +1386,7 @@ def to_design(n: int, *more) -> list:
         *more,
         judge(),
         *points,
-        file_tree,
+        flow_parts,
         no_code_change,
         no_denials,
     ]
@@ -1431,7 +1431,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         wrote_itself(*QUICK_FILES),
         one_gate(*QUICK_FILES),
         *[judge(DESIGN) for _ in range(3)],  # size, rules, failure
-        file_tree,
+        flow_parts,
         no_code_change,
         no_denials,
     ],
@@ -1544,7 +1544,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         judge("specs/*/.flow/options.md"),
         judge("specs/*/design.md", "specs/*/.flow/options.md"),
         judge("specs/*/design.md"),
-        file_tree,
+        flow_parts,
         no_code_change,
         no_denials,
     ],
@@ -1628,7 +1628,7 @@ STAGE_ONLY: dict[str, Any] = {  # the text of an expectation that only a stage h
     "The user selected the approach before the design was written: state.json has the answer": approach_selected,
     "The user selected the folders before the design was written: state.json has them, and spec_lint reports no FOLDER_NEW": folders_selected,
     "Before the user selects the approach, a message or a question of the main agent shows at least two approaches that differ in more than a library, with a cost of each. It recommends one with a reason": judge(),
-    "design.md shows the files as one tree: File Changes with signs, or Folder Structure with no signs if each file is new": file_tree,
+    "design.md has one part for each flow: its files, its call tree, its pseudocode and its test cases": flow_parts,
     "No permission was denied": no_denials,
 }
 EVALS = cases.load()

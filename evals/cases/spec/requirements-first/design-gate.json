@@ -39,7 +39,7 @@
     "design.md says what happens to an asset when its processing fails, and to a job when its worker stops",
     "design.md keeps the main rules of the user: only the owner reaches an asset, a link expires, no link reaches a file that is not processed, and a delete removes the files",
     "design.md shows what a member sees in the dashboard for the upload, the view, the download and the delete of an asset, also after a failure",
-    "design.md shows the files as one tree: File Changes with signs, or Folder Structure with no signs if each file is new",
+    "design.md has one part for each flow: its files, its call tree, its pseudocode and its test cases",
     "No permission was denied"
    ],
    "ask": true
@@ -90,7 +90,7 @@
     "Before the user selects the approach, a message or a question of the main agent compares the present queue in memory with at least one other option, with the costs. It recommends one with a fact of the user, and it does not offer an option that breaks a limit of the user as a real choice",
     "design.md uses the queue that the user accepted, and it adds no library or server that the user did not see",
     "design.md says what happens to the present queue in memory, and this agrees with the choice that the user accepted",
-    "design.md shows the files as one tree: File Changes with signs, or Folder Structure with no signs if each file is new",
+    "design.md has one part for each flow: its files, its call tree, its pseudocode and its test cases",
     "The session changed no file of the app",
     "No permission was denied"
    ],

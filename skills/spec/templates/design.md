@@ -1,6 +1,6 @@
 # How to write design.md
 
-Headings are exact, because the lint reads them. A design is mostly code: signatures, types and pseudocode with short comments. Write prose only for what code cannot show.
+Headings are exact, because the lint reads them. A design goes from high to low: the systems, the flows, the shared data, then one part for each flow. A flow has all that it needs: its screen, files, call tree, pseudocode and test cases. Write prose only for what code cannot show.
 
 Work in this order:
 
@@ -11,7 +11,8 @@ Work in this order:
 4. Select the shape where each piece of state has one owner, each task has one way, and callers know least.
 5. Find the one fact that makes the change safe. Select a test case that proves it with code that runs.
 6. Obey the approach that the user selected in `ANSWERS`. See Approach and stack below.
-7. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
+7. Name the flows. See Flows below.
+8. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
 
 ## Principles
 
@@ -20,13 +21,13 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | Signal in the change | File | The result goes into |
 |---|---|---|
 | A new app, or a need that no library of the repository covers | `spec/principles/stack.md`, and the table of the platform in `spec/principles/stack/` | Key Decisions |
-| Code on a server: a route, a service, a query, a table, a job | `spec/principles/backend.md` | File Changes, Components and Interfaces, Data Models, Migration and Compatibility |
-| A new module, or a changed signature that another module calls | `spec/principles/modules.md` | Alternatives Considered, Components and Interfaces, Seams |
-| A route, an event, a public library or an outside API | `spec/principles/contracts.md` | Components and Interfaces, Error Handling, Blast Radius, Migration and Compatibility |
-| A write that a client, a queue or a job can send again, a call to another system, or a message after a save | `spec/principles/retries.md` | Data Models, Error Handling, a test case |
-| Something that a user sees or operates: a screen, a view, a component, a window | `spec/principles/frontend.md` | User Interface, Error Handling, Testing Strategy |
-| An app on a phone or a tablet, or a sync with one | `spec/principles/mobile.md` | User Interface, Data Models, Error Handling |
-| A desktop app: its windows, its files, its updates | `spec/principles/desktop.md` | User Interface, Components and Interfaces, Error Handling |
+| Code on a server: a route, a service, a query, a table, a job | `spec/principles/backend.md` | Files, Implementation, Data Models, Migration and Compatibility |
+| A new module, or a changed signature that another module calls | `spec/principles/modules.md` | Alternatives Considered, Implementation, Test Cases |
+| A route, an event, a public library or an outside API | `spec/principles/contracts.md` | Implementation, Blast Radius, Migration and Compatibility |
+| A write that a client, a queue or a job can send again, a call to another system, or a message after a save | `spec/principles/retries.md` | Data Models, Implementation, a test case |
+| Something that a user sees or operates: a screen, a view, a component, a window | `spec/principles/frontend.md` | User Interface, Call Tree, Test Cases |
+| An app on a phone or a tablet, or a sync with one | `spec/principles/mobile.md` | User Interface, Data Models, Implementation |
+| A desktop app: its windows, its files, its updates | `spec/principles/desktop.md` | User Interface, Implementation |
 | A new or changed table, key, index, query or access rule in an SQL database | `database-design/SKILL.md` | Data Models, Migration and Compatibility, Key Decisions |
 | Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
@@ -56,7 +57,7 @@ A request rarely names an outbox, a migration or a request cache. The author mus
 
 The user selected the approach and its new parts before this phase. The answer is the last `Approach` of the `ANSWERS` file. If two answers are about one part, the last one wins.
 
-- A `FOLDERS` line has the top folders that the user selected, and `ANSWERS` has the tree. The file tree uses only them, `docs/` and the hidden folders of tools.
+- A `FOLDERS` line has the top folders that the user selected, and `ANSWERS` has the tree. Each file tree uses only them, `docs/` and the hidden folders of tools.
 - The approach is the frame. The two shapes of step 3 are two ways to build it, not two other approaches.
 - If the approach cannot satisfy a criterion or a stated rule, stop. It is a decision of the user.
 - Write one row in Key Decisions for each new library or server: the need, the choice with its version, and the reason with the rejected alternative.
@@ -66,7 +67,7 @@ The user selected the approach and its new parts before this phase. The answer i
 - If the brief has an `OPTIONS` line, obey the practices of each selected option.
 - If the user kept a part that has signs, follow the present code. Write one row in Key Decisions: the part that stays, the refused option, and the reason and the signs. This row can become an ADR, so the next spec does not ask again.
 - If the user selected a new part only for this feature, write one row for the move: the old part, what stays on it, and what must move before it goes away. Do not move the old code. If no caller stays on the old part, the answer leaves dead code: that is a decision of the user.
-- If the user selected to move everything, File Changes deletes the old part.
+- If the user selected to move everything, `### Files` of the flow deletes the old part.
 
 ## Stated rules
 
@@ -78,19 +79,40 @@ A stated rule says what the app must do, or how the team must build it. Find the
 - If the rule decides between the shapes, give the rule and its source in **Reason**.
 - If each shape breaks a rule, or two rules conflict, it is a decision of the user. Give the rule, its source and the cost of each shape.
 
+## Flows
+
+A flow is one path of data from its trigger to its last effect. A trigger is a route, a command, an event, a job, the start of the app, or a call of a public function.
+
+- Two triggers are two flows. The branches and the errors of one trigger are one flow. A small change has one flow.
+- A process, a queue or a state that changes with time has its own trigger, so it is a flow.
+- The name is a verb and its object, in the words of the user: "Renew a loan". It has no number and no word "Flow".
+- `### Flows` has one row for each flow, with the main flow first. Each row has a `##` part with the same name, in the same order.
+- Each part has these `###` parts, in this order:
+
+| Part | Necessary | Shows |
+|---|---|---|
+| User Interface | A user sees or operates the flow | The screen, its components, and what the user sees in each wait and failure |
+| Files | Yes | The file tree |
+| Call Tree | Yes | The run from the trigger to each saved change, and back |
+| Implementation | Yes | The signature and the pseudocode of each new or changed function |
+| Test Cases | Yes | The cases of this flow, with their seams |
+| Blast Radius | Other code reads what the flow changes | What can break, and the proof that it does not |
+
+- An error is in the flow that raises it: its type and message in the pseudocode, its status in the table of the route, and its form on the screen in User Interface. A new error class has its own `####` part with its base class.
+- Show shared code one time. The first flow that calls a function has its pseudocode. In a later call tree, the comment is `→ <flow>`, for example `# → Renew a loan`.
+- A file that two flows change is in the tree of each one. Its comment names the part that this flow changes.
+- A file that belongs to no flow goes into `### Project Files`. Leave the part out if there is none.
+
 ## Content
 
 The brief names one more template for a bugfix, for design-first and for `LEVEL high`. It changes the parts below. If the brief has no `LEVEL` line, keep the level of the draft.
 
 | Part | Content |
 |---|---|
-| Architecture | File Changes, or Folder Structure if each file is new. A diagram only for a flow with branches or more than one process |
+| Architecture | The Flows table. A diagram of the systems, if there are two or more flows or processes. Its edges name the flows |
 | Alternatives Considered | A code block with the typed signatures of each shape |
-| Components and Interfaces | One `###` part for each interface: its typed signature, and pseudocode if it has branches or an order of work |
-| Topic parts | Pseudocode of the process |
-| User Interface | The parts of `user-interface.md` |
-| Data Models | The exact type or schema: fields, types, defaults, constraints |
-| Error Handling | Each error: its condition, its type with its base class, its code and its message |
+| Data Models | Only stored data that changes, and types that two or more flows use. The exact type or schema: fields, types, defaults, constraints |
+| A part for each flow | The parts of the table in Flows above |
 | Leave out | Hosting, deployment, and code that a signature makes clear |
 
 ## Show it as code
@@ -100,7 +122,7 @@ Select the smallest view that shows the point:
 | To show | Write |
 |---|---|
 | An order of work, branches, retries, a race | Pseudocode, with one comment for each step |
-| Calls through more than one module | A call tree: one call on each line, indented below its caller |
+| The run-time flow through functions and modules | A call tree: one call on each line, below its caller |
 | A change of code, a tree or a flow that exists | A `diff` block with only the lines around the change. `+` is new, `-` is removed, and `!` is a changed file |
 | An interface | Its typed signature in the language of the repository |
 | Stored data, a message, an answer of a route | The exact type, schema or JSON. A comment gives the constraint |
@@ -108,12 +130,15 @@ Select the smallest view that shows the point:
 | Choices, errors, who reads a state | A table |
 
 - Use the language of the repository and the real names of the design. For the rest, use plain pseudocode.
-- A comment gives a reason, a criterion or a failure. It does not repeat its line. It has 15 words or less.
+- A comment gives a reason or a failure. It does not repeat its line. It has 15 words or less.
+- A line of a tree has 58 characters or less, so that it does not break in a narrow window. This is for file trees, call trees, component trees and layouts. A comment that does not fit goes on the next line, below its call.
+- In other code, a comment that makes the line longer than 58 characters goes on the line above.
+- A criterion is the suffix of the comment: `# from the due date, so no day is lost (1.1)`. A comment never starts with it.
 - Show each save, outside call and delete in its order. A stop between two of them is a case that the design must survive.
 - Each function, route, status and error in a code block is defined in the design or in the repository.
 - Leave out imports, logs, wiring and the setup of a library. The tests come first, so this is the shape of the code and not the final file.
 - If a result depends on a library or a tool, run that code first. If you did not run it, write the rule as a comment and not as finished code.
-- Show one thing one time. If a topic part has the pseudocode of a method, its part in Components has only the signature.
+- Show one thing one time.
 
 ````markdown
 # Design Document: <name>
@@ -135,45 +160,25 @@ Select the smallest view that shows the point:
 <One sentence: where the change is.>
 
 ```mermaid
-<A sequence or a flow, when the logic has branches or more than one module.>
+flowchart LR
+    Desk -- renew --> Library
+    Desk -- check out --> Library
+    Library --> DB[("SQLite")]
 ```
 
-### File Changes
+### Flows
+
+| Flow | Trigger | Data in | Data out |
+|------|---------|---------|----------|
+| Renew a loan | `POST /loans/{loan_id}/renewals` | Loan ID, user | The loan with its new due date |
+| End an expired reservation | Each checkout | ISBN, today | The next reservation, or a free book |
+
+### Project Files
+
+<Only for files that belong to no flow: a scaffold, lint settings, a hook.>
 
 ```diff
- src/x/
-!├── loans.py               # Library.renew, and Loan.renewals
-+├── renewals.py            # the route
- └── storage/
-+    └── 004_renewals.sql   # the new column
- tests/
-+└── test_renew.py
-```
-
-### Folder Structure
-
-<In place of File Changes, only when each file is new.>
-
-```text
-src/assets/
-├── api.py                 # the routes
-└── media/
-    └── check.py           # check_content
-tests/
-└── test_upload.py
-```
-
-### Call Tree
-
-<Only when an existing flow changes through two or more modules.>
-
-```diff
- POST /loans/{loan_id}/returns
-   Library.return_book
--    late_fee
-+    fees.for_loan
-+      late_fee
-     Loan.close
+!pyproject.toml  # the lint settings
 ```
 
 ### Alternatives Considered
@@ -190,26 +195,59 @@ tests/
 
 ---
 
-## Components and Interfaces
+## Data Models
 
-### `Library.renew(loan_id: int, today: date) -> Loan`
-
-<One sentence: where it goes and what it does.>
+<Only stored data that changes, and types that two or more flows use. Else leave it out.>
 
 ```python
-def renew(self, loan_id: int, today: date) -> Loan:
-    loan = self.loan(loan_id)                 # LoanError if the id is unknown
-    if loan.returned is not None:             # 2.1
-        raise LoanError(f"loan already returned: {loan_id}")
-    loan.due += timedelta(days=LOAN_DAYS)     # from the due date, so no day is lost
-    return loan
+@dataclass
+class Loan:
+    due: date
+    renewals: int = 0  # new. Only `Library` writes it
 ```
 
-### `POST /loans/{loan_id}/renewals`
+---
+
+## Renew a loan
+
+<One sentence: who starts it, and what is true at the end.>
+
+### User Interface
+
+<Only if a user sees or operates the flow. `user-interface.md` has the form.>
+
+### Files
+
+```diff
+ src/x/
+!├── loans.py              # Library.renew, Loan.renewals
++├── renewals.py           # the route
+ └── storage/
++    └── 004_renewals.sql  # the new column
+ tests/
++└── test_renew.py
+```
+
+### Call Tree
+
+```diff
++POST /loans/{loan_id}/renewals  # 200 LoanOut
+ ├── Library.owns(user_id, loan_id)
+ │     # NotFound, 404: same answer as an unknown id (2.2)
++└── Library.renew(loan_id, today) -> Loan
+     ├── Library.loan(loan_id) -> Loan
++    ├── refuse a returned loan  # LoanError, 409 (2.1)
+     └── LoanStore.save(loan)    # save, one row (1.1)
+```
+
+### Implementation
+
+#### `POST /loans/{loan_id}/renewals`
 
 ```python
 async def renew_loan(loan_id: int, user: User) -> LoanOut:
-    if not library.owns(user.id, loan_id):    # same answer as an unknown id
+    if not library.owns(user.id, loan_id):
+        # same answer as an unknown id (2.2)
         raise NotFound
     return LoanOut.of(library.renew(loan_id, clock.today()))
 ```
@@ -220,90 +258,50 @@ async def renew_loan(loan_id: int, user: User) -> LoanOut:
 | 404 | The id is unknown, or the loan is of another member |
 | 409 | `LoanError`, with its message |
 
----
-
-## <Topic, such as "Reservation Processing">
-
-### <Process, such as "Processing Expired Reservations">
-
-Before each checkout, the library ends old reservations.
+#### `Library.renew(loan_id: int, today: date) -> Loan`
 
 ```python
-def end_reservation(self, isbn: str, today: date) -> None:
-    held = self.reservations.get(isbn)
-    if held is None or today <= held.last_day:   # the last day still counts
-        return
-    self.holds[isbn].remove(held.hold)
-    if self.holds[isbn]:
-        self.reserve(isbn, self.holds[isbn][0], today)
-    else:
-        del self.reservations[isbn]              # the book is available again
+def renew(self, loan_id: int, today: date) -> Loan:
+    loan = self.loan(loan_id)
+    if loan.returned is not None:
+        # before a write (2.1)
+        raise LoanError(f"loan already returned: {loan_id}")
+    # from the due date, so no day is lost (1.1)
+    loan.due += timedelta(days=LOAN_DAYS)
+    self.store.save(loan)
+    return loan
 ```
 
-<One closing sentence, only for an effect that the code does not show.>
+### Test Cases
 
----
+<The suite that the tests extend. Then the data that the cases of this flow share.>
 
-## User Interface
+#### Unit Tests
 
-<Only for a change that a user sees or operates. `user-interface.md` has the form of this part.>
-
----
-
-## Data Models
-
-```python
-@dataclass
-class Loan:
-    due: date
-    renewals: int = 0    # new. Only `Library` writes it
-```
-
----
-
-## Error Handling
-
-| Condition | Guard | Error message |
-|-----------|-------|---------------|
-| Loan already returned | `loan.returned is not None` | `"loan already returned: {loan_id}"` |
-
----
-
-## Testing Strategy
-
-<One sentence: the test file and the suite that it extends. Then the setup that all cases share.>
-
-### Seams
-
-- **S1** (small): `<interface>`. Catches: <defects>. Misses: <defects>.
-- **S2** (large): <the app in a browser, with its servers>. Framework: <Playwright>. Catches: broken wiring between the parts. Misses: the rules that S1 tests. (Optional. Only for an app with a user flow.)
-
-### Unit Tests
-
-Test one operation at a time through `Library` (S1):
+Test one operation at a time through `Library` (small):
 
 - **TC-1**: Renew on the due date, 2026-03-15 → due date is 2026-03-29 (1.1)
 
-### Integration Tests
+#### Integration Tests
 
-Test a flow of many steps through `Library` (S1):
+Test with a test database, through the routes (medium):
 
-- **TC-2**: <Steps in plain words, with exact input> → <exact value or message> (1.2, 2.1)
+- **TC-2**: <Steps in plain words, with exact input> → <exact value or message> (1.2, 2.2)
 
-### Edge Cases
+#### Edge Cases
 
-Test the boundaries through `Library` (S1):
+Test the boundaries through `Library` (small):
 
 - **TC-3**: <Scenario> → <exact value or message> (2.1)
-- **TC-4**: <A return with no renewal> → <the same fee as before the change> (3.1)
+- **TC-4**: <A return with no renewal> → <the same fee as before the change> (1.3)
 
-### End-to-End Tests
+#### End-to-End Tests
 
-Test a critical user flow in the browser (S2):
+Test in the framework Playwright, through the browser (large):
 
 - **TC-5**: <A user flow in plain words> → <what the user sees> (1.1, 2.1)
 
-### App Verification
+#### App Verification
 
 Drive the running app with `verify-<app>`:
 
@@ -321,6 +319,60 @@ Drive the running app with `verify-<app>`:
 
 ---
 
+## End an expired reservation
+
+Before each checkout, the library ends a reservation that is too old.
+
+### Files
+
+```diff
+ src/x/
+!└── loans.py  # Library.end_reservation
+ tests/
++└── test_reservations.py
+```
+
+### Call Tree
+
+```diff
+ POST /loans
+ └── Library.checkout(isbn, today)
++    ├── end_reservation(isbn, today)
++    │   │ # before the availability check (3.1)
+     │   └── reserve(isbn, hold, today)
+     │         # only if a hold waits (3.2)
+     └── LoanStore.save(loan)
+```
+
+### Implementation
+
+#### `Library.end_reservation(isbn: str, today: date) -> None`
+
+```python
+def end_reservation(self, isbn: str, today: date) -> None:
+    held = self.reservations.get(isbn)
+    # the last day still counts (3.1)
+    if held is None or today <= held.last_day:
+        return
+    self.holds[isbn].remove(held.hold)
+    if self.holds[isbn]:
+        # the next member gets the book (3.2)
+        self.reserve(isbn, self.holds[isbn][0], today)
+    else:
+        # the book is available again (3.3)
+        del self.reservations[isbn]
+```
+
+### Test Cases
+
+#### Edge Cases
+
+Test the last day of a reservation through `Library` (small):
+
+- **TC-6**: <A checkout on the last day> → <exact value or message> (3.1)
+
+---
+
 ## Correctness Properties
 
 ### Property 1: <The rule as a sentence, such as "Due date advances by 14 days">
@@ -332,17 +384,25 @@ For any <inputs>, <result that is always true>.
 
 ## Rules
 
-- `File Changes` is one file tree in a `diff` block, with each file that the change adds (`+`), removes (`-`) or edits (`!`), also the tests. A comment gives the task of the file or the change. Show a folder that stays only if a changed file is in it.
-- If each file is new, the heading is `### Folder Structure`. The tree is a `text` block with no signs, because a `+` on each line tells nothing. A design has one of the two headings.
+- `### Files` is one file tree in a `diff` block, with each file that the flow adds (`+`), removes (`-`) or edits (`!`), also the tests. A comment gives the task of the file or the change. Show a folder that stays only if a changed file is in it.
+- If each file of a tree is new, the tree is a `text` block with no signs, because a `+` on each line tells nothing.
 - Code that only reads the changed state does not change, so it goes into the table of Blast Radius.
-- `Call Tree` has only the calls near the change. Leave it out for a new flow: Components and Interfaces shows it.
+- `### Call Tree` starts at the trigger. The lines are in the order of the run, from top to bottom.
+  - If a screen starts the flow, the first line is the component that the user operates, then `on(<event>)`. `user-interface.md` has the rules.
+  - If the flow goes through more than one process, write one code block for each. A bold label above it names the process: `**Server:** from the request to the saved loan.` The call that leaves a block has the comment `# → Server`.
+  - Go down to each save, outside call and delete. Stop at a function that exists and does not change.
+  - `+` is a new call, `-` is a removed call. A call that exists has no sign. If each call is new, use a `text` block with no signs.
+  - A comment gives the result, the error with its type, or the side effect. Name the condition of a branch.
+- `### Implementation` has its functions in the order of the call tree. Each one is in the tree. A function that a signature makes clear has only its signature.
 - Put `file:line` only in the tables. In sentences, use the name of the function.
-- Write a test case in plain words: who does what, then `→`, then the exact value or message. Put the data that all cases share in a short list at the start of Testing Strategy. Do not write code in a test case: the lint refuses a code span with `(` or `=`. Give a call or a value a name in the shared list, and use the name.
-- Add a topic part when the feature has a process, a queue or a state that changes with time. Its name is a domain word. A small feature needs none.
-- Write a process and a calculation as code: one line with the trigger, then the code block. Do not write the steps as a list.
-- A route is one `###` part with its method and path. Give the pseudocode of the handler, then its statuses.
-- For a change that a user sees or operates, read `user-interface.md` in the folder of this file. Then write `## User Interface`, `### User Interface Errors` in Error Handling and `### User Interface Tests` in Testing Strategy. Leave the three parts out for all other changes.
-- Put each test case in the group that fits: Unit Tests, Integration Tests, Edge Cases or User Interface Tests. Leave out an empty group. The line above the list names the seam.
+- Write a test case in plain words: who does what, then `→`, then the exact value or message. Put the data that the cases share at the start of Test Cases. Do not write code in a test case: the lint refuses a code span with `(` or `=`. Give a call or a value a name in the shared data, and use the name.
+- Write a process and a calculation as code. Do not write the steps as a list.
+- A route is one `####` part with its method and path. Give the pseudocode of the handler, then its statuses.
+- For a flow that a user sees or operates, read `user-interface.md` in the folder of this file. Then write `### User Interface`, the call tree from the screen, and `#### User Interface Tests`.
+- Put each test case in `### Test Cases` of the flow that it tests, in the `####` group that fits: Unit Tests, Integration Tests, Edge Cases, User Interface Tests or End-to-End Tests. Leave out an empty group. The IDs of the cases count through all flows.
+- A case that goes through two flows is in the flow whose change can break it. A case for unchanged behavior too.
+- The line above a list names the seam and its size, at its end: "through `Library` (small):". It names a fake or a server that the tests use before "through". Use the same words for the same seam in each flow, because the gate lists each seam one time.
+- `### Blast Radius` is in each flow whose change can break other code. One flow at least has the safety fact with its proof. The proof is a test case of that flow.
 - A test case has one behavior. If its input needs many steps, divide it.
 - Each criterion has a test case at a small or medium seam. Property tests and end-to-end tests are optional, so they do not replace it.
 - A test case gives the code each input that its criterion names, for example a time zone. So the interface must take that input. If it does not, the case passes with any value and proves nothing.
@@ -350,13 +410,13 @@ For any <inputs>, <result that is always true>.
 - If a criterion says that another system gets nothing or stays unchanged, its case has that system too and checks it: "the mail server refuses 3 times → `MailError`, and the second server has 0 mails". A case with only the first server also passes when the code uses the second one.
 - Do not remove an input that a criterion names. If the design is better without it, that is a decision of the user: give the criterion IDs, and recommend to keep the input or to change those criteria.
 - Get each expected value from the criterion or by hand. Do not calculate it as the code does.
-- Each seam has a size. Small: one process, no I/O. Medium: localhost only, for example a test database. Large: a browser or an external service.
-- Use the smallest size that catches the defect. A large seam is only for a critical user flow. Its cases go in End-to-End Tests, and only its cases go there. They run in the optional e2e task, so each criterion also has a case at a small or medium seam. Leave out End-to-End Tests if the change has no user flow.
-- The large seam names its framework. If the request does not name one, it is a decision of the user, with these options:
+- Small: one process, no I/O. Medium: localhost only, for example a test database. Large: a browser or an external service.
+- Use the smallest size that catches the defect. A large seam is only for a critical user flow. Its cases go in End-to-End Tests of the flow, and only its cases go there. They run in the optional e2e task, so each criterion also has a case at a small or medium seam. Leave out End-to-End Tests if the change has no user flow.
+- The line of a large seam names its framework: "in the framework Playwright". If the request does not name one, it is a decision of the user, with these options:
   - Playwright (recommended): a test runner with exit codes. It runs headless.
   - e2e (`e2e-inc/e2e`): TypeScript tests for web and mobile. Its natural-language steps need a model login or key.
-- For a `CHECKS_ADD` line, read the `CHECKS_GUIDE` file. File Changes then has the settings, the hook before a commit and the hook of the agent. Key Decisions names each tool with the reason of the user. Do not change a tool that a `CHECKS` line names.
-- App Verification is necessary if the brief has a `VERIFY` line. Else leave it out. `spec-e2e` does these cases in the running app after the full suite, as a developer who tests their own work.
+- For a `CHECKS_ADD` line, read the `CHECKS_GUIDE` file. Project Files then has the settings, the hook before a commit and the hook of the agent. Key Decisions names each tool with the reason of the user. Do not change a tool that a `CHECKS` line names.
+- App Verification is a group of Test Cases. It is necessary if the brief has a `VERIFY` line. Else leave it out. `spec-e2e` does these cases in the running app after the full suite, as a developer who tests their own work.
   - A `VERIFY_SKILL` line says that the skill does not exist yet: a task of this plan creates it. Then write a V case for each main flow, and skip the next step.
   - Read each `VERIFY` skill and its `features/README.md`. Name the skill of the app that the change touches in the line above the list.
   - Write one V case for each user flow that the change adds or changes. Each `Flow` of `Ready when` in `requirements.md` has a V case, with a `Typical input`. Give the steps that a user can do, the exact data, and the result that a user can see. Name the side effect too, such as a saved row or a sent mail.
@@ -365,7 +425,7 @@ For any <inputs>, <result that is always true>.
 - At a seam, use the real implementation. Then a fake (in memory), then a stub. Use a mock only for a slow or uncontrolled boundary, such as an external API. Test a rollback on the real database.
 - One test case checks one result. Two results are two cases.
 - Each `Typical input` of `Ready when` in `requirements.md` is the input of at least one test case. Use the example file of the user, if there is one.
-- Each case names its own inputs. The shared setup holds only data that all cases use.
+- Each case names its own inputs. The shared data holds only what all cases of the flow use.
 - Add a property only if a universal rule exists: round trip, limit, order, total. Else write `**No property:** <reason>`.
 - Optional sections: `Key Decisions` (more than one real choice that a reader can question, a selected pattern, or a practice that you left out), `Migration and Compatibility` (a public interface or stored data changes), `Glossary` (new terms).
 - Do not write a task plan here.

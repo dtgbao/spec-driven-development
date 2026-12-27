@@ -1,192 +1,133 @@
-# How to write the User Interface part of design.md
+# How to write a flow that a user sees or operates
 
-`## User Interface` comes after the topic parts and before Data Models. It is for each app that a person operates: web, mobile, desktop or terminal.
+This is for each app that a person operates: web, mobile, desktop or terminal. The flow has its interface in four of its parts:
+
+| Part of the flow | Shows |
+|---|---|
+| User Interface | The screen, the components, and what the user sees in each wait and failure |
+| Call Tree | The run from the event on the screen to the saved data, and back to the screen |
+| Implementation | The typed inputs and events of each new or changed component, and the type of its state |
+| Test Cases | `#### User Interface Tests` |
 
 Before you write it, find what the app has: its component library, its theme, its navigation, its way to load remote data, and one screen that is near the change. Use them. For a new app, use the libraries of the selected approach.
 
 ````markdown
-## User Interface
+## Renew a loan
 
-<One sentence: what the user can do now, and on which screen.>
+The desk renews a loan in the loan list, and the list shows the new due date.
 
-### User Flow
-
-```mermaid
-flowchart LR
-    List[Loan List] -->|Renew| Dialog[Renew Dialog]
-    Dialog -->|Cancel| List
-    Dialog -->|Confirm| Answer{Answer of the API}
-    Answer -->|renewed| List
-    Answer -->|refused| Dialog
-    Answer -->|no connection| Dialog
-```
-
-### Layout
+### User Interface
 
 ```text
-Wide window                              Narrow window
-┌──────────────────────────────────┐     ┌──────────────────┐
-│ Loans              [Overdue ▾]   │     │ Loans       [▾]  │
-├──────────────────────────────────┤     ├──────────────────┤
-│ Dune      due 15 Mar    [Renew]  │     │ Dune             │
-│ Emma      due 18 Mar    [Renew]  │     │ due 15 Mar [Renew]│
-└──────────────────────────────────┘     └──────────────────┘
+┌──────────────────────────────────┐
+│ Loans                            │
+├──────────────────────────────────┤
+│ Dune      due 15 Mar    [Renew]  │
+│ Emma      due 18 Mar    [Renew]  │
+└──────────────────────────────────┘
 ```
 
-### Component Tree
-
 ```diff
- <LoanScreen>            # src/loans/LoanScreen.tsx, owns `renewal`
-   useLoans(filter)      # owns the loans of the API
-   <LoanFilter>          # the filter is in the route
-   <LoanList>
-     <LoanRow>           # shows one loan, has no state
+ <LoanScreen>       # LoanScreen.tsx, owns `renewal`
+   <LoanList>       # `useLoans` owns the loans
+     <LoanRow>
 +      <RenewButton>
-+  <RenewDialog>         # src/loans/RenewDialog.tsx, does not call the API
++  <RenewDialog>    # RenewDialog.tsx, has no state
 ```
 
 shadcn/ui gives `Dialog`, `Button` and `Alert`.
 
-### Component Interfaces
+| When | The user sees | The user can |
+|------|---------------|--------------|
+| The answer waits | "Renewing…" on the button | Wait |
+| The server refuses the loan | "renewal limit reached", inline message in `<Alert>`. The dialog stays | Cancel |
+| No answer | "Could not renew the loan", inline message in `<Alert>`. The dialog stays | Try again, cancel |
 
-```tsx
-type RenewDialogProps = {
-  loan: Loan
-  renewal: Renewal                       // values go in
-  onConfirm: (loanId: number) => void    // events go out
-  onCancel: () => void
-}
+### Files
+
+<The file tree of the flow: the web app and the server.>
+
+### Call Tree
+
+**Desk app:** from the press to the request, and back.
+
+```diff
++<RenewButton>
++└── on(press): renewal = open(loan.id)
++    └── <RenewDialog>  # focus -> Confirm
++        ├── on(Confirm)
++        │   ├── stop if renewal is saving
++        │   │     # a second press sends nothing (1.1)
++        │   ├── renewal = saving
++        │   └── useRenewLoan().mutate(loan.id)
++        │       ├── api.renew(loan.id)  # → Server
++        │       ├── renewed: renewal = closed
++        │       │     # the list loads again (1.1)
++        │       └── refused or no answer
++        │             # renewal = refused(message) (2.1)
++        └── on(Cancel | Escape | back gesture)
++            └── renewal = closed, if it is not saving
 ```
 
-### State
+**Server:** from the request to the saved loan.
 
-```ts
-// One value, so "saving" and "refused" are never true together
+<The block of the call tree in `design.md`.>
+
+### Implementation
+
+#### `<RenewDialog>` and the state `renewal`
+
+```tsx
+// "saving" and "refused" are never true together
 type Renewal =
   | { status: "closed" }
   | { status: "open" | "saving"; loanId: number }
   | { status: "refused"; loanId: number; message: string }
+
+type RenewDialogProps = {
+  loan: Loan
+  renewal: Renewal
+  onConfirm: (loanId: number) => void
+  onCancel: () => void
+}
 ```
 
-| State | Owner | Where | Ends when |
-|-------|-------|-------|-----------|
-| Loans | `useLoans` | Cache of remote data | A renewal succeeds. Then it loads again |
-| Filter | Route | `?status=overdue` | The user selects another filter |
-| Renewal | `LoanScreen` | Local | The dialog closes |
+<Then the hook, the API client and the server, in the order of the call tree.>
 
-### Interactions
+### Test Cases
 
-#### Renew a loan
+#### User Interface Tests
 
-```text
-<RenewButton>                                 # in the row of the loan
-  on(press)
-    renewal = open(loan.id)
-    <RenewDialog>
-      focus -> Confirm                        # goes back to the row when the dialog closes
-      on(Confirm)
-        if renewal is saving: return          # a second press sends nothing
-        renewal = saving
-        useRenewLoan().mutate(loan.id)
-          POST /loans/{loan_id}/renewals
-            200       -> invalidate ["loans"]; renewal = closed
-            409       -> renewal = refused(message)    # the dialog stays open
-            no answer -> renewal = refused("Could not renew the loan")
-      on(Cancel | Escape | back gesture)
-        if renewal is not saving: renewal = closed
-```
-
-#### Filter the loans
-
-```text
-<LoanFilter>
-  on(select)
-    route = ?status=<value>
-      useLoans(filter)
-        GET /loans?status=<value>
-          200       -> <LoanList>
-          no answer -> <LoanList> "Could not load the loans", Try again
-          an answer for an older filter -> ignored
-```
-
-### View States
-
-| View | State | The user sees | The user can |
-|------|-------|---------------|--------------|
-| Loan List | loading | 5 empty rows, and "Loading loans" for a screen reader | Go to another screen |
-| Loan List | empty | "No loans" | Clear the filter |
-| Renew Dialog | saving | "Renewing…" on the button | Wait |
-
-### Theme
-
-```css
-/* shadcn/ui. Only the values that differ from the library */
-:root { --primary: <value>; --radius: <value>; }
-```
-````
-
-A Theme has its reason in Key Decisions, in the Overview:
-
-````markdown
-| Decision | Choice | Rationale |
-|----------|--------|-----------|
-| Look | <What differs from the library, in a few words> | <Who uses the app, where, for how long, and what they must see first> |
-````
-
-The errors and the tests of the interface go into the parts that hold the others:
-
-````markdown
-## Error Handling
-
-<The table of the conditions, guards and messages of the code.>
-
-### User Interface Errors
-
-| Failure | Where | Shown as | The user sees | What stays | The user can |
-|---------|-------|----------|---------------|------------|--------------|
-| Status 409 on a renewal | Renew Dialog | Inline message, `<Alert>` above the buttons | `"renewal limit reached"` | The dialog and the loan | Cancel |
-| No answer on a renewal | Renew Dialog | Inline message, `<Alert>` above the buttons | `"Could not renew the loan"` | The dialog and the loan | Try again, cancel |
-| The loans do not load | Loan List | Error view, `<Alert>` in place of the rows | `"Could not load the loans"` | The filter | Try again |
-
-## Testing Strategy
-
-### Seams
-
-- **S2** (small): the rendered `LoanScreen` with a fake API client. Catches: wrong states, calls and focus. Misses: the real route.
-
-### User Interface Tests
-
-Test the screen as a user does, through `LoanScreen` (S2):
+Test the screen as a user does, with a fake API client, through `LoanScreen` (small):
 
 - **TC-6**: Renew loan 1 and confirm → the dialog closes, and the row shows 2026-03-29 (1.1)
 - **TC-7**: The API refuses loan 1 → the open dialog shows "renewal limit reached" (2.1)
 - **TC-8**: Confirm two times before the answer → the client has 1 call (1.1)
 - **TC-9**: Press Escape in the dialog → the client has 0 calls, and the focus is on Renew of loan 1 (1.1)
 - **TC-10**: Confirm loan 1, and the answer waits → the button shows "Renewing…" (1.1)
-- **TC-11**: The client loses the connection on a renewal → the open dialog shows "Could not renew the loan" (2.2)
-- **TC-12**: The list waits for its answer → "Loading loans" is there for a screen reader (3.1)
-- **TC-13**: The API has no loans → the list shows "No loans" (3.2)
-- **TC-14**: The loans do not load → the list shows "Could not load the loans", and Try again makes a 2nd call (3.3)
+- **TC-11**: The client loses the connection → the open dialog shows "Could not renew the loan" (2.2)
 ````
 
-## Parts
+## User Interface
 
-| Part | Necessary | Shows |
+It has these views, in this order:
+
+| View | Necessary | Shows |
 |---|---|---|
-| User Flow | Yes | Each screen, the action that leaves it, and each way back: cancel, failure, no permission |
-| Layout | A new screen, or a new arrangement of one | A wireframe with real labels, for the widest and the narrowest window |
-| Component Tree | Yes | Which component contains which, the file of each new one, and who owns each state |
-| Component Interfaces | Yes | The typed inputs, events and slots of each new or changed component |
-| State | Yes | The type of each state with more than two values, and one owner for each state |
-| Interactions | Yes | One `####` part for each whole behavior: a call tree from the component to the route, with each answer |
-| View States | A view waits for data or can have none | Loading, empty, saving and no permission: what the user sees and can do |
-| Theme | The product needs values that differ from its component library | Only these values, in the format of the library |
-| User Interface Errors | Yes, in Error Handling | Each failure that reaches the user: its place, its form and component, its message, what stays, and the next action |
-| User Interface Tests | Yes, in Testing Strategy | Cases at a seam that renders the component |
+| Diagram | The flow goes through more than one screen | A Mermaid flowchart: each screen, the action that leaves it, and each way back |
+| Layout | A new screen, or a new arrangement of one | A wireframe with real labels. Add one for a narrow window if its arrangement is different |
+| Component tree | Yes | Which component contains which, the file of each new one, and who owns each state |
+| Table | Yes | One row for each wait, empty view and failure of this flow: what the user sees and can do |
 
-## How an error is shown
+- If a component exists, show only the change, as a `diff`. If each component is new, the tree is a `text` block with no signs.
+- The component library is the design system. Name it in one line below the tree, with the components that you take from it. Build a component only if the library does not have it.
+- A screen that two flows change is in each flow, with only the components of that flow.
+- The table leaves out a state that the app has already and that stays the same.
+- Write each text that the user sees in double quotes, as it is on the screen. Each one has a test case with the same text.
 
-`Shown as` has one of these forms, then its component in backticks. Take the first row that fits:
+## How a failure is shown
+
+A row for a failure has its text, its form, its component in backticks, and what stays. Take the first form that fits:
 
 | Form | Use it when |
 |---|---|
@@ -199,28 +140,42 @@ Test the screen as a user does, through `LoanScreen` (S2):
 | Status line | An app in the terminal |
 
 - If the app already shows the same kind of error, use its form and its component.
-- The component is in the component tree, or in the line of the library below it.
-- A message on a new place also shows in the Layout.
 - A screen reader says the message when it appears. An inline message is connected to its field.
+- The table has each failure that the call tree can get: refused, no connection, a slow answer, no permission, and an input that is not valid.
+
+## Call tree
+
+- The first line is the component that the user operates. Then `on(<event>)`. Then the hook, the request and each answer.
+- Write one block for the app and one block for the server, with a bold label above each one. The call that leaves the app has the comment `# → Server`.
+- If the server does not change, the app block stops at the route. There is no server block.
+- Show the success, the failure, a second press, and what occurs if the user leaves before the answer.
+- Name each input that the platform has: pointer, touch, keyboard, back gesture, screen reader. An action that has only one of them is not complete.
+- All events of one flow are in its one tree. Another thing that the user wants to do is another flow.
 
 ## Rules
 
-- Write the code in the language of the app: JSX, Vue, SwiftUI, Compose, Flutter, XAML. The tree is always an indented tree.
-- If a part exists in the app, show only the change, as a `diff`. A small change has a small tree and one interaction.
-- If each component is new, the component tree is a `text` block with no signs.
-- A component, a state and a route have the same name in each part.
-- A behavior is what the user wants to do, such as "Upload a file". Its title is a verb and its object. All events of that behavior are in its one tree.
-- The tree starts with the component that the user operates, then `on(<event>)`. Below it are the hook, the call and the route, each one indented below its caller. It stops at the route: Components and Interfaces has the server.
-- Each answer of a route is one line: the status, `->`, and what the user sees or which state changes.
-- Each call in Interactions shows its success, its failure, a second press, and what occurs if the user leaves before the answer.
-- Name each input that the platform has: pointer, touch, keyboard, back gesture, screen reader. An action that has only one of them is not complete.
-- User Interface Errors has each failure that Interactions can get: refused, no connection, a slow answer, no permission, and an input that is not valid. View States does not repeat them.
-- Each interaction, each row of View States and each row of User Interface Errors has a test case. The case has the same quoted text as the row. For a row with no quoted text, the case has the name of the state.
+- Write the code in the language of the app: JSX, Vue, SwiftUI, Compose, Flutter, XAML. The component tree is always an indented tree.
+- A state has one owner. The comment of its component names it: "owns `renewal`". A state with more than two values has its type in Implementation.
 - A rendered component with a fake client is a small seam. A browser, a simulator or a device is a large seam, and its cases go in End-to-End Tests.
 - Find a control in a test by its role or its label, as a user does. Test what the user sees, not the internal state of the component.
 - Test the keyboard, the focus and the name for a screen reader, where the change adds a control or a dialog.
-- The component library is the design system. Name it in one line below the component tree, with the components that you take from it.
-- Build a component only if the library does not have it. Do not write a table of colors and sizes of your own, unless the user asked for a look from scratch.
-- File Changes or Folder Structure has the files. The component tree gives the file of each new component.
-- For a Theme, write the row Look in Key Decisions first, with the reason from the product and its users. Then select each value from it. The template has no values, because two products do not have the same look.
 - In a bugfix, use none of these parts, unless the fix changes them.
+
+## Theme
+
+Write `### Theme` in Architecture only if the product needs values that differ from its component library. It has only these values, in the format of the library:
+
+```css
+/* shadcn/ui. Only the values that differ */
+:root { --primary: <value>; --radius: <value>; }
+```
+
+First write the row Look in Key Decisions, with the reason from the product and its users. Then select each value from it. The template has no values, because two products do not have the same look.
+
+```markdown
+| Decision | Choice | Rationale |
+|----------|--------|-----------|
+| Look | <What differs from the library, in a few words> | <Who uses the app, where, for how long, and what they must see first> |
+```
+
+Do not write a table of colors and sizes of your own, unless the user asked for a look from scratch.

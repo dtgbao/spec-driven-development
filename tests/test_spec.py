@@ -307,7 +307,7 @@ class GateTests(Flow):
         self.assertIn("Requirement 1: Renew an active loan (3 criteria)", out)
         self.assertIn("CONTINUE /sdd:spec continue loan-renewal", out)
         out = self.phase("design")
-        self.assertIn("Seam S1", out)
+        self.assertIn("Seam `Library` (small)", out)
         self.assertIn("Safety fact: the fee", out)
         out = self.phase("tasks")
         self.assertIn("Wave 0: 1. Renew an active loan; 2. Keep the fee without a renewal", out)
@@ -1023,12 +1023,37 @@ class ExecuteTests(Flow):
         self.to_execute()
         self.ok("wave")
         text = (self.work / "extracts/task-1.md").read_text()
-        for part in ("1.1 WHEN a member renews", "TC-1", "Library.renew", SUITE, "**S1**", "a loan from 2026-03-01"):
+        for part in (
+            "1.1 WHEN a member renews",
+            "TC-1",
+            "Library.renew",
+            SUITE,
+            "through `Library` (small)",
+            "a loan from 2026-03-01",
+        ):
             self.assertIn(part, text)
-        for part in ("TC-2", "1.2 IF", "Alternatives Considered", "Property 1"):
+        for part in ("### Files", "### Call Tree", "### Implementation"):  # the task names the flow
+            self.assertIn(part, text)
+        for part in ("TC-2", "1.2 IF", "Alternatives Considered", "Property 1", "### Test Cases"):
             self.assertNotIn(part, text)
         self.assertLess(len(text), 6000)
         self.assertIn("leaves out the optional step 1.3", text)
+
+    def test_extract_has_the_setup_and_the_readers_of_each_flow(self):
+        """The data that the cases of a flow share, and its screen. Each flow can have a Blast Radius."""
+        self.to_execute()
+        p = self.dir / "design.md"
+        text = p.read_text().replace("### Files\n", "### User Interface\n\nThe button.\n\n### Files\n")
+        more = "## Return a loan\n\n### Blast Radius\n\nThe day report.\n\n---\n\n## Correctness Properties"
+        p.write_text(text.replace("## Correctness Properties", more))
+        self.ok("extract", "1")
+        text = (self.work / "extracts/task-1.md").read_text()
+        for part in ("a loan from 2026-03-01", "### Call Tree", "The button."):
+            self.assertEqual(text.count(part), 1, part)
+        self.ok("extract", "2")  # it names "Blast Radius"
+        text = (self.work / "extracts/task-2.md").read_text()
+        for part in ("the fee of a loan that has no renewal", "The day report."):
+            self.assertEqual(text.count(part), 1, part)
 
     def test_optional_steps_run_only_when_selected(self):
         self.intake()
@@ -1175,8 +1200,8 @@ class ChainTests(Flow):
             text = re.sub(r'\{ "id": 0.*?"tasks": \["4"\] \}', self.waves, p.read_text(), flags=re.DOTALL)
             if self.extra_file:
                 text = text.replace(
-                    '"design": ["Error Handling"],\n      "files": ["src/lending/loans.py"',
-                    f'"design": ["Error Handling"],\n      "files": ["{self.extra_file}", "src/lending/loans.py"',
+                    '"design": ["Library.renew"],\n      "files": ["src/lending/loans.py"',
+                    f'"design": ["Library.renew"],\n      "files": ["{self.extra_file}", "src/lending/loans.py"',
                 )
             p.write_text(text)
 
@@ -2469,7 +2494,7 @@ class Quick(Flow):
         self.artifact("design")
         self.artifact("tasks")
         out = self.ok("gate")
-        for part in ("requirements.md", "design.md", "tasks.md", "Seam S1", "Wave 0"):
+        for part in ("requirements.md", "design.md", "tasks.md", "Flow Renew a loan: ", "Seam `Library`", "Wave 0"):
             self.assertIn(part, out)
         self.assertIn("ADR Ask the user", self.ok("approve", "--quote", "yes"))
         self.assertEqual(self.state["phase"], "execute")

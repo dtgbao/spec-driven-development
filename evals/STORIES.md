@@ -119,7 +119,7 @@ Build an assets storage system that has a dashboard that allow user to upload as
 | Backend | A route calls a service, and the service calls a repository. The API types are apart from the stored rows |
 | Jobs | The wait before a new attempt, and what happens when the message for a job is lost |
 | Libraries | A library for each need that one covers |
-| Interactions | One call tree for each behavior of the dashboard |
+| Interactions | The call tree of each flow starts on the dashboard and goes to the saved data |
 | Security | A check of the file content, and an original that no link reaches |
 | Size | No microservices, CQRS or event sourcing: the app is too small for them |
 

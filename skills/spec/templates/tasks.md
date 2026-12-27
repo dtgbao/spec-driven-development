@@ -70,7 +70,7 @@ _Requirements: 1.1, 2.1_
   ],
   "details": {
     "1": {
-      "design": ["Library.renew"],
+      "design": ["Renew a loan"],
       "files": ["src/lending/loans.py", "tests/test_renew.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
     },
@@ -118,7 +118,7 @@ _Requirements: 1.1, 2.1_
 - If the brief has a `VERIFY_SKILL` line, one `verify-skill` task comes between the final task and the `verify-app` task, alone in its wave. Its title is "Create the skill that drives the app". Its `files` has only `<folder>/SKILL.md`, and it has no `verify` command and no criterion. The main agent does it. With no such line, leave it out.
 - You can also use another short layout: a checkbox for each task, its steps below it, and one `_Requirements_` line below a step. Use one layout in one file.
 - The text has only what a person reads. What the scripts need goes into `details`, with one entry for each task:
-  - `design`: the headings of design.md that the implementer needs, such as a component signature. Leave it out if there is none. The extract also gets each test case and property that a step names, such as `(TC-3)`. Case and backticks do not matter. Do not name `Testing Strategy`, one of its test groups or `Correctness Properties`. The extract has the test setup already.
+  - `design`: the headings of design.md that the implementer needs. Name the flow, such as `Renew a loan`, if the task builds most of it: the extract then has its screen, files, call tree and pseudocode, but not its test cases. Else name its functions, such as `Library.renew`. Do not name both. Do not name `User Interface`, `Files`, `Call Tree`, `Implementation` or `Test Cases`, because each flow has them. Leave it out if there is none. The extract also gets each test case and property that a step names, such as `(TC-3)`. Case and backticks do not matter. Do not name `Testing Strategy`, one of its test groups or `Correctness Properties`. The extract has the test setup already.
   - `files`: each file that the task changes or makes, tests included. The scripts reject other changes.
   - `verify`: one command that runs only the tests of this task. Run the command form in the repository before you use it. Do not start a service in it: `spec.py` runs the `START` command of the brief first.
   - `start`: only in the setup task that makes a service, such as a database in Docker. The command starts the service and waits until it is ready: `docker compose up -d --wait db`. After the task passes, `spec.py` runs it, then before each verify command. One task at most has it. Leave it out if the repository starts the service already.

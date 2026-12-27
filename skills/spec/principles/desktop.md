@@ -11,7 +11,7 @@ A desktop app has the rights of its user: files, processes and other apps. It st
 - **Updates have a signature**: the app checks it before it installs. An update never stops unsaved work.
 - **The new version reads the old data**: change the local store with migrations, and make a copy first. An older version refuses a newer store with a clear message.
 - **A save is complete or absent**: write to a new file, then replace the old one. A crash leaves one correct file.
-- **Files change outside the app**: another app, a sync folder or a second window can edit them. Find this before you save over it.
+- **A file changes outside the app**: another app, a sync folder or a second window can edit them. Find this before you save over it.
 - **Two windows, one state**: the core has it, and each window hears of a change. Decide what a second start of the app does.
 - **Long work leaves the window thread**: show the progress and a way to cancel.
 - **Follow each system**: menus, shortcuts, the place for app data, light and dark, and the scale of the screen.

@@ -1,0 +1,1 @@
+{"workflow": "requirements-first", "design_level": "low", "test_command": "PYTHONPATH=src python3 -m unittest discover -s tests"}

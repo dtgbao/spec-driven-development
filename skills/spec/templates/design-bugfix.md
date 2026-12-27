@@ -2,14 +2,40 @@
 
 `design.md` in this folder has the rules. This file changes its parts.
 
-Use these `##` parts, with `---` between them: Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy, Correctness Properties. Leave out Architecture, Components and Interfaces, Data Models and Error Handling, unless the fix changes them.
+Use these `##` parts, with `---` between them: Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy, Correctness Properties. Leave out Architecture, the flow parts and Data Models, unless the fix changes them.
 
 - `## Bug Details`: one sentence, then the defective code in a code block. A comment shows the value that goes wrong.
 - `## Root Cause`: the confirmed cause of `diagnosis.md`: the line that is wrong, and why it is there. Use `git log -S` for the reason. Name each other cause that a probe proved false, in one line each. `diagnosis.md` is deleted at the end.
-- `## Fix Implementation`: one sentence, then the fix as a `diff` block. The first lines name the file: `--- a/<path>` and `+++ b/<path>`. A comment gives the reason. `### Alternatives Considered` goes here. There is no File Changes.
+- `## Fix Implementation`: one sentence, then the fix as a `diff` block. The first lines name the file: `--- a/<path>` and `+++ b/<path>`. A comment gives the reason. `### Alternatives Considered` goes here. There is no `### Files`.
   - If the bug breaks a stated rule, the fix makes the code obey that rule. It is not sufficient that the symptom goes away.
 
-Group the test cases as `### Exploration Tests` (they fail before the fix) and `### Preservation Tests` (they pass before and after it). The safety fact covers the unchanged behavior.
+In Testing Strategy, group the test cases as `### Exploration Tests` (they fail before the fix) and `### Preservation Tests` (they pass before and after it). The safety fact covers the unchanged behavior. App Verification is also a `###` part. The line above a list names its seam by its ID:
+
+```markdown
+## Testing Strategy
+
+<One sentence: the test files and the suite that they extend. Then the setup that all cases share.>
+
+### Seams
+
+- **S1** (small): `<interface>`. Catches: <defects>. Misses: <defects>.
+
+### Exploration Tests
+
+Test the defect through `<interface>` (S1):
+
+- **TC-1**: <Steps in plain words, with exact input> → <exact value or message> (1.1)
+
+### Blast Radius
+
+**Safety fact:** <one sentence that a test can prove>
+
+**Proof:** TC-1
+
+| Code | What can break |
+|------|----------------|
+| `src/x/report.py:10` | <One sentence> |
+```
 
 - The first exploration test is the red test of `diagnosis.md`. Its file is in `.flow/repro/`.
 - If the brief has a `VERIFY` line and the bug has a visible effect, V1 is `Steps` of `diagnosis.md`.

@@ -1126,6 +1126,11 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
                 if count:
                     out.append(f"  {t} ({count} criteria)")
         elif kind == "design":
+            table = doc.find(r"flows")
+            out += [
+                f"  Flow {row['flow']}: {row['trigger']} → {row['data out']}"
+                for _, row in (spec_lint.parse_table(doc, table, *spec_lint.FLOW_COLUMNS) if table else None) or []
+            ]
             alt = doc.find(r"alternatives considered")
             out += [f"  {s.title}" for s in (doc.children(alt) if alt else []) if s.title.lower().startswith("shape")]
             key = doc.find(r"key (design )?decisions")
@@ -1135,10 +1140,11 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
                 if row["decision"].lower().startswith("not now")
             ]
             for label in ("Reason", "Safety fact", "Proof"):
-                m = re.search(rf"\*\*{label}:?\*\*:?\s*(.+)", "\n".join(doc.lines), re.IGNORECASE)
-                if m:
-                    out.append(f"  {label}: {m.group(1)}")
-            out += [f"  Seam {doc.lines[n - 1].strip().lstrip('-*| ').replace('**', '')}" for n in spec.seams.values()]
+                found = re.findall(rf"\*\*{label}:?\*\*:?\s*(.+)", "\n".join(doc.lines), re.IGNORECASE)
+                out += [f"  {label}: {text}" for text in found]  # each flow can have its own safety fact
+            for seam, n in spec.seams.items():
+                line = doc.lines[n - 1].strip().lstrip("-*| ").replace("**", "")
+                out.append(f"  Seam {seam} ({spec.seam_sizes[seam]})" if table else f"  Seam {line}")
             out.append(f"  {len(spec.cases)} test cases, {len(spec.properties)} properties")
             out += [
                 f"  App {c} ({skill}): {flow} → {expected}"
@@ -2198,27 +2204,32 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
     if cases:
         out += ["", "## Test cases", "", "| ID | Seam | Input | Expected | Criteria |", "|---|---|---|---|---|"]
         out += ["| " + " | ".join([c] + spec.cases[c][1]) + " |" for c in cases]
-        seams = dict.fromkeys(s for c in cases for s in re.findall(r"S\d+", spec.cases[c][1][0]) if s in spec.seams)
+        seams = dict.fromkeys(s for c in cases for s in spec_lint.seams_of(spec.cases[c][1][0], spec.seams))
         out += [""] + [design.lines[spec.seams[s] - 1] for s in seams]
+        # The cases use the setup at the start of Test Cases of their flow, or of Testing Strategy
+        setups = [spec_lint.flow_setup(design, spec.cases[c][0]) for c in cases]
         testing = design.find(r"testing strategy", (2,))
-        if testing:  # the cases use the setup that the start of this part gives
+        if testing:
             first = next((s.line for s in design.children(testing)), testing.end + 1)
-            setup = "\n".join(design.lines[testing.line : first - 1]).strip()
-            out += ["", "## Test setup", "", setup] if setup else []
+            setups.append("\n".join(design.lines[testing.line : first - 1]).strip())
+        setup = "\n\n".join(filter(None, dict.fromkeys(setups)))
+        out += ["", "## Test setup", "", setup] if setup else []
     seen: set[int] = set()
     info_kind = state["tasks"].get(task_id, {}).get("kind")
     hide_fix = state.get("workflow") == "bugfix" and info_kind == "behavior"  # the test comes before the fix is known
     fix_part: list[str] = []
     for ref in refs:
         if ref in spec.properties:
-            section = spec.properties[ref][0]
+            found = [spec.properties[ref][0]]
         elif re.fullmatch(r"TC-\d+|S\d+|P\d+", ref):
             continue
         else:
-            section = spec_lint.match_section(design, ref)
-        if section and section.line not in seen:
+            found = spec_lint.match_sections(design, ref)
+        for section in found:
+            if section.line in seen:
+                continue
             seen.add(section.line)
-            part = ["", f"## Design: {section.title}", "", design.body(section).strip()]
+            part = ["", f"## Design: {section.title}", "", spec_lint.flow_body(design, section)]
             if hide_fix and FIX_PART.search(section.title):
                 fix_part += part
             else:

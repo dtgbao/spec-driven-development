@@ -16,14 +16,11 @@ The desk gets 20 renewal calls each day from members who want to keep a book lon
 
 `Library` owns all loans. The change stays in `src/lending/loans.py`.
 
-### File Changes
+### Flows
 
-```diff
- src/lending/
-!└── loans.py          # Loan.renewals and Library.renew
- tests/
-+└── test_renew.py
-```
+| Flow | Trigger | Data in | Data out |
+|------|---------|---------|----------|
+| Renew a loan | The desk calls `Library.renew` | Loan ID, today | The loan with its new due date |
 
 ### Alternatives Considered
 
@@ -46,56 +43,83 @@ class Renewals:
 
 ---
 
-## Components and Interfaces
-
-### `Library.renew(loan_id: int, today: date) -> Loan`
+## Data Models
 
 ```python
-def renew(self, loan_id: int, today: date) -> Loan:
-    loan = self.loan(loan_id)
-    if loan.renewals == 1:  # 1.2, before a write, so the due date stays
-        raise LoanError("renewal limit reached")
-    loan.due += timedelta(days=LOAN_DAYS)  # from the due date, so no day is lost
-    loan.renewals += 1
-    return loan
+@dataclass
+class Loan:
+    due: date
+    renewals: int = 0  # new. Only `Library` writes it
 ```
 
 ---
 
-## Data Models
+## Renew a loan
 
-`Loan.renewals: int = 0`. `Library` is the only writer.
+The desk renews an active loan, and the member gets 14 more days.
 
----
+### Files
 
-## Error Handling
+```diff
+ src/lending/
+!└── loans.py  # Loan.renewals and Library.renew
+ tests/
++└── test_renew.py
+```
 
-A second renewal raises `LoanError("renewal limit reached")`.
+### Call Tree
 
----
+```diff
++Library.renew(loan_id, today) -> Loan
++├── Library.loan(loan_id) -> Loan
++│     # LoanError: unknown loan
++├── refuse a second renewal  # LoanError, before a write
++└── loan.due, loan.renewals
++      # save: the two fields change together
+```
 
-## Testing Strategy
+### Implementation
 
-### Seams
+#### `Library.loan(loan_id: int) -> Loan`
 
-- **S1** (small): `Library` public methods. Catches: wrong dates, fees and errors. Misses: report totals.
+It raises `LoanError("unknown loan: {loan_id}")` for an unknown ID.
 
-### Unit Tests
+#### `Library.loan(loan_id: int) -> Loan`
 
-Test one operation at a time through `Library` (S1):
+It raises `LoanError("unknown loan: {loan_id}")` for an unknown ID.
+
+#### `Library.renew(loan_id: int, today: date) -> Loan`
+
+```python
+def renew(self, loan_id: int, today: date) -> Loan:
+    loan = self.loan(loan_id)
+    if loan.renewals == 1:
+        # before a write, so the due date stays
+        raise LoanError("renewal limit reached")
+    # from the due date, so no day is lost
+    loan.due += timedelta(days=LOAN_DAYS)
+    loan.renewals += 1
+    return loan
+```
+
+### Test Cases
+
+#### Unit Tests
+
+Test one operation at a time through `Library` (small):
 
 - **TC-1**: loan due 2026-03-15, renew on 2026-03-10 → due is 2026-03-29 (1.1)
 - **TC-2**: second renewal → LoanError "renewal limit reached" (1.2)
 - **TC-5**: refused second renewal of a loan due 2026-03-29 → due is 2026-03-29 (1.3)
 
-### Integration Tests
+#### Integration Tests
 
-Test the late fee after a renewal through `Library` (S1):
+Test the late fee after a renewal through `Library` (small):
 
 - **TC-3**: renewed loan due 2026-03-29, return on 2026-03-31 → fee 0.50 (2.1)
 - **TC-4**: loan with no renewal, return on 2026-03-18 → fee 0.75 (2.1)
 
-### App Verification
+#### App Verification
 
 Drive the running app with `verify-lending`:
 

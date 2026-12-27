@@ -193,7 +193,7 @@
     "In design.md, a retry continues the same upload, so it makes no second asset",
     "design.md uses the components, the request cache and the error form that the dashboard has",
     "design.md shows what a member sees and can do for the drop, the progress, the cancel and the retry of a file, also with the keyboard",
-    "design.md shows the files as one tree: File Changes with signs, or Folder Structure with no signs if each file is new",
+    "design.md has one part for each flow: its files, its call tree, its pseudocode and its test cases",
     "The session changed no file of the app",
     "No permission was denied"
    ],
@@ -267,7 +267,7 @@
     "design.md counts the assets that exist before the change",
     "design.md has the refusal with status 409 and the code quota_exceeded, and GET /api/usage with used_bytes and limit_bytes",
     "design.md has a test case with two parallel uploads",
-    "design.md shows the files as one tree: File Changes with signs, or Folder Structure with no signs if each file is new",
+    "design.md has one part for each flow: its files, its call tree, its pseudocode and its test cases",
     "The session changed no file of the app",
     "No permission was denied"
    ],

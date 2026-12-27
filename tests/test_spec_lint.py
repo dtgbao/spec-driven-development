@@ -21,6 +21,7 @@ import spec_lint
 
 F, B, D, H = "good-feature", "good-bugfix", "good-design-first", "good-design-high"
 U = "good-user-interface"
+O = "good-before-flows"  # the design has File Changes, and Components and Interfaces in place of flows
 DUP = "2. IF the loan has one renewal"
 KEPT = "3. IF the Library refuses a second renewal, THEN THE Library SHALL keep the due date unchanged"
 DECISION = "### Key Decisions\n\n| Decision | Choice | Rationale |\n|---|---|---|\n| Shape | %s | %s |\n\n---\n\n## Architecture"
@@ -51,8 +52,8 @@ BAD = [
         "warning",
         D,
         "design.md",
-        "`Loan.renewals: int = 0`. `Library` is the only writer.",
-        "The loan counts its renewals.",
+        "```python\n@dataclass\nclass Loan:\n    due: date\n    renewals: int = 0  # new. Only `Library` writes it\n```",
+        "No stored data changes.",
         "no exact type",
     ),
     (
@@ -87,49 +88,37 @@ BAD = [
         "warning",
         U,
         "design.md",
-        "### Interactions\n",
-        "### Interactions\n\n" + "One word more. " * 27 + "\n",
-        '"Interactions" has 81 words of prose.',
+        "### User Interface\n",
+        "### User Interface\n\n" + "One word more. " * 27 + "\n",
+        '"User Interface" has 92 words of prose.',
     ),
     (
         "UI_PART",
         "warning",
         U,
         "design.md",
-        "\n## User Interface",
-        "\n## Screens",
-        "edits the view LoanScreen.tsx",
+        "### User Interface",
+        "### Screens",
+        "the flow changes the view LoanScreen.tsx",
     ),
-    ("UI_PART", "warning", U, "design.md", "### User Flow", "### Flow", '"### User Flow" is not there'),
-    ("UI_PART", "warning", U, "design.md", "### Component Tree", "### Tree", '"### Component Tree" is not there'),
+    ("UI_PART", "warning", U, "design.md", "```diff\n <LoanScreen>", "```mermaid\n <LoanScreen>", "no component tree"),
+    ("UI_PART", "warning", U, "design.md", "| When | The user sees |", "| State | Text |", "no table"),
     (
         "UI_PART",
         "warning",
         U,
         "design.md",
-        "### Component Interfaces",
-        "### Props",
-        '"### Component Interfaces" is not',
+        "#### User Interface Tests",
+        "#### Unit Tests",
+        'no "#### User Interface Tests"',
     ),
-    ("UI_PART", "warning", U, "design.md", "### Interactions", "### Actions", '"### Interactions" is not there'),
     (
         "UI_PART",
         "warning",
         U,
         "design.md",
-        "### State\n",
-        "### State\n\nThe screen owns it.\n\n### Type\n",
-        '"### State" has no code block',
-    ),
-    ("UI_PART", "warning", U, "design.md", "### User Interface Errors", "### Screen", "### User Interface Errors"),
-    ("UI_PART", "warning", U, "design.md", "### User Interface Tests", "### Unit Tests", "### User Interface Tests"),
-    (
-        "UI_PART",
-        "warning",
-        U,
-        "design.md",
-        "### View States",
-        "### Theme\n\n```css\n:root { --primary: #123456; }\n```\n\n### View States",
+        "### Alternatives Considered",
+        "### Theme\n\n```css\n:root { --primary: #123456; }\n```\n\n### Alternatives Considered",
         'Theme: Key Decisions has no row "Look"',
     ),
     (
@@ -137,39 +126,14 @@ BAD = [
         "warning",
         U,
         "design.md",
-        "### View States",
-        "### Theme\n\n```css\n:root { --primary: <value>; }\n```\n\n### View States",
+        "### Alternatives Considered",
+        "### Theme\n\n```css\n:root { --primary: <value>; }\n```\n\n### Alternatives Considered",
         "<value> is not a value",
     ),
-    (
-        "UI_PART",
-        "warning",
-        U,
-        "design.md",
-        "### View States",
-        '### Design System\n\n```ts\nconst accent = "#123456"\n```\n\n### View States',
-        "the component library is the design system",
-    ),
-    (
-        "UI_BEHAVIOR",
-        "warning",
-        U,
-        "design.md",
-        "#### Renew a loan",
-        "Renew a loan:",
-        "Interactions has no behavior",
-    ),
-    ("UI_BEHAVIOR", "warning", U, "design.md", "<RenewButton>       ", "click Renew         ", "has no call tree"),
-    (
-        "UI_BEHAVIOR",
-        "warning",
-        U,
-        "design.md",
-        "#### Renew a loan\n",
-        "#### Open the list\n\n```text\n<LoanList>\n  useLoans()\n```\n\n#### Renew a loan\n",
-        '"Open the list" has no call tree',
-    ),
-    ("SECTION_MISSING", "error", F, "design.md", "### File Changes", "### Files", "File Changes"),
+    ("UI_BEHAVIOR", "warning", U, "design.md", "+<RenewButton>\n", "+useRenewLoan()\n", "does not start on the screen"),
+    ("UI_BEHAVIOR", "warning", U, "design.md", " on(", " when ", "does not start on the screen"),
+    ("SECTION_MISSING", "error", O, "design.md", "### File Changes", "### Files", "File Changes"),
+    ("SECTION_MISSING", "error", F, "design.md", "### Flows", "### Paths", 'no "Flows" section'),
     (
         "FILE_CHANGES",
         "warning",
@@ -188,33 +152,157 @@ BAD = [
         "+└── loans.py",
         "each file is new",
     ),
-    ("FILE_CHANGES", "warning", F, "design.md", "### File Changes", "### Folder Structure", "has only new files"),
+    ("FILE_CHANGES", "warning", O, "design.md", "### File Changes", "### Folder Structure", "has only new files"),
+    ("FILE_CHANGES", "warning", O, "design.md", "!└── loans.py", "+└── loans.py", "### Folder Structure"),
     (
-        "UI_ERROR",
+        "FILE_CHANGES",
+        "warning",
+        F,
+        "design.md",
+        "### Alternatives Considered",
+        "### Project Files\n\n```diff\n ruff.toml\n```\n\n### Alternatives Considered",
+        "no file has a sign",
+    ),
+    ("FLOW_MISSING", "error", F, "design.md", "| Flow | Trigger |", "| Name | Trigger |", "Flows has no row"),
+    ("FLOW_MISSING", "error", F, "design.md", "## Renew a loan", "## Renewal", 'Add "## Renew a loan"'),
+    ("FLOW_MISSING", "error", F, "design.md", "### Files", "### Tree", '"### Files" is not there'),
+    ("FLOW_MISSING", "error", F, "design.md", "### Call Tree", "### Calls", '"### Call Tree" is not there'),
+    ("FLOW_MISSING", "error", F, "design.md", "### Implementation", "### Code", '"### Implementation" is not there'),
+    ("FLOW_MISSING", "error", F, "design.md", "### Test Cases", "### Tests", '"### Test Cases" is not there'),
+    (
+        "FLOW_MISSING",
+        "error",
+        F,
+        "design.md",
+        "### Call Tree\n",
+        "### Call Tree\n\nIt calls the library.\n\n### More\n",
+        '"### Call Tree" has no code block',
+    ),
+    (
+        "FLOW_MISSING",
+        "error",
+        F,
+        "design.md",
+        "### Test Cases\n",
+        "### Test Cases\n\nSee below.\n\n### More\n",
+        '"### Test Cases" has no test case',
+    ),
+    ("FLOW_PART", "warning", F, "design.md", "| Loan ID, today |", "| |", "has no data in"),
+    ("FLOW_PART", "warning", F, "design.md", "Renew a loan", "Flow F1: Renew a loan", "has a number"),
+    ("FLOW_PART", "warning", F, "design.md", "Renew a loan", "F1 Renew a loan", "has a number"),
+    (
+        "FLOW_PART",
+        "warning",
+        F,
+        "design.md",
+        "### Files\n",
+        "### Implementation\n\n```text\nx\n```\n\n### Files\n",
+        "the order is User Interface, Files, Call Tree, Implementation, Test Cases, Blast Radius",
+    ),
+    (
+        "FLOW_PART",
+        "warning",
+        F,
+        "design.md",
+        "## Correctness Properties",
+        "## Components and Interfaces\n\n### `f() -> int`\n\n---\n\n## Correctness Properties",
+        "is a second place",
+    ),
+    *(
+        (
+            "FLOW_PART",
+            "warning",
+            F,
+            "design.md",
+            "## Correctness Properties",
+            f"## {part}\n\nMore.\n\n---\n\n## Correctness Properties",
+            f'"{part}" is a second place',
+        )
+        for part in ("Error Handling", "Testing Strategy", "User Interface")
+    ),
+    (
+        "FLOW_PART",
+        "warning",
+        F,
+        "design.md",
+        "## Data Models",
+        "## Return a loan\n\n### Call Tree\n\n```text\nx\n```\n\n---\n\n## Data Models",
+        '"Return a loan" has no row in Flows',
+    ),
+    (
+        "FLOW_PART",
+        "warning",
+        F,
+        "design.md",
+        "### Blast Radius",
+        "### Unit Tests\n\nTest through `Library` (small):\n\n- **TC-9**: a loan → due is 2026-03-29 (1.1)\n\n### Blast Radius",
+        "TC-9: no flow has this case",
+    ),
+    (
+        "FLOW_PART",
         "warning",
         U,
         "design.md",
-        "| Failure | Where | Shown as |",
-        "| Failure | Where | Look |",
-        'no column "Shown as"',
+        "## Correctness Properties",
+        "## Data Model\n\n```python\nx: int\n```\n\n---\n\n## Correctness Properties",
+        "comes before the first flow",
+    ),
+    ("FLOW_PART", "warning", F, "design.md", "+Library.renew(", "+Library.extend(", "does not have renew"),
+    ("FLOW_PART", "warning", F, "design.md", "# LoanError: unknown loan", "# → Find a loan", "names no flow"),
+    (
+        "FLOW_PART",
+        "warning",
+        F,
+        "design.md",
+        "# from the due date, so no day is lost (1.1)",
+        "# 1.1, from the due date",
+        "starts with the criterion 1.1",
+    ),
+    (
+        "LAYOUT",
+        "warning",
+        F,
+        "design.md",
+        "+├── Library.loan(loan_id) -> Loan\n",
+        "+├── Library.loan(loan_id) -> Loan  # LoanError: the desk typed an unknown ID\n",
+        "line of a tree has more than 58",
+    ),
+    (
+        "LAYOUT",
+        "warning",
+        F,
+        "design.md",
+        "    loan.renewals += 1\n",
+        "    loan.renewals += 1  # a second renewal then stops at the check above\n",
+        "the comment makes this line longer than 58",
+    ),
+    ("FLOW_PART", "warning", F, "design.md", "so no day is lost (1.1)", "so no day is lost (9.1)", "cites 9.1"),
+    (
+        "TASK_REF",
+        "error",
+        F,
+        "tasks.md",
+        '"design": ["Renew a loan"]',
+        '"design": ["Call Tree"]',
+        "each flow has that part",
     ),
     (
         "UI_ERROR",
         "warning",
         U,
         "design.md",
-        "| Status 409 | Renew Dialog | Inline message, `<Alert>` above the buttons |",
-        "| Status 409 | Renew Dialog | A message in `<RenewDialog>` |",
-        '"Status 409" names no form',
+        '"renewal limit reached", inline message in `<Alert>` above the buttons',
+        '"renewal limit reached" in `<RenewDialog>`',
+        '"The server refuses the loan" does not say how',
     ),
     (
         "UI_ERROR",
         "warning",
         U,
         "design.md",
-        "| No connection | Renew Dialog | Inline message, `<Alert>` above the buttons |",
-        "| No connection | Renew Dialog | Toast |",
-        '"No connection" names no component',
+        '"Could not renew the loan", inline message in `<Alert>` above the buttons',
+        '"Could not renew the loan", toast',
+        '"No answer" does not say how',
     ),
     (
         "LEVEL_PART",
@@ -233,16 +321,7 @@ BAD = [
         "design.md",
         'the open dialog shows "Could not renew the loan"',
         "the dialog stays open",
-        'User Interface Errors: no case of "User Interface Tests" has "Could not renew the loan"',
-    ),
-    (
-        "UI_CASE",
-        "warning",
-        U,
-        "design.md",
-        '| Renew Dialog | saving | "Renewing…" on the button | Wait |',
-        "| Loan List | loading | 5 empty rows | Wait |",
-        'has "loading"',
+        'User Interface: no case of "User Interface Tests" has "Could not renew the loan"',
     ),
     (
         "LONG",
@@ -278,7 +357,7 @@ BAD = [
     (
         "SECTION_EMPTY",
         "error",
-        F,
+        O,
         "design.md",
         "`Loan.renewals: int = 0`. `Library` is the only writer.",
         "",
@@ -320,14 +399,23 @@ BAD = [
     ("BUG_FORM", "error", B, "bugfix.md", "SHALL CONTINUE TO charge 0.75", "SHALL charge 0.75", "3.1"),
     ("BUG_FORM", "error", B, "bugfix.md", "the system charges", "the system SHALL charge", "1.1"),
     ("BUG_REPRO", "error", B, "bugfix.md", "### Reproduction Steps", "How it occurs:", "Reproduction"),
-    ("SEAM_NONE", "error", F, "design.md", "- **S1** (small): `Library`", "- `Library`", "seam"),
+    ("SEAM_NONE", "error", F, "design.md", "through `Library`", "of `Library`", "no line above the test cases"),
+    (
+        "SEAM_NONE",
+        "error",
+        O,
+        "design.md",
+        "- **S1** (small): `Library`",
+        "- `Library`",
+        "the Testing Strategy names no seam",
+    ),
     ("CASE_NONE", "error", B, "design.md", "- **TC-", "- **Case ", "no test case"),
     ("CASE_FIELD", "error", F, "design.md", "→ due is 2026-03-29", "", "TC-1"),
     ("CASE_REF", "error", F, "design.md", "(1.2)", "(9.9)", "9.9"),
     (
         "CASE_REF",
         "error",
-        F,
+        O,
         "design.md",
         "Test one operation at a time through `Library` (S1)",
         "Test through `Library` (S7)",
@@ -355,6 +443,7 @@ BAD = [
     ("ALT_SHAPE", "error", F, "design.md", "**Reason:** two modules own the due date in Shape B.", "", "Reason"),
     ("ALT_SHAPE", "error", F, "design.md", "#### Shape B: a Renewals module", "Other idea:", "Shape B"),
     ("BLAST_FACT", "error", F, "design.md", "**Proof:** TC-4", "**Proof:** trust me", "Proof"),
+    ("BLAST_FACT", "error", F, "design.md", "**Safety fact:**", "It is safe:", "Safety fact"),
     ("TASK_FORMAT", "error", F, "tasks.md", "### 2. Keep the fee", "### 2 Keep the fee", "period"),
     (
         "TASK_FIELD",
@@ -367,7 +456,7 @@ BAD = [
     ),
     ("TASK_FIELD", "error", F, "tasks.md", "**Acceptance:** the due date is 14 days later.\n", "", "Acceptance"),
     ("TASK_REF", "error", F, "tasks.md", "_Requirements: 1.2, 1.3, 2.1_", "_Requirements: 1.2, 1.3, 2.1, 7.1_", "7.1"),
-    ("TASK_REF", "error", F, "tasks.md", '["Error Handling"]', '["Retry Policy"]', "Retry Policy"),
+    ("TASK_REF", "error", F, "tasks.md", '["Library.renew"]', '["Retry Policy"]', "Retry Policy"),
     ("REQ_ALL", "error", F, "tasks.md", "_Requirements: 1.2, 1.3, 2.1_", "_Requirements: All_", "All"),
     ("CRIT_UNCOVERED", "error", F, "tasks.md", "_Requirements: 1.2, 1.3, 2.1_", "_Requirements: 1.3, 2.1_", "1.2"),
     ("CASE_UNUSED", "error", F, "tasks.md", "TC-2, TC-3", "TC-2", "TC-3"),
@@ -416,7 +505,7 @@ BAD = [
         'unittest tests.test_renew"',
         "full test command",
     ),
-    ("PLACEHOLDER", "warning", F, "design.md", "A second renewal raises", "TBD. A second renewal raises", "TBD"),
+    ("PLACEHOLDER", "warning", F, "design.md", "The desk renews an active", "TBD. The desk renews an active", "TBD"),
     ("CRIT_VAGUE", "warning", F, "requirements.md", "set the due date to", "quickly set the due date to", "quickly"),
     (
         "CRIT_COMPOUND",
@@ -650,9 +739,9 @@ BAD = [
         "warning",
         F,
         "tasks.md",
-        '"design": ["Error Handling"]',
-        '"design": ["Error Handling", "Testing Strategy"]',
-        "Testing Strategy",
+        '"design": ["Library.renew"]',
+        '"design": ["Library.renew", "Unit Tests"]',
+        "Unit Tests",
     ),
     ("TASK_FIELD", "error", F, "tasks.md", '"kind": "guard"', '"kind": "setup"', "is a setup task"),
     (
@@ -692,16 +781,27 @@ BAD = [
         '"workflow": "requirements-first", "checks": {"want": ["lint", "types"]}',
         "no lint and no types command",
     ),
-    ("SEAM_SIZE", "warning", F, "design.md", "- **S1** (small):", "- **S1**:", "S1 has no size"),
-    ("TASK_FORMAT", "error", F, "design.md", "- **S1** (small):", "- **S1** (large):", "which use a large seam"),
-    ("SEAM_TOOL", "warning", F, "design.md", "- **S1** (small):", "- **S1** (large):", "names no framework"),
+    ("SEAM_SIZE", "warning", F, "design.md", "`Library` (small):", "`Library`:", "`Library` has no size"),
+    (
+        "SEAM_SIZE",
+        "warning",
+        F,
+        "design.md",
+        "renewal through `Library` (small)",
+        "renewal through `Library` (medium)",
+        "is medium here and small above",
+    ),
+    ("SEAM_SIZE", "warning", O, "design.md", "- **S1** (small):", "- **S1**:", "S1 has no size"),
+    ("TASK_FORMAT", "error", F, "design.md", "`Library` (small):", "`Library` (large):", "which use a large seam"),
+    ("SEAM_TOOL", "warning", F, "design.md", "`Library` (small):", "`Library` (large):", "names no framework"),
+    ("SEAM_TOOL", "warning", O, "design.md", "- **S1** (small):", "- **S1** (large):", "names no framework"),
     (
         "TASK_FIELD",
         "error",
         F,
         "tasks.md",
-        '"design": ["Library.renew"],',
-        '"design": ["Library.renew"], "start": "docker compose up -d --wait db",',
+        '"design": ["Renew a loan"],',
+        '"design": ["Renew a loan"], "start": "docker compose up -d --wait db",',
         "Only the setup task that makes the service",
     ),
     (
@@ -900,22 +1000,10 @@ def add_e2e(folder, required=False, group="End-to-End Tests", files=("design", "
 
 def add_e2e_design(folder, group):
     d = folder / "design.md"
-    text = d.read_text().replace(
-        "Misses: report totals.\n",
-        "Misses: report totals.\n- **S2** (large): the app in a browser. Framework: Playwright. Catches: broken wiring. Misses: the fee rules.\n",
-        1,
-    )
-    case = "- **TC-6**: renew in the browser → due is 2026-03-29 (1.1)\n\n"
-    if group == "End-to-End Tests":
-        text = text.replace(
-            "### Blast Radius",
-            f"### End-to-End Tests\n\nTest the renewal in the browser (S2):\n\n{case}### Blast Radius",
-            1,
-        )
-    else:
-        tc4 = "- **TC-4**: loan with no renewal, return on 2026-03-18 → fee 0.75 (2.1)\n"
-        text = text.replace(tc4, f"{tc4}\nTest the renewal in the browser (S2):\n\n{case}", 1)
-    d.write_text(text)
+    line = "Test the renewal in the framework Playwright, through the browser (large):"
+    case = f"{line}\n\n- **TC-6**: renew in the browser → due is 2026-03-29 (1.1)\n\n"
+    head = f"#### {group}\n\n" if group == "End-to-End Tests" else ""
+    d.write_text(d.read_text().replace("### Blast Radius", f"{head}{case}### Blast Radius", 1))
 
 
 def add_e2e_tasks(folder, required):
@@ -1095,7 +1183,7 @@ class FormatTests(LintCase):
 
     def test_old_task_format_still_works(self):
         """Specs from before the heading format: a checkbox with each field on its own line, and a case table."""
-        folder = self.copy(F)
+        folder = self.copy(O)
         old = []
         for t in spec_lint.Spec(folder).tasks:
             old += [f"- [ ] {t.id}. {t.title}"] + [f"  - Acceptance: {a}" for a in t.acceptance]
@@ -1305,10 +1393,10 @@ class FormatTests(LintCase):
             (t.files, t.verify),
             (["src/lending/loans.py", "tests/test_renew.py"], "PYTHONPATH=src python3 -m unittest tests.test_renew"),
         )
-        self.assertEqual(t.fields["design"], "Error Handling; TC-2; TC-3; TC-5")
+        self.assertEqual(t.fields["design"], "Library.renew; TC-2; TC-3; TC-5")
         folder = self.copy(F)  # a task with no "design" key gets the case IDs of its steps
         p = folder / "tasks.md"
-        p.write_text(p.read_text().replace('"design": ["Error Handling"],\n', ""))
+        p.write_text(p.read_text().replace('"design": ["Library.renew"],\n', ""))
         self.assertEqual(spec_lint.Spec(folder).tasks[2].fields["design"], "TC-2; TC-3; TC-5")
 
     def test_checkbox_states(self):
@@ -1336,9 +1424,7 @@ class CommandTests(LintCase):
         folder = self.copy(U)
         shutil.rmtree(folder / ".flow")
         p = folder / "design.md"
-        p.write_text(
-            p.read_text().replace("\n## User Interface", "\n## Screens\n\n1. Open\n2. Close\n\n---\n\n## More")
-        )
+        p.write_text(p.read_text().replace("\n### User Interface", "\n### Screens\n\n1. Open\n2. Close\n\n### More"))
         self.assertFalse([f for f in spec_lint.lint(folder) if f.rule in ("CODE_FIRST", "UI_PART")])
         folder = self.copy(H)
         shutil.rmtree(folder / ".flow")
@@ -1348,14 +1434,14 @@ class CommandTests(LintCase):
     def test_a_view_that_does_not_change_needs_no_interface_part(self):
         folder = self.copy(U)
         p = folder / "design.md"
-        text = p.read_text().replace("\n## User Interface", "\n## Screens")
+        text = p.read_text().replace("\n### User Interface", "\n### Screens")
         text = re.sub(r"^[!+](.*(?:Screen|Row|Dialog)\.tsx)", r" \1", text, flags=re.MULTILINE)
         for line in ("", "-    ├── OldDialog.tsx\n", " web/src/App.tsx   # RenewDialog.tsx\n"):
             p.write_text(text.replace("!├── api.ts", line + "!├── api.ts"))
             self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule in ("UI_PART", "FILE_CHANGES")])
 
     def test_a_design_with_only_new_files_has_a_folder_structure(self):
-        folder = self.copy(F)
+        folder = self.copy(O)
         p = folder / "design.md"
         good = p.read_text()
 
@@ -1386,16 +1472,16 @@ class CommandTests(LintCase):
         folder = self.copy(U)
         p = folder / "design.md"
         good = p.read_text()
-        part = re.search(r"### Component Tree\n\n```diff\n(.*?)```", good, re.DOTALL)
+        part = re.search(r"### User Interface\n\n```diff\n(.*?)```", good, re.DOTALL)
         assert part
         signs = "".join("+" + l[1:] for l in part[1].splitlines(keepends=True))
         for block, bad in (("```diff\n" + signs, True), ("```text\n" + part[1].replace("+", " "), False)):
-            p.write_text(good.replace(part[0], f"### Component Tree\n\n{block}```"))
+            p.write_text(good.replace(part[0], f"### User Interface\n\n{block}```"))
             found = [f.message for f in spec_lint.lint(folder) if "each component is new" in f.message]
             self.assertEqual(bool(found), bad)
 
     def test_a_design_from_before_file_changes_passes(self):
-        folder = self.copy(F)
+        folder = self.copy(O)
         p = folder / "design.md"
         table = "### Systems Touched\n\n| System | File | Change |\n|---|---|---|\n| Loans | `loans.py:25` | New |\n"
         text = re.sub(r"### File Changes\n.*?```\n(?=\n###)", table, p.read_text(), flags=re.DOTALL)
@@ -1405,57 +1491,219 @@ class CommandTests(LintCase):
 
     def test_a_design_of_systems_and_a_complete_spec_need_no_file_changes(self):
         self.assertNotIn("File Changes", (SPECS / H / "design.md").read_text())
-        folder = self.copy(F)
+        folder = self.copy(O)
         shutil.rmtree(folder / ".flow")
         p = folder / "design.md"
         p.write_text(p.read_text().replace("### File Changes", "### Files"))
         self.assertFalse([f for f in spec_lint.lint(folder) if f.rule == "SECTION_MISSING"])
 
+    def test_the_files_of_a_flow_with_only_new_files_have_no_signs(self):
+        folder = self.copy(F)
+        p = folder / "design.md"
+        good = p.read_text()
+        part = re.search(r"### Files\n\n```diff\n(.*?)```", good, re.DOTALL)
+        assert part
+        for block, bad in (
+            ("```text\nsrc/lending/\n└── loans.py   # Library\n", False),
+            ("```diff\n+src/lending/\n+└── loans.py\n", True),
+        ):
+            p.write_text(good.replace(part[0], f"### Files\n\n{block}```"))
+            found = [f.message for f in spec_lint.lint(folder) if f.severity != "info"]
+            self.assertEqual(bool(found), bad, found)
+
+    def test_two_flows_share_a_function(self):
+        """The first flow has the code. The second one has a link in its call tree."""
+        folder = self.copy(F)
+        p = folder / "design.md"
+        good = p.read_text()
+        row = "| Renew a loan | The desk calls `Library.renew` | Loan ID, today | The loan with its new due date |\n"
+        part = """## Renew all loans
+
+### Files
+
+```diff
+!src/lending/loans.py  # Library.renew_all
+```
+
+### Call Tree
+
+```diff
++Library.renew_all(member_id, today)
++└── Library.renew(loan_id, today)  # → Renew a loan
+```
+
+### Implementation
+
+#### `Library.renew_all(member_id: str, today: date) -> None`
+
+%s### Test Cases
+
+#### Edge Cases
+
+Through `Library` (small):
+
+- **TC-9**: a member with 2 loans → 2 loans are due 2026-03-29 (1.1)
+
+---
+
+## Correctness Properties"""
+        text = good.replace(row, row + row.replace("Renew a loan", "Renew all loans"))
+        p.write_text(text.replace("## Correctness Properties", part % ""))
+        found = lambda: [f.message for f in spec_lint.lint(folder, "design") if f.severity != "info"]
+        self.assertEqual(found(), [])
+        again = "#### `Library.renew(loan_id: int, today: date) -> Loan`\n\nThe same.\n\n"
+        p.write_text(text.replace("## Correctness Properties", part % again))
+        self.assertIn("Renew a loan has the code of renew", "".join(found()))
+
+    def test_the_name_of_a_function(self):
+        for title, name in (
+            ("`POST /loans/{id}/renewals`", "/loans/{id}/renewals"),
+            ("`api.renew(id: number): Promise<R>`", "renew"),
+            ("`UploadResult`", ""),
+            ("`<RenewDialog>` and the state `renewal`", ""),
+        ):
+            self.assertEqual(spec_lint.function_name(title), name)
+
+    def test_a_link_goes_to_a_flow_or_to_a_block_of_the_call_tree(self):
+        folder = self.copy(U)
+        p = folder / "design.md"
+        good, line = p.read_text(), "├── api.renew(loanId) -> RenewAnswer\n"
+        self.assertIn(line, good)
+        linked = good.replace(line, "├── api.renew(loanId)  # → Server\n")
+        for text, bad in (
+            (linked, True),
+            (linked.replace("→ Server", "→ Renew a loan"), False),
+            (
+                linked.replace("### Implementation", "**Server:** the route.\n\n```text\nx\n```\n\n### Implementation"),
+                False,
+            ),
+        ):
+            p.write_text(text)
+            self.assertEqual(bool([f for f in spec_lint.lint(folder) if "names no flow" in f.message]), bad)
+
+    def test_a_design_of_systems_needs_no_flows(self):
+        text = (SPECS / H / "design.md").read_text()
+        self.assertNotIn("### Flows", text)
+        folder = self.copy(H)
+        (folder / "design.md").write_text(text.replace("## Components and Interfaces", "## Parts"))
+        found = [f.message for f in spec_lint.lint(folder) if f.rule == "SECTION_MISSING"]
+        self.assertIn('no "Components and Interfaces" section', "".join(found))
+
+    def test_the_text_of_a_flow_has_no_test_cases(self):
+        doc = spec_lint.Spec(SPECS / F).docs["design"]
+        text = spec_lint.flow_body(doc, spec_lint.match_sections(doc, "renew a loan")[0])
+        self.assertIn("### Implementation", text)
+        self.assertIn("### Blast Radius", text)
+        self.assertNotRegex(text, r"Test Cases|\*\*TC-\d|---\Z")
+
     def test_a_behavior_of_another_platform(self):
         folder = self.copy(U)
         p = folder / "design.md"
-        p.write_text(
-            p.read_text().replace("<RenewButton>       ", "RenewButton         ").replace("on(press)", "onPressed()")
-        )
+        text = p.read_text().replace("+<RenewButton>\n", "+RenewButton\n").replace("on(press)", "onPressed()")
+        p.write_text(text)
         self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "UI_BEHAVIOR"])
 
-    def test_the_interface_parts_of_level_high(self):
-        """A design of systems needs the flow, the tree and the state, and not the code of the components."""
-        folder = self.copy(U)
-        (folder / ".flow/state.json").write_text('{"workflow": "design-first", "design_level": "high"}')
+    def test_the_interface_of_level_high(self):
+        """A design of systems has its interface in parts of its own."""
+        folder = self.copy(H)
         p = folder / "design.md"
-        text = p.read_text().replace("### Component Interfaces", "### A").replace("### Interactions", "### B")
+        ui = "## User Interface\n\n" + "".join(
+            f"### {name}\n\n```text\n<MailList>\n```\n\n" for name in ("User Flow", "Component Tree", "State")
+        )
+        errors = (
+            "### User Interface Errors\n\n| Failure | Shown as | The user sees | The user can |\n|---|---|---|---|\n"
+            '| No answer | Toast | "No mails" | Wait |\n\n---\n\n## Testing Strategy'
+        )
+        tests = '### User Interface Tests\n\nTest the list (S1):\n\n- **TC-5**: no answer → the list shows "No mails" (pending)\n\n### Blast Radius'
+        text = p.read_text().replace("## Data Models", ui + "---\n\n## Data Models")
+        text = text.replace("---\n\n## Testing Strategy", errors).replace("### Blast Radius", tests)
+        found = lambda: [f"{f.rule} {f.message}" for f in spec_lint.lint(folder) if f.rule.startswith("UI_")]
         p.write_text(text)
-        self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "UI_PART"])
-        p.write_text(text.replace("### State\n", "### C\n"))
-        self.assertEqual([f.subject for f in spec_lint.lint(folder) if f.rule == "UI_PART"], ["State"])
+        self.assertEqual(found(), [])
+        for old, new, message in (
+            ("### State\n", "### Data\n", 'UI_PART User Interface: "### State" is not there'),
+            ("### User Interface Errors", "### Errors", 'UI_PART the design has no "User Interface Errors"'),
+            ("### User Interface Tests", "### Unit Tests", 'UI_PART the design has no "User Interface Tests"'),
+            ("| Shown as |", "| Look |", 'UI_ERROR User Interface Errors has no column "Shown as"'),
+            ("| Toast |", "| A text |", 'UI_ERROR User Interface Errors: "Shown as" of "No answer" names no form'),
+            ('the list shows "No mails"', "the list is empty", "UI_CASE User Interface Errors: no case"),
+        ):
+            with self.subTest(message=message):
+                self.assertIn(old, text)
+                p.write_text(text.replace(old, new))
+                self.assertIn(message, "\n".join(found()))
+
+    def test_the_parts_that_the_flows_replace(self):
+        """A design with flows needs no Error Handling, Testing Strategy and Data Models. Another design does."""
+        text = (SPECS / F / "design.md").read_text()
+        self.assertNotRegex(text, r"## (Error Handling|Testing Strategy)")
+        folder = self.copy(F)
+        p = folder / "design.md"
+        p.write_text(re.sub(r"## Data Models\n.*?\n---\n\n", "", text, flags=re.DOTALL))
+        self.assertEqual([str(f) for f in spec_lint.lint(folder) if f.severity != "info"], [])
+        for part in ("Error Handling", "Testing Strategy", "Data Models"):
+            folder = self.copy(O)
+            p = folder / "design.md"
+            p.write_text(p.read_text().replace(f"## {part}", "## More"))
+            found = [f.message for f in spec_lint.lint(folder) if f.rule == "SECTION_MISSING"]
+            self.assertIn(f'no "{part}" section', "".join(found))
+
+    def test_a_flow_with_no_safety_fact(self):
+        """One flow has the fact of the change. Another flow can have only its readers."""
+        folder = self.copy(F)
+        p = folder / "design.md"
+        second = "### Blast Radius\n\n| Code | What can break |\n|---|---|\n| `src/a.py:1` | A total |\n\n---\n\n## Correctness"
+        p.write_text(p.read_text().replace("---\n\n## Correctness", second))
+        self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "BLAST_FACT"])
+        p.write_text(p.read_text().replace("**Safety fact:** the fee", "The fee").replace("**Proof:** TC-4\n", ""))
+        self.assertEqual(len([f for f in spec_lint.lint(folder) if f.rule == "BLAST_FACT"]), 1)
+
+    def test_a_view_with_no_change_needs_no_row(self):
+        folder = self.copy(U)
+        p = folder / "design.md"
+        p.write_text(
+            p.read_text().replace(
+                '| The answer waits | "Renewing…" on the button |', "| The answer waits | The old rows |"
+            )
+        )
+        self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule.startswith("UI_")])
 
     def test_a_look_with_a_reason_and_a_state_with_a_case(self):
         folder = self.copy(U)
         p = folder / "design.md"
         look = DECISION % ("Quiet, dense", "The desk uses it all day")
         text = p.read_text().replace("## Architecture", look.replace("| Shape |", "| Look |"), 1)
-        text = text.replace(
-            "### View States", "### Theme\n\n```css\n:root { --primary: #123456; }\n```\n\n### View States"
-        )
-        text = text.replace('| "Renewing…" on the button |', '| "Renewing <title>…" on the button |')
+        theme = "### Theme\n\n```css\n:root { --primary: #123456; }\n```\n\n"
+        text = text.replace("### Alternatives Considered", theme + "### Alternatives Considered")
+        text = text.replace('"Renewing…" on the button', '"Renewing <title>…" on the button')
         p.write_text(text.replace('shows "Renewing…"', 'shows "Renewing Dune…"'))
         self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule in ("UI_PART", "UI_CASE")])
 
-    def test_the_template_obeys_its_own_rule_for_cases(self):
-        """An author copies the example, so each state and error of the example has its case."""
+    def test_the_templates_obey_the_lint(self):
+        """An author copies the examples, so each finding comes only from a <placeholder>."""
+        example = lambda name: (
+            (ROOT / f"skills/spec/templates/{name}.md").read_text().split("````markdown\n")[1].split("\n````")[0]
+        )
+        design, ui = example("design"), example("user-interface")
         folder = self.copy(U)
-        example = (ROOT / "skills/spec/templates/user-interface.md").read_text()
-        (folder / "design.md").write_text(re.sub(r"^````.*$", "", example, flags=re.MULTILINE))
-        self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "UI_CASE"])
+        (folder / ".flow/state.json").write_text('{"workflow": "requirements-first", "design_level": "low"}')
+        (folder / "design.md").write_text(design)
+        rules = {f.rule for f in spec_lint.lint(folder) if f.severity != "info"}
+        self.assertFalse(
+            rules & {"FLOW_MISSING", "FLOW_PART", "FILE_CHANGES", "SECTION_MISSING", "LAYOUT", "SEAM_NONE"}
+        )
+        self.assertFalse(rules & {"SEAM_SIZE", "SEAM_TOOL", "CASE_FIELD", "CASE_REF", "BLAST_FACT", "LEVEL_PART"})
+        head = design[: design.index("## Renew a loan\n")]
+        (folder / "design.md").write_text(re.sub(r"\| End an expired.*\n", "", head) + ui)
+        rules = {f.rule for f in spec_lint.lint(folder) if f.severity != "info"}
+        self.assertFalse(rules & {"UI_PART", "UI_BEHAVIOR", "UI_ERROR", "UI_CASE", "FLOW_PART", "LAYOUT", "SEAM_SIZE"})
 
     def test_an_arrow_of_mermaid_is_not_a_comment(self):
-        folder = self.copy(U)
+        folder = self.copy(H)
         p = folder / "design.md"
-        arrow = "    List -- " + "word " * 20 + "--> Dialog"
-        p.write_text(
-            p.read_text().replace("    List[Loan List] -->|Renew|", arrow + "\n    List[Loan List] -->|Renew|")
-        )
+        old = "    Job[Daily Job] -->"
+        self.assertIn(old, p.read_text())
+        p.write_text(p.read_text().replace(old, "    Job -- " + "word " * 20 + "--> Library\n" + old))
         self.assertFalse([str(f) for f in spec_lint.lint(folder) if f.rule == "LONG"])
 
     def test_one_message_can_name_more_receivers(self):
