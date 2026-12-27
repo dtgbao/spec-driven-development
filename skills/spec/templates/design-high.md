@@ -13,6 +13,15 @@ The user wants a design of systems, not of code. `design.md` in this folder has 
 | Error Handling | Each system that fails or is slow, and what the user sees |
 | Leave out | Function bodies, private names, field types |
 
+Principles and the other rules of `design.md` name parts of a flow. At this level, their result goes here:
+
+| Part of a flow | Goes into |
+|---|---|
+| Files | Nowhere. This level has no file tree |
+| Call Tree, Implementation | Components and Interfaces, or a topic part |
+| An error | Error Handling |
+| Test Cases, Blast Radius | Testing Strategy |
+
 Components and Interfaces has these two tables:
 
 ```markdown

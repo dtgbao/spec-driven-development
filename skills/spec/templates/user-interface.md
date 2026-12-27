@@ -159,7 +159,7 @@ A row for a failure has its text, its form, its component in backticks, and what
 - A rendered component with a fake client is a small seam. A browser, a simulator or a device is a large seam, and its cases go in End-to-End Tests.
 - Find a control in a test by its role or its label, as a user does. Test what the user sees, not the internal state of the component.
 - Test the keyboard, the focus and the name for a screen reader, where the change adds a control or a dialog.
-- In a bugfix, use none of these parts, unless the fix changes them.
+- A bugfix has none of these parts. `design-bugfix.md` has its form.
 
 ## Theme
 

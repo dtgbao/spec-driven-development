@@ -614,8 +614,9 @@ FLOW_COLUMNS = ("flow", "trigger", "data in", "data out")
 
 
 def flows(doc: Doc) -> dict[str, Section | None]:
-    """The flows of the table Flows: the name in lower case -> its "##" part. None: the flow has no part."""
-    table = doc.find(r"flows")
+    """The flows of the table Flows: the name in lower case -> its "##" part. None: the flow has no part.
+    A bugfix has none: its code is in Fix Implementation, and its cases are in Testing Strategy."""
+    table = None if doc.find(r"fix implementation", (2,)) else doc.find(r"flows")
     rows = (parse_table(doc, table, *FLOW_COLUMNS) if table else None) or []
     parts = {s.title.replace("`", "").strip().lower(): s for s in reversed(doc.sections) if s.level == 2}
     names = [row["flow"].strip("*` ").lower() for _, row in rows]
@@ -836,7 +837,7 @@ class Linter:
             wanted += MANDATORY["design-first"]
         # A design of code has its flows. A design of systems, or one from before the flows, has its components.
         level, old = self.spec.state_value("design_level"), r"components and interfaces"
-        if kind == "design" and level != "high" and (doc.find(r"flows") or not doc.find(old)):
+        if kind == "design" and level != "high" and not self.spec.bugfix and (doc.find(r"flows") or not doc.find(old)):
             why = "It names each flow, and each flow has a part with its files, call tree, pseudocode and test cases."
             drop = (
                 r"error handling",
@@ -1257,6 +1258,15 @@ class Linter:
         known = {c.id for c in spec.criteria}
         testing = doc.find(r"testing strategy", (2,))
         named = flows(doc)
+        if spec.bugfix and (extra := doc.find(r"flows")):
+            self.add(
+                doc,
+                extra.line,
+                "warning",
+                "FLOW_PART",
+                "a bugfix has no flows. Put the code in Fix Implementation, and the test cases in Testing Strategy.",
+                "flows of a bugfix",
+            )
         flow_cases = [s for part in named.values() if (s := flow_part(doc, part, "Test Cases"))]
         tested = flow_cases[0] if flow_cases else testing
         at = tested.line if tested else 1
@@ -1958,7 +1968,7 @@ class Linter:
 
     def flow_code(self, doc: Doc, named: dict[str, Section | None]) -> None:
         """The call tree has each function, a function has its code one time, and a criterion is a suffix."""
-        known, owner = {c.id for c in self.spec.criteria}, {}
+        known, owner = {c.id for c in self.spec.criteria}, {}  # the title of a function -> the flow with its code
         for part in filter(None, named.values()):
             tree = flow_part(doc, part, "Call Tree")
             calls = "\n".join(line for _, line in code_lines(doc, tree)) if tree else ""
@@ -1973,8 +1983,19 @@ class Linter:
                         f"the call tree of {part.title} does not have {name}. Show where the flow calls it.",
                         s.title,
                     )
-                first = owner.setdefault(s.title.replace("`", "").strip().lower(), part)
-                if first is not part:
+                title = s.title.replace("`", "").strip().lower()
+                first = owner.get(title)
+                owner.setdefault(title, part)
+                if first is part:
+                    self.add(
+                        doc,
+                        s.line,
+                        "warning",
+                        "FLOW_PART",
+                        f"{part.title} has the code of {name or s.title} two times. Remove one.",
+                        f"{s.title} again",
+                    )
+                elif first:
                     self.add(
                         doc,
                         s.line,

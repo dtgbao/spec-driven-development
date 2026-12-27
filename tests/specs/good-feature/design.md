@@ -79,10 +79,6 @@ The desk renews an active loan, and the member gets 14 more days.
 
 It raises `LoanError("unknown loan: {loan_id}")` for an unknown ID.
 
-#### `Library.loan(loan_id: int) -> Loan`
-
-It raises `LoanError("unknown loan: {loan_id}")` for an unknown ID.
-
 #### `Library.renew(loan_id: int, today: date) -> Loan`
 
 ```python

@@ -248,6 +248,24 @@ BAD = [
         "comes before the first flow",
     ),
     ("FLOW_PART", "warning", F, "design.md", "+Library.renew(", "+Library.extend(", "does not have renew"),
+    (
+        "FLOW_PART",
+        "warning",
+        F,
+        "design.md",
+        "#### `Library.renew(",
+        "#### `Library.loan(loan_id: int) -> Loan`\n\nThe same.\n\n#### `Library.renew(",
+        "has the code of loan two times",
+    ),
+    (
+        "FLOW_PART",
+        "warning",
+        B,
+        "design.md",
+        "## Fix Implementation",
+        "## Architecture\n\n### Flows\n\n| Flow | Trigger | Data in | Data out |\n|---|---|---|---|\n| Return a book | The desk | Loan ID | The fee |\n\n---\n\n## Fix Implementation",
+        "a bugfix has no flows",
+    ),
     ("FLOW_PART", "warning", F, "design.md", "# LoanError: unknown loan", "# → Find a loan", "names no flow"),
     (
         "FLOW_PART",
@@ -353,6 +371,7 @@ BAD = [
     ("SECTION_MISSING", "error", F, "requirements.md", "## Glossary", "## Words", "Glossary"),
     ("SECTION_MISSING", "error", F, "design.md", "### Blast Radius", "### Danger", "Blast Radius"),
     ("SECTION_MISSING", "error", B, "design.md", "## Root Cause", "## Reason", "Root Cause"),
+    ("SECTION_MISSING", "error", B, "design.md", "## Testing Strategy", "## Tests", "Testing Strategy"),
     ("SECTION_MISSING", "error", D, "design.md", "## Introduction", "## Start", "Introduction"),
     (
         "SECTION_EMPTY",
@@ -1554,6 +1573,14 @@ Through `Library` (small):
         again = "#### `Library.renew(loan_id: int, today: date) -> Loan`\n\nThe same.\n\n"
         p.write_text(text.replace("## Correctness Properties", part % again))
         self.assertIn("Renew a loan has the code of renew", "".join(found()))
+
+    def test_a_bugfix_with_flows_keeps_its_seams(self):
+        """Only the flows are a finding. S1 of Testing Strategy still has its size and its cases."""
+        folder = self.copy(B)
+        p = folder / "design.md"
+        flows = "## Architecture\n\n### Flows\n\n| Flow | Trigger | Data in | Data out |\n|---|---|---|---|\n| Return a book | The desk | Loan ID | The fee |\n\n---\n\n"
+        p.write_text(p.read_text().replace("## Fix Implementation", flows + "## Fix Implementation"))
+        self.assertEqual([f.rule for f in spec_lint.lint(folder) if f.severity != "info"], ["FLOW_PART"])
 
     def test_the_name_of_a_function(self):
         for title, name in (

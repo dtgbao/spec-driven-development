@@ -73,16 +73,13 @@ The desk renews an active loan, and the member gets 14 more days.
 +Library.renew(loan_id, today) -> Loan
 +├── Library.loan(loan_id) -> Loan
 +│     # LoanError: unknown loan
-+├── refuse a second renewal  # LoanError, before a write
++├── refuse a second renewal
++│     # LoanError, before a write (1.2, 1.3)
 +└── loan.due, loan.renewals
-+      # save: the two fields change together
++      # save: the two fields change together (1.1)
 ```
 
 ### Implementation
-
-#### `Library.loan(loan_id: int) -> Loan`
-
-It raises `LoanError("unknown loan: {loan_id}")` for an unknown ID.
 
 #### `Library.loan(loan_id: int) -> Loan`
 
@@ -94,9 +91,9 @@ It raises `LoanError("unknown loan: {loan_id}")` for an unknown ID.
 def renew(self, loan_id: int, today: date) -> Loan:
     loan = self.loan(loan_id)
     if loan.renewals == 1:
-        # before a write, so the due date stays
+        # before a write, so the due date stays (1.2, 1.3)
         raise LoanError("renewal limit reached")
-    # from the due date, so no day is lost
+    # from the due date, so no day is lost (1.1)
     loan.due += timedelta(days=LOAN_DAYS)
     loan.renewals += 1
     return loan
