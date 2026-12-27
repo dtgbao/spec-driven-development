@@ -16,6 +16,10 @@ The desk gets 20 renewal calls each day from members who want to keep a book lon
 
 `Library` owns all loans. The change stays in `src/lending/loans.py`.
 
+### Design Approach
+
+One module with the rules: the desk calls `Library`, and `Library` keeps the loans. The change keeps it.
+
 ### Flows
 
 | Flow | Trigger | Data in | Data out |

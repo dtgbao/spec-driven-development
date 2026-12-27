@@ -15,8 +15,3 @@ For the interface and its lint, format and types, use the table of React in the 
 | Tests of the full app | **WebdriverIO** with its Tauri service |
 | Lint of the Rust part | **Clippy** |
 | Format of the Rust part | **rustfmt** |
-
-## Layouts
-
-- **The Tauri default**: `src/` for the interface, `src-tauri/src/commands/`, `src-tauri/src/domain/`, `src-tauri/capabilities/`, `tests/`
-- A Cargo workspace (Rust code that a second program uses): `src/`, `src-tauri/`, `crates/<name>/`, `tests/`

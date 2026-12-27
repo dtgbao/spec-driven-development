@@ -15,8 +15,3 @@ For the interface, and for lint, format and types, use the table of React in the
 | Secrets | **safeStorage** |
 | Updates | **electron-updater** (with electron-builder) · update-electron-app (with Forge) |
 | Tests of the full app | **Playwright** · WebdriverIO |
-
-## Layouts
-
-- **One folder for each process** (the electron-vite docs): `src/main/`, `src/preload/`, `src/renderer/src/`, `src/shared/` for the types of the messages, `tests/`
-- The interface at the root (a web app that exists): `electron/main/`, `electron/preload/`, `src/`, `tests/`

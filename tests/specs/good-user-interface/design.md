@@ -16,6 +16,10 @@ The loan list gets a Renew button and a dialog. The route for a renewal exists.
 
 The change stays in the loan screen of the desk app.
 
+### Design Approach
+
+Feature folders: `LoanScreen` owns the state, and `useRenewLoan` calls the route. The change keeps it.
+
 ### Flows
 
 | Flow | Trigger | Data in | Data out |

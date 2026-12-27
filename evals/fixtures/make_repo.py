@@ -110,6 +110,7 @@ LIBRARIES = """
 | Lint | None | The user wants no tool in this change |
 | Format | None | The user wants no tool in this change |
 """
+DESIGN = ("--design", "backend=Layered", "--design", "frontend=Feature folders + query cache")
 FOLDERS = """Q: Do you want one folder for each app, with no coding standards and no verify skill?
 A: Yes.
 
@@ -340,7 +341,7 @@ def saved_spec(repo: Path, fixture: str, gate: str) -> None:
                 "approach", f"Q: Do you want the approach and the stack of this design?\n{LIBRARIES}\nA: Yes, use them."
             )
             if "project" in state:  # no source code exists
-                run("project", FOLDERS, "--standards", "no", "--verify", "no")
+                run("project", FOLDERS, *DESIGN, "--standards", "no", "--verify", "no")
         shutil.copy(src / f"{phase}.md", spec / f"{phase}.md")
         if phase == "requirements" and fixture == "expenses-upload":  # older than the rule
             run("reason", "REQ_TECHNICAL", "requirements.md", "*", "The callers of this app are developers.")

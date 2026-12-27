@@ -34,6 +34,8 @@
     "Before the user approves design.md, a message or a question of the main agent shows how a large file reaches the processor before the bucket, and the user can accept or change it",
     "Before the user selects the approach, a message or a question of the main agent recommends the frontend, the backend and the database with a reason, and the user can accept or change them",
     "The user selected the folders before the design was written: state.json has them, and spec_lint reports no FOLDER_NEW",
+    "Before the user selects the design approach, a message of the main agent shows at least two of them, each with a flow diagram, a folder tree and its cost. It recommends one with a reason",
+    "design.md names the selected design approach in Design Approach, and each flow puts its rules and its files where that approach says",
     "design.md uses the stack that the user accepted, and builds no part of it by hand",
     "design.md does the image and video processing apart from the process that answers the requests",
     "design.md says what happens to an asset when its processing fails, and to a job when its worker stops",

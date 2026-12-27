@@ -1,5 +1,7 @@
 """Checks the design principles: one router in templates/design.md, and files that do not know each other."""
 
+import ast
+import posixpath
 import re
 import sys
 import unittest
@@ -8,6 +10,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import stack_check
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills/spec/scripts"))
+import spec_lint
 
 SKILLS = Path(__file__).resolve().parent.parent / "skills"
 FLOW = SKILLS / "spec"
@@ -90,16 +95,6 @@ class StackTables(unittest.TestCase):
                     known = stack_check.package(name, option) or any(p in option for p in stack_check.PLATFORM)
                     self.assertTrue(known, f"{name}, {need}: {option}")
 
-    def test_each_table_has_its_layouts(self):
-        """Two or three known layouts, with one default first. Each one names its folders."""
-        for name in stack_check.PACKAGES:
-            text = (stack_check.TABLES / f"{name}.md").read_text(encoding="utf-8")
-            layouts = [l for l in text.split("## Layouts\n")[1].splitlines() if l]
-            with self.subTest(name=name):
-                self.assertIn(len(layouts), (2, 3))
-                self.assertEqual([l.startswith("- **") for l in layouts], [True] + [False] * (len(layouts) - 1))
-                self.assertTrue(all(l.count("/`") >= 2 for l in layouts))
-
     def test_the_check_script_has_no_other_package(self):
         for name, packages in stack_check.PACKAGES.items():
             for library in packages:
@@ -110,6 +105,133 @@ class StackTables(unittest.TestCase):
         self.assertEqual(len(stack_check.order("react", use)), 1)
         use["npm:zustand"] = 3
         self.assertEqual(stack_check.order("react", use), [])
+
+
+class DesignApproaches(unittest.TestCase):
+    """One file for each design approach. The user sees each option before the question, so Code is the last part."""
+
+    ROOT = FLOW / "principles/approaches"
+    PARTS = ("When to use", "Flow", "Folder hierarchy", "Can import", "Good and Bad", "Code")
+    HELPERS = ("backend/overview", "frontend/overview", "frontend/flutter/shared")  # they are no design approach
+
+    def setUp(self):
+        texts = {
+            p.relative_to(self.ROOT).with_suffix("").as_posix(): p.read_text(encoding="utf-8")
+            for p in self.ROOT.rglob("*.md")
+        }
+        self.helpers = {name: texts.pop(name) for name in self.HELPERS}
+        self.options = texts
+        self.code = {n: dict(self.blocks(t)) for n, t in (texts | self.helpers).items()}
+
+    @staticmethod
+    def blocks(text):
+        """Each file of the code. The overview has app/db.py two times, and the first one is the default."""
+        found = re.findall(r"(?ms)^### `([^`]+)`(?: with [^\n]+)?\n\n(?:[^`#\n][^\n]*\n\n)?```\w+\n(.*?)^```", text)
+        return reversed(found)
+
+    def full(self, name):
+        """The code of an option with the shared files that it names."""
+        shared = {"backend": "backend/overview", "frontend/flutter": "frontend/flutter/shared"}
+        files = self.code[name]
+        extra = self.code[shared.get(name.rpartition("/")[0], name)] if name != "frontend/flutter/ddd" else {}
+        return extra | files
+
+    def tree(self, name):
+        block = re.search(r"(?ms)^## Folder hierarchy\n.*?^```text\n(.*?)^```", self.options[name])
+        assert block, name
+        return [p for _, _, p in spec_lint.tree_paths(list(enumerate(block[1].splitlines())))]
+
+    def listed(self):
+        """The rows of the overviews: (file, name, default)."""
+        for part in ("backend", "frontend"):
+            for line in self.helpers[f"{part}/overview"].split("## Approaches")[1].split("\n## ")[0].splitlines():
+                if file := re.search(r"`([\w/-]+)\.md`", line):
+                    cells = [c.strip() for c in line.strip("|").split("|")]
+                    name = cells[[f"`{file[1]}.md`" == c for c in cells].index(True) - 1]
+                    yield f"{part}/{file[1]}", name.removesuffix(" (default)"), name.endswith(" (default)")
+
+    def test_the_overviews_list_each_file_with_its_name(self):
+        rows = list(self.listed())
+        self.assertEqual(sorted(file for file, _, _ in rows), sorted(self.options))
+        for file, name, _ in rows:
+            self.assertEqual(self.options[file].split("\n")[0], f"# {name}")
+
+    def test_each_platform_has_two_or_three_options_with_the_default_first(self):
+        folders = {"python": "backend", "apple": "frontend/swift", "android": "frontend/kotlin"}  # else its own name
+        rows = [r for r in self.listed() if "This is an addition." not in self.options[r[0]]]
+        for platform in stack_check.PACKAGES:
+            with self.subTest(platform=platform):
+                folder = folders.get(platform, f"frontend/{platform}")
+                default = [d for file, _, d in rows if file.rpartition("/")[0] == folder]
+                self.assertIn(len(default), (2, 3))
+                self.assertEqual(default, [True] + [False] * (len(default) - 1))
+
+    def test_each_file_has_the_same_parts_and_the_code_is_last(self):
+        for name, text in self.options.items():
+            with self.subTest(name=name):
+                parts = re.findall(r"(?m)^## (.+)$", text)
+                self.assertEqual([p for p in parts if p in self.PARTS], list(self.PARTS))
+                self.assertEqual(parts[-1], "Code")
+                self.assertRegex(text, r"(?m)^- \*\*Good:\*\* \S.*\n- \*\*Bad:\*\* \S")
+                self.assertIn("| Folder | Holds | Can import |", text)
+                self.assertLessEqual(len(text.split("\n## Code\n")[0].splitlines()), 80)
+
+    def test_the_backend_overview_has_the_commit_and_the_other_frameworks(self):
+        text = self.helpers["backend/overview"]
+        for part in ("## Who commits", "## Other languages and frameworks", "NestJS", "Django", "Request-scoped"):
+            self.assertIn(part, text)
+
+    def test_the_tree_has_each_file_of_the_code(self):
+        for name in self.options:
+            if self.code[name]:
+                with self.subTest(name=name):
+                    self.assertEqual(sorted(p for p in self.tree(name) if not p.endswith("/")), sorted(self.full(name)))
+
+    def test_an_option_with_no_code_names_the_file_that_has_it(self):
+        for name, text in self.options.items():
+            if not self.code[name] and "/windows/" not in name:
+                same = re.search(r"The code is the same as in `([\w-]+)\.md`", text)
+                assert same, name
+                self.assertTrue(self.code[f"{name.rpartition('/')[0]}/{same[1]}"], name)
+
+    def test_each_import_has_its_file(self):
+        relative = {".dart": r"import '([^:']+)'", ".ts": r'from "(\.[^"]+)"', ".tsx": r'from "(\.[^"]+)"'}
+        for name in self.options:
+            files = self.full(name)
+            for path, code in files.items():
+                stem, kind = posixpath.splitext(path)
+                found = [
+                    posixpath.normpath(posixpath.join(posixpath.dirname(stem), t)).removesuffix(".dart")
+                    for t in re.findall(relative.get(kind, r"(?!)"), code)
+                ]
+                if kind == ".py":
+                    nodes = [n for n in ast.walk(ast.parse(code)) if isinstance(n, ast.ImportFrom)]
+                    found = [str(n.module).replace(".", "/") for n in nodes if str(n.module).startswith("app.")]
+                with self.subTest(name=name, path=path):
+                    self.assertLessEqual(set(found), {posixpath.splitext(p)[0] for p in files})
+
+    def test_the_service_commits(self):
+        """One place commits, and no route. In Hexagonal it is the adapter, so the use case knows no session."""
+        owner = {
+            "layered": "app/services/order_service.py",
+            "ddd-hexagonal": "app/orders/infrastructure/order_repository.py",
+            "vertical-slice": "app/features/cancel_order/handler.py",
+            "cqrs": "app/orders/commands/cancel_order.py",
+            "event-driven": "app/orders/service.py",
+        }
+        for name, path in owner.items():
+            files = self.full(f"backend/{name}")
+            self.assertEqual([p for p, code in files.items() if ".commit()" in code], [path], name)
+        self.assertEqual(self.helpers["backend/overview"].count("await session.commit()"), 1)
+
+    def test_the_phase_shows_each_part_before_the_question(self):
+        text = (FLOW / "phases/design-approach.md").read_text(encoding="utf-8")
+        before = text.split("## 3. Ask")[0]
+        self.assertIn("## 2. Show each option in the chat", before)
+        for part in ("flow diagram", "folder tree", "**Good** and **Bad**", "one table that compares"):
+            self.assertIn(part, before)
+        self.assertIn("sed '/^## Code$/,$d' <file>", before)
+        self.assertIn("Do not read the code of an option before the answer", before)
 
 
 if __name__ == "__main__":

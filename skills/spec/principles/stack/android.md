@@ -17,8 +17,3 @@ Checked: 2026-12-25
 | Tests | **JUnit** and Compose tests, with Mockito or MockK |
 | Lint | **Android Lint** with detekt |
 | Format | **ktlint** · ktfmt |
-
-## Layouts
-
-- **One module, by feature**: `app/src/main/java/<package>/` with `ui/<feature>/`, `data/` and `domain/`, then `app/src/test/` and `app/src/androidTest/`
-- Modules (a large app, more than one team): `app/`, `feature/<feature>/`, `core/data/`, `core/ui/`

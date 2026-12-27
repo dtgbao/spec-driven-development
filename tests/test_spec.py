@@ -2096,6 +2096,29 @@ class Approach(Flow):
         self.assertIn("phases/write.md", self.ok("agree", INTENT, "--quote", "yes"))
 
 
+SELECTED = (  # the part Design Approach of a design, after a choice of the user
+    "### Design Approach\n\nOne module with the rules: the desk calls `Library`, and `Library` keeps the loans. The change keeps it.\n",
+    """### Design Approach
+
+**app:** Layered, because the rules are few. Rejected: Vertical slice, because the flows share their rules.
+
+```text
+desk -> Library (rules) -> loans in memory
+```
+
+```text
+src/
+└── lending/  # the rules
+tests/
+```
+
+| Folder | Holds | Can import |
+|--------|-------|------------|
+| `src/lending/` | Each rule | Nothing of the app |
+""",
+)
+
+
 class NewProject(Flow):
     """A repository with no source code: the full library list, then the folders and the skills, then the design."""
 
@@ -2105,6 +2128,7 @@ class NewProject(Flow):
         "| Lint, Python | Ruff | the default |\n| Format, Python | Ruff | the default |\nA: yes, these"
     )
     TREE = "Q: by layer, or by feature?\nA: by layer\n\n```text\nsrc/\n└── lending/   # the rules\ntests/\n```"
+    DESIGN = ("--design", "app=Layered")
     SKILL = ".claude/skills/verify-lending"
 
     def setUp(self):
@@ -2149,36 +2173,58 @@ class NewProject(Flow):
         out = self.ok("approach", self.LIST)
         self.assertIn("phases/project.md", out)
         self.assertNotIn("NEW PROJECT", out)  # that line is for the library list
-        self.assertIn("ASK folders standards verify\n", out)
+        self.assertIn("ASK approach standards verify\n", out)
         self.assertNotIn("BRIEF", out)
         for path in re.findall(r"^(?:READ|STACK|VERIFY_GUIDE) (.+)$", out, re.MULTILINE):
             self.assertTrue(Path(path).is_file(), path)
         self.artifact("design")
         self.assertIn("folders of the new project", self.stops(2, "gate"))
-        out = self.ok("project", self.TREE, "--standards", "no", "--verify", "no")
+        out = self.ok("project", self.TREE, *self.DESIGN, "--standards", "no", "--verify", "no")
         self.assertIn("phases/write.md", out)
-        self.assertIn("FOLDERS src/ tests/", self.brief)
+        self.assertIn("DESIGN_APPROACH app=Layered\nFOLDERS src/ tests/", self.brief)
+        self.assertNotIn("MOVE", self.brief)
         self.assertIn("CHECKS_ADD lint=Ruff\nCHECKS_ADD format=Ruff\nCHECKS_GUIDE ", self.brief)
         self.assertNotIn("VERIFY", self.brief)
         self.assertIn("A: by layer", (self.work / "interview.md").read_text())
-        self.ok("gate")
+        self.assertIn("DESIGN_APPROACH", self.stops(1, "gate"))
+        self.change("design", *SELECTED)
+        self.assertIn("Design approach app: Layered, because", self.ok("gate"))
+        self.ok("approve", "--quote", "yes")
+        self.assertIn("DECISION Design approach app: Layered", self.ok("decisions"))
+
+    def test_the_design_approach_needs_its_form(self):
+        self.to_folders()
+        more = ("--standards", "no", "--verify", "no")
+        for design in ((), ("--design", "Layered"), ("--design", "app="), (*self.DESIGN, *self.DESIGN)):
+            with self.subTest(design=design):
+                self.assertIn("--design", self.stops(2, "project", self.TREE, *design, *more))
+        self.assertIn(
+            "only for a repository with code", self.stops(2, "project", self.TREE, *self.DESIGN, "--move", "all", *more)
+        )
+        self.assertIn("without this command", self.stops(2, "restructure", "use DDD"))
 
     def test_an_answer_needs_each_part(self):
         self.to_folders()
-        answers = ("--standards", "no", "--verify", "no")
+        answers = (*self.DESIGN, "--standards", "no", "--verify", "no")
         for text in ("yes", "Q: x\nA: y", self.TREE.replace("A: by layer", "A:"), self.TREE.replace("/", "")):
             with self.subTest(text=text):
                 self.stops(2, "project", text, *answers)
         self.stops(2, "project", *answers)
-        self.assertIn("--verify", self.stops(2, "project", self.TREE, "--standards", "no"))
-        self.assertIn("--standards", self.stops(2, "project", self.TREE, "--verify", "no"))
-        self.assertIn("--tool", self.stops(2, "project", self.TREE, "--standards", "no", "--verify", self.SKILL))
-        self.stops(2, "project", self.TREE, "--standards", "no", "--verify", "skills/check", "--tool", "curl")
+        self.assertIn("--verify", self.stops(2, "project", self.TREE, *self.DESIGN, "--standards", "no"))
+        self.assertIn("--standards", self.stops(2, "project", self.TREE, *self.DESIGN, "--verify", "no"))
+        self.assertIn(
+            "--tool", self.stops(2, "project", self.TREE, *self.DESIGN, "--standards", "no", "--verify", self.SKILL)
+        )
+        self.stops(
+            2, "project", self.TREE, *self.DESIGN, "--standards", "no", "--verify", "skills/check", "--tool", "curl"
+        )
         self.assertIsNone(self.state["project"])
 
     def test_the_design_waits_for_the_standards(self):
         self.to_folders()
-        out = self.ok("project", self.TREE, "--standards", "yes", "--verify", self.SKILL, "--tool", "the shell")
+        out = self.ok(
+            "project", self.TREE, *self.DESIGN, "--standards", "yes", "--verify", self.SKILL, "--tool", "the shell"
+        )
         self.assertIn("phases/project.md", out)
         self.assertIn("WAIT no coding-standards skill", out)
         self.assertIn("COMMAND /sdd:spec-steering new spec loan-renewal", out)
@@ -2198,12 +2244,13 @@ class NewProject(Flow):
 
     def test_what_the_standards_leave_to_a_tool_reaches_the_setup_task(self):
         self.to_folders()
-        self.ok("project", self.TREE, "--standards", "no", "--verify", "no")
+        self.ok("project", self.TREE, *self.DESIGN, "--standards", "no", "--verify", "no")
         settings = "- `ASYNC210` in `pyproject.toml`: no blocking call in a coroutine"
         (self.dir / "checks.md").write_text(
             f"# Checks\n\n## Lint and format\n\n{settings}\n\n## Tests\n\n- A price has 2 decimals\n"
         )
         self.artifact("design")
+        self.change("design", *SELECTED)
         self.ok("gate")
         self.ok("approve", "--quote", "yes")
         self.ok("next")
@@ -2227,7 +2274,7 @@ class NewProject(Flow):
 
     def test_the_user_stops_the_wait(self):
         self.to_folders()
-        self.ok("project", self.TREE, "--standards", "yes", "--verify", "no")
+        self.ok("project", self.TREE, *self.DESIGN, "--standards", "yes", "--verify", "no")
         self.assertIsNone(self.state["lease"])
         self.assertIn("phases/write.md", self.ok("project", "--standards", "no"))
         self.assertEqual(self.state["project"]["folders"], ["src", "tests"])
@@ -2236,8 +2283,8 @@ class NewProject(Flow):
         self.standards()
         self.put(f"{self.SKILL}/SKILL.md", "---\nname: verify-lending\n---\n")
         self.put(f"{self.SKILL}/features/README.md", "# Features\n")
-        self.assertIn("ASK folders\n", self.to_folders())
-        self.assertIn("phases/write.md", self.ok("project", self.TREE))
+        self.assertIn("ASK approach\n", self.to_folders())
+        self.assertIn("phases/write.md", self.ok("project", self.TREE, *self.DESIGN))
         self.assertIn(f"VERIFY {self.SKILL}/SKILL.md", self.brief)
         self.assertNotIn("VERIFY_SKILL", self.brief)
 
@@ -2257,6 +2304,59 @@ class NewProject(Flow):
                 self.agree()
                 self.assertIn("phases/project.md", self.ok("approach", self.LIST))
                 shutil.rmtree(self.dir)
+
+
+class Restructure(Flow):
+    """A repository with code: the user wants another design approach, so the design waits for the choice."""
+
+    TREE = NewProject.TREE.replace("by layer, or by feature?", "Layered or Vertical slice? All now, or by module?")
+
+    def test_the_question_comes_after_the_approach(self):
+        self.intake(approach=False)
+        self.assertIn("RESTRUCTURE", self.ok("restructure", "use  layers\nin this project"))
+        self.phase("requirements")
+        out = self.ok("next", "--take")
+        self.assertIn("phases/approach.md", out)
+        self.assertIn("RESTRUCTURE use layers in this project\n", out)
+        out = self.ok("approach", "--none", "only the structure changes")
+        if "phases/checks.md" in out:
+            self.fail("the fixture has its tools")
+        self.assertIn("phases/design-approach.md", out)
+        for path in re.findall(r"^(?:READ|STACK|APPROACHES) (.+)$", out, re.MULTILINE):
+            self.assertTrue(Path(path).is_file(), path)
+        self.assertNotIn("BRIEF", out)
+        self.artifact("design")
+        self.assertIn("design approach has no answer", self.stops(2, "gate"))
+        self.assertIn("--move", self.stops(2, "project", self.TREE, "--design", "app=Layered"))
+        self.assertIn("new project", self.stops(2, "project", self.TREE, "--verify", "no"))
+        self.assertIn("phases/write.md", self.ok("project", self.TREE, "--design", "app=Layered", "--move", "modules"))
+        self.assertIn("DESIGN_APPROACH app=Layered\nFOLDERS src/ tests/", self.brief)
+        self.assertIn("MOVE modules\n", self.brief)
+        self.assertIn("DESIGN_APPROACH", self.stops(1, "gate"))
+        self.change("design", *SELECTED)
+        self.ok("gate")
+        self.assertIn("gate is open", self.stops(2, "restructure", "use slices"))
+        self.ok("approve", "--quote", "yes")
+        self.assertIn("another spec", self.stops(2, "restructure", "use slices"))
+
+    def test_the_user_keeps_the_structure(self):
+        self.intake()
+        self.phase("requirements")
+        self.ok("restructure", "use slices")
+        self.assertIn("phases/design-approach.md", self.ok("next", "--take"))
+        self.ok("project", self.TREE, "--design", "app=Layered", "--move", "none")
+        self.assertNotIn("MOVE", self.brief)
+
+    def test_no_question_without_the_words_of_the_user(self):
+        self.intake()
+        self.phase("requirements")
+        self.assertNotIn("design-approach", self.ok("next", "--take"))
+        self.assertIn("spec.py restructure", self.stops(2, "project", self.TREE, "--design", "app=Layered"))
+        self.stops(2, "restructure", " ")
+
+    def test_a_bugfix_moves_no_code(self):
+        self.ok("new", "--workflow", "bugfix", "--request", "x")
+        self.assertIn("bugfix", self.stops(2, "restructure", "use slices"))
 
 
 class VerifySkillTask(VerifyFlow):

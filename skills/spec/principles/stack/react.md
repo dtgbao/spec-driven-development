@@ -18,8 +18,3 @@ Checked: 2026-12-25
 | Lint | ESLint (a plugin that Oxlint does not have) · **Oxlint** · Biome |
 | Format | Prettier · **Oxfmt** · Biome |
 | Types | **TypeScript** with `strict` |
-
-## Layouts
-
-- **By feature**: `src/app/` with the routes and providers, `src/features/<feature>/`, `src/components/` for shared parts, `src/lib/`, `tests/`
-- By type (fewer than about ten screens): `src/pages/`, `src/components/`, `src/hooks/`, `src/api/`, `tests/`

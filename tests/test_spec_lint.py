@@ -892,6 +892,51 @@ BAD = [
     ("LONG", "warning", F, "tasks.md", "1.1 Write failing tests", "1.1 Write failing tests" + " word" * 20, "subtask"),
     ("OPTIONAL", "info", F, "tasks.md", "## Notes", "## Other", "Notes"),
     (
+        "DESIGN_APPROACH",
+        "warning",
+        D,
+        "design.md",
+        "### Design Approach",
+        "### Structure",
+        'has no "### Design Approach"',
+    ),
+    (
+        "DESIGN_APPROACH",
+        "warning",
+        D,
+        "design.md",
+        "### Design Approach\n\nOne module with the rules: the desk calls `Library`, and `Library` keeps the loans. The change keeps it.\n\n### Flows",
+        "### Flows\n\n### Design Approach\n\nOne module.",
+        "comes before Flows",
+    ),
+    (
+        "DESIGN_APPROACH",
+        "error",
+        D,
+        ".flow/state.json",
+        '"verify_skills"',
+        '"project": {"approaches": {"app": "Layered"}}, "verify_skills"',
+        "**app:** Layered",
+    ),
+    (
+        "DESIGN_APPROACH",
+        "error",
+        D,
+        ".flow/state.json",
+        '"verify_skills"',
+        '"project": {"approaches": {"app": "Layered"}}, "verify_skills"',
+        "two ```text blocks",
+    ),
+    (
+        "DESIGN_APPROACH",
+        "error",
+        D,
+        ".flow/state.json",
+        '"verify_skills"',
+        '"project": {"approaches": {"app": "Layered"}}, "verify_skills"',
+        'no table "| Folder',
+    ),
+    (
         "FOLDER_NEW",
         "error",
         D,
@@ -1366,6 +1411,63 @@ class FormatTests(LintCase):
         self.assertEqual([(f.severity, f.file, f.subject) for f in found], [("error", "design.md", "tests")])
         self.assertIn("They selected: src/", found[0].message)
 
+    def test_a_new_file_is_in_a_folder_of_the_selected_tree(self):
+        tree = ["server", "server/app", "server/app/features", "server/app/features/<feature>", "server/app/models"]
+        tree += ["src", "src/<App>.Core", "web", "web/[id]"]
+        for path, folder in (
+            ("server/app/main.py", None),
+            ("server/app/models/loans/loan.py", None),  # the design divides a folder with nothing below it
+            ("server/app/features/renew_loan/router.py", None),
+            ("server/app/services/loans.py", "server/app/services"),
+            ("server/tests/test_x.py", "server/tests"),
+            ("src/Lending.Core/Loan.cs", None),
+            ("src/LendingXCore/Loan.cs", "src/LendingXCore"),
+            ("web/[id]/page.tsx", None),
+            ("web/i/page.tsx", "web/i"),
+            ("lib/x.py", "lib"),
+            ("docs/x.md", None),
+            (".github/x.yml", None),
+            ("README.md", None),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(spec_lint.not_selected(path, tree), folder)
+
+    def test_the_paths_of_a_tree(self):
+        lines = lambda text: list(enumerate(text.splitlines()))
+        diff = " src/x/\n!├── loans.py\n+├── fees/\n │   └── fee.py\n-└── old.py\n+tests/test_fee.py"
+        self.assertEqual(
+            [(sign, path) for _, sign, path in spec_lint.tree_paths(lines(diff))],
+            [
+                ("", "src/x/"),
+                ("!", "src/x/loans.py"),
+                ("+", "src/x/fees/"),
+                ("+", "src/x/fees/fee.py"),
+                ("-", "src/x/old.py"),
+                ("+", "tests/test_fee.py"),
+            ],
+        )
+        tree = "app/  # the server\n├── features/\n│   └── <feature>/  # one feature\n└── main.py\ntests/"
+        self.assertEqual(
+            spec_lint.folder_paths(lines(tree)), ["app", "app/features", "app/features/<feature>", "tests"]
+        )
+
+    def test_a_move_of_code_shows_the_old_folders(self):
+        """In a repository with code, an old folder is not in the new tree. Only a new file must be in the tree."""
+        plan = {"approaches": {"app": "Vertical slice"}, "folders": ["app"], "tree": ["app", "app/features"]}
+        for files, wanted in (
+            ("-src/lending/loans.py\n+app/features/loans.py", []),
+            ("!src/lending/loans.py\n+src/lending/renew.py\n+src/lending/fee.py", ["src"]),
+        ):
+            with self.subTest(files=files):
+                folder = self.copy(F)
+                p = folder / ".flow/state.json"
+                p.write_text(json.dumps(json.loads(p.read_text()) | {"restructure": {**plan, "move": "all"}}))
+                p = folder / "design.md"
+                p.write_text(
+                    re.sub(r"(### Files\n\n```diff\n).*?(\n```)", rf"\g<1>{files}\g<2>", p.read_text(), flags=re.DOTALL)
+                )
+                self.assertEqual([f.subject for f in spec_lint.lint(folder) if f.rule == "FOLDER_NEW"], wanted)
+
     def test_the_root_of_a_tree(self):
         for tree, names in (
             ("server/\n├── app/\n│   └── main.py\nweb/", ["server", "web"]),
@@ -1720,6 +1822,7 @@ Through `Library` (small):
             rules & {"FLOW_MISSING", "FLOW_PART", "FILE_CHANGES", "SECTION_MISSING", "LAYOUT", "SEAM_NONE"}
         )
         self.assertFalse(rules & {"SEAM_SIZE", "SEAM_TOOL", "CASE_FIELD", "CASE_REF", "BLAST_FACT", "LEVEL_PART"})
+        self.assertNotIn("DESIGN_APPROACH", rules)
         head = design[: design.index("## Renew a loan\n")]
         (folder / "design.md").write_text(re.sub(r"\| End an expired.*\n", "", head) + ui)
         rules = {f.rule for f in spec_lint.lint(folder) if f.severity != "info"}

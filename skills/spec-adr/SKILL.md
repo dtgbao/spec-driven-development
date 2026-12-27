@@ -33,7 +33,7 @@ Run `ADR find`. It prints each ADR folder with the next number and the format, t
 ## 3. Read a spec
 
 1. Run `SPEC decisions <name>`. If it stops, show its message and stop. A decision without an approval is not a record.
-2. Each `DECISION` line is a candidate. Read these parts of `design.md`: Key Decisions, Alternatives Considered, Blast Radius, and Migration and Compatibility.
+2. Each `DECISION` line is a candidate. Read these parts of `design.md`: Design Approach, Key Decisions, Alternatives Considered, Blast Radius, and Migration and Compatibility.
 3. Read the Introduction of `requirements.md` or `bugfix.md` for the context.
 4. Take the rejected options only from the design. If it names none for a decision, write `No alternative recorded` with the reason. An option that you infer is not a rejected option.
 5. For a `finished` spec, compare each decision with the code of today. The code is the source of truth. If they differ, tell the user, and use section 4 for that decision.
@@ -55,7 +55,7 @@ The code is the source of truth for the decision. It does not give the reason.
    - A real alternative existed.
    - A later change of the choice is expensive.
 
-   Examples are a framework or a large dependency, a data model, an authentication method, an API style, hosting, and the owner of a state. These are not significant:
+   Examples are the design approach, a framework or a large dependency, a data model, an authentication method, an API style, hosting, the owner of a state, and the owner of the commit (the service, the adapter or the request). These are not significant:
    - A name, a local function, a check order, or a bug fix of a few lines.
    - A choice that keeps what the code already does, or that one criterion asks for.
    - A coding rule. It goes into `coding-standards`.

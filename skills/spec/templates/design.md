@@ -10,17 +10,18 @@ Work in this order:
    - Compare each shape with each stated rule of the repository that the change touches. See Stated rules below. A shape that breaks one is not a candidate.
 4. Select the shape where each piece of state has one owner, each task has one way, and callers know least.
 5. Find the one fact that makes the change safe. Select a test case that proves it with code that runs.
-6. Obey the approach that the user selected in `ANSWERS`. See Approach and stack below.
+6. Obey the approach and the design approach that the user selected in `ANSWERS`. See Approach and stack, and Design approach below.
 7. Name the flows. See Flows below.
 8. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
 
 ## Principles
 
-The `PRINCIPLES` line of the brief has the folder of these files. You can read each file of `spec/principles/`: they are small. Of its folder `stack/`, read only the tables of the change. Open `design-patterns/SKILL.md` and `database-design/SKILL.md` only after their signal matches. Then open only the file of the selected pattern, and only the rule files that the change touches, from the folder of the engine. If a file is not there, continue without it.
+The `PRINCIPLES` line of the brief has the folder of these files. You can read each file of `spec/principles/`: they are small. Of its folder `stack/`, read only the files of the platforms of the change. Of its folder `approaches/`, read only the overview and the file of the selected option. Open `design-patterns/SKILL.md` and `database-design/SKILL.md` only after their signal matches. Then open only the file of the selected pattern, and only the rule files that the change touches, from the folder of the engine. If a file is not there, continue without it.
 
 | Signal in the change | File | The result goes into |
 |---|---|---|
 | A new app, or a need that no library of the repository covers | `spec/principles/stack.md`, and the table of the platform in `spec/principles/stack/` | Key Decisions |
+| A new app, or another structure of the code | `spec/principles/approaches.md`, and the file of the selected option in `spec/principles/approaches/` | Design Approach, Files |
 | Code on a server: a route, a service, a query, a table, a job | `spec/principles/backend.md` | Files, Implementation, Data Models, Migration and Compatibility |
 | A new module, or a changed signature that another module calls | `spec/principles/modules.md` | Alternatives Considered, Implementation, Test Cases |
 | A route, an event, a public library or an outside API | `spec/principles/contracts.md` | Implementation, Blast Radius, Migration and Compatibility |
@@ -31,7 +32,7 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | A new or changed table, key, index, query or access rule in an SQL database | `database-design/SKILL.md` | Data Models, Migration and Compatibility, Key Decisions |
 | Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
-- When two sources disagree, the first in this list wins: the agreed understanding and the criteria, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
+- When two sources disagree, the first in this list wins: the agreed understanding and the criteria, the design approach that the user selected, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
 - A principle changes how you build the change. It never adds a feature, a field or a limit that the criteria do not ask for.
 - If a principle shows a gap that the criteria do not answer, it is a decision of the user.
 - Write the decision, not the name of the principle.
@@ -57,7 +58,6 @@ A request rarely names an outbox, a migration or a request cache. The author mus
 
 The user selected the approach and its new parts before this phase. The answer is the last `Approach` of the `ANSWERS` file. If two answers are about one part, the last one wins.
 
-- A `FOLDERS` line has the top folders that the user selected, and `ANSWERS` has the tree. Each file tree uses only them, `docs/` and the hidden folders of tools.
 - The approach is the frame. The two shapes of step 3 are two ways to build it, not two other approaches.
 - If the approach cannot satisfy a criterion or a stated rule, stop. It is a decision of the user.
 - Write one row in Key Decisions for each new library or server: the need, the choice with its version, and the reason with the rejected alternative.
@@ -68,6 +68,36 @@ The user selected the approach and its new parts before this phase. The answer i
 - If the user kept a part that has signs, follow the present code. Write one row in Key Decisions: the part that stays, the refused option, and the reason and the signs. This row can become an ADR, so the next spec does not ask again.
 - If the user selected a new part only for this feature, write one row for the move: the old part, what stays on it, and what must move before it goes away. Do not move the old code. If no caller stays on the old part, the answer leaves dead code: that is a decision of the user.
 - If the user selected to move everything, `### Files` of the flow deletes the old part.
+
+## Design approach
+
+The design approach says where the rules live, what each folder holds and what it can import. `### Design Approach` is the first part of Architecture, before Flows, and each flow obeys it.
+
+**The brief has a `DESIGN_APPROACH` line:** the user selected it. The section has these parts:
+
+1. One line for each app: `**<app>:** <name>, because <the fact>. Rejected: <other option>, because <reason>.` Use the exact name of the brief.
+2. The flow diagram in a `text` block, with the real names of this design.
+3. The selected tree of `ANSWERS` in a `text` block. A `FOLDERS` line has its top folders. A new file goes only into a folder of the tree, `docs/` or a hidden folder of a tool. A folder with nothing below it in the tree is free: add what the design needs.
+4. The table `| Folder | Holds | Can import |`, from "Can import" in the file of the option. For more than one app, write the path from the root.
+
+The part "Code" of that file is a full example. Follow its places for the rules, the steps and the commit, and use its file names as the pattern. Never copy its order use case. The selected libraries win over the ones of the example.
+
+**No such line:** the code has its design approach already. Write one or two sentences: its name, and the direction of the calls with real names. Take it from `.flow/exploration/architecture.md`. If the code follows none, say what the modules near the change do. Ask no question.
+
+In each flow:
+
+- `### Files` puts each new file into the folder that holds its kind of code.
+- `### Call Tree` goes through the layers in the order of the diagram. No call skips a layer or goes back.
+- `### Implementation` has each rule in the place that the design approach names. A route or a screen repeats no rule.
+
+For a `MOVE` line, the code moves to the selected structure:
+
+- `modules`: move only the modules of the request. Name what stays in the old structure in one sentence below the table. `all`: move each module.
+- The behavior stays the same. A module that only moves is one flow. Its trigger is the public interface that its callers use, and its Implementation has only the signatures that change.
+- `### Files` shows the old path with `-` and the new one with `+`. Blast Radius has each caller whose import changes.
+- The cases are the behavior of today. They pass before and after the move.
+
+For a new server that saves data, write one row `Commit` in Key Decisions: the service commits, or the commit is request-scoped, with the reason of the user. In DDD + Hexagonal, the adapter commits when it saves. With a request-scoped commit, an event or a job goes through an outbox table in the same transaction. A worker and a command open their own transaction. This row is a candidate for an ADR, and so is the design approach. Do not repeat the design approach in Key Decisions.
 
 ## Stated rules
 
@@ -109,7 +139,7 @@ The brief names one more template for a bugfix, for design-first and for `LEVEL 
 
 | Part | Content |
 |---|---|
-| Architecture | The Flows table. A diagram of the systems, if there are two or more flows or processes. Its edges name the flows |
+| Architecture | Design Approach. The Flows table. A diagram of the systems, if there are two or more flows or processes. Its edges name the flows |
 | Alternatives Considered | A code block with the typed signatures of each shape |
 | Data Models | Only stored data that changes, and types that two or more flows use. The exact type or schema: fields, types, defaults, constraints |
 | A part for each flow | The parts of the table in Flows above |
@@ -165,6 +195,27 @@ flowchart LR
     Desk -- check out --> Library
     Library --> DB[("SQLite")]
 ```
+
+### Design Approach
+
+**server:** Layered, because the rules are few. Rejected: Vertical slice, because all flows share the rules of a loan.
+
+```text
+route -> Library (rules) -> LoanStore -> SQLite
+```
+
+```text
+src/x/
+├── loans.py     # the rules
+├── renewals.py  # the route
+└── storage/     # the queries and the migrations
+tests/
+```
+
+| Folder | Holds | Can import |
+|--------|-------|------------|
+| `src/x/` | The routes, and `Library` with each rule | `storage/` |
+| `src/x/storage/` | Each query | Nothing of the app |
 
 ### Flows
 

@@ -70,6 +70,8 @@ FOCUS = {  # what one spec-explorer looks for. True: it is technical, so it wait
 }
 EXPLORERS = 3  # the most explorers at the same time
 STACK = SKILL / "principles" / "stack.md"  # its rules, its signs and the index of the tables in stack/
+APPROACHES = SKILL / "principles" / "approaches.md"  # the rules and the index of the design approaches in approaches/
+MOVES = ("all", "modules", "none")  # a new design approach moves all code now, one module at a time, or nothing
 OPTION_FIELDS = ("Recommendation", "Alternative", "Cost", "Left out")
 LEASE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
@@ -215,8 +217,9 @@ def inputs(state: dict, phase: str) -> list[str]:
 
 
 def step(state: dict) -> str:
-    """The step inside a phase: understand, approach, checks, project, standards or work. A spec that sync opened again
-    has no such keys. Only a new project has the key "project"."""
+    """The step inside a phase: understand, approach, checks, project, restructure, standards or work. A spec that sync
+    opened again has no such keys. Only a new project has the key "project". Only a repository with code that gets
+    another design approach has the key "restructure"."""
     if state.get("understanding", True) is None:
         return "understand"
     if state["phase"] in APPROACH_PHASES:
@@ -226,6 +229,8 @@ def step(state: dict) -> str:
             return "checks"
         if state.get("project", True) is None:
             return "project"
+        if "folders" not in state.get("restructure", {"folders": []}):
+            return "restructure"
         if (state.get("project") or {}).get("standards") == "wait":
             return "standards"
     return "work"
@@ -235,7 +240,8 @@ OPEN_STEP = {
     "understand": "the user did not confirm your understanding",
     "approach": "the approach has no answer",
     "checks": "the missing lint, format or type tools have no answer",
-    "project": "the folders of the new project have no answer",
+    "project": "the design approach and the folders of the new project have no answer",
+    "restructure": "the new design approach has no answer",
     "standards": "the design waits for the coding-standards skill",
 }
 
@@ -388,6 +394,8 @@ def phase_file(state: dict) -> Path:
         name = now_
     elif now_ == "standards":
         name = "project"
+    elif now_ == "restructure":
+        name = "design-approach"
     else:
         name = phase if phase in ("diagnose", "execute", "review") else "write"
     return PHASE_DIR / f"{name}.md"
@@ -473,7 +481,7 @@ def cmd_new(store: Store, a) -> None:
     }
     new_project = a.workflow != "bugfix" and is_new_project(store)
     if new_project:
-        state["project"] = None  # the folders, the standards and the verify skill that the user selects
+        state["project"] = None  # the design approach, the standards and the verify skill that the user selects
         state["no_suite"] = True
     (store.work / "request.md").write_text(request + "\n", encoding="utf-8")
     store.path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
@@ -546,14 +554,21 @@ def print_interview(store: Store, state: dict) -> None:
         return
     if state.get("project", True) is None and step(state) == "approach":
         print(f"NEW PROJECT The repository has no source code. READ {PHASE_DIR / 'project.md'}")
+    if "restructure" in state:
+        print(f"RESTRUCTURE {state['restructure']['request']}")
     print(f"STACK {STACK}")
     if step(state) == "checks":
         print("\n".join(checks.lines(store.root)))
         print(f"The brief of this phase comes after: spec.py checks {store.name} …")
         return
     if step(state) == "project":
-        print(f"ASK folders {' '.join(open_offers(store))}".strip())
+        print(f"ASK approach {' '.join(open_offers(store))}".strip())
+        print(f"APPROACHES {APPROACHES}")
         print(f"VERIFY_GUIDE {VERIFY_GUIDE}")
+        print(f"The brief of this phase comes after: spec.py project {store.name} …")
+        return
+    if step(state) == "restructure":
+        print(f"APPROACHES {APPROACHES}")
         print(f"The brief of this phase comes after: spec.py project {store.name} …")
         return
     for wish in state["parked"]:
@@ -644,6 +659,26 @@ def cmd_asked(store: Store, a) -> None:
     print("ASKED. The options come with the question about the approach, before the design.")
 
 
+def cmd_restructure(store: Store, a) -> None:
+    """The user wants another design approach or other folders in a repository with code. The design waits for the choice."""
+    request = " ".join(words(a.text).split())
+    if not request:
+        raise Stop("give the exact words of the user.", 2)
+    with store.edit() as state:
+        flow = flow_of(state)
+        if "project" in state:
+            raise Stop("a new project gets the question about the design approach without this command.", 2)
+        if state["workflow"] == "bugfix":
+            raise Stop("a bugfix moves no code. Start another spec for the new design approach.", 2)
+        if state["phase"] not in flow[: 1 + max(flow.index(p) for p in APPROACH_PHASES if p in flow)]:
+            raise Stop("the design is approved. Start another spec for the new design approach.", 2)
+        if state["status"] == "awaiting_approval":
+            raise Stop(f"a gate is open. First run: spec.py reject {store.name} --note …", 2)
+        state["restructure"] = {"request": request}
+    add_note(store, "Another design approach", request)
+    print("RESTRUCTURE. The question about the design approach comes after the approach, before the design.")
+
+
 SUBAGENT = "REPORT Your last message is the four report lines of your instructions, and no other text."
 
 
@@ -691,6 +726,7 @@ def cmd_explore(store: Store, a) -> None:
                 *(find_suite(state) if kind == finder else []),
                 *([f"ADR {x}" for x in find_adrs(store)] if kind in ("history", "architecture") else []),
                 *([f"STACK {STACK}"] if kind == "stack" else []),
+                *([f"APPROACHES {APPROACHES}"] if kind == "architecture" else []),
             ]
             print(write_lines(store, f"explore-{kind}", lines))
 
@@ -902,35 +938,71 @@ def library_gap(text: str) -> str | None:
     return None if body else "the library list has no row."
 
 
+def structure(state: dict) -> dict:
+    """The design approach that the user selected: {"approaches": {app: name}, "folders", "tree"}, and "move" in a
+    repository with code. Empty: this spec has no such question."""
+    return state.get("restructure") or state.get("project") or {}
+
+
+def read_structure(a, text: str, new: bool) -> dict:
+    """The selected design approach of each app and the selected tree."""
+    if not (re.search(r"^Q:", text, re.MULTILINE) and re.search(r"^A:[ \t]*\S", text, re.MULTILINE)):
+        raise Stop(
+            'the text must have the lines "Q: <the design approaches that you showed>" and "A: <exact words of the user>", '
+            "and the selected tree in a ```text block.",
+            2,
+        )
+    tree = re.findall(r"(?ms)^```text\n(.*?)^```", text)
+    lines = list(enumerate(tree[-1].splitlines())) if tree else []
+    folders = [f for _, f in spec_lint.top_folders(lines)]
+    if not folders:
+        raise Stop("the text has no ```text block with the selected folders. Each folder ends with /.", 2)
+    pairs = [[x.strip() for x in d.split("=", 1)] for d in a.design]
+    if not pairs or any(len(x) != 2 or not all(x) for x in pairs) or len({x[0] for x in pairs}) < len(pairs):
+        raise Stop("give --design '<app>=<design approach>' one time for each app, for example 'server=Layered'.", 2)
+    if bool(a.move) == new:
+        raise Stop(
+            "--move is only for a repository with code."
+            if new
+            else "--move has no value: all, modules or none. Ask the user how far the move goes.",
+            2,
+        )
+    return {
+        "approaches": dict(pairs),
+        "folders": list(dict.fromkeys(folders)),
+        "tree": spec_lint.folder_paths(lines),
+        **({"move": a.move} if a.move else {}),
+    }
+
+
 def cmd_project(store: Store, a) -> None:
-    """Record the folders, the standards and the verify skill of a new project, before the design."""
+    """Record the design approach and its folders. In a new project, also the standards and the verify skill."""
     text = words(a.text or "")
     with store.edit() as state:
-        if "project" not in state:
-            raise Stop("this is not a new project. Its folders exist already.", 2)
+        new = "project" in state
+        if not new and "restructure" not in state:
+            raise Stop(
+                "this is not a new project. Its folders exist already. If the user wants other ones, first run: "
+                f"spec.py restructure {store.name} …",
+                2,
+            )
         if state["approach"] is None:
             raise Stop(f"{OPEN_STEP['approach']}. Record it first.", 2)
-        old = state["project"] or {}
+        if not new and (a.standards or a.verify or a.tool):
+            raise Stop("--standards, --verify and --tool are only for a new project.", 2)
+        if not text and (a.design or a.move):
+            raise Stop("--design and --move need the text with the question, the answer and the tree.", 2)
+        key = "project" if new else "restructure"
+        old = state[key] or {}
         project = dict(old)
-        if text or not old:
-            if not (re.search(r"^Q:", text, re.MULTILINE) and re.search(r"^A:[ \t]*\S", text, re.MULTILINE)):
-                raise Stop(
-                    'the text must have the lines "Q: <the folders that you showed>" and "A: <exact words of the user>", '
-                    "and the selected tree in a ```text block.",
-                    2,
-                )
-            tree = re.findall(r"(?ms)^```text\n(.*?)^```", text)
-            folders = [f for _, f in spec_lint.top_folders(list(enumerate(tree[-1].splitlines())))] if tree else []
-            if not folders:
-                raise Stop("the text has no ```text block with the selected folders. Each folder ends with /.", 2)
-            project["folders"] = list(dict.fromkeys(folders))
-        offers = open_offers(store)
-        for key in offers:
-            if getattr(a, key) is None and key not in old:
-                raise Stop(f"--{key} has no value. Ask the user, and give the answer.", 2)
+        if text or "folders" not in old:
+            project |= read_structure(a, text, new)
+        for offer in open_offers(store) if new else ():
+            if getattr(a, offer) is None and offer not in old:
+                raise Stop(f"--{offer} has no value. Ask the user, and give the answer.", 2)
         if a.standards:
             project["standards"] = "wait" if a.standards == "yes" else "no"
-        elif "standards" not in project:
+        elif new and "standards" not in project:
             project["standards"] = "done"
         if a.verify:
             if a.verify != "no" and not VERIFY_FOLDER.fullmatch(a.verify):
@@ -941,12 +1013,15 @@ def cmd_project(store: Store, a) -> None:
                 raise Stop("--tool must name the tool that the user selected.", 2)
             project["verify"], project["tool"] = (None, None) if a.verify == "no" else (a.verify, words(a.tool))
         before, lease = step(state), state["lease"]
-        state["project"] = {**project, "at": stamp(now())}
+        state[key] = {**project, "at": stamp(now())}
     if text:
-        add_note(store, "New project", text)
-    print(
-        f"PROJECT folders={','.join(project['folders'])} standards={project.get('standards')} verify={project.get('verify') or 'no'}"
+        add_note(store, "Design approach", text)
+    more = (
+        f"standards={project.get('standards')} verify={project.get('verify') or 'no'}"
+        if new
+        else f"move={project['move']}"
     )
+    print(f"PROJECT folders={','.join(project['folders'])} {more}")
     go_next(store, before, lease)
 
 
@@ -1002,8 +1077,11 @@ def write_brief(store: Store, state: dict) -> Path:
             lines.append(
                 f"VERIFY_SKILL {plan['verify']} does not exist yet. A verify-skill task creates it with {plan['tool']}"
             )
-    if state.get("project") and phase in APPROACH_PHASES:
-        lines.append(f"FOLDERS {' '.join(f + '/' for f in state['project']['folders'])} The tree is in ANSWERS")
+    if (chosen_ := structure(state)) and phase in APPROACH_PHASES:
+        lines += [f"DESIGN_APPROACH {app}={name}" for app, name in chosen_.get("approaches", {}).items()]
+        lines.append(f"FOLDERS {' '.join(f + '/' for f in chosen_['folders'])} The tree is in ANSWERS")
+        if chosen_.get("move", "none") != "none":
+            lines.append(f"MOVE {chosen_['move']}")
     if phase in (*APPROACH_PHASES, "tasks"):
         lines += check_lines(store, state)
     lines += [f"TEST {c}" for c in test_commands(state)]
@@ -1127,6 +1205,7 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
                     out.append(f"  {t} ({count} criteria)")
         elif kind == "design":
             table = doc.find(r"flows")
+            out += [f"  Design approach {line}" for line in spec_lint.approach_lines(doc)]
             out += [
                 f"  Flow {row['flow']}: {row['trigger']} → {row['data out']}"
                 for _, row in (spec_lint.parse_table(doc, table, *spec_lint.FLOW_COLUMNS) if table else None) or []
@@ -1171,8 +1250,11 @@ def design_is_final(state: dict) -> bool:
 
 
 def design_decisions(store: Store) -> list[str]:
-    """The selected shape and each row of Key Decisions. These are the candidates for an ADR."""
-    doc, out = store.spec().docs["design"], []
+    """The design approach, the selected shape and each row of Key Decisions. These are the candidates for an ADR."""
+    doc = store.spec().docs["design"]
+    area = doc.find(r"design approach", (3,))
+    new = area and spec_lint.code_lines(doc, area)  # with no diagram, the section only names what the code has
+    out = [f"DECISION Design approach {line}" for line in spec_lint.approach_lines(doc)] if new else []
     alt, key = doc.find(r"alternatives considered"), doc.find(r"key (design )?decisions")
     if alt:
         reason = re.search(r"\*\*Reason:?\*\*:?\s*(.+)", doc.body(alt), re.IGNORECASE)
@@ -2234,6 +2316,10 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
                 fix_part += part
             else:
                 out += part
+    area = design.find(r"design approach", (3,))
+    if area and area.line not in seen:  # which folder holds what, and what it can import. The files name the folders
+        rules = "\n".join(line for _, line in design.prose(area.line + 1, area.end)).strip()
+        out += ["", "## Design approach", "", re.sub(r"\n{3,}", "\n\n", rules)]
     repro = (state.get("diagnosis") or {}).get("tests")
     if hide_fix and repro and not info.get("pass"):
         out += [
@@ -3694,10 +3780,17 @@ def parser() -> argparse.ArgumentParser:
     add(
         "project",
         cmd_project,
-        (["text"], {"nargs": "?", "help": 'the folders and the exact answers, or "-" for standard input'}),
+        (["text"], {"nargs": "?", "help": 'the design approaches, the exact answers and the tree, or "-"'}),
+        (["--design"], {"action": "append", "default": [], "metavar": "'APP=DESIGN APPROACH'"}),
+        (["--move"], {"choices": MOVES, "help": "in a repository with code: how far the change goes"}),
         (["--standards"], {"choices": ["yes", "no"]}),
         (["--verify"], {"metavar": "FOLDER|no", "help": "the folder of the verify-<app> skill that the user wants"}),
         (["--tool"], {"help": "the tool that drives the app"}),
+    )
+    add(
+        "restructure",
+        cmd_restructure,
+        (["text"], {"help": 'the words of the user that ask for another structure, or "-" for standard input'}),
     )
     add("asked", cmd_asked, (["words"], {"nargs": "+", "help": "the words of the request that ask for options"}))
     add("research", cmd_research, (["need"], {"nargs": "+", "help": "a need that no table of the stack answers"}))

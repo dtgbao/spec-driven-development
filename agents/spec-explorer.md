@@ -78,15 +78,17 @@ How the code is built where the change goes.
 
 1. Trace the behavior through the modules. Find each reader and writer of its state, not only the direct callers: reports, exports, jobs, tests.
 2. Find who owns each state, the interfaces that others call, the stored data and its migrations.
-3. Find the tests that cover the behavior, and the interface that they use.
-4. If the brief has `ADR` lines, do steps 2 to 5 of the part history for the records of this architecture.
-5. Look for `coding-standards/SKILL.md`, or the old `coding-standard/SKILL.md`, in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it exists, read `rules/_topics.md` next to it. Select each topic that has a kind of task and no glob, if the change has such a task. A script selects the topics with globs.
+3. Name the design approach of the code. Read the `APPROACHES` file, and `overview.md` in `approaches/backend/` or `approaches/frontend/` next to it. Read the nearest option with `sed '/^## Code$/,$d' <file>`. Compare the folders and the imports of three modules with it. If the code follows none, write "none" and what the modules near the change do.
+4. Find the tests that cover the behavior, and the interface that they use.
+5. If the brief has `ADR` lines, do steps 2 to 5 of the part history for the records of this architecture.
+6. Look for `coding-standards/SKILL.md`, or the old `coding-standard/SKILL.md`, in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it exists, read `rules/_topics.md` next to it. Select each topic that has a kind of task and no glob, if the change has such a task. A script selects the topics with globs.
 
 ```markdown
 # Exploration: architecture
 
 **Standards:** `<folder name of each selected topic>`, or none
 **ADRs:** `<path of each selected record that is Accepted>`, or none
+**Design approach:** <app>: <name>. <the direction of the calls, with real names> `file:line`
 
 ## How it is built
 - <module>: <what it owns> `file:line`

@@ -18,8 +18,3 @@ Checked: 2026-12-25
 | Tests of the full app | **XCUITest** |
 | Lint | **SwiftLint** |
 | Format | SwiftFormat · **swift-format** (part of the toolchain) |
-
-## Layouts
-
-- **By feature**: `<App>/App/`, `<App>/Features/<Feature>/`, `<App>/Core/`, `<App>/Resources/`, `<App>Tests/`, `<App>UITests/`
-- Local packages (more than one app target, or slow builds): `<App>/`, `Packages/<Feature>/`, `Packages/Core/`

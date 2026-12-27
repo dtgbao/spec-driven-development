@@ -11,13 +11,17 @@ POST /orders                          # route: OrderIn -> 201 OrderOut
 
 ## Rules
 
-- **What the app has comes first**: keep its layers. The layers below are for a new app, or for an app that has them. Do not add a layer that only passes calls.
+- **What the app has comes first**: keep its layers. The user selects the layers of a new app, and that choice wins over the names below. Do not add a layer that only passes calls.
 - **Calls go one way**: route, then service, then repository. No layer calls back.
-- **A thin route**: it reads the input, calls one method of a service, and turns the result or the error into a status.
+- **A thin route**: it reads the input, calls one method of a service, and turns the result into a status.
+- **Errors become a status in one place**: a common error, such as not found, has one shared handler. Each module has the handlers of its own errors. No file knows the errors of all modules.
 - **The service knows no framework**: it takes plain values and raises errors of the domain. So a job, a command and a test can call it.
 - **The domain owns the rules of its state**: one type or module refuses an illegal change. The service asks it, and does not repeat the rule.
-- **The repository has all queries**: one for each thing that is saved as a whole, not one for each table. It does not commit.
+- **The repository has all queries**: one for each thing that is saved as a whole, not one for each table. It does not commit, except in Hexagonal: there, the adapter commits when it saves.
 - **One transaction for each use case**: the service commits one time. The session of the data library is the unit of work. Write a class for it only when one use case saves through two or more repositories. Do no slow outside call in the transaction.
+- **Request-scoped commit**: the service commits, unless the user selected a commit for each request. Hexagonal never uses it. Then the dependency of the session commits after the route returns, and no other code commits. An ID that you need earlier comes from a flush.
+- **No event before the commit**: with a request-scoped commit, a `publish()` in the service runs before the commit. A rollback cannot take it back. Save the event in an outbox table in the same transaction. A worker sends it.
+- **Workers and commands open their own transaction**: they have no request, so no dependency commits for them. Each one has its own transaction block.
 - **Dependencies come from outside**: a service gets its repository, client and clock as arguments. One place builds them, so a test can give others.
 - **Three shapes of data**: the input, the output and the stored row have separate types. The output type reads the row, so no route returns a stored row.
 - **The database guards the rules too**: unique, foreign key, check and not null. A check only in code loses a race.

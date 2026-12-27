@@ -1,6 +1,6 @@
 ---
 name: spec-analyst
-description: Digs deeper into a spec on request. Finds conflicts, ambiguity and gaps in the requirements, or suggests two or three design approaches. Use only when the spec skill starts it.
+description: Digs deeper into a spec on request. Finds conflicts, ambiguity and gaps in the requirements, or suggests two or three ways to build the change. Use only when the spec skill starts it.
 tools: Read, Grep, Glob, Bash, Write
 model: opus
 effort: medium

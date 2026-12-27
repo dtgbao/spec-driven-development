@@ -15,7 +15,7 @@ A need that many apps have already has a library that many teams use and test. T
 
 ## Tables
 
-The folder `stack` has one table for each platform. Read only the tables of the change. The options are in the order of their use, and the default is bold. The folder layouts below a table are for a new app: an app that exists keeps its own.
+The folder `stack` has one table for each platform. Read only the tables of the change. The options are in the order of their use, and the default is bold.
 
 | Platform | Table |
 |---|---|

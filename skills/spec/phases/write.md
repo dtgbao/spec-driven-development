@@ -9,7 +9,7 @@ You write the documents yourself. The phase `plan` has three documents and one g
 3. Ask before you write, not after. If a decision of the user is open, ask one round, and record it with `TOOL log`. For a difference between the agreed understanding and the code, show both values.
    - `requirements` in design-first: get the criteria from `design.md`. Ask only about gaps of the business. Then do the check in the template: each defect of the design is a question.
    - `tasks`: there is no interview. Write it at once.
-   - A `FOLDERS` line: the user selected these top folders and the tree in `ANSWERS`. Put each file into them. For another top folder, ask, and record the new tree with `TOOL project`.
+   - A `DESIGN_APPROACH` line: the user selected the design approach and the tree in `ANSWERS`. Put each file and each rule where they say. For `design.md`, first read the file of the selected option in full, with its code. For a server, also read the code of the backend overview. For another folder, ask, and record the full round again with `TOOL project`.
 4. If an answer changes an approved document, change that document first: read `sync.md`.
 
 ## 2. Open the gate
@@ -22,7 +22,7 @@ Run `TOOL gate <name>`.
 Show the gate to the user:
 
 - The links of the `LINK` line, copied with no change. Do not copy a part of a document into the chat.
-- The summary lines. Show each `App V` line in full: the flow and its result. The user approves these flows.
+- The summary lines, with the `Design approach` lines first. Show each `App V` line in full: the flow and its result. The user approves these flows.
 - Each `BASELINE` line that is not `exit=0`, and each `PARKED` line.
 - Each `Not now` line: the practice that the design leaves out, and what would make it necessary.
 - Each warning with its reason. Each `INFO` line as one short item.
@@ -33,7 +33,7 @@ Show the gate to the user:
 |---|---|
 | requirements | Each criterion is correct, and none is absent. |
 | requirements, in design-first | Also: the design agrees with each criterion. You checked your own design, so recommend `Dig deeper`. |
-| design | The `Flow` lines, if there are any, are all the flows of the change. The selected shape, the test seams and the safety fact are correct. The tests will use only these seams. The V cases, if there are any, are the flows that prove the feature in the running app. If the design has a User Interface: each screen, and what it shows in each wait and failure, are what the user wants to see. |
+| design | The `Flow` lines, if there are any, are all the flows of the change. Each one follows the design approach. The selected shape, the test seams and the safety fact are correct. The tests will use only these seams. The V cases, if there are any, are the flows that prove the feature in the running app. If the design has a User Interface: each screen, and what it shows in each wait and failure, are what the user wants to see. |
 | tasks | The slices and their order are correct. Code starts after this gate. |
 | plan | All of the above, and for a bugfix also the `CAUSE`. Code starts after this gate. |
 
@@ -60,7 +60,7 @@ After the answer:
 
 Each `DECISION` line of `approve` is a candidate for an architecture decision record (ADR).
 
-1. Select the significant ones: a real alternative existed, and a later change of the choice is expensive. Examples are a dependency, a data model, a public interface, or the owner of a state.
+1. Select the significant ones: a real alternative existed, and a later change of the choice is expensive. Examples are the design approach, a dependency, a data model, a public interface, the owner of a state, or the owner of the commit.
 2. Ask one question: "Do you want to record these decisions in `docs/adr/`?" List each candidate in one line: record or skip, and the reason. If none is significant, recommend no. If the user already answered, do not ask.
 3. On a yes, read the file on the `ADR` line and do its steps for the decisions that the user selected.
 4. Then give a link to each new file, for example `[0004-keep-sessions.md](docs/adr/0004-keep-sessions.md)`, and go on in the same turn. The user reads the files later. `/spec-adr <name>` records the decisions later.

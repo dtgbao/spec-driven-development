@@ -1,0 +1,139 @@
+# Backend design approaches
+
+Each file shows the same use case: **cancel an order**. Business rule: you cannot cancel an order that is shipped. The examples use FastAPI.
+
+## Approaches
+
+Select one of the first three.
+
+| Approach | File | Use it when |
+|---|---|---|
+| Layered (default) | `layered.md` | The project is mostly CRUD |
+| DDD + Hexagonal | `ddd-hexagonal.md` | There are many business rules |
+| Vertical slice | `vertical-slice.md` | Features change independently |
+
+These two are additions. Use one on top of the selected approach, and only if a requirement needs it.
+
+| Addition | File | Use it when |
+|---|---|---|
+| CQRS | `cqrs.md` | Reads and writes are very different |
+| Event-driven | `event-driven.md` | One action starts work in other modules |
+
+A library or a command with no server has its code in `src/<package>/`.
+
+## Who commits
+
+| Choice | How | Better when |
+|---|---|---|
+| **The service** (default) | The service or the handler commits one time for each use case | A job or an event follows the commit |
+| **The adapter** (only DDD + Hexagonal) | `save` of the repository commits. The use case calls it one time, as the last step | The use case must know no session |
+| Request-scoped | `get_session` commits after the route returns. No other code commits | One request changes many repositories, and nothing runs after the commit |
+
+```text
+request -> open session -> router -> service, repository -> commit -> response
+                                        |
+                                     error -> rollback -> exception handler -> error response
+```
+
+- All changes of a use case are saved, or none.
+- Routers do not call `commit()`. A repository calls it only in DDD + Hexagonal.
+- Do not offer the request-scoped commit for DDD + Hexagonal.
+- Routers do not catch business errors. The exception handlers change them to HTTP errors, such as `404`. The rollback occurs first.
+- If you need a new ID before the commit, call `await session.flush()`.
+- Workers and CLI commands have no request. They open their own session with `async with SessionLocal() as session:`, and the service or the adapter commits. If no called code commits, use `async with SessionLocal.begin() as session:`.
+- Lazy loading does not work with `AsyncSession`. Load related rows with `selectinload`.
+- For PostgreSQL, use `postgresql+asyncpg://` in the URL.
+- Async does not make one query faster. It helps when many requests wait for the database at the same time, and it needs an async driver.
+
+## Who handles an error
+
+| Error | Handler |
+|---|---|
+| A common error, such as not found | One handler in `app/shared/exception_handlers.py`. The error of a module extends `NotFoundError`, and needs no handler |
+| An error of one module | `exception_handlers.py` of that module |
+
+- `main.py` has one line for the shared handlers, and one line for each module.
+- A module can have its own handler for a common error, if its response needs more data. FastAPI takes the handler of the nearest class.
+- An error goes into `app/shared/` only if two modules need it.
+- Layered and Vertical slice have no modules, so `app/exception_handlers.py` has all handlers. If this file grows, divide it by domain in the same way.
+
+## Other languages and frameworks
+
+The approaches work in all languages, but some frameworks make an approach easier or harder.
+
+The approaches are about how you divide code and which way dependencies point. A floor plan is the same in brick or wood; only the building technique changes.
+
+- **NestJS, Spring, ASP.NET Core:** dependency injection is built in, so Hexagonal and CQRS are easy. NestJS has an official CQRS package.
+- **FastAPI, Express:** they set almost no structure. You can use any approach, but you must keep the rules yourself.
+- **Django, Rails, Laravel:** the ORM model is the center. Layered fits well, and Hexagonal works against the framework.
+- **React:** Vertical slice fits well, as one folder for each feature. DDD is rarely useful in the UI.
+
+In TypeScript, a port is an `interface`. In Python, it is a `Protocol` or an abstract class (`ABC`).
+
+## Code
+
+### `app/db.py`
+
+Shared setup. All examples use this file. It does not commit.
+
+```python
+from typing import Annotated
+
+from fastapi import Depends
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
+
+engine = create_async_engine("sqlite+aiosqlite:///orders.db")
+SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
+
+
+class Base(DeclarativeBase): ...
+
+
+async def get_session():
+    async with SessionLocal() as session:
+        yield session  # an error before the commit saves nothing
+
+
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
+```
+
+To make the tables, import the model files, then run this one time:
+
+```text
+async with engine.begin() as conn:
+    await conn.run_sync(Base.metadata.create_all)
+```
+
+### `app/db.py` with a request-scoped commit
+
+Use it only if the user selected it, and never with DDD + Hexagonal. Then remove each `commit()` from the services and the handlers. `OrderService` no longer needs the session.
+
+```python
+from typing import Annotated
+
+from fastapi import Depends
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
+
+engine = create_async_engine("sqlite+aiosqlite:///orders.db")
+SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
+
+
+class Base(DeclarativeBase): ...
+
+
+async def get_session():
+    async with SessionLocal() as session:
+        try:
+            yield session  # the request runs here
+            await session.commit()  # one commit for each request
+        except Exception:
+            await session.rollback()
+            raise
+
+
+SessionDep = Annotated[AsyncSession, Depends(get_session, scope="function")]
+```
+
+`scope="function"` makes FastAPI commit **before** it sends the response. With the default scope, the client can get `200` when the commit fails. This option needs FastAPI 0.121 or later.

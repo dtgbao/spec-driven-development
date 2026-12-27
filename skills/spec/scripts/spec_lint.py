@@ -610,6 +610,59 @@ def top_folders(lines: list[tuple[int, str]]) -> list[tuple[int, str]]:
     return found
 
 
+def tree_paths(lines: list[tuple[int, str]]) -> list[tuple[int, str, str]]:
+    """Each line of a file tree: (line, sign, path). What is below a new folder is new. A folder ends with "/"."""
+    found: list[tuple[int, str, str]] = []
+    above: list[tuple[int, str, str]] = []  # the column, the sign and the path of each open folder
+    for n, line in lines:
+        m = TREE_LINE.match(line)
+        if not m or not re.match(r"[\w@.(\[<-]", m.group(3)):
+            continue
+        name = m.group(3).split()[0].removeprefix("./")
+        if name in (".", ""):
+            continue
+        while above and above[-1][0] >= m.start(3):
+            above.pop()
+        path = (above[-1][2] if above else "") + name
+        sign = m.group(1) or ("+" if above and above[-1][1] == "+" else "")
+        found.append((n, sign, path))
+        if name.endswith("/"):
+            above.append((m.start(3), sign, path))
+    return found
+
+
+def folder_paths(lines: list[tuple[int, str]]) -> list[str]:
+    """Each folder of the tree that the user selected."""
+    paths = [p if p.endswith("/") else p.rpartition("/")[0] for _, _, p in tree_paths(lines)]
+    return list(dict.fromkeys(p.rstrip("/") for p in paths if p))
+
+
+def not_selected(path: str, tree: list[str]) -> str | None:
+    """The first folder of a new file that the selected tree does not have. A folder with no folder below it is free:
+    the design divides it. A name such as <feature> stands for each name."""
+    parts, level = path.split("/")[:-1], [t.split("/") for t in tree]
+    if parts and (parts[0] == "docs" or parts[0].startswith(".")):
+        return None
+    for i, part in enumerate(parts):
+        below = [t for t in level if len(t) > i]
+        if not below:
+            return None
+        forms = {t[i]: ".+".join(map(re.escape, re.split(r"<[^>]*>", t[i]))) for t in below}
+        level = [t for t in below if t[i] == part] or [t for t in below if re.fullmatch(forms[t[i]], part)]
+        if not level:
+            return "/".join(parts[: i + 1])
+    return None
+
+
+def approach_lines(doc: Doc) -> list[str]:
+    """What Design Approach says: the line of each app, or the first line."""
+    area = doc.find(r"design approach", (3,))
+    text = [line.strip() for _, line in doc.prose(area.line + 1, area.end)] if area else []
+    text = [line for line in text if line and not line.startswith(("|", "#", "---"))]
+    apps = [line.replace("**", "") for line in text if re.match(r"\*\*[^*]+:\*\*|\*\*[^*]+\*\*:", line)]
+    return apps or text[:1]
+
+
 FLOW_COLUMNS = ("flow", "trigger", "data in", "data out")
 
 
@@ -1394,6 +1447,7 @@ class Linter:
                 )
         self.app_checks(doc, at, known)
         level = spec.state_value("design_level")
+        self.design_approach(doc, level)
         self.level(doc, level)
         self.interface(doc, level)
         limit = {c.id for c in spec.criteria if LAST_TRY.search(c.text)}
@@ -1573,6 +1627,40 @@ class Linter:
                 f'"{plan.title}" repeats tasks.md. Remove it, so that the plan has one place.',
                 "plan",
             )
+
+    def selection(self) -> dict:
+        """The design approach and the folders that the user selected, in a new project or for a restructure."""
+        return self.spec.state_value("restructure") or self.spec.state_value("project") or {}
+
+    def design_approach(self, doc: Doc, level: str | None) -> None:
+        """The design names its design approach. A selected one also has its diagram, its tree and its import rules."""
+        if self.spec.bugfix:
+            return
+        s, table = doc.find(r"design approach", (3,)), doc.find(r"flows")
+        chosen = self.selection().get("approaches") or {}
+
+        def wrong(message: str, subject: str) -> None:
+            self.add(doc, s.line if s else 1, "error", "DESIGN_APPROACH", message, subject)
+
+        if s and table and s.line > table.line:
+            message = "Design Approach comes before Flows, because each flow obeys it."
+            self.add(doc, s.line, "warning", "DESIGN_APPROACH", message, "order")
+        if not s:
+            message = 'Architecture has no "### Design Approach".'
+            if chosen:
+                wrong(f"{message} The user selected {', '.join(chosen.values())}.", "section")
+            elif level == "high" or (level == "low" and table):
+                message += " Name the design approach of the code in one or two sentences."
+                self.add(doc, 1, "warning", "DESIGN_APPROACH", message, "section")
+            return
+        for app, name in chosen.items():
+            line = next((l.lower() for l in approach_lines(doc) if l.lower().startswith(f"{app.lower()}:")), "")
+            if any(part.strip().lower() not in line for part in name.split("+")):
+                wrong(f'no line names the choice of the user. Write "**{app}:** {name}, because <the fact>".', app)
+        if chosen and len(code_blocks(doc, s)) < 2:
+            wrong("Design Approach needs two ```text blocks: the diagram, and the tree that the user selected.", "tree")
+        if chosen and not parse_table(doc, s, "folder", "holds", "can import"):
+            wrong('Design Approach has no table "| Folder | Holds | Can import |".', "table")
 
     def level(self, doc: Doc, level: str | None) -> None:
         """The parts that a design needs at its level. A complete spec has no state, so it has no level."""
@@ -2036,21 +2124,36 @@ class Linter:
                     self.add(doc, n, "warning", "FLOW_PART", f"the comment cites {cid}, which is not a criterion.", cid)
 
     def selected_folders(self, doc: Doc, area: Section) -> None:
-        """In a new project, the user selected the top folders before the design. The tools have hidden folders and docs/."""
-        selected = (self.spec.state_value("project") or {}).get("folders")
+        """The user selected the folders before the design. The tools have hidden folders and docs/. A restructure also
+        shows the old folders, so there only a new file counts."""
+        chosen, lines = self.selection(), code_lines(doc, area)
+        selected = chosen.get("folders")
         if not selected:
             return
-        for n, name in top_folders(code_lines(doc, area)):
-            if name not in selected and name != "docs" and not name.startswith("."):
-                self.add(
-                    doc,
-                    n,
-                    "error",
-                    "FOLDER_NEW",
-                    f"the user did not select the top folder {name}/. They selected: {', '.join(f + '/' for f in selected)}. "
-                    "Move its files, or ask the user and record the new tree with spec.py project.",
-                    name,
-                )
+
+        def wrong(n: int, folder: str, subject: str) -> None:
+            self.add(
+                doc,
+                n,
+                "error",
+                "FOLDER_NEW",
+                f"the user did not select {folder}/. They selected: {', '.join(f + '/' for f in chosen.get('tree') or selected)}. "
+                "Move its files, or ask the user and record the new tree with spec.py project.",
+                subject,
+            )
+
+        lost = set()
+        if not chosen.get("move"):
+            for n, name in top_folders(lines):
+                if name not in selected and name != "docs" and not name.startswith("."):
+                    lost.add(name)
+                    wrong(n, f"the top folder {name}", name)
+        signs = any(CHANGED_FILE.match(line) for _, line in lines)
+        for n, sign, path in tree_paths(lines) if chosen.get("tree") else ():
+            folder = not_selected(path, chosen["tree"]) if sign == "+" or not signs else None
+            if folder and folder.split("/")[0] not in lost and folder not in lost:
+                lost.add(folder)
+                wrong(n, folder, folder)
 
     def look(self, doc: Doc, system: Section | None) -> None:
         """A theme has a reason and its own values."""

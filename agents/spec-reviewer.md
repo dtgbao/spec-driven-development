@@ -59,6 +59,7 @@ If a blocker has the same cause as a finding of `PREVIOUS`, set `"same_as": "R<n
 - A test that does not give the code the input that its criterion names, for example a time zone that the function does not take. Compare each criterion with the signature and with its test.
 - A line of Blast Radius whose reader breaks. Follow the changed state to each reader.
 - Code that differs from the selected shape of the design: the owner of each state, the signatures, the errors, the order of saves and outside calls in a call tree. Also code that builds by hand what a library of Key Decisions does.
+- Code that breaks Design Approach: an import that its table does not permit, a rule outside its place, or a call that skips a layer. After a move of code, also a behavior that changed.
 - A row of the table in User Interface, or an event of the call tree, that the code does not have. An example is a dialog with no keyboard exit.
 - An error of the user interface that the code shows in a form or a component other than the design names.
 - An event of the user interface with no test, for example a second press or a cancel. The lint finds only a text with no case.

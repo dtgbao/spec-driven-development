@@ -55,4 +55,5 @@ After the answer, record the table and the exact words:
 |---|---|
 | At the question about the approach | Change the approach, and record the full answer with `TOOL approach` |
 | At the gate of the design or of the plan | No change: ask for the approval again. A change: record it with `TOOL approach`, then `TOOL reject` with the exact words, then `TOOL next` |
+| At a question or a gate, about the design approach or the folders | Do sections 2 to 4 of `design-approach.md`. If a gate is open, then run `TOOL reject` and `TOOL next` |
 | After the approval of the design | No change: `TOOL log`, then continue. A change: record it with `TOOL approach`, then read `sync.md`, because the design changes first |

@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Run a spec workflow from a request to tested code, with a gate after each artifact. Covers requirements-first, design-first, bugfix and quick specs in .specs/<name>/. Use when the user asks for a spec, or wants to plan a feature or a bug fix before code. Use also to continue, analyze, sync or run a spec.
+description: Run a spec workflow from a request to tested code, with a gate after each artifact. Covers requirements-first, design-first, bugfix and quick specs in .specs/<name>/. Use when the user asks for a spec, or wants to plan a feature, a bug fix or a refactor of the project before code. Use also to continue, analyze, sync or run a spec.
 argument-hint: new|continue|analyze|sync|run <name> | status
 ---
 
@@ -39,6 +39,7 @@ REQUEST
 ```
 
 4. If the request asks for options, such as "any approaches for this feature?" or "check for alternative options and recommend one", read `phases/options.md`.
+5. If the request asks for another structure of a repository with code, run `TOOL restructure <name> "<exact words that ask for it>"`. Examples are "refactor this project", "change the folders" and "move to vertical slices". The question about the design approach then comes before the design. A clean-up inside one module is not such a request.
 
 ## Ask the user
 
@@ -56,6 +57,7 @@ Use the question tool of the harness for each interview round and each gate, for
 
 - `next` prints the phase. Read only the file on its `READ` line, and do what it says.
 - The user can ask for options in any reply: "any approaches", "any better options", "check the alternatives", or the same in other words. Read `phases/options.md`, and do not answer from memory.
+- The user can ask for another structure before the design is approved. If a gate is open, run `TOOL reject` first. Then run `TOOL restructure` and `TOOL next`. After the approval of the design, it is another spec.
 - Do not edit `state.json` or the checkboxes. `TOOL` writes them.
 - `.specs/<name>/` holds only the artifacts and the review reports in `reviews/`. The working files are in `.specs/<name>/.flow/`. `TOOL` deletes that folder after the user approves the review.
 - The next session has only the files. So each answer, rule and choice goes into `interview.md` or a document.

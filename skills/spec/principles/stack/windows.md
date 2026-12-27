@@ -14,8 +14,3 @@ Checked: 2026-12-25
 | Tests | **xUnit** · NUnit · MSTest |
 | Lint | **.NET analyzers** · SonarAnalyzer · Roslynator |
 | Format | **CSharpier** · `dotnet format` |
-
-## Layouts
-
-- **By feature**: `src/<App>/Features/<Feature>/` with its view and view model, `src/<App>/Services/`, `src/<App>.Core/`, `tests/<App>.Tests/`
-- By type (few screens): `src/<App>/Views/`, `src/<App>/ViewModels/`, `src/<App>/Services/`, `tests/<App>.Tests/`

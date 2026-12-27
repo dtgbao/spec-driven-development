@@ -24,6 +24,33 @@ The API stores the upload in a staging folder and puts a job in a queue. A separ
 
 The API does only I/O work. The Worker does all CPU work.
 
+### Design Approach
+
+**backend:** Layered, because the API has few rules. Rejected: Vertical slice, because all routes share the owner check.
+
+**frontend:** Feature folders + query cache, because the page shows server data. Rejected: By type, because more pages come later.
+
+```text
+route -> service (rules) -> repository -> Postgres
+page -> hook -> api -> route
+```
+
+```text
+backend/
+├── app/
+│   └── assets/  # the API and its part of the data
+└── worker/      # the processing
+frontend/
+└── app/
+    └── assets/  # the dashboard page
+```
+
+| Folder | Holds | Can import |
+|---|---|---|
+| `backend/app/assets/` | The routes, the owner check and the queries | Nothing of `worker/` |
+| `backend/worker/` | The processing | The queries of `backend/app/assets/` |
+| `frontend/app/assets/` | The page, its hook and its calls | Nothing of `backend/` |
+
 ```mermaid
 flowchart LR
     Dashboard -->|upload, list, link, delete| API
@@ -35,18 +62,6 @@ flowchart LR
 ```
 
 After an upload, the dashboard calls `GET /assets/{id}/status` every 3 seconds until the asset is `ready` or `failed`.
-
-### File Changes
-
-`+` is new.
-
-```diff
-+backend/
-+├── app/assets/         # the API and its part of the data
-+└── worker/             # the processing
-+frontend/
-+└── app/assets/         # the dashboard page
-```
 
 ### Alternatives Considered
 

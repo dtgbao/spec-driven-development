@@ -12,7 +12,7 @@ Other implementers work in this repository at the same time. Change only the fil
 
 ## Steps
 
-1. Read the extract, then the files that it names. If the extract has a `Standards` part, your code and your tests obey each rule there. Open the file of a rule if the rule is not clear.
+1. Read the extract, then the files that it names. If the extract has a `Standards` part, your code and your tests obey each rule there. Open the file of a rule if the rule is not clear. If the extract has a `Design approach` part, put each rule and each query into the folder that it names, and import only what it permits.
 2. `kind=behavior`:
    1. Write one test for the first test case, through the seam that the extract names. Use the expected value from the table. Do not calculate it as the code does.
    2. Run the `RED` command of the extract. Read the failure. It must be the failure that the missing behavior causes, not a typing error.
@@ -26,7 +26,7 @@ Other implementers work in this repository at the same time. Change only the fil
    2. Write one test for each case, with the framework that the seam names. Find an element by its role or its label, not by a CSS class.
    3. Run the `GREEN` command. If a test fails, read the log. Correct the test only if the test is wrong. If the app is wrong, report `failed` with the case and the log path.
    4. If the browser or a server does not start, report `blocked` with the error. Install no browser.
-6. `kind=setup`: make the files of the task. Install the pinned dependencies that these files declare, in the project only (a virtual environment, `node_modules`). Run the `GREEN` command.
+6. `kind=setup`: make the files of the task. Install the pinned dependencies that these files declare, in the project only (a virtual environment, `node_modules`). If the task moves a module, change only its place and its imports, not its behavior. Run the `GREEN` command.
 
 ## Rules
 

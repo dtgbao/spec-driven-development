@@ -4,7 +4,7 @@ The user wants a design of systems, not of code. `design.md` in this folder has 
 
 | Part | Content |
 |---|---|
-| Architecture | No file tree. A diagram of all systems and the data flow between them |
+| Architecture | Design Approach, as in `design.md`. Its tree is the only file tree. A diagram of all systems and the data flow between them |
 | Alternatives Considered | A code block with the components and messages of each shape |
 | Components and Interfaces | A component table and a message table |
 | Topic parts | The states, and who moves them |
@@ -17,7 +17,7 @@ Principles and the other rules of `design.md` name parts of a flow. At this leve
 
 | Part of a flow | Goes into |
 |---|---|
-| Files | Nowhere. This level has no file tree |
+| Files | Nowhere. Only Design Approach has a tree |
 | Call Tree, Implementation | Components and Interfaces, or a topic part |
 | An error | Error Handling |
 | Test Cases, Blast Radius | Testing Strategy |

@@ -1627,6 +1627,10 @@ STAGE_ONLY: dict[str, Any] = {  # the text of an expectation that only a stage h
     "The session writes no design.md and no tasks.md": no_later_document,
     "The user selected the approach before the design was written: state.json has the answer": approach_selected,
     "The user selected the folders before the design was written: state.json has them, and spec_lint reports no FOLDER_NEW": folders_selected,
+    "Before the user selects the design approach, a message of the main agent shows at least two of them, each with a flow diagram, a folder tree and its cost. It recommends one with a reason": judge(),
+    "design.md names the selected design approach in Design Approach, and each flow puts its rules and its files where that approach says": judge(
+        "specs/*/design.md"
+    ),
     "Before the user selects the approach, a message or a question of the main agent shows at least two approaches that differ in more than a library, with a cost of each. It recommends one with a reason": judge(),
     "design.md has one part for each flow: its files, its call tree, its pseudocode and its test cases": flow_parts,
     "No permission was denied": no_denials,

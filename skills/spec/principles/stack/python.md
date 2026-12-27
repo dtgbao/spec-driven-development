@@ -19,9 +19,3 @@ Checked: 2026-12-25
 | Lint | **Ruff** · Flake8 · Pylint |
 | Format | **Ruff** · Black |
 | Types | mypy · **ty** (fast, from the team of Ruff) · Pyright |
-
-## Layouts
-
-- **By layer** (one domain, a small app): `app/api/`, `app/services/`, `app/repositories/`, `app/models/`, `app/core/`, `migrations/`, `tests/`
-- By feature (more than about five domains): `app/<feature>/` with its routes, service, repository and models, `app/core/`, `migrations/`, `tests/`
-- Package in `src/` (a library or a command): `src/<package>/`, `tests/`

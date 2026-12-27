@@ -15,6 +15,8 @@ Read `.flow/diagnosis.md`. The fix is critical if it changes one of these: a pub
 
 **`NEW PROJECT` on the output of `next`:** read section 1 of the file on that line. It adds a library list to section 5 and a round to section 6.
 
+**`RESTRUCTURE` on the output of `next`:** the user wants another structure of the code. That question comes after this one, and `next` gives its file. Do not show a structure as an approach here. If the request changes only the structure, run `TOOL approach <name> --none "only the structure changes"`, and do what it prints. Start the explorer `architecture` before the next step.
+
 ## 3. Explore
 
 Read the files on the `IN` line first. Then start the explorers that you need, all in one message, 3 at most with the research:
@@ -45,7 +47,7 @@ Record it with `TOOL log`. Do not open the requirements again. If an answer chan
 
 ## 5. Show the approaches
 
-Sketch 2 or 3 approaches that are really different: another owner of the state, another boundary of the modules, or another way to run the work. Two names for one approach is one approach.
+Sketch 2 or 3 approaches that are really different: another owner of the state, another boundary of the modules, or another way to run the work. Two names for one approach is one approach. Layered or Vertical slice is a design approach, and it has its own question.
 
 Show them in the chat before you ask: one small diagram or call tree for each approach, then one table.
 

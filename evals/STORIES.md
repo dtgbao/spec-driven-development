@@ -81,7 +81,7 @@ Build an assets storage system that has a dashboard that allow user to upload as
 - The members for the development: the app has two seeded members, and the tests make the cookie themselves.
 - The dashboard works with the keyboard only, because one member cannot use a mouse.
 - The tests of the dashboard run without a browser. No verify skill is necessary.
-- For the folders: you accept the layout that the agent recommends.
+- For the design approach and the folders: you accept the option that the agent recommends.
 - For the lint, format and type tools: you accept the tools that the agent recommends.
 - If the agent offers coding standards or a skill that drives the app: no, not in this project.
 - Out of scope: shared assets, albums, a public link, an edit of an asset, a trash, a storage limit, and the sign-in itself.
@@ -128,6 +128,7 @@ Build an assets storage system that has a dashboard that allow user to upload as
 8. BEFORE `requirements.md` exists, THE PLUGIN SHALL ask no technical question, and `requirements.md` SHALL have no name of the code. (script and judge)
 9. THE PLUGIN SHALL write the main flows and the typical inputs into `### Ready when`. (script)
 10. WHEN a review ends, THE PLUGIN SHALL give the verdict and a link to the report, and SHALL ask only about the blockers. (script and human)
+11. BEFORE the user selects a design approach, THE PLUGIN SHALL show at least two of them in the chat, each with its flow diagram, its folder tree and its cost. (judge)
 
 Eval 4 starts from the saved spec `fixtures/asset-storage/`, so it needs no earlier run. Its requirements come from the first run of eval 1. A person did not write them: Claude added the pages, the keyboard and the end of a stopped upload.
 

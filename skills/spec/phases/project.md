@@ -1,11 +1,11 @@
 # Phase: a new project
 
-Goal: the user selects each library, the folders, the coding standards and the verify skill, before the design exists. Only a repository with no source code needs this file.
+Goal: the user selects each library, the design approach with its folders, the coding standards and the verify skill, before the design exists. Only a repository with no source code needs this file.
 
 | Output of `next` | Do |
 |---|---|
 | `NEW PROJECT` | Section 1, together with `approach.md` |
-| `ASK folders` | Sections 2 and 3 |
+| `ASK approach` | Sections 2 and 3 |
 | `WAIT` | Section 4 |
 
 ## 1. The library list
@@ -31,17 +31,11 @@ Ask two rounds:
 1. The approach, and one question for each main part with a real alternative: the language and framework of the server, the frontend, the database. Give 2 or 3 options, with your choice first.
 2. The rest of the list, after you changed it for the answers of round 1: "Do you want these libraries?" Name each one in the question. In the same round, ask one question for each language about its lint, format and type tools. If the project has accounts, payments or private data, also offer Semgrep.
 
-Then write the final list into the `Q:` text, as the table `| Need | Choice | Why |`. `approach` refuses a new project with no such table, and it refuses `--none`. After it, `next` gives the step for the folders: section 2.
+Then write the final list into the `Q:` text, as the table `| Need | Choice | Why |`. `approach` refuses a new project with no such table, and it refuses `--none`. After it, `next` gives the step for the design approach: section 2.
 
-## 2. Prepare the folders
+## 2. Show the design approaches
 
-1. Read `## Layouts` in the table of each platform that the user selected.
-   - More than one app: give each app its own folder with its own manifest and tests, such as `server/`, `web/` and `e2e/`. This is the default.
-   - Apps that share code in one language: a workspace, with `apps/<app>/` and `packages/<name>/`.
-2. For a platform with no layout, run `TOOL research <name> "Folder layout of <framework>"` and start `spec-explorer` with its `BRIEF` line. Do not search the web yourself.
-3. Show 2 or 3 layouts in the chat before you ask. Each one is a tree with the real names of this project. Then give one table: what each layout keeps together, when it is better, and what it costs.
-4. A tree has the top 2 or 3 levels only. Each folder has a comment that says what goes into it. `design.md` adds the files.
-5. Recommend one, with a fact of the user or of the requirements as the reason.
+Do sections 1 and 2 of `design-approach.md`. They come after the library list, because the options depend on the framework.
 
 ## 3. Ask one round
 
@@ -49,31 +43,40 @@ Ask only the parts on the `ASK` line. A part that is not there exists already. U
 
 | Part | Question | Options |
 |---|---|---|
-| `folders` | "Which folder layout do you want?" | The layouts that you showed |
+| `approach` | The first question of section 3 of `design-approach.md`, one for each app | The design approaches that you showed |
 | `standards` | "Do you want coding standards before the design?" Say that another session writes them, and that the design waits | Yes, now · No |
 | `verify` | "Do you want a skill that starts the app and uses it as you do?" Say that the last task of this plan creates it, and that each later spec ends with this check | One option for each tool that fits · No |
 
 - For the tools, read only the table of section 2 of the `VERIFY_GUIDE` file. Recommend the first tool of the surface.
 - For more than one app, ask which app gets the verify skill first.
+- If the round has more than 4 questions, ask about the design approaches first.
 
 Record the round, and do what the command prints:
 
 ```
-TOOL project <name> --standards yes|no --verify <folder>|no --tool "<tool>" - <<'ANSWER'
-Q: <the layouts, the recommendation and the other questions>
+TOOL project <name> --design "<app>=<design approach>" --standards yes|no --verify <folder>|no --tool "<tool>" - <<'ANSWER'
+Q: <the design approaches with their trade-offs, the recommendation and the other questions>
 A: <exact words of the user for each question>
 
 ```text
 server/
-├── app/                   # the routes, the services and the models
+├── app/
+│   ├── routers/       # HTTP
+│   ├── services/      # the rules
+│   ├── repositories/  # the queries
+│   └── models/        # the tables
 └── tests/
 web/
 └── src/
+    ├── app/           # the routes and the providers
+    └── features/
+        └── <feature>/ # one feature
 ```
 ANSWER
 ```
 
-- The ` ```text ` block is the tree that the user selected. The lint compares the top folders of `design.md` with it.
+- Give `--design` one time for each app, with the name that you showed: `--design "server=Layered" --design "web=By type"`.
+- The ` ```text ` block is the tree that the user selected. The lint compares each new file of `design.md` with it.
 - `<folder>` is the folder of the new skill: `.claude/skills/verify-<app>` in Claude Code, `.github/skills/verify-<app>` in Copilot, and `.agents/skills/verify-<app>` in Codex, Devin or a team with more than one harness.
 - Leave out `--standards` or `--verify` if the `ASK` line does not have it.
 

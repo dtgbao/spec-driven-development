@@ -24,6 +24,10 @@ flowchart LR
     Worker -->|mail.sent| Library
 ```
 
+### Design Approach
+
+One module with the rules: `Library` owns the loans, and each process calls it. The change keeps it.
+
 ### Alternatives Considered
 
 #### Shape A: a queue and a worker (selected)
