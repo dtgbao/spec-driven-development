@@ -9,6 +9,14 @@ A plugin for spec-driven development: requirements, design, tasks, then tested c
 Use `python3 -B`, so that no `__pycache__` folder stays.
 
 ```bash
+python3 -B tests/run.py
+```
+
+```bash
+python3 -B tests/run.py tests.test_spec -k extract
+```
+
+```bash
 python3 -B -m unittest tests.test_spec_lint
 ```
 
@@ -64,7 +72,9 @@ python3 -B tests/sql_check.py mysql
 claude plugin validate --strict .
 ```
 
-- `tests.test_spec_lint` takes 1 second. `tests.test_spec` takes about 70 seconds: select the affected tests with `-k`.
+- `tests/run.py` runs the unit tests in parallel. It takes test names and `-k`, as `unittest` does. With no argument it runs the full suite, in about 45 seconds.
+- `tests.test_spec_lint` takes 1 second. `tests.test_spec` takes about 30 seconds with `tests/run.py`, and 2.5 minutes with `unittest`.
+- The tests of `tests.test_spec` call `spec.main` in their own process. Use `self.cli` only for a test of the command line itself or of two parallel processes.
 - Run the full suite only when the user asks.
 - `tests/stack_check.py` calls the package registries and GitHub (`gh`), so it is not a unit test. It takes about 30 seconds. Run it before a release, and set the `Checked:` dates.
 - `tests/sql_check.py` runs the SQL of `database-design` on the real engines in Docker. With no argument it runs all four, in about 3 minutes. Run it before a release, and for an engine after a change of its rules.

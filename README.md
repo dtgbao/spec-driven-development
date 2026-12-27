@@ -248,7 +248,7 @@ It prints one finding on each line: `file:line severity RULE message`. The exit 
 ## Tests
 
 ```bash
-python3 -m unittest discover -s tests
+python3 -B tests/run.py
 ```
 
 `python3 evals/fixtures/make_repo.py <empty folder>` makes a small lending application with a Git history, to try the workflows.

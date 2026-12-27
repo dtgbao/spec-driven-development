@@ -1,5 +1,13 @@
-"""Tests for spec.py through its command line, in a Git repository of the fixture app."""
+"""Tests for spec.py in a Git repository of the fixture app.
 
+Most tests call `spec.main` in this process, because a new Python process for each command takes most of the time.
+`Flow.cli` runs the real command line.
+"""
+
+import atexit
+import contextlib
+import functools
+import io
 import json
 import re
 import shutil
@@ -11,11 +19,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import ClassVar
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_spec_lint import add_skill_task
-
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "skills/spec/scripts/spec.py"
+sys.path[:0] = [str(ROOT / "tests"), str(SCRIPT.parent)]
+import spec
+from test_spec_lint import add_skill_task
+
 SPECS = ROOT / "tests/specs"
 SUITE = "PYTHONPATH=src python3 -m unittest discover -s tests"
 INTENT = """- **Outcome:** a member keeps a book longer.
@@ -105,6 +114,18 @@ LIMIT = """        if getattr(loan, "renewed", False):
 """
 
 
+@functools.cache
+def fixture() -> Path:
+    """The fixture repository. Each test gets a copy, because it takes 0.3 seconds to make one."""
+    tmp = tempfile.TemporaryDirectory()
+    atexit.register(tmp.cleanup)
+    repo = Path(tmp.name).resolve() / "repo"
+    subprocess.run(
+        [sys.executable, str(ROOT / "evals/fixtures/make_repo.py"), str(repo)], check=True, capture_output=True
+    )
+    return repo
+
+
 class Flow(unittest.TestCase):
     name = "loan-renewal"
     good = "good-feature"
@@ -114,13 +135,20 @@ class Flow(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.repo = Path(tmp.name).resolve() / "repo"
-        subprocess.run(
-            [sys.executable, str(ROOT / "evals/fixtures/make_repo.py"), str(self.repo)], check=True, capture_output=True
-        )
+        shutil.copytree(fixture(), self.repo)
         self.dir = self.repo / ".specs" / self.name
         self.work = self.dir / ".flow"
 
     def run_cmd(self, *args):
+        """The exit code and the output of spec.py, with no new process. A crash of spec.py is an error of the test."""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.chdir(self.repo), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = spec.main([str(a) for a in args])
+        self.assertEqual(err.getvalue(), "")
+        return code, out.getvalue()
+
+    def cli(self, *args):
+        """The same through the command line."""
         r = subprocess.run(
             [sys.executable, str(SCRIPT), *args], cwd=self.repo, capture_output=True, text=True, check=False
         )
@@ -407,7 +435,7 @@ class GateTests(Flow):
         self.assertLess(text.index("A: b"), text.index("A: d"))
 
     def test_names(self):
-        code, _ = self.run_cmd("new", "Bad Name", "--workflow", "quick", "--request", "x")
+        code, _ = self.cli("new", "Bad Name", "--workflow", "quick", "--request", "x")
         self.assertEqual(code, 2)
         code, _ = self.run_cmd("next", "absent")
         self.assertEqual(code, 2)
@@ -981,6 +1009,7 @@ class ResumeTests(Flow):
 
 class ExecuteTests(Flow):
     def test_full_run(self):
+        self.run_cmd = self.cli  # one run from the start to DONE uses the real command line
         self.to_execute()
         self.all_waves()
         self.assertIn("reports/review-1-spec.json", (self.work / "brief-review-spec.md").read_text())
@@ -1174,6 +1203,7 @@ class ExecuteTests(Flow):
         self.ok("wave")
         self.put("tests/test_renew.py", TEST_RENEW)
         self.put("tests/test_fee_guard.py", TEST_GUARD)
+        self.run_cmd = self.cli  # two processes share state.json
         with ThreadPoolExecutor(2) as pool:
             list(pool.map(lambda a: self.ok(*a), [("red", "1"), ("green", "2")]))
         self.assertEqual([self.state["tasks"][t]["status"] for t in "12"], ["red", "done"])
@@ -1353,9 +1383,6 @@ class BatchTests(unittest.TestCase):
     """Serial mode takes up to 5 tasks for one implementer. Single mode takes all, up to the e2e or final task."""
 
     def test_the_batch_limit_of_each_mode(self):
-        sys.path.insert(0, str(SCRIPT.parent))
-        import spec
-
         self.assertEqual(
             spec.serial_batch(
                 {"tasks": {"1": {"kind": "behavior"}, "2": {"kind": "verify-app"}}}, [(0, ["1"]), (1, ["2"])], None
