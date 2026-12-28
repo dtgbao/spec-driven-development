@@ -25,9 +25,14 @@ def context(event: dict) -> int:
     return sum(u.get(k, 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
 
 
-def refused(result: dict) -> int:
-    """The denied tool requests of a result event. The end of a turn at a question of the user is not one."""
-    return sum(d.get("tool_name") != "AskUserQuestion" for d in result.get("permission_denials") or [])
+def refused(event: dict) -> set[str]:
+    """The IDs of the denied tool requests of an event. The end of a turn at a question of the user is not one.
+    A result event has no request of a background subagent. So each request to the driver counts too: it denies all of them."""
+    denied = event.get("permission_denials") or [] if event.get("type") == "result" else []
+    request = event.get("request") or {}
+    if event.get("type") == "control_request" and request.get("subtype") == "can_use_tool":
+        denied = [{"tool_use_id": event.get("request_id"), **request}]
+    return {d.get("tool_use_id") or json.dumps(d) for d in denied if d.get("tool_name") != "AskUserQuestion"}
 
 
 PAUSE = 600
@@ -167,13 +172,14 @@ def collect(
     text, rows, sessions = [f"# Transcript: {run}", ""], [], {}
     for n, (log, prompt) in enumerate(zip(logs, prompts), 1):
         copy_stream(log, target / "turns" / f"{n:02d}.jsonl")
-        first, peak, agents, reply, cost, denied, sid, asked, said = 0, 0, [], "", 0, 0, None, [], []
+        first, peak, agents, reply, cost, denied, sid, asked, said = 0, 0, [], "", 0, set(), None, [], []
         for line in log.read_text().splitlines():
             try:
                 d = json.loads(line)
             except ValueError:
                 continue
             sid = d.get("session_id") or sid
+            denied |= refused(d)
             if d.get("type") == "assistant" and not d.get("parent_tool_use_id"):
                 first = first or context(d)
                 peak = max(peak, context(d))
@@ -195,7 +201,6 @@ def collect(
                 asked += ["  - No answer. The eval stops here, because the gate is open.", ""]
             if d.get("type") == "result":
                 reply, cost = d.get("result", ""), d.get("total_cost_usd", 0)
-                denied += refused(d)
         sessions[sid] = cost
         rows.append(
             {
@@ -203,7 +208,7 @@ def collect(
                 "context_start": first,
                 "context_peak": peak,
                 "subagents": agents,
-                "denied": denied,
+                "denied": len(denied),
                 "session": sid,
             }
         )

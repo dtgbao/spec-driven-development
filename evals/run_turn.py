@@ -110,8 +110,8 @@ def converse(
     timeout: float | None,
     script: Script | None = None,
     until: Callable[[], bool] | None = None,
-) -> int:
-    """One turn over the control protocol. Return the number of denied tool requests."""
+) -> None:
+    """One turn over the control protocol. F gets the stream."""
     p = subprocess.Popen(
         command, cwd=repo, env=ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
     )
@@ -125,7 +125,7 @@ def converse(
         p.stdin.write(json.dumps(o) + "\n")
         p.stdin.flush()
 
-    denied, said, grace = 0, [], None
+    said, grace = [], None
     working = False  # a subagent runs in the background. The main agent continues when it reports
     try:
         send({"type": "control_request", "request_id": "init", "request": {"subtype": "initialize", "hooks": None}})
@@ -161,7 +161,6 @@ def converse(
                     f.write(json.dumps({"type": "eval_answer", "answers": inp["answers"]}, ensure_ascii=False) + "\n")
                     res = {"behavior": "allow", "updatedInput": inp}
                 else:
-                    denied += 1
                     res = {"behavior": "deny", "message": f"The eval does not allow {r.get('tool_name')}."}
                 send(
                     {
@@ -186,7 +185,6 @@ def converse(
         p.stdout.close()
     if p.returncode and p.returncode < 0 and timeout and not grace:
         raise subprocess.TimeoutExpired(command, timeout)
-    return denied
 
 
 def play(
@@ -254,10 +252,10 @@ def play(
     command += ["--resume", session] if session else []
     if ask:
         command += ["--input-format", "stream-json", "--permission-prompt-tool", "stdio"]
-    log, denied = work / f"{run}-{len(m['turns']) + 1}.jsonl", 0
+    log, denied = work / f"{run}-{len(m['turns']) + 1}.jsonl", set()
     with open(log, "w") as f:
         if ask:
-            denied = converse(command, message, repo, f, timeout, answers, until)
+            converse(command, message, repo, f, timeout, answers, until)
         else:
             subprocess.run(
                 command + ["--", message],
@@ -289,6 +287,7 @@ def play(
         except ValueError:
             continue
         turn["session"] = d.get("session_id") or turn["session"]
+        denied |= refused(d)
         if d.get("type") == "assistant" and not d.get("parent_tool_use_id"):
             turn["peak_context"] = max(turn["peak_context"], context(d))
             if d["message"].get("model"):
@@ -305,10 +304,9 @@ def play(
             turn["questions"] += len(d.get("answers") or {})
         if d.get("type") == "result":
             turn.update(reply=d.get("result", ""), cost_usd_session=round(d.get("total_cost_usd", 0), 2))
-            turn["denied"] += refused(d) or denied
-            denied = 0  # a turn that waits for a subagent has two results
             if d.get("is_error") and not stopped:
                 turn["error"] = (d.get("subtype") or "error") + ": " + str(d.get("result", ""))[:200]
+    turn["denied"] = len(denied)
     if not stopped and not any('"type":"result"' in l or '"type": "result"' in l for l in log.read_text().splitlines()):
         turn["error"] = "no result event: " + log.read_text(errors="replace")[-200:]
     if any(l.startswith(BG_STOPPED) for l in log.read_text(errors="replace").splitlines()):

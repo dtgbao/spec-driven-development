@@ -472,8 +472,8 @@ class ToolUser(unittest.TestCase):
                 self.assertEqual(run.tool_user([], "haiku")(self.ASKED, ""), {"How large?": run.NO_ANSWER})
                 self.assertEqual(call.call_count, 2)
 
-    def play(self, **kw):
-        """A fake claude: it writes a text, asks one question, and prints what it got back."""
+    def play(self, before=(), **kw):
+        """A fake claude: it writes a text, asks one question, and prints what it got back. First it sends BEFORE."""
         import run_turn
 
         ask = {
@@ -485,6 +485,9 @@ class ToolUser(unittest.TestCase):
         say = {"type": "assistant", "message": {"content": [{"type": "text", "text": "Two ways"}, use]}}
         code = f"""import json, sys
 sys.stdin.readline(), sys.stdin.readline()
+for request in {[json.dumps(e) for e in before]!r}:
+    print(request, flush=True)
+    sys.stdin.readline()
 print({json.dumps(json.dumps(say))}, flush=True)
 print({json.dumps(json.dumps(ask))}, flush=True)
 got = json.loads(sys.stdin.readline())["response"]["response"]
@@ -502,6 +505,7 @@ print(json.dumps({{"type": "result", "is_error": stop, "result": json.dumps(got)
                 turn = run_turn.play(Path(tmp), "x", "hi", fixture="empty", ask=True, **kw)
             out = Path(tmp) / "out"
             collect.collect(Path(tmp), "x", out)
+            self.summary = json.loads((out / "outputs/summary.json").read_text())
             return turn, (out / "outputs/transcript.md").read_text()
 
     def test_the_user_reads_the_text_before_the_question(self):
@@ -537,6 +541,27 @@ print(json.dumps({{"type": "result", "is_error": stop, "result": json.dumps(got)
                 fake.chmod(0o755)
                 run_turn.converse([str(fake)], "hi", Path(tmp), log, None)
                 self.assertEqual(json.loads(log.getvalue().splitlines()[-1]).get("result"), reply)
+
+    def test_a_denied_tool_of_a_background_subagent_counts(self):
+        """The result event has only the requests of the main agent, and a request in both places counts one time."""
+        use = {"tool_name": "WebSearch", "tool_use_id": "t1"}
+        request = lambda **r: {
+            "type": "control_request",
+            "request_id": "r1",
+            "request": {"subtype": "can_use_tool", **r},
+        }
+        for event, ids in (
+            (request(**use, agent_id="a1"), {"t1"}),
+            ({"type": "result", "permission_denials": [use]}, {"t1"}),
+            (request(tool_name="SandboxNetworkAccess", input={"host": "x.com"}), {"r1"}),
+            (request(tool_name="AskUserQuestion"), set()),
+            ({"type": "result", "permission_denials": [{"tool_name": "AskUserQuestion"}]}, set()),
+            ({"type": "control_request", "request": {"subtype": "interrupt"}}, set()),
+        ):
+            with self.subTest(event):
+                self.assertEqual(collect.refused(event), ids)
+        turn, _ = self.play(answers=lambda *_: {}, before=[request(**use, agent_id="a1")])
+        self.assertEqual((turn["denied"], self.summary["turns"][0]["denied"]), (1, 1))
 
     def test_an_open_gate_ends_the_turn(self):
         turn, text = self.play(answers=lambda *_: self.fail("the user must not answer"), until=lambda: True)
