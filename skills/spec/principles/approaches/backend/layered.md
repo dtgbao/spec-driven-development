@@ -24,6 +24,8 @@ app/
 │   └── order_repository.py  # database access
 ├── routers/
 │   └── orders.py            # HTTP
+├── schemas/
+│   └── order.py             # DTO: request and response
 ├── services/
 │   └── order_service.py     # rules
 ├── db.py                    # shared setup
@@ -32,14 +34,15 @@ app/
 └── main.py                  # starts the app
 ```
 
-**Also add, if the app needs them:** `app/schemas/` for the types of the input and the output, `migrations/` and `tests/`.
+**Also add, if the app needs them:** `migrations/` and `tests/`.
 
 ## Can import
 
 | Folder | Holds | Can import |
 |---|---|---|
 | `routers/` | One thin function for each route, and the function that builds its service | `services/`, `schemas/`. `repositories/` and `db.py` only to build the service |
-| `services/` | Each rule | `repositories/`, `models/`, `exceptions.py` |
+| `schemas/` | The DTOs of the requests and the responses | Pydantic only |
+| `services/` | Each rule | `repositories/`, `models/`, `exceptions.py`. `schemas/` only for an input with many fields |
 | `repositories/` | Each query | `models/` |
 | `models/` | The tables | `db.py` |
 
@@ -91,12 +94,26 @@ class OrderRepository:
         return await self.session.get(Order, order_id)
 ```
 
+### `app/schemas/order.py`
+
+```python
+from pydantic import BaseModel, ConfigDict
+
+
+class OrderResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)  # reads the fields of an object
+
+    id: int
+    status: str
+```
+
 ### `app/services/order_service.py`
 
 ```python
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.exceptions import OrderAlreadyShippedError, OrderNotFoundError
+from app.models.order import Order
 from app.repositories.order_repository import OrderRepository
 
 
@@ -105,7 +122,7 @@ class OrderService:
         self.session = session
         self.repo = repo
 
-    async def cancel(self, order_id: int) -> None:
+    async def cancel(self, order_id: int) -> Order:
         order = await self.repo.get(order_id)
         if order is None:
             raise OrderNotFoundError()
@@ -113,6 +130,7 @@ class OrderService:
             raise OrderAlreadyShippedError()
         order.status = "cancelled"
         await self.session.commit()  # one commit for each use case
+        return order
 ```
 
 ### `app/routers/orders.py`
@@ -122,6 +140,7 @@ from fastapi import APIRouter, Depends
 
 from app.db import SessionDep
 from app.repositories.order_repository import OrderRepository
+from app.schemas.order import OrderResponse
 from app.services.order_service import OrderService
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -132,9 +151,9 @@ def get_order_service(session: SessionDep) -> OrderService:
 
 
 @router.post("/{order_id}/cancel")
-async def cancel(order_id: int, service: OrderService = Depends(get_order_service)):
-    await service.cancel(order_id)
-    return {"status": "cancelled"}
+async def cancel(order_id: int, service: OrderService = Depends(get_order_service)) -> OrderResponse:
+    order = await service.cancel(order_id)
+    return OrderResponse.model_validate(order)  # only the fields of the response
 ```
 
 ### `app/exception_handlers.py`

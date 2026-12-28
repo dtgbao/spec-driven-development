@@ -667,6 +667,7 @@ An **approach** is the way to build one change (The approach question). A **desi
 - `### Design Approach` is the first part of Architecture. `DESIGN_APPROACH` checks its form, and `FOLDER_NEW` checks each new file of a flow. `spec-reviewer` checks the direction of the imports, because that needs judgment. The extract of each task has the section with no diagram and no tree.
 - The user selected it, so it wins over `backend.md` and `modules.md`. For example, Hexagonal permits a port with one adapter.
 - **The commit:** the service commits, unless the user selected a request-scoped commit. In DDD + Hexagonal, the adapter commits in `save`, so the use case knows no session and needs no port for the transaction. That approach never has the request-scoped commit. With a request-scoped commit, a `publish()` in the service runs before the commit, so an event goes through an outbox table in the same transaction. Workers and commands have no request, so each one opens its own transaction.
+- **The DTOs:** a request and a response are Pydantic models in `schemas.py`, next to the routes. The domain, the use cases, the commands and the events do not import them. `model_validate` changes an object into a response, and a request refuses an unknown field.
 - **ADR:** the first design approach of a repository and the owner of the commit are candidates. `decisions` prints the design approach if the section has its diagram.
 
 | Shape | Result |

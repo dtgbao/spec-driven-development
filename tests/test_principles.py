@@ -174,7 +174,7 @@ class DesignApproaches(unittest.TestCase):
                 self.assertEqual(parts[-1], "Code")
                 self.assertRegex(text, r"(?m)^- \*\*Good:\*\* \S.*\n- \*\*Bad:\*\* \S")
                 self.assertIn("| Folder | Holds | Can import |", text)
-                self.assertLessEqual(len(text.split("\n## Code\n")[0].splitlines()), 80)
+                self.assertLessEqual(len(text.split("\n## Code\n")[0].splitlines()), 90)
 
     def test_the_backend_overview_has_the_commit_and_the_other_frameworks(self):
         text = self.helpers["backend/overview"]
@@ -195,15 +195,18 @@ class DesignApproaches(unittest.TestCase):
                 self.assertTrue(self.code[f"{name.rpartition('/')[0]}/{same[1]}"], name)
 
     def test_each_import_has_its_file(self):
-        relative = {".dart": r"import '([^:']+)'", ".ts": r'from "(\.[^"]+)"', ".tsx": r'from "(\.[^"]+)"'}
+        script = r'from "((?:\.|@/)[^"]+)"'
+        local = {".dart": r"import '((?:package:orders/)?[^:']+)'", ".ts": script, ".tsx": script}
+        roots = {"@/": "src/", "package:orders/": "lib/"}  # the short names of the root folder
         for name in self.options:
             files = self.full(name)
             for path, code in files.items():
                 stem, kind = posixpath.splitext(path)
-                found = [
-                    posixpath.normpath(posixpath.join(posixpath.dirname(stem), t)).removesuffix(".dart")
-                    for t in re.findall(relative.get(kind, r"(?!)"), code)
-                ]
+                found = []
+                for target in re.findall(local.get(kind, r"(?!)"), code):
+                    root = next((r for r in roots if target.startswith(r)), None)
+                    file = roots[root] + target.removeprefix(root) if root else f"{posixpath.dirname(stem)}/{target}"
+                    found.append(posixpath.normpath(file).removesuffix(".dart"))
                 if kind == ".py":
                     nodes = [n for n in ast.walk(ast.parse(code)) if isinstance(n, ast.ImportFrom)]
                     found = [str(n.module).replace(".", "/") for n in nodes if str(n.module).startswith("app.")]
@@ -223,6 +226,26 @@ class DesignApproaches(unittest.TestCase):
             files = self.full(f"backend/{name}")
             self.assertEqual([p for p, code in files.items() if ".commit()" in code], [path], name)
         self.assertEqual(self.helpers["backend/overview"].count("await session.commit()"), 1)
+
+    def test_the_schemas_stay_at_the_edge(self):
+        """Only these files import a DTO. Pydantic is in no rule, table, command or event."""
+        users = {
+            "layered": ["app/routers/orders.py"],
+            "ddd-hexagonal": ["app/orders/presentation/router.py"],
+            "vertical-slice": ["app/features/cancel_order/router.py"],
+            "cqrs": ["app/orders/queries/list_orders.py", "app/orders/router.py"],
+            "event-driven": ["app/orders/router.py"],
+        }
+        for name, expected in users.items():
+            with self.subTest(name=name):
+                files = self.full(f"backend/{name}")
+                schemas = [p for p, code in files.items() if "from pydantic import" in code]
+                self.assertEqual(len(schemas), 1)
+                self.assertRegex(schemas[0], r"/schemas(/order)?\.py$")
+                self.assertIn("from_attributes=True", files[schemas[0]])
+                module = schemas[0].removesuffix(".py").replace("/", ".")
+                self.assertEqual(sorted(p for p, code in files.items() if f"from {module} import" in code), expected)
+                self.assertTrue(any(".model_validate(" in files[p] for p in expected))
 
     def test_the_phase_shows_each_part_before_the_question(self):
         text = (FLOW / "phases/design-approach.md").read_text(encoding="utf-8")

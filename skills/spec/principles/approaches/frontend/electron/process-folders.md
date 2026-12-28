@@ -2,7 +2,9 @@
 
 The UI is a React app in Chromium. The main process is a Node.js app with full access to the computer.
 
-Electron has no official folders for the logic. `ipc` and `services` are common names, and the renderer uses the React names.
+Electron has no official folders for the logic. `main`, `preload` and `renderer` are common, and so are `ipc` and `services` in `main`. The renderer uses the React names.
+
+The other names follow the electron-vite template: `window.api` for the bridge and `preload/index.d.ts` for its type. As in that template, use one TypeScript project for the renderer and one for the other files.
 
 ## When to use
 
@@ -13,11 +15,11 @@ Electron has no official folders for the logic. `ipc` and `services` are common 
 ## Flow
 
 ```text
-RENDERER (no Node.js)       PRELOAD         MAIN (Node.js)
-OrderPage -> window.orders  -> ipcRenderer  -> ipc/orders.ts -> services/order-service.ts (rules, flow)
-    ^                                                                 |
-    |                                                                 v
-query cache                                                   db/order-store.ts -> SQLite
+RENDERER (no Node.js)         PRELOAD         MAIN (Node.js)
+OrderPage -> window.api.orders -> ipcRenderer -> ipc/orders.ts -> services/orderService.ts (rules, flow)
+    ^                                                                  |
+    |                                                                  v
+query cache                                                     db/orderStore.ts -> SQLite
 ```
 
 IPC is like HTTP inside one computer. The main process is the backend, `ipc/` is the router, and the renderer is a client that you do not trust.
@@ -30,13 +32,17 @@ IPC is like HTTP inside one computer. The main process is the backend, `ipc/` is
 src/
 ├── main/
 │   ├── db/
-│   │   └── order-store.ts         # database access
+│   │   └── orderStore.ts          # database access
 │   ├── ipc/
 │   │   └── orders.ts              # checks the sender and the input
 │   ├── services/
-│   │   └── order-service.ts       # rules, flow
-│   └── index.ts                   # starts the app, opens the window
+│   │   ├── orderService.test.ts   # test of the rules
+│   │   └── orderService.ts        # rules, flow
+│   ├── windows/
+│   │   └── mainWindow.ts          # makes the window, blocks other pages
+│   └── index.ts                   # starts the app
 ├── preload/
+│   ├── index.d.ts                 # the type of window.api
 │   └── index.ts                   # the bridge
 ├── renderer/
 │   ├── features/
@@ -45,18 +51,24 @@ src/
 │   │           └── OrderPage.tsx  # screen, no rules
 │   └── main.tsx                   # starts React
 └── shared/
+    ├── ipcChannels.ts             # channel names for both sides
     └── orders.ts                  # types for both sides
 ```
 
-**Also add, if the app needs them:** `src/renderer/components/` for shared parts, and `tests/`.
+**Also add, if the app needs them:** `src/renderer/components/` for shared parts, and `tests/` for wider tests.
+
+**Larger projects also have:** automatic updates with `electron-updater`, installers with `electron-builder`, `menu.ts`, a log file, and tests in the real window with Playwright. For many tables, add a query library such as Drizzle.
 
 ## Can import
 
 | Folder | Holds | Can import |
 |---|---|---|
-| `main/ipc/` | One handler for each message | `main/services/`, `shared/`, and the type of the store in `main/db/` |
+| `main/index.ts` | The start, and the place that connects the objects | Each folder of `main/` |
+| `main/ipc/` | One handler for each message | `main/services/`, `shared/` |
 | `main/services/` | Each rule | `main/db/`, `shared/`. No Electron window |
-| `preload/` | The bridge | `shared/` |
+| `main/db/` | Each query | `shared/` |
+| `main/windows/` | The windows and their security | Nothing of the app |
+| `preload/` | The bridge, and the type of `window.api` | `shared/` |
 | `renderer/` | The screens, with no rule | `shared/`. Never `main/`, never Node.js |
 
 ## Good and Bad
@@ -85,19 +97,29 @@ export type Order = {
 };
 
 export type CancelQuote = { allowed: boolean; refundCents: number };
-export type OrderView = { order: Order; quote: CancelQuote };
+export type OrderWithQuote = { order: Order; quote: CancelQuote };
 
 export type CancelResult =
   | { ok: true }
   | { ok: false; reason: "not_found" | "not_allowed" | "refund_changed" };
 
-export interface OrdersApi {               // the contract between the processes
-  get(id: number): Promise<OrderView | null>;
-  cancel(id: number, shownRefundCents: number): Promise<CancelResult>;
+// The contract between the processes. Preload and main both use it.
+export interface OrdersApi {
+  get(orderId: number): Promise<OrderWithQuote | null>;
+  cancel(orderId: number, shownRefundCents: number): Promise<CancelResult>;
 }
 ```
 
-### `src/main/db/order-store.ts`
+### `src/shared/ipcChannels.ts`
+
+```ts
+export const IpcChannel = {                // one list, so main and preload cannot differ
+  GetOrder: "orders:get",
+  CancelOrder: "orders:cancel",
+} as const;
+```
+
+### `src/main/db/orderStore.ts`
 
 ```ts
 import { DatabaseSync } from "node:sqlite";
@@ -125,11 +147,11 @@ export class OrderStore {
 }
 ```
 
-### `src/main/services/order-service.ts`
+### `src/main/services/orderService.ts`
 
 ```ts
-import type { CancelQuote, CancelResult, Order, OrderView } from "../../shared/orders";
-import type { OrderStore } from "../db/order-store";
+import type { CancelQuote, CancelResult, Order, OrderWithQuote } from "../../shared/orders";
+import type { OrderStore } from "../db/orderStore";
 
 // Pure code: no Electron, no SQL. `now` is an input, so a test can use any time.
 export function quoteCancel(order: Order, now: Date): CancelQuote {
@@ -139,23 +161,49 @@ export function quoteCancel(order: Order, now: Date): CancelQuote {
   return { allowed: true, refundCents: Math.floor((order.totalCents * percent) / 100) };
 }
 
-export function getOrder(store: OrderStore, id: number, now = new Date()): OrderView | null {
-  const order = store.get(id);
-  return order && { order, quote: quoteCancel(order, now) };
-}
+export class OrderService {
+  private readonly store: OrderStore;
 
-// The flow with several steps is here.
-export function cancelOrder(
-  store: OrderStore, id: number, shownRefundCents: number, now = new Date(),
-): CancelResult {
-  const view = getOrder(store, id, now);   // 1. calculate again
-  if (!view) return { ok: false, reason: "not_found" };
-  if (!view.quote.allowed) return { ok: false, reason: "not_allowed" };
-  if (view.quote.refundCents !== shownRefundCents) // 2. stop if it changed
-    return { ok: false, reason: "refund_changed" };
-  store.save({ ...view.order, status: "cancelled" }); // 3. save
-  return { ok: true };
+  constructor(store: OrderStore) {
+    this.store = store;
+  }
+
+  getOrder(orderId: number, now = new Date()): OrderWithQuote | null {
+    const order = this.store.get(orderId);
+    return order && { order, quote: quoteCancel(order, now) };
+  }
+
+  // The flow with several steps is here.
+  cancelOrder(orderId: number, shownRefundCents: number, now = new Date()): CancelResult {
+    const found = this.getOrder(orderId, now); // 1. calculate again
+    if (!found) return { ok: false, reason: "not_found" };
+    if (!found.quote.allowed) return { ok: false, reason: "not_allowed" };
+    if (found.quote.refundCents !== shownRefundCents) // 2. stop if it changed
+      return { ok: false, reason: "refund_changed" };
+    this.store.save({ ...found.order, status: "cancelled" }); // 3. save
+    return { ok: true };
+  }
 }
+```
+
+### `src/main/services/orderService.test.ts`
+
+```ts
+import { expect, test } from "vitest";
+
+import type { Order } from "../../shared/orders";
+import { quoteCancel } from "./orderService";
+
+const order: Order = {
+  id: 1, status: "paid", totalCents: 5000, placedAt: "2026-12-27T08:00:00Z",
+};
+
+test.each([
+  ["2026-12-28T08:00:00Z", 5000],          // 24 hours: 100%
+  ["2026-12-28T08:00:01Z", 4500],          // later: 90%
+])("at %s the refund is %i cents", (now, refundCents) => {
+  expect(quoteCancel(order, new Date(now))).toEqual({ allowed: true, refundCents });
+});
 ```
 
 ### `src/main/ipc/orders.ts`
@@ -163,8 +211,8 @@ export function cancelOrder(
 ```ts
 import { ipcMain, type IpcMainInvokeEvent } from "electron";
 
-import type { OrderStore } from "../db/order-store";
-import { cancelOrder, getOrder } from "../services/order-service";
+import { IpcChannel } from "../../shared/ipcChannels";
+import type { OrderService } from "../services/orderService";
 
 function checkSender(event: IpcMainInvokeEvent): void {
   if (event.senderFrame?.origin !== "app://main") throw new Error("Unknown sender");
@@ -175,15 +223,35 @@ function integer(value: unknown): number {
   return value as number;
 }
 
-export function registerOrdersIpc(store: OrderStore): void { // like an HTTP router
-  ipcMain.handle("orders:get", (event, id) => {
+export function registerOrdersIpc(orderService: OrderService): void { // like an HTTP router
+  ipcMain.handle(IpcChannel.GetOrder, (event, orderId) => {
     checkSender(event);
-    return getOrder(store, integer(id));
+    return orderService.getOrder(integer(orderId));
   });
-  ipcMain.handle("orders:cancel", (event, id, shownRefundCents) => {
+  ipcMain.handle(IpcChannel.CancelOrder, (event, orderId, shownRefundCents) => {
     checkSender(event);
-    return cancelOrder(store, integer(id), integer(shownRefundCents));
+    return orderService.cancelOrder(integer(orderId), integer(shownRefundCents));
   });
+}
+```
+
+### `src/main/windows/mainWindow.ts`
+
+```ts
+import { join } from "node:path";
+
+import { BrowserWindow } from "electron";
+
+export function createMainWindow(): void {
+  const window = new BrowserWindow({
+    webPreferences: { preload: join(__dirname, "../preload/index.js") }, // the built file
+  });
+
+  // The window shows only the app. It cannot open a different page.
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.on("will-navigate", (event) => event.preventDefault());
+
+  window.loadURL("app://main/index.html");
 }
 ```
 
@@ -195,24 +263,34 @@ import { pathToFileURL } from "node:url";
 
 import { app, BrowserWindow, net, protocol } from "electron";
 
-import { OrderStore } from "./db/order-store";
+import { OrderStore } from "./db/orderStore";
 import { registerOrdersIpc } from "./ipc/orders";
+import { OrderService } from "./services/orderService";
+import { createMainWindow } from "./windows/mainWindow";
 
 protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true } },
 ]);
+
+if (!app.requestSingleInstanceLock()) app.exit(); // only one app can use the database
+app.on("second-instance", () => BrowserWindow.getAllWindows()[0]?.focus());
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
 
 app.whenReady().then(() => {
   protocol.handle("app", (request) => {    // use this, not file://
     const path = join(__dirname, "../renderer", new URL(request.url).pathname);
     return net.fetch(pathToFileURL(path).toString());
   });
-  registerOrdersIpc(new OrderStore(join(app.getPath("userData"), "orders.db")));
+  const store = new OrderStore(join(app.getPath("userData"), "orders.db"));
+  registerOrdersIpc(new OrderService(store));
 
-  const window = new BrowserWindow({
-    webPreferences: { preload: join(__dirname, "../preload/index.js") },
+  createMainWindow();
+  app.on("activate", () => {               // macOS: click on the icon in the Dock
+    if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
   });
-  window.loadURL("app://main/index.html");
 });
 ```
 
@@ -221,14 +299,28 @@ app.whenReady().then(() => {
 ```ts
 import { contextBridge, ipcRenderer } from "electron";
 
+import { IpcChannel } from "../shared/ipcChannels";
 import type { OrdersApi } from "../shared/orders";
 
 const orders: OrdersApi = {                // two functions, not the full ipcRenderer
-  get: (id) => ipcRenderer.invoke("orders:get", id),
-  cancel: (id, shownRefundCents) => ipcRenderer.invoke("orders:cancel", id, shownRefundCents),
+  get: (orderId) => ipcRenderer.invoke(IpcChannel.GetOrder, orderId),
+  cancel: (orderId, shownRefundCents) =>
+    ipcRenderer.invoke(IpcChannel.CancelOrder, orderId, shownRefundCents),
 };
 
-contextBridge.exposeInMainWorld("orders", orders);
+contextBridge.exposeInMainWorld("api", { orders });
+```
+
+### `src/preload/index.d.ts`
+
+```ts
+import type { OrdersApi } from "../shared/orders";
+
+declare global {
+  interface Window {                       // the renderer knows the type of window.api
+    api: { orders: OrdersApi };
+  }
+}
 ```
 
 ### `src/renderer/features/orders/components/OrderPage.tsx`
@@ -236,43 +328,41 @@ contextBridge.exposeInMainWorld("orders", orders);
 ```tsx
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { OrdersApi } from "../../../../shared/orders";
-
-declare global {
-  interface Window { orders: OrdersApi }
-}
-
 const messages = {
   not_found: "Order not found",
   not_allowed: "You cannot cancel this order",
   refund_changed: "The refund changed. Check the new amount.",
 };
 
-export function OrderPage({ id }: { id: number }) { // no rule here: it shows the quote
-  const client = useQueryClient();
-  const queryKey = ["orders", id];
-  const view = useQuery({ queryKey, queryFn: () => window.orders.get(id) });
-  const cancel = useMutation({
-    mutationFn: (shownRefundCents: number) => window.orders.cancel(id, shownRefundCents),
-    onSettled: () => client.invalidateQueries({ queryKey }),
+type OrderPageProps = { orderId: number };
+
+export function OrderPage({ orderId }: OrderPageProps) { // no rule here: it shows the quote
+  const queryClient = useQueryClient();
+  const queryKey = ["orders", orderId];
+  const orderQuery = useQuery({ queryKey, queryFn: () => window.api.orders.get(orderId) });
+  const cancelOrderMutation = useMutation({
+    mutationFn: (shownRefundCents: number) => window.api.orders.cancel(orderId, shownRefundCents),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
 
-  if (view.isPending) return <p>Loading...</p>;
-  if (!view.data) return <p>Cannot load the order.</p>;
+  if (orderQuery.isPending) return <p>Loading...</p>;
+  if (!orderQuery.data) return <p>Cannot load the order.</p>;
 
-  const { order, quote } = view.data;
+  const { order, quote } = orderQuery.data;
   return (
     <section>
-      <h1>Order #{id}: {order.status}</h1>
+      <h1>Order #{order.id}: {order.status}</h1>
       {quote.allowed && <p>Refund: ${(quote.refundCents / 100).toFixed(2)}</p>}
       <button
-        disabled={!quote.allowed || cancel.isPending}
-        onClick={() => cancel.mutate(quote.refundCents)}
+        disabled={!quote.allowed || cancelOrderMutation.isPending}
+        onClick={() => cancelOrderMutation.mutate(quote.refundCents)}
       >
         Cancel order
       </button>
-      {cancel.data?.ok === false && <p role="alert">{messages[cancel.data.reason]}</p>}
-      {cancel.isError && <p role="alert">Try again</p>}
+      {cancelOrderMutation.data?.ok === false && (
+        <p role="alert">{messages[cancelOrderMutation.data.reason]}</p>
+      )}
+      {cancelOrderMutation.isError && <p role="alert">Try again</p>}
     </section>
   );
 }
@@ -286,9 +376,11 @@ import { createRoot } from "react-dom/client";
 
 import { OrderPage } from "./features/orders/components/OrderPage";
 
+const queryClient = new QueryClient();
+
 createRoot(document.getElementById("root")!).render(
-  <QueryClientProvider client={new QueryClient()}>
-    <OrderPage id={1} />
+  <QueryClientProvider client={queryClient}>
+    <OrderPage orderId={1} />
   </QueryClientProvider>,
 );
 ```

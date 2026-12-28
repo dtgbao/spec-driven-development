@@ -37,7 +37,8 @@ app/
 │   │   └── order_repository.py    # SqlAlchemyOrderRepository (adapter)
 │   └── presentation/
 │       ├── exception_handlers.py  # errors of orders -> HTTP errors
-│       └── router.py              # HTTP
+│       ├── router.py              # HTTP
+│       └── schemas.py             # DTO: request and response
 ├── shared/
 │   ├── exception_handlers.py      # common errors -> HTTP errors
 │   └── exceptions.py              # common errors, such as not found
@@ -54,7 +55,7 @@ app/
 | `domain/` | Each rule, as a method of its entity | Only `shared/exceptions.py`, no framework |
 | `application/` | The steps of a use case | `domain/` |
 | `infrastructure/` | The adapter of each port | `domain/`, `db.py` |
-| `presentation/` | The routes, the handlers of the errors of this module, and the place that connects the adapters | `application/`, `infrastructure/`, the errors of `domain/` |
+| `presentation/` | The routes, the DTOs, the handlers of the errors of this module, and the place that connects the adapters | `application/`, `infrastructure/`, the errors of `domain/` |
 | `shared/` | The common errors and their handlers | Nothing of a module |
 
 ## Good and Bad
@@ -64,6 +65,7 @@ app/
 
 ## Caution
 
+- The domain and the use cases do not import a DTO. If a use case has many inputs, give it a dataclass from `application/`.
 - Do not use a request-scoped commit with this approach. `save` commits.
 - A use case changes one entity with its parts, and calls `save` one time, as the last step.
 - If two entities must change together, make them one aggregate, or change the second one after an event.
@@ -148,6 +150,7 @@ class OrderRepository(Protocol):  # port
 
 ```python
 from app.orders.domain.exceptions import OrderNotFoundError
+from app.orders.domain.order import Order
 from app.orders.domain.order_repository import OrderRepository
 
 
@@ -155,12 +158,13 @@ class CancelOrderUseCase:
     def __init__(self, repo: OrderRepository):
         self.repo = repo
 
-    async def execute(self, order_id: int) -> None:
+    async def execute(self, order_id: int) -> Order:
         order = await self.repo.get(order_id)
         if order is None:
             raise OrderNotFoundError()
         order.cancel()
         await self.repo.save(order)  # the last step: it also commits
+        return order
 ```
 
 ### `app/orders/infrastructure/models.py`
@@ -207,6 +211,19 @@ class SqlAlchemyOrderRepository:  # adapter: implements the port
         await self.session.commit()  # one save, one transaction
 ```
 
+### `app/orders/presentation/schemas.py`
+
+```python
+from pydantic import BaseModel, ConfigDict
+
+
+class OrderResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)  # reads the fields of an object
+
+    id: int
+    status: str
+```
+
 ### `app/orders/presentation/router.py`
 
 ```python
@@ -215,6 +232,7 @@ from fastapi import APIRouter, Depends
 from app.db import SessionDep
 from app.orders.application.use_cases.cancel_order import CancelOrderUseCase
 from app.orders.infrastructure.order_repository import SqlAlchemyOrderRepository
+from app.orders.presentation.schemas import OrderResponse
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -224,9 +242,9 @@ def get_cancel_order(session: SessionDep) -> CancelOrderUseCase:
 
 
 @router.post("/{order_id}/cancel")
-async def cancel(order_id: int, use_case: CancelOrderUseCase = Depends(get_cancel_order)):
-    await use_case.execute(order_id)
-    return {"status": "cancelled"}
+async def cancel(order_id: int, use_case: CancelOrderUseCase = Depends(get_cancel_order)) -> OrderResponse:
+    order = await use_case.execute(order_id)
+    return OrderResponse.model_validate(order)  # entity -> DTO
 ```
 
 ### `app/orders/presentation/exception_handlers.py`

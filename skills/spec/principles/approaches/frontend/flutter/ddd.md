@@ -2,7 +2,7 @@
 
 In MVVM, the rule is a function next to the order. In DDD, the rule is **in** the order. Code calls `order.cancel()`, and the order refuses a wrong change.
 
-This example uses Riverpod, because it also connects the repository interface to its implementation. BLoC works too.
+This example uses Riverpod, because it also connects the repository interface to its implementation. BLoC works too: many DDD examples put the BLoC in `application/`, and it takes the place of the use case.
 
 ## When to use
 
@@ -13,13 +13,13 @@ This example uses Riverpod, because it also connects the repository interface to
 ## Flow
 
 ```text
-OrderScreen -> CancelOrderController -> CancelOrder (use case) -> Order.cancel (rules)
+OrderScreen -> CancelOrderNotifier -> CancelOrderUseCase -> Order.cancel (rules)
     ^              (Riverpod)                  |
     |                                          v
     +--- refundProvider, orderProvider -> OrderRepository (interface)
                                                ^
                                                |
-                                       ApiOrderRepository -> HTTP API (rules again)
+                                       OrderRepositoryImpl -> HTTP API (rules again)
 ```
 
 - **Entity:** `Order` has an id and its own rules.
@@ -28,28 +28,34 @@ OrderScreen -> CancelOrderController -> CancelOrder (use case) -> Order.cancel (
 
 ## Folder hierarchy
 
-This layout does not use `shared.md`. Each feature has four layers, with the names that are common in Flutter DDD guides.
+This layout does not use `shared.md`. `application/` is new, and `infrastructure/` replaces `data/`. The names are common in Flutter DDD guides.
 
 ```text
 lib/
 ├── features/
 │   └── orders/
 │       ├── application/
-│       │   └── cancel_order.dart          # use case: the steps
+│       │   └── cancel_order_use_case.dart  # the steps
 │       ├── domain/
-│       │   ├── money.dart                 # value object
-│       │   ├── order.dart                 # entity, rules
-│       │   └── order_repository.dart      # interface
+│       │   ├── money.dart                  # value object
+│       │   ├── order.dart                  # entity, rules
+│       │   ├── order_failure.dart          # expected errors
+│       │   └── order_repository.dart       # interface
 │       ├── infrastructure/
-│       │   ├── api_order_repository.dart  # HTTP
-│       │   └── order_dto.dart             # JSON -> entity
+│       │   ├── order_dto.dart              # JSON -> entity
+│       │   └── order_repository_impl.dart  # HTTP
 │       └── presentation/
-│           ├── order_providers.dart       # state, dependency injection
-│           └── order_screen.dart          # screen
-└── main.dart                              # starts the app
+│           ├── order_providers.dart        # state, dependency injection
+│           └── order_screen.dart           # screen
+├── routing/
+│   └── router.dart                         # routes
+├── app.dart                                # MaterialApp
+└── main.dart                               # starts the app
+test/
+└── features/orders/domain/order_test.dart  # test of the rules
 ```
 
-**Also add, if the app needs them:** `lib/core/` for the theme and the shared widgets, and `test/`.
+**Also add, if the app needs them:** `lib/core/` for the theme, the shared widgets and the shared value objects.
 
 ## Can import
 
@@ -59,15 +65,16 @@ lib/
 | `application/` | The steps of a use case | `domain/` |
 | `infrastructure/` | The implementation of each interface | `domain/` |
 | `presentation/` | The screens, and the place that connects the implementations | `application/`, `domain/`, `infrastructure/`, `core/` |
+| `routing/`, `app.dart` | The routes and the start | `presentation/` of each feature |
 
 ## Good and Bad
 
 - **Good:** all the rules of an order are in one class, and you can test them without Flutter or HTTP.
 - **Bad:** many files for one action, and you must convert JSON to entities.
 
-## With BLoC
+## Names that differ
 
-Many DDD examples put the BLoC in `application/`, and it takes the place of the use case.
+Some DDD projects write `IOrderRepository` for the interface. Some put all four layers directly in `lib/`, with a folder for each feature inside. Some return `Either<OrderFailure, Order>` from the `fpdart` package and do not throw.
 
 ## Code
 
@@ -76,7 +83,9 @@ Use case: cancel an order, and show the refund first.
 ### `lib/features/orders/domain/money.dart`
 
 ```dart
-class Money {                              // value object: no id, only a value
+import 'package:equatable/equatable.dart';
+
+class Money extends Equatable {            // value object: no id, only a value
   Money(this.cents) {
     if (cents < 0) throw ArgumentError.value(cents, 'cents'); // never a wrong value
   }
@@ -85,27 +94,31 @@ class Money {                              // value object: no id, only a value
 
   Money percent(int value) => Money(cents * value ~/ 100);
 
-  @override
-  bool operator ==(Object other) => other is Money && other.cents == cents;
-
-  @override
-  int get hashCode => cents.hashCode;
+  @override                                // two objects with the same cents are equal
+  List<Object?> get props => [cents];
 
   @override
   String toString() => '\$${(cents / 100).toStringAsFixed(2)}';
 }
 ```
 
+### `lib/features/orders/domain/order_failure.dart`
+
+```dart
+sealed class OrderFailure implements Exception {} // all the reasons that the domain knows
+
+final class OrderCannotBeCancelled extends OrderFailure {}
+
+final class RefundChanged extends OrderFailure {}
+```
+
 ### `lib/features/orders/domain/order.dart`
 
 ```dart
 import 'money.dart';
+import 'order_failure.dart';
 
 enum OrderStatus { paid, shipped, cancelled }
-
-class OrderCannotBeCancelled implements Exception {}
-
-class RefundChanged implements Exception {}
 
 class Order {                              // entity: it has an id and its own rules
   const Order({
@@ -141,28 +154,29 @@ class Order {                              // entity: it has an id and its own r
 ```dart
 import 'order.dart';
 
-abstract interface class OrderRepository { // the domain says what it needs
-  Future<Order> get(int id);
-  Future<void> cancel(int id);
+abstract class OrderRepository {           // the domain says what it needs
+  Future<Order> getOrder(int id);
+  Future<void> cancelOrder(int id);
 }
 ```
 
-### `lib/features/orders/application/cancel_order.dart`
+### `lib/features/orders/application/cancel_order_use_case.dart`
 
 ```dart
 import '../domain/money.dart';
 import '../domain/order.dart';
 import '../domain/order_repository.dart';
 
-class CancelOrder {                        // use case: the steps, but no rules
-  CancelOrder(this._orders, {DateTime Function() now = DateTime.now}) : _now = now;
+class CancelOrderUseCase {                 // the steps, but no rules
+  CancelOrderUseCase(this._orderRepository, {DateTime Function() now = DateTime.now})
+      : _now = now;
 
-  final OrderRepository _orders;
+  final OrderRepository _orderRepository;
   final DateTime Function() _now;
 
   Future<void> call(Order order, {required Money shownRefund}) async {
     order.cancel(shownRefund: shownRefund, now: _now()); // 1. the entity checks the rules
-    await _orders.cancel(order.id);                      // 2. the server decides
+    await _orderRepository.cancelOrder(order.id);        // 2. the server decides
   }
 }
 ```
@@ -194,7 +208,7 @@ class OrderDto {                           // the shape of the JSON
 }
 ```
 
-### `lib/features/orders/infrastructure/api_order_repository.dart`
+### `lib/features/orders/infrastructure/order_repository_impl.dart`
 
 ```dart
 import 'dart:convert';
@@ -202,23 +216,24 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../domain/order.dart';
+import '../domain/order_failure.dart';
 import '../domain/order_repository.dart';
 import 'order_dto.dart';
 
-class ApiOrderRepository implements OrderRepository {
-  ApiOrderRepository(this._client, this._host);
+class OrderRepositoryImpl implements OrderRepository {
+  OrderRepositoryImpl(this._client, this._host);
 
   final http.Client _client;
   final String _host;
 
   @override
-  Future<Order> get(int id) async {
+  Future<Order> getOrder(int id) async {
     final response = _check(await _client.get(Uri.https(_host, '/orders/$id')));
     return OrderDto.fromJson(jsonDecode(response.body) as Map<String, dynamic>).toDomain();
   }
 
   @override
-  Future<void> cancel(int id) async =>
+  Future<void> cancelOrder(int id) async =>
       _check(await _client.post(Uri.https(_host, '/orders/$id/cancel')));
 
   // The domain does not know HTTP codes.
@@ -238,21 +253,21 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
-import '../application/cancel_order.dart';
+import '../application/cancel_order_use_case.dart';
 import '../domain/money.dart';
 import '../domain/order.dart';
 import '../domain/order_repository.dart';
-import '../infrastructure/api_order_repository.dart';
+import '../infrastructure/order_repository_impl.dart';
 
-// Connects the interface to the implementation. Only this provider knows the API class.
+// Dependency injection: only this file knows the implementation.
 final orderRepositoryProvider = Provider<OrderRepository>((ref) {
   final client = http.Client();
   ref.onDispose(client.close);
-  return ApiOrderRepository(client, 'api.example.com');
+  return OrderRepositoryImpl(client, 'api.example.com');
 });
 
 final orderProvider = FutureProvider.autoDispose.family<Order, int>(
-  (ref, id) => ref.watch(orderRepositoryProvider).get(id),
+  (ref, id) => ref.watch(orderRepositoryProvider).getOrder(id),
 );
 
 // The refund that the screen shows. It is null when the user cannot cancel.
@@ -262,22 +277,22 @@ final refundProvider = Provider.autoDispose.family<Money?, int>((ref, id) {
 });
 
 final cancelOrderProvider = AsyncNotifierProvider.autoDispose
-    .family<CancelOrderController, void, int>(CancelOrderController.new);
+    .family<CancelOrderNotifier, void, int>(CancelOrderNotifier.new);
 
-class CancelOrderController extends AsyncNotifier<void> { // state only, no rules
-  CancelOrderController(this.id);
+class CancelOrderNotifier extends AsyncNotifier<void> { // state only, no rules
+  CancelOrderNotifier(this.id);
 
   final int id;
 
   @override
   FutureOr<void> build() {}                // no work at the start
 
-  Future<void> run(Order order, Money shownRefund) async {
+  Future<void> cancelOrder(Order order, Money shownRefund) async {
     if (state.isLoading) return;           // ignores a double tap
     state = const AsyncLoading();
-    final cancelOrder = CancelOrder(ref.read(orderRepositoryProvider));
+    final useCase = CancelOrderUseCase(ref.read(orderRepositoryProvider));
     final result = await AsyncValue.guard(
-      () => cancelOrder(order, shownRefund: shownRefund), // calls the use case
+      () => useCase(order, shownRefund: shownRefund),
     );
     if (!ref.mounted) return;              // the user closed the screen
     ref.invalidate(orderProvider(id));     // loads the order again
@@ -292,7 +307,7 @@ class CancelOrderController extends AsyncNotifier<void> { // state only, no rule
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/order.dart';
+import '../domain/order_failure.dart';
 import 'order_providers.dart';
 
 class OrderScreen extends ConsumerWidget {
@@ -305,7 +320,7 @@ class OrderScreen extends ConsumerWidget {
     final order = ref.watch(orderProvider(id));
     final refund = ref.watch(refundProvider(id));
     final cancel = ref.watch(cancelOrderProvider(id));
-    final busy = order.isLoading || cancel.isLoading;
+    final isLoading = order.isLoading || cancel.isLoading;
 
     return Scaffold(
       body: SafeArea(
@@ -315,8 +330,8 @@ class OrderScreen extends ConsumerWidget {
                 Text('Order #$id: ${value.status.name}'),
                 if (refund != null) Text('Refund: $refund'), // Money formats itself
                 FilledButton(
-                  onPressed: refund != null && !busy
-                      ? () => ref.read(cancelOrderProvider(id).notifier).run(value, refund)
+                  onPressed: refund != null && !isLoading
+                      ? () => ref.read(cancelOrderProvider(id).notifier).cancelOrder(value, refund)
                       : null,
                   child: const Text('Cancel order'),
                 ),
@@ -337,17 +352,77 @@ class OrderScreen extends ConsumerWidget {
 }
 ```
 
+### `lib/routing/router.dart`
+
+```dart
+import 'package:go_router/go_router.dart';
+
+import '../features/orders/presentation/order_screen.dart';
+
+final router = GoRouter(
+  initialLocation: '/orders/1',
+  routes: [
+    GoRoute(
+      path: '/orders/:id',
+      builder: (context, state) =>
+          OrderScreen(id: int.parse(state.pathParameters['id']!)),
+    ),
+  ],
+);
+```
+
+### `lib/app.dart`
+
+```dart
+import 'package:material_ui/material_ui.dart';
+
+import 'routing/router.dart';
+
+class App extends StatelessWidget {
+  const App({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp.router(routerConfig: router);
+}
+```
+
 ### `lib/main.dart`
 
 ```dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'features/orders/presentation/order_screen.dart';
+import 'app.dart';
 
 void main() {
-  runApp(                                  // ProviderScope is like QueryClientProvider
-    const ProviderScope(child: MaterialApp(home: OrderScreen(id: 1))),
-  );
+  runApp(const ProviderScope(child: App())); // ProviderScope is like QueryClientProvider
+}
+```
+
+### `test/features/orders/domain/order_test.dart`
+
+```dart
+import 'package:flutter_test/flutter_test.dart';
+import 'package:orders/features/orders/domain/money.dart';
+import 'package:orders/features/orders/domain/order.dart';
+import 'package:orders/features/orders/domain/order_failure.dart';
+
+void main() {
+  final placedAt = DateTime.utc(2026, 12, 27, 8);
+  final order =
+      Order(id: 1, status: OrderStatus.paid, total: Money(5000), placedAt: placedAt);
+  final later = placedAt.add(const Duration(hours: 25));
+
+  test('cancels when the user saw the correct refund', () {
+    final cancelled = order.cancel(shownRefund: Money(4500), now: later);
+    expect(cancelled.status, OrderStatus.cancelled);
+  });
+
+  test('refuses an old refund', () {
+    expect(
+      () => order.cancel(shownRefund: Money(5000), now: later),
+      throwsA(isA<RefundChanged>()),
+    );
+  });
 }
 ```

@@ -6,48 +6,64 @@ The official Android guide recommends a UI layer, a data layer and one-way data 
 
 - The app is for Android, or it needs new Android features immediately.
 - When ViewModels repeat a flow, move it to a use-case class too.
-- Use Hilt for dependency injection when the app has many screens.
 
 ## Flow
 
 ```text
-OrderScreen -> OrderViewModel (flow) -> OrderRepository (interface)
-     ^            |      |                    ^
-     |            |      v                    |
-     |            |  GetCancelQuoteUseCase  ApiOrderRepository -> OrderApi -> HTTP API (rules again)
-     |            |       (rules)
-     |            v
-     +----- StateFlow<OrderUiState>
+OrdersApp (navigation) -> OrderScreen -> OrderViewModel (flow) -> OrderRepository (interface)
+                               ^            |      |                    ^
+                               |            |      v                    |
+                               |            |  GetCancelQuoteUseCase  DefaultOrderRepository -> OrderApi -> HTTP API (rules again)
+                               |            |       (rules)
+                               |            v
+                               +----- StateFlow<OrderUiState>
 ```
 
 A `StateFlow` is like a small Zustand store: it has one current value, and the screen subscribes to it.
 
+**Dependency injection:** `@Inject` and `@Module` tell Hilt how to make each object. Hilt writes the code that connects them. The order id comes from the route, so Hilt cannot know it. `@Assisted` marks that value.
+
 ## Folder hierarchy
 
 ```text
-orders/                           # package com.example.orders
+orders/                                # package com.example.orders
 ├── data/
-│   ├── Order.kt                  # model
-│   ├── OrderApi.kt               # HTTP
-│   └── OrderRepository.kt        # interface, implementation
+│   ├── model/
+│   │   └── Order.kt                   # model
+│   ├── network/
+│   │   └── OrderApi.kt                # HTTP
+│   └── repository/
+│       ├── DefaultOrderRepository.kt  # implementation
+│       └── OrderRepository.kt         # interface
+├── di/
+│   └── DataModules.kt                 # dependency injection
 ├── domain/
-│   └── GetCancelQuoteUseCase.kt  # rules
+│   └── GetCancelQuoteUseCase.kt       # rules
 ├── ui/
-│   └── order/
-│       ├── OrderScreen.kt        # screen
-│       └── OrderViewModel.kt     # flow, state
-└── MainActivity.kt               # connects the objects
+│   ├── order/
+│   │   ├── OrderScreen.kt             # screen, preview
+│   │   └── OrderViewModel.kt          # flow, state
+│   └── OrdersApp.kt                   # navigation
+├── MainActivity.kt                    # opens the UI
+└── OrdersApplication.kt               # starts Hilt
+test/
+└── orders/domain/
+    └── GetCancelQuoteUseCaseTest.kt   # test of the rules
 ```
 
-**Also add, if the app needs them:** `ui/theme/` for the colors and the type, `app/src/test/` and `app/src/androidTest/`.
+**Also add, if the app needs them:** `ui/theme/` for the colors and the type, `data/local/` for a database, and `androidTest/`.
+
+**Larger projects also have:** `ui/theme/`, `strings.xml` for the texts, a Gradle module for each feature (`feature/order`, `core/data`), and `MainDispatcherRule` for ViewModel tests. Koin and Metro are other tools for dependency injection.
 
 ## Can import
 
 | Folder | Holds | Can import |
 |---|---|---|
-| `ui/<feature>/` | The screen and its state | `domain/`, `data/`, `ui/theme/`. Never another feature |
+| `ui/<feature>/` | The screen and its state | `domain/`, `data/model/`, `data/repository/`, `ui/theme/`. Never another feature |
+| `ui/OrdersApp.kt` | The navigation | Each `ui/<feature>/` |
 | `domain/` | The rules | The models and the interfaces of `data/`. No Android class |
 | `data/` | The source of the data | Nothing of `ui/` or `domain/` |
+| `di/` | The modules of Hilt | `data/`, `domain/` |
 
 ## Good and Bad
 
@@ -56,16 +72,17 @@ orders/                           # package com.example.orders
 
 ## Caution
 
-- Add the permission `INTERNET` to the manifest.
+- Add the permission `INTERNET` and the class `OrdersApplication` to the manifest.
+- Hilt can be older than Kotlin. Hilt 2.61 stops with Kotlin 2.5.0 (`maximum supported version is 2.4.0`). Then force `org.jetbrains.kotlin:kotlin-metadata-jvm` to the version of Kotlin.
 
 ## Code
 
-Use case: cancel an order, and show the refund first. The full path of `orders/` is `app/src/main/java/com/example/orders/`.
+Use case: cancel an order, and show the refund first. The full path of `orders/` is `app/src/main/java/com/example/orders/`. For `test/orders/`, it is `app/src/test/java/com/example/orders/`.
 
-### `orders/data/Order.kt`
+### `orders/data/model/Order.kt`
 
 ```kotlin
-package com.example.orders.data
+package com.example.orders.data.model
 
 import kotlin.time.Instant
 import kotlinx.serialization.SerialName
@@ -87,50 +104,110 @@ data class Order(                          // immutable
 )
 ```
 
-### `orders/data/OrderApi.kt`
+### `orders/data/network/OrderApi.kt`
 
 ```kotlin
-package com.example.orders.data
+package com.example.orders.data.network
 
+import com.example.orders.data.model.Order
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
 
 interface OrderApi {                       // data source: Retrofit writes the code
     @GET("orders/{id}")
-    suspend fun get(@Path("id") id: Long): Order
+    suspend fun getOrder(@Path("id") id: Long): Order
 
     @POST("orders/{id}/cancel")
-    suspend fun cancel(@Path("id") id: Long)
+    suspend fun cancelOrder(@Path("id") id: Long)
 }
 ```
 
-### `orders/data/OrderRepository.kt`
+### `orders/data/repository/OrderRepository.kt`
 
 ```kotlin
-package com.example.orders.data
+package com.example.orders.data.repository
 
-import java.io.IOException
-import retrofit2.HttpException
+import com.example.orders.data.model.Order
 
-class OrderAlreadyShipped : Exception()
+class OrderAlreadyShippedException : Exception()
 
 interface OrderRepository {
-    suspend fun get(id: Long): Order
-    suspend fun cancel(id: Long)
+    suspend fun getOrder(id: Long): Order
+    suspend fun cancelOrder(id: Long)
 }
+```
 
-class ApiOrderRepository(private val api: OrderApi) : OrderRepository {
-    override suspend fun get(id: Long) = call { api.get(id) }
+### `orders/data/repository/DefaultOrderRepository.kt`
 
-    override suspend fun cancel(id: Long) = call { api.cancel(id) }
+```kotlin
+package com.example.orders.data.repository
+
+import com.example.orders.data.network.OrderApi
+import java.io.IOException
+import javax.inject.Inject
+import retrofit2.HttpException
+
+class DefaultOrderRepository @Inject constructor( // Hilt gives the objects
+    private val orderApi: OrderApi,
+) : OrderRepository {
+    override suspend fun getOrder(id: Long) = call { orderApi.getOrder(id) }
+
+    override suspend fun cancelOrder(id: Long) = call { orderApi.cancelOrder(id) }
 
     // The UI layer does not know HTTP codes.
     private suspend fun <T> call(block: suspend () -> T): T = try {
         block()
     } catch (e: HttpException) {
-        throw if (e.code() == 409) OrderAlreadyShipped() else IOException(e)
+        throw if (e.code() == 409) OrderAlreadyShippedException() else IOException(e)
     }
+}
+```
+
+### `orders/di/DataModules.kt`
+
+```kotlin
+package com.example.orders.di
+
+import com.example.orders.data.network.OrderApi
+import com.example.orders.data.repository.DefaultOrderRepository
+import com.example.orders.data.repository.OrderRepository
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+import kotlin.time.Clock
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import retrofit2.create
+
+@Module
+@InstallIn(SingletonComponent::class)      // one object for the full app
+object NetworkModule {
+    @Provides
+    @Singleton
+    fun provideOrderApi(): OrderApi {
+        val json = Json { ignoreUnknownKeys = true }
+        return Retrofit.Builder()
+            .baseUrl("https://api.example.com/")
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create()
+    }
+
+    @Provides
+    fun provideClock(): Clock = Clock.System
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+    @Binds                                 // interface -> implementation
+    abstract fun bindOrderRepository(repository: DefaultOrderRepository): OrderRepository
 }
 ```
 
@@ -139,15 +216,16 @@ class ApiOrderRepository(private val api: OrderApi) : OrderRepository {
 ```kotlin
 package com.example.orders.domain
 
-import com.example.orders.data.Order
-import com.example.orders.data.OrderStatus
+import com.example.orders.data.model.Order
+import com.example.orders.data.model.OrderStatus
+import javax.inject.Inject
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
 data class CancelQuote(val allowed: Boolean, val refundCents: Long)
 
 // No Android and no HTTP. The clock is an input, so a test can use any time.
-class GetCancelQuoteUseCase(private val clock: Clock = Clock.System) {
+class GetCancelQuoteUseCase @Inject constructor(private val clock: Clock) {
     operator fun invoke(order: Order): CancelQuote { // you call the object like a function
         if (order.status != OrderStatus.Paid) return CancelQuote(allowed = false, refundCents = 0)
         val percent = if (clock.now() - order.placedAt <= 24.hours) 100 else 90
@@ -163,12 +241,16 @@ package com.example.orders.ui.order
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.orders.data.Order
-import com.example.orders.data.OrderAlreadyShipped
-import com.example.orders.data.OrderRepository
-import com.example.orders.data.OrderStatus
+import com.example.orders.data.model.Order
+import com.example.orders.data.model.OrderStatus
+import com.example.orders.data.repository.OrderAlreadyShippedException
+import com.example.orders.data.repository.OrderRepository
 import com.example.orders.domain.CancelQuote
 import com.example.orders.domain.GetCancelQuoteUseCase
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -178,54 +260,60 @@ import kotlinx.coroutines.launch
 data class OrderUiState(                   // one object for the full screen
     val order: Order? = null,
     val quote: CancelQuote? = null,
-    val error: String? = null,
-    val busy: Boolean = false,
+    val errorMessage: String? = null,
+    val isLoading: Boolean = false,
 )
 
-class OrderViewModel(
-    private val id: Long,
-    private val repository: OrderRepository,
+@HiltViewModel(assistedFactory = OrderViewModel.Factory::class)
+class OrderViewModel @AssistedInject constructor(
+    @Assisted private val orderId: Long,   // from the route, not from Hilt
+    private val orderRepository: OrderRepository,
     private val getCancelQuote: GetCancelQuoteUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(OrderUiState())
     val uiState = _uiState.asStateFlow()   // read-only for the UI
 
     init {
-        perform { repository.get(id) }
+        perform { orderRepository.getOrder(orderId) }
     }
 
     // The flow with several steps is here.
     fun cancel() {
         val state = _uiState.value
         val order = state.order ?: return
-        if (state.busy) return             // ignores a double tap
+        if (state.isLoading) return             // ignores a double tap
         if (getCancelQuote(order) != state.quote) { // 1. calculate again
             return show(order, "The refund changed. Check the new amount.") // 2. stop
         }
         perform {
-            repository.cancel(id)          // 3. the server decides
+            orderRepository.cancelOrder(orderId) // 3. the server decides
             order.copy(status = OrderStatus.Cancelled) // 4. show the result
         }
     }
 
     // Applies the rule each time the order changes.
-    private fun show(order: Order?, error: String? = null) {
+    private fun show(order: Order?, errorMessage: String? = null) {
         val quote = order?.let { getCancelQuote(it) }
-        _uiState.value = OrderUiState(order, quote, error)
+        _uiState.value = OrderUiState(order, quote, errorMessage)
     }
 
     private fun perform(action: suspend () -> Order) {
         val before = _uiState.value.order
-        _uiState.update { it.copy(busy = true, error = null) }
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {            // stops when the screen closes
             try {
                 show(action())
-            } catch (_: OrderAlreadyShipped) {
+            } catch (_: OrderAlreadyShippedException) {
                 show(before?.copy(status = OrderStatus.Shipped), "Order already shipped")
             } catch (_: IOException) {
                 show(before, "Try again")
             }
         }
+    }
+
+    @AssistedFactory
+    interface Factory {
+        fun create(orderId: Long): OrderViewModel
     }
 }
 ```
@@ -241,30 +329,102 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.orders.data.model.Order
+import com.example.orders.data.model.OrderStatus
+import com.example.orders.domain.CancelQuote
+import kotlin.time.Instant
 
 @Composable
-fun OrderScreen(viewModel: OrderViewModel) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    OrderContent(state, onCancel = viewModel::cancel)
+fun OrderScreen(viewModel: OrderViewModel, modifier: Modifier = Modifier) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    OrderContent(uiState, onCancelClick = viewModel::cancel, modifier = modifier)
 }
 
 @Composable
-fun OrderContent(state: OrderUiState, onCancel: () -> Unit) { // no ViewModel: easy to preview
-    val order = state.order
-    val quote = state.quote
-    Column {
+fun OrderContent(                          // no ViewModel: easy to preview and test
+    uiState: OrderUiState,
+    onCancelClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val order = uiState.order
+    val quote = uiState.quote
+    Column(modifier) {
         if (order != null && quote != null) {
             Text("Order #${order.id}: ${order.status}")
             if (quote.allowed) Text("Refund: $%.2f".format(quote.refundCents / 100.0))
-            Button(onClick = onCancel, enabled = quote.allowed && !state.busy) {
+            Button(onClick = onCancelClick, enabled = quote.allowed && !uiState.isLoading) {
                 Text("Cancel order")
             }
         }
-        if (order == null && state.busy) CircularProgressIndicator()
-        state.error?.let { Text(it) }
+        if (order == null && uiState.isLoading) CircularProgressIndicator()
+        uiState.errorMessage?.let { Text(it) }
     }
 }
+
+@Preview                                   // Android Studio shows the screen without a phone
+@Composable
+private fun OrderContentPreview() {
+    val order = Order(1, OrderStatus.Paid, 5000, Instant.parse("2026-12-27T08:00:00Z"))
+    OrderContent(OrderUiState(order, CancelQuote(true, 5000)), onCancelClick = {})
+}
+```
+
+### `orders/ui/OrdersApp.kt`
+
+```kotlin
+package com.example.orders.ui
+
+import androidx.compose.runtime.Composable
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import com.example.orders.ui.order.OrderScreen
+import com.example.orders.ui.order.OrderViewModel
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class OrderNavKey(val orderId: Long) : NavKey // like the route /orders/:orderId
+
+@Composable
+fun OrdersApp() {
+    val backStack = rememberNavBackStack(OrderNavKey(orderId = 1)) // the first screen
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        entryDecorators = listOf(          // each screen has its own ViewModel
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        entryProvider = entryProvider {
+            entry<OrderNavKey> { key ->
+                OrderScreen(
+                    hiltViewModel<OrderViewModel, OrderViewModel.Factory> { factory ->
+                        factory.create(key.orderId)
+                    },
+                )
+            }
+        },
+    )
+}
+```
+
+### `orders/OrdersApplication.kt`
+
+```kotlin
+package com.example.orders
+
+import android.app.Application
+import dagger.hilt.android.HiltAndroidApp
+
+@HiltAndroidApp                            // starts Hilt. Add this class to the manifest.
+class OrdersApplication : Application()
 ```
 
 ### `orders/MainActivity.kt`
@@ -276,35 +436,47 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.orders.data.ApiOrderRepository
-import com.example.orders.data.OrderApi
-import com.example.orders.domain.GetCancelQuoteUseCase
-import com.example.orders.ui.order.OrderScreen
-import com.example.orders.ui.order.OrderViewModel
-import kotlinx.serialization.json.Json
-import okhttp3.MediaType.Companion.toMediaType
-import retrofit2.Retrofit
-import retrofit2.converter.kotlinx.serialization.asConverterFactory
-import retrofit2.create
+import com.example.orders.ui.OrdersApp
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint                         // Hilt can give objects to this screen
 class MainActivity : ComponentActivity() {
-    private val repository by lazy {
-        val json = Json { ignoreUnknownKeys = true }
-        val retrofit = Retrofit.Builder()
-            .baseUrl("https://api.example.com/")
-            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
-            .build()
-        ApiOrderRepository(retrofit.create<OrderApi>())
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                OrderScreen(viewModel { OrderViewModel(id = 1, repository, GetCancelQuoteUseCase()) })
-            }
+            MaterialTheme { OrdersApp() }
         }
+    }
+}
+```
+
+### `test/orders/domain/GetCancelQuoteUseCaseTest.kt`
+
+```kotlin
+package com.example.orders.domain
+
+import com.example.orders.data.model.Order
+import com.example.orders.data.model.OrderStatus
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class GetCancelQuoteUseCaseTest {
+    private val placedAt = Instant.parse("2026-12-27T08:00:00Z")
+    private val order = Order(1, OrderStatus.Paid, 5000, placedAt)
+
+    private fun quoteAt(now: Instant): CancelQuote {
+        val clock = object : Clock { override fun now() = now }
+        return GetCancelQuoteUseCase(clock)(order)
+    }
+
+    @Test
+    fun `refund is 100 percent for 24 hours, then 90 percent`() {
+        assertEquals(CancelQuote(true, 5000), quoteAt(placedAt + 24.hours))
+        assertEquals(CancelQuote(true, 4500), quoteAt(placedAt + 24.hours + 1.seconds))
     }
 }
 ```

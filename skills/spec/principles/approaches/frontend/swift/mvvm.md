@@ -1,6 +1,8 @@
 # MVVM by feature
 
-Apple gives tools for state, but no official architecture. MVVM is a common choice. Many SwiftUI projects have a `Models` folder. Here, the rule is a method on the model.
+Apple gives tools for state, but no official architecture. MVVM is a common choice. Many Swift projects have the folders `Models`, `Networking` and `Services`. Here, the rule is a method on the model.
+
+Most projects keep the view and its ViewModel together. Some have one `Views` folder and one `ViewModels` folder for the full app.
 
 ## When to use
 
@@ -11,11 +13,11 @@ Apple gives tools for state, but no official architecture. MVVM is a common choi
 ## Flow
 
 ```text
-OrderView -> OrderViewModel (flow, state) -> OrderRepository (protocol)
+OrderView -> OrderViewModel (flow, state) -> OrderService (protocol)
     ^            |      |                          ^
     |            |      v                          |
-    |            |  Order.cancelQuote      APIOrderRepository -> HTTP API (rules again)
-    |            |     (rules)
+    |            |  Order.cancelQuote      DefaultOrderService -> APIClient -> HTTP API (rules again)
+    |            |     (rules)             MockOrderService (previews, tests)
     |            v
     +------ @Observable
 ```
@@ -27,26 +29,35 @@ OrderView -> OrderViewModel (flow, state) -> OrderRepository (protocol)
 ```text
 Orders/
 ├── App/
-│   └── OrdersApp.swift           # starts the app
-├── Data/
-│   └── OrderRepository.swift     # protocol, HTTP
+│   └── OrdersApp.swift           # starts the app, connects the objects
 ├── Features/
 │   └── Order/
-│       ├── OrderView.swift       # screen
+│       ├── OrderView.swift       # screen, preview
 │       └── OrderViewModel.swift  # flow, state
-└── Models/
-    └── Order.swift               # model, rules
+├── Models/
+│   └── Order.swift               # model, rules
+├── Networking/
+│   └── APIClient.swift           # HTTP for all services
+└── Services/
+    ├── MockOrderService.swift    # for previews and tests
+    └── OrderService.swift        # protocol, implementation, errors
+OrdersTests/
+└── OrderTests.swift              # test of the rules
 ```
 
-**Also add, if the app needs them:** `Core/` for shared views, `Resources/` for images and texts, and one test target for each kind of test.
+**Also add, if the app needs them:** `Core/` for shared views, `Resources/` for images and texts, and `OrdersUITests/`.
+
+**Larger projects also have:** an `Extensions` folder, coordinators or a router for navigation, and Swift packages for each feature. Many older projects use `ObservableObject` and `@StateObject` in place of `@Observable`.
 
 ## Can import
 
 | Folder | Holds | Can import |
 |---|---|---|
-| `Features/<Feature>/` | The view and its view model | `Models/`, `Data/`, `Core/`. Never another feature |
+| `App/` | The start, and the place that connects the objects | Each folder |
+| `Features/<Feature>/` | The view and its view model | `Models/`, `Services/`, `Core/`. Never another feature |
 | `Models/` | Each rule, as a method of its model | Foundation only |
-| `Data/` | HTTP and storage | `Models/` |
+| `Services/` | The source of the data, behind a protocol | `Models/`, `Networking/` |
+| `Networking/` | HTTP for all services | Foundation only |
 
 Swift has no imports inside a target. The review checks which types a folder uses.
 
@@ -57,7 +68,7 @@ Swift has no imports inside a target. The review checks which types a folder use
 
 ## Caution
 
-- in Xcode 27, `@State` is a macro. If you set a `@State` property in `init`, do not give it a default value. The default value wins.
+- In Xcode 27, `@State` is a macro. If you set a `@State` property in `init`, do not give it a default value. The default value wins.
 
 ## Code
 
@@ -97,42 +108,89 @@ extension Order {
 }
 ```
 
-### `Orders/Data/OrderRepository.swift`
+### `Orders/Networking/APIClient.swift`
 
 ```swift
 import Foundation
 
-struct OrderAlreadyShipped: Error {}
-
-protocol OrderRepository: Sendable {       // like a TypeScript interface
-    func order(id: Int) async throws -> Order
-    func cancel(id: Int) async throws
+enum APIError: Error {
+    case status(Int)
 }
 
-struct APIOrderRepository: OrderRepository {
+// One place for the base URL, the login token, JSON and HTTP errors.
+struct APIClient: Sendable {
     let baseURL: URL
 
-    func order(id: Int) async throws -> Order {
-        let data = try await send("GET", "orders/\(id)")
+    func get<Value: Decodable>(_ path: String) async throws -> Value {
+        let data = try await send("GET", path)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(Order.self, from: data)
+        return try decoder.decode(Value.self, from: data)
     }
 
-    func cancel(id: Int) async throws {
-        _ = try await send("POST", "orders/\(id)/cancel")
+    func post(_ path: String) async throws {
+        _ = try await send("POST", path)
     }
 
     private func send(_ method: String, _ path: String) async throws -> Data {
         var request = URLRequest(url: baseURL.appending(path: path))
         request.httpMethod = method
         let (data, response) = try await URLSession.shared.data(for: request)
-        switch (response as? HTTPURLResponse)?.statusCode {
-        case .some(200..<300): return data
-        case .some(409): throw OrderAlreadyShipped()
-        default: throw URLError(.badServerResponse)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else { throw APIError.status(status) }
+        return data
+    }
+}
+```
+
+### `Orders/Services/OrderService.swift`
+
+```swift
+import Foundation
+
+enum OrderError: LocalizedError {          // the message is for the user
+    case alreadyShipped, refundChanged
+
+    var errorDescription: String? {
+        switch self {
+        case .alreadyShipped: "Order already shipped"
+        case .refundChanged: "The refund changed. Check the new amount."
         }
     }
+}
+
+protocol OrderService: Sendable {          // like a TypeScript interface
+    func fetchOrder(id: Int) async throws -> Order
+    func cancelOrder(id: Int) async throws
+}
+
+struct DefaultOrderService: OrderService {
+    let apiClient: APIClient
+
+    func fetchOrder(id: Int) async throws -> Order {
+        try await apiClient.get("orders/\(id)")
+    }
+
+    func cancelOrder(id: Int) async throws {
+        do {
+            try await apiClient.post("orders/\(id)/cancel")
+        } catch APIError.status(409) {
+            throw OrderError.alreadyShipped
+        }
+    }
+}
+```
+
+### `Orders/Services/MockOrderService.swift`
+
+```swift
+import Foundation
+
+struct MockOrderService: OrderService {    // for previews and tests: no network
+    var order = Order(id: 1, status: .paid, totalCents: 5000, placedAt: .now)
+
+    func fetchOrder(id: Int) async throws -> Order { order }
+    func cancelOrder(id: Int) async throws {}
 }
 ```
 
@@ -148,33 +206,38 @@ final class OrderViewModel {
     private(set) var order: Order?
     private(set) var quote: CancelQuote?
     private(set) var errorMessage: String?
-    private(set) var isBusy = false
+    private(set) var isLoading = false
 
-    private let id: Int
-    private let repository: any OrderRepository
+    private let orderID: Int
+    private let orderService: any OrderService
     private let now: () -> Date
 
-    init(id: Int, repository: any OrderRepository, now: @escaping () -> Date = { Date() }) {
-        self.id = id
-        self.repository = repository
+    init(
+        orderID: Int,
+        orderService: any OrderService,
+        now: @escaping () -> Date = { Date() }
+    ) {
+        self.orderID = orderID
+        self.orderService = orderService
         self.now = now
     }
 
     func load() async {
-        await run { try await self.repository.order(id: self.id) }
+        await run { try await self.orderService.fetchOrder(id: self.orderID) }
     }
 
     // The flow with several steps is here.
     func cancel() async {
-        guard let order, !isBusy else { return } // ignores a double tap
+        guard let order, !isLoading else { return } // ignores a double tap
         let shown = quote
         show(order)                        // 1. calculate again
         guard quote == shown else {        // 2. stop if it changed
-            errorMessage = "The refund changed. Check the new amount."
+            errorMessage = OrderError.refundChanged.localizedDescription
             return
         }
         await run {
-            try await self.repository.cancel(id: self.id) // 3. the server decides
+            // 3. the server decides
+            try await self.orderService.cancelOrder(id: self.orderID)
             var cancelled = order
             cancelled.status = .cancelled
             return cancelled               // 4. show the result
@@ -188,18 +251,18 @@ final class OrderViewModel {
     }
 
     private func run(_ action: @MainActor () async throws -> Order) async {
-        isBusy = true
+        isLoading = true
         errorMessage = nil
-        defer { isBusy = false }           // runs when the function ends
+        defer { isLoading = false }        // runs when the function ends
         do {
             let order = try await action()
             show(order)
-        } catch is OrderAlreadyShipped {
-            if var order {
+        } catch let error as OrderError {
+            if var order {                 // the server says: already shipped
                 order.status = .shipped
                 show(order)
             }
-            errorMessage = "Order already shipped"
+            errorMessage = error.localizedDescription
         } catch {
             errorMessage = "Try again"
         }
@@ -229,8 +292,8 @@ struct OrderView: View {
                 Button("Cancel order") {
                     Task { await viewModel.cancel() }
                 }
-                .disabled(!quote.allowed || viewModel.isBusy)
-            } else if viewModel.isBusy {
+                .disabled(!quote.allowed || viewModel.isLoading)
+            } else if viewModel.isLoading {
                 ProgressView()
             }
             if let message = viewModel.errorMessage {
@@ -239,6 +302,10 @@ struct OrderView: View {
         }
         .task { await viewModel.load() }   // starts when the view appears
     }
+}
+
+#Preview {                                 // Xcode shows the screen without a phone
+    OrderView(viewModel: OrderViewModel(orderID: 1, orderService: MockOrderService()))
 }
 ```
 
@@ -249,12 +316,36 @@ import SwiftUI
 
 @main
 struct OrdersApp: App {
-    private let repository = APIOrderRepository(baseURL: URL(string: "https://api.example.com")!)
+    private let orderService = DefaultOrderService(
+        apiClient: APIClient(baseURL: URL(string: "https://api.example.com")!)
+    )
 
     var body: some Scene {
         WindowGroup {
-            OrderView(viewModel: OrderViewModel(id: 1, repository: repository))
+            NavigationStack {
+                OrderView(viewModel: OrderViewModel(orderID: 1, orderService: orderService))
+            }
         }
+    }
+}
+```
+
+### `OrdersTests/OrderTests.swift`
+
+```swift
+import Foundation
+import Testing
+
+@testable import Orders
+
+struct OrderTests {
+    private let placedAt = Date(timeIntervalSince1970: 0)
+
+    @Test func refundIs90PercentAfter24Hours() {
+        let order = Order(id: 1, status: .paid, totalCents: 5000, placedAt: placedAt)
+        let day = placedAt.addingTimeInterval(24 * 3600)
+        #expect(order.cancelQuote(now: day).refundCents == 5000)
+        #expect(order.cancelQuote(now: day.addingTimeInterval(1)).refundCents == 4500)
     }
 }
 ```

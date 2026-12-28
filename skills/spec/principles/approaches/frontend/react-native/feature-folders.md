@@ -1,6 +1,8 @@
 # Feature folders + query cache
 
-The folder names are the same as React. Expo Router adds one rule: `src/app` contains only routes.
+The folder names are the same as React, but a full screen goes in `screens/` and its name ends with `Screen`. Expo Router adds one rule: `src/app` contains only routes.
+
+Expo selects this router for new projects. Most older projects use React Navigation directly, with a `navigation/` folder.
 
 ## When to use
 
@@ -11,11 +13,14 @@ The folder names are the same as React. Expo Router adds one rule: `src/app` con
 ## Flow
 
 ```text
-orders/[id].tsx (route) -> OrderScreen -> useOrder (flow) -> api/orders.ts -> HTTP API (rules again)
-                               ^            |      |
-                               |            |      +------> utils/quoteCancel.ts (rules)
-                               |            v
-                               +------ query cache <- AppState, network events
+orders/[orderId].tsx -> OrderScreen -> useOrder              -> api/getOrder.ts    -> lib/apiClient.ts -> HTTP API
+      (route)            ^     |          |
+                         |     |          +--> utils/quoteCancel.ts (rules)
+                         |     |          ^
+                         |     |          |
+                         |     +-----> useCancelOrder (flow) -> api/cancelOrder.ts -> lib/apiClient.ts -> HTTP API (rules again)
+                         |                |
+                         +--- query cache (optimistic update, loads again) <- AppState, network events
 ```
 
 A phone has slow networks, so this example uses an **optimistic update**. The flow applies the rule first. Then the screen shows `cancelled`, and goes back if the server refuses.
@@ -25,35 +30,45 @@ A phone has slow networks, so this example uses an **optimistic update**. The fl
 ```text
 src/
 ├── app/
-│   ├── _layout.tsx              # providers, navigation
+│   ├── _layout.tsx                  # providers, navigation, error boundary
 │   └── orders/
-│       └── [id].tsx             # route only
+│       └── [orderId].tsx            # route only
 ├── features/
 │   └── orders/
 │       ├── api/
-│       │   └── orders.ts        # HTTP
-│       ├── components/
-│       │   └── OrderScreen.tsx  # screen
+│       │   ├── cancelOrder.ts       # one request in each file
+│       │   └── getOrder.ts          # request, cache key
 │       ├── hooks/
-│       │   └── useOrder.ts      # flow, optimistic update
+│       │   ├── useCancelOrder.ts    # flow, optimistic update
+│       │   └── useOrder.ts          # reads the order, adds the quote
+│       ├── screens/
+│       │   └── OrderScreen.tsx      # screen
 │       ├── types/
-│       │   └── order.ts         # types, error
+│       │   └── order.ts             # types, error
 │       └── utils/
-│           └── quoteCancel.ts   # rules
-└── lib/
-    └── query-client.ts          # native events
+│           ├── quoteCancel.test.ts  # test
+│           └── quoteCancel.ts       # rules
+├── lib/
+│   ├── apiClient.ts                 # HTTP for all features
+│   └── queryClient.ts               # cache, native events
+└── utils/
+    └── formatCurrency.ts            # shared by all features
 ```
 
-**Also add, if the app needs them:** `src/components/` for parts that two features use, and `tests/`.
+**Also add, if the app needs them:** `src/components/` for parts that two features use, and `tests/` for wider tests.
+
+**Larger projects also have:** `StyleSheet.create` or a style library, `components/` for the shared UI, and MMKV storage to keep the cache when the app closes.
 
 ## Can import
 
 | Folder | Holds | Can import |
 |---|---|---|
 | `app/` | One line for each screen | `features/`, `lib/` |
-| `features/<feature>/` | One feature | `components/`, `lib/`. Never another feature |
+| `features/<feature>/` | One feature | `components/`, `lib/`, `utils/`. Never another feature |
 | `features/<feature>/utils/` | The rules | The types of the feature. No React, no HTTP |
-| `components/` | Shared parts with no rule | `lib/` |
+| `components/` | Shared parts with no rule | `lib/`, `utils/` |
+| `lib/` | The HTTP client and the cache settings | Nothing of the app |
+| `utils/` | Shared helpers | Nothing of the app |
 
 ## Good and Bad
 
@@ -62,11 +77,56 @@ src/
 
 ## Caution
 
-- offline, TanStack Query stops the mutation and sends it later. If the user closes the app first, the mutation is lost. To keep it, add a persister and a default mutation function.
+- Offline, TanStack Query stops the mutation and sends it later. If the user closes the app first, the mutation is lost. To keep it, add a persister and a default mutation function.
 
 ## Code
 
 Use case: cancel an order, and show the refund first.
+
+### `src/lib/apiClient.ts`
+
+```ts
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`HTTP ${status}`);
+    this.status = status;
+  }
+}
+
+// One place for the base URL, the login token and HTTP errors.
+export async function apiClient<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL}${path}`, init);
+  if (!response.ok) throw new ApiError(response.status);
+  return response.json();
+}
+```
+
+### `src/lib/queryClient.ts`
+
+```ts
+import NetInfo from "@react-native-community/netinfo";
+import { focusManager, onlineManager, QueryClient } from "@tanstack/react-query";
+import { AppState } from "react-native";
+
+export const queryClient = new QueryClient();
+
+// A phone has no window focus event. Connect the native events one time.
+AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
+
+onlineManager.setEventListener((setOnline) =>
+  NetInfo.addEventListener((state) => setOnline(!!state.isConnected)),
+);
+```
+
+### `src/utils/formatCurrency.ts`
+
+```ts
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+export const formatCurrency = (cents: number) => usd.format(cents / 100);
+```
 
 ### `src/features/orders/types/order.ts`
 
@@ -79,6 +139,7 @@ export type Order = {
 };
 
 export type CancelQuote = { allowed: boolean; refundCents: number };
+export type OrderWithQuote = { order: Order; quote: CancelQuote };
 
 export class OrderError extends Error {}   // the message is for the user
 ```
@@ -97,114 +158,148 @@ export function quoteCancel(order: Order, now: Date): CancelQuote {
 }
 ```
 
-### `src/features/orders/api/orders.ts`
+### `src/features/orders/utils/quoteCancel.test.ts`
 
 ```ts
-import { OrderError, type Order } from "../types/order";
+import { expect, test } from "vitest";
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}${path}`, init);
-  if (res.status === 409) throw new OrderError("Order already shipped");
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+import type { Order } from "../types/order";
+import { quoteCancel } from "./quoteCancel";
+
+const order: Order = {
+  id: 1, status: "paid", totalCents: 5000, placedAt: "2026-12-27T08:00:00Z",
+};
+
+test.each([
+  ["2026-12-28T08:00:00Z", 5000],          // 24 hours: 100%
+  ["2026-12-28T08:00:01Z", 4500],          // later: 90%
+])("at %s the refund is %i cents", (now, refundCents) => {
+  expect(quoteCancel(order, new Date(now))).toEqual({ allowed: true, refundCents });
+});
+
+test("you cannot cancel a shipped order", () => {
+  expect(quoteCancel({ ...order, status: "shipped" }, new Date()).allowed).toBe(false);
+});
+```
+
+### `src/features/orders/api/getOrder.ts`
+
+```ts
+import { queryOptions } from "@tanstack/react-query";
+
+import { apiClient } from "@/lib/apiClient";
+import type { Order } from "../types/order";
+
+export const getOrder = (orderId: number) => apiClient<Order>(`/orders/${orderId}`);
+
+// The cache key and the fetch function stay together.
+export const getOrderQueryOptions = (orderId: number) =>
+  queryOptions({ queryKey: ["orders", orderId], queryFn: () => getOrder(orderId) });
+```
+
+### `src/features/orders/api/cancelOrder.ts`
+
+```ts
+import { ApiError, apiClient } from "@/lib/apiClient";
+import { OrderError } from "../types/order";
+
+export async function cancelOrder(orderId: number): Promise<void> {
+  try {
+    await apiClient(`/orders/${orderId}/cancel`, { method: "POST" });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409)
+      throw new OrderError("Order already shipped");
+    throw error;
+  }
 }
-
-export const getOrder = (id: number) => request<Order>(`/orders/${id}`);
-
-export const cancelOrder = (id: number) =>
-  request<{ status: string }>(`/orders/${id}/cancel`, { method: "POST" });
 ```
 
 ### `src/features/orders/hooks/useOrder.ts`
 
 ```ts
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
-import { cancelOrder, getOrder } from "../api/orders";
-import { type CancelQuote, type Order, OrderError } from "../types/order";
+import { getOrderQueryOptions } from "../api/getOrder";
+import type { OrderWithQuote } from "../types/order";
 import { quoteCancel } from "../utils/quoteCancel";
 
-type OrderView = { order: Order; quote: CancelQuote };
-
-export function useOrder(id: number) {
-  const client = useQueryClient();
-  const queryKey = ["orders", id];
-
-  const view = useQuery({
-    queryKey,
-    queryFn: () => getOrder(id),
-    select: (order): OrderView => ({ order, quote: quoteCancel(order, new Date()) }),
+export const useOrder = (orderId: number) =>
+  useQuery({
+    ...getOrderQueryOptions(orderId),
+    select: (order): OrderWithQuote => ({ order, quote: quoteCancel(order, new Date()) }),
   });
+```
 
-  const cancel = useMutation({
-    onMutate: async (shown: OrderView) => {
+### `src/features/orders/hooks/useCancelOrder.ts`
+
+```ts
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { cancelOrder } from "../api/cancelOrder";
+import { getOrderQueryOptions } from "../api/getOrder";
+import { OrderError, type OrderWithQuote } from "../types/order";
+import { quoteCancel } from "../utils/quoteCancel";
+
+// The flow with several steps is here.
+export function useCancelOrder(orderId: number) {
+  const queryClient = useQueryClient();
+  const { queryKey } = getOrderQueryOptions(orderId);
+
+  return useMutation({
+    onMutate: async (shown: OrderWithQuote) => {
       const quote = quoteCancel(shown.order, new Date()); // 1. calculate again
       if (quote.refundCents !== shown.quote.refundCents)  // 2. stop if it changed
         throw new OrderError("The refund changed. Check the new amount.");
-      await client.cancelQueries({ queryKey });           // 3. optimistic update
-      client.setQueryData<Order>(queryKey, { ...shown.order, status: "cancelled" });
+      await queryClient.cancelQueries({ queryKey });      // 3. optimistic update
+      queryClient.setQueryData(queryKey, { ...shown.order, status: "cancelled" });
     },
-    mutationFn: () => cancelOrder(id),                    // 4. the server decides
-    onError: (_error, shown) => client.setQueryData(queryKey, shown.order), // go back
-    onSettled: () => client.invalidateQueries({ queryKey }), // 5. load again
+    mutationFn: () => cancelOrder(orderId),               // 4. the server decides
+    onError: (_error, shown) => queryClient.setQueryData(queryKey, shown.order), // go back
+    onSettled: () => queryClient.invalidateQueries({ queryKey }), // 5. load again
   });
-
-  return { view, cancel };
 }
 ```
 
-### `src/features/orders/components/OrderScreen.tsx`
+### `src/features/orders/screens/OrderScreen.tsx`
 
 ```tsx
-import { Button, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
+import { formatCurrency } from "@/utils/formatCurrency";
+import { useCancelOrder } from "../hooks/useCancelOrder";
 import { useOrder } from "../hooks/useOrder";
 import { OrderError } from "../types/order";
 
-export function OrderScreen({ id }: { id: number }) {
-  const { view, cancel } = useOrder(id);
+type OrderScreenProps = { orderId: number };
 
-  if (view.isPending) return <Text>Loading...</Text>;
-  if (view.isError) return <Text>Cannot load the order.</Text>;
+export function OrderScreen({ orderId }: OrderScreenProps) {
+  const orderQuery = useOrder(orderId);
+  const cancelOrderMutation = useCancelOrder(orderId);
 
-  const { order, quote } = view.data;
+  if (orderQuery.isPending) return <Text>Loading...</Text>;
+  if (orderQuery.isError) return <Text>Cannot load the order.</Text>;
+
+  const { order, quote } = orderQuery.data;
+  const { error } = cancelOrderMutation;
   return (
     <View>
-      <Text>Order #{id}: {order.status}</Text>
-      {quote.allowed && <Text>Refund: ${(quote.refundCents / 100).toFixed(2)}</Text>}
-      <Button
-        title="Cancel order"
-        disabled={!quote.allowed || cancel.isPending}
-        onPress={() => cancel.mutate(view.data)}
-      />
-      {cancel.isError && (
+      <Text>Order #{order.id}: {order.status}</Text>
+      {quote.allowed && <Text>Refund: {formatCurrency(quote.refundCents)}</Text>}
+      <Pressable
+        accessibilityRole="button"
+        disabled={!quote.allowed || cancelOrderMutation.isPending}
+        onPress={() => cancelOrderMutation.mutate(orderQuery.data)}
+      >
+        <Text>Cancel order</Text>
+      </Pressable>
+      {error && (
         <Text accessibilityRole="alert">
-          {cancel.error instanceof OrderError ? cancel.error.message : "Try again"}
+          {error instanceof OrderError ? error.message : "Try again"}
         </Text>
       )}
     </View>
   );
 }
-```
-
-### `src/lib/query-client.ts`
-
-```ts
-import { focusManager, onlineManager, QueryClient } from "@tanstack/react-query";
-import * as Network from "expo-network";
-import { AppState } from "react-native";
-
-export const queryClient = new QueryClient();
-
-// A phone has no window focus event. Connect the native events one time.
-AppState.addEventListener("change", (state) => focusManager.setFocused(state === "active"));
-
-onlineManager.setEventListener((setOnline) => {
-  const update = (state: Network.NetworkState) => setOnline(!!state.isConnected);
-  void Network.getNetworkStateAsync().then(update);
-  const subscription = Network.addNetworkStateListener(update);
-  return () => subscription.remove();
-});
 ```
 
 ### `src/app/_layout.tsx`
@@ -213,7 +308,9 @@ onlineManager.setEventListener((setOnline) => {
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 
-import { queryClient } from "../lib/query-client";
+import { queryClient } from "@/lib/queryClient";
+
+export { ErrorBoundary } from "expo-router"; // for an error that no code expects
 
 export default function RootLayout() {
   return (
@@ -224,15 +321,15 @@ export default function RootLayout() {
 }
 ```
 
-### `src/app/orders/[id].tsx`
+### `src/app/orders/[orderId].tsx`
 
 ```tsx
 import { useLocalSearchParams } from "expo-router";
 
-import { OrderScreen } from "../../features/orders/components/OrderScreen";
+import { OrderScreen } from "@/features/orders/screens/OrderScreen";
 
 export default function OrderRoute() {     // the route only reads the URL
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <OrderScreen id={Number(id)} />;
+  const { orderId } = useLocalSearchParams<{ orderId: string }>();
+  return <OrderScreen orderId={Number(orderId)} />;
 }
 ```

@@ -7,11 +7,11 @@
 ## Flow
 
 ```text
-route -> components -> hook (steps) -> api -> HTTP API (rules again)
-                         |     |
-                         |     +-> utils (rules)
-                         v
-                     query cache
+route -> screen -> hook (steps) -> api -> HTTP API (rules again)
+                     |     |
+                     |     +-> utils (rules)
+                     v
+                 query cache
 ```
 
 ## Folder hierarchy
@@ -19,10 +19,13 @@ route -> components -> hook (steps) -> api -> HTTP API (rules again)
 ```text
 src/
 ├── app/         # only the routes and the layouts
-├── components/  # the screens and their parts
+├── screens/     # the full screens
+├── components/  # the parts of the screens
 ├── hooks/       # the steps, the cache
-├── api/         # HTTP
+├── api/         # one request in each file
+├── types/       # the types, the errors
 ├── utils/       # the rules, as pure functions
+├── lib/         # the HTTP client, the native events
 └── constants/   # the theme and fixed values
 tests/
 ```
@@ -31,10 +34,13 @@ tests/
 
 | Folder | Holds | Can import |
 |---|---|---|
-| `app/` | The routes | `components/` |
-| `components/` | The screens, with no HTTP call | `hooks/`, `utils/`, `constants/` |
-| `hooks/` | The state and the calls | `api/`, `utils/` |
-| `utils/` | The rules | Nothing of the app |
+| `app/` | The routes | `screens/`, `lib/` |
+| `screens/` | The screens, with no HTTP call | `components/`, `hooks/`, `types/`, `utils/`, `constants/` |
+| `components/` | The parts of the screens | `utils/`, `constants/` |
+| `hooks/` | The state and the calls | `api/`, `utils/`, `types/` |
+| `api/` | One request in each file | `lib/`, `types/` |
+| `utils/` | The rules | `types/` |
+| `lib/` | The HTTP client, the native events | Nothing of the app |
 
 ## Good and Bad
 

@@ -23,7 +23,7 @@ POST /orders                          # route: OrderIn -> 201 OrderOut
 - **No event before the commit**: with a request-scoped commit, a `publish()` in the service runs before the commit. A rollback cannot take it back. Save the event in an outbox table in the same transaction. A worker sends it.
 - **Workers and commands open their own transaction**: they have no request, so no dependency commits for them. Each one has its own transaction block.
 - **Dependencies come from outside**: a service gets its repository, client and clock as arguments. One place builds them, so a test can give others.
-- **Three shapes of data**: the input, the output and the stored row have separate types. The output type reads the row, so no route returns a stored row.
+- **Three shapes of data**: the input, the output and the stored row have separate types. The output type reads the row, so no route returns a stored row. The input type refuses an unknown field, and checks only the form. A rule that needs stored data stays in the domain.
 - **The database guards the rules too**: unique, foreign key, check and not null. A check only in code loses a race.
 - **Each change of a table is a migration**: add first, fill, then remove in a later release. The old code runs during the release.
 - **Load what you need in the query**: a lazy load makes one query for each row, and it fails in async code. Each list query has an index and a limit.

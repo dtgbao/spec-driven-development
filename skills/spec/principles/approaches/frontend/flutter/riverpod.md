@@ -11,13 +11,13 @@ A `FutureProvider` is like `useQuery`, and an `AsyncNotifier` is like `useMutati
 ## Flow
 
 ```text
-OrderScreen -> cancelOrderProvider (flow) -> OrderRepository -> OrderApi -> HTTP API (rules again)
-    ^               |         |                    ^
-    |               v         v (invalidate)       |
-    |       quoteCancel    orderProvider ----------+
-    |         (rules)         |
-    |                         v
-    +--------------- cancelQuoteProvider -> quoteCancel (rules)
+router -> OrderScreen -> cancelOrderProvider (flow) -> OrderRepository -> OrderApi -> HTTP API (rules again)
+              ^               |         |                    ^
+              |               v         v (invalidate)       |
+              |       quoteCancel    orderProvider ----------+
+              |         (rules)         |
+              |                         v
+              +--------------- cancelQuoteProvider -> quoteCancel (rules)
 ```
 
 `cancelQuoteProvider` depends on `orderProvider`, so the quote changes when the order changes. After a failed load, Riverpod tries again automatically.
@@ -26,31 +26,40 @@ OrderScreen -> cancelOrderProvider (flow) -> OrderRepository -> OrderApi -> HTTP
 
 ```text
 lib/
-├── data/                         # shared files
-│   ├── repositories/
-│   │   └── order_repository.dart
-│   └── services/
-│       └── order_api.dart
-├── domain/                       # shared files
-│   ├── cancel_quote.dart         # rules
-│   └── order.dart                # model
-├── ui/
-│   └── order/
-│       ├── order_providers.dart  # flow, state, dependency injection
-│       └── order_screen.dart     # screen
-└── main.dart                     # starts the app
+├── features/
+│   └── orders/
+│       ├── data/                           # in `shared.md`
+│       │   ├── order_api.dart              # HTTP
+│       │   ├── order_repository.dart       # interface
+│       │   └── order_repository_impl.dart  # HTTP answer -> model
+│       ├── domain/                         # in `shared.md`
+│       │   ├── cancel_quote.dart           # rules
+│       │   └── order.dart                  # model
+│       └── presentation/
+│           ├── order_providers.dart        # flow, state, dependency injection
+│           └── order_screen.dart           # screen
+├── routing/
+│   └── router.dart                         # routes
+├── app.dart                                # MaterialApp
+└── main.dart                               # starts the app
+test/
+└── features/orders/domain/
+    └── cancel_quote_test.dart              # in `shared.md`
 ```
 
-**Also add, if the app needs them:** `lib/ui/core/` for the theme and the shared widgets, and `test/`.
+**Also add, if the app needs them:** `lib/core/` for the theme, the shared widgets and the shared models.
+
+**Larger projects also have:** `@riverpod` to make the providers with `build_runner` (about half of the Riverpod projects), and `freezed` or `json_serializable` to make the model code.
 
 ## Can import
 
 | Folder | Holds | Can import |
 |---|---|---|
-| `ui/<feature>/` | The screen and its state | `domain/`, `data/repositories/`, `ui/core/`. `data/services/` only to build a repository |
-| `domain/` | The rules, as pure functions | Nothing of the app, no Flutter |
-| `data/repositories/` | The source of the data | `domain/`, `data/services/` |
-| `data/services/` | HTTP and storage | Nothing of the app |
+| `features/<feature>/presentation/` | The screen and its state | `domain/`, `data/`, `core/`. Only `order_providers.dart` knows the implementation |
+| `features/<feature>/domain/` | The rules, as pure functions | Nothing of the app, no Flutter |
+| `features/<feature>/data/` | HTTP, and the source of the data | `domain/` |
+| `routing/`, `app.dart` | The routes and the start | `presentation/` of each feature |
+| `core/` | The theme and the shared parts | Nothing of a feature |
 
 ## Good and Bad
 
@@ -59,9 +68,11 @@ lib/
 
 ## Code
 
-Use case: cancel an order, and show the refund first. The files of `data/` and `domain/` are in `shared.md`.
+Use case: cancel an order, and show the refund first. The files of `data/` and `domain/`, and the test, are in `shared.md`.
 
-### `lib/ui/order/order_providers.dart`
+The class name of a notifier can also end with `Controller`. Both names are common.
+
+### `lib/features/orders/presentation/order_providers.dart`
 
 ```dart
 import 'dart:async';
@@ -69,20 +80,21 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
-import '../../data/repositories/order_repository.dart';
-import '../../data/services/order_api.dart';
-import '../../domain/cancel_quote.dart';
-import '../../domain/order.dart';
+import '../data/order_api.dart';
+import '../data/order_repository.dart';
+import '../data/order_repository_impl.dart';
+import '../domain/cancel_quote.dart';
+import '../domain/order.dart';
 
 final orderRepositoryProvider = Provider<OrderRepository>((ref) { // dependency injection
   final client = http.Client();
   ref.onDispose(client.close);
-  return ApiOrderRepository(OrderApi(client, 'api.example.com'));
+  return OrderRepositoryImpl(OrderApi(client));
 });
 
 // Like useQuery. The id is part of the key.
 final orderProvider = FutureProvider.autoDispose.family<Order, int>(
-  (ref, id) => ref.watch(orderRepositoryProvider).get(id),
+  (ref, id) => ref.watch(orderRepositoryProvider).getOrder(id),
 );
 
 // Like `select`: applies the rule each time the order changes.
@@ -91,27 +103,29 @@ final cancelQuoteProvider = Provider.autoDispose.family<CancelQuote?, int>((ref,
   return order == null ? null : quoteCancel(order, DateTime.now());
 });
 
-class RefundChanged implements Exception {}
+class RefundChangedException implements Exception {}
 
 // Like useMutation. The flow with several steps is here.
-final cancelOrderProvider =
-    AsyncNotifierProvider.autoDispose.family<CancelOrder, void, int>(CancelOrder.new);
+final cancelOrderProvider = AsyncNotifierProvider.autoDispose
+    .family<CancelOrderNotifier, void, int>(CancelOrderNotifier.new);
 
-class CancelOrder extends AsyncNotifier<void> {
-  CancelOrder(this.id);
+class CancelOrderNotifier extends AsyncNotifier<void> {
+  CancelOrderNotifier(this.id);
 
   final int id;
 
   @override
   FutureOr<void> build() {}                // no work at the start
 
-  Future<void> run(Order order, CancelQuote shown) async {
+  Future<void> cancelOrder(Order order, CancelQuote shown) async {
     if (state.isLoading) return;           // ignores a double tap
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() async { // changes an exception to AsyncError
       final quote = quoteCancel(order, DateTime.now());                  // 1. calculate again
-      if (quote.refundCents != shown.refundCents) throw RefundChanged(); // 2. stop if it changed
-      await ref.read(orderRepositoryProvider).cancel(id);                // 3. the server decides
+      if (quote.refundCents != shown.refundCents) {                      // 2. stop if it changed
+        throw RefundChangedException();
+      }
+      await ref.read(orderRepositoryProvider).cancelOrder(id);           // 3. the server decides
     });
     if (!ref.mounted) return;              // the user closed the screen
     ref.invalidate(orderProvider(id));     // 4. load again
@@ -120,13 +134,13 @@ class CancelOrder extends AsyncNotifier<void> {
 }
 ```
 
-### `lib/ui/order/order_screen.dart`
+### `lib/features/orders/presentation/order_screen.dart`
 
 ```dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/repositories/order_repository.dart';
+import '../data/order_repository.dart';
 import 'order_providers.dart';
 
 class OrderScreen extends ConsumerWidget { // ConsumerWidget gives you `ref`
@@ -139,7 +153,7 @@ class OrderScreen extends ConsumerWidget { // ConsumerWidget gives you `ref`
     final order = ref.watch(orderProvider(id)); // watch: builds again on a change
     final quote = ref.watch(cancelQuoteProvider(id));
     final cancel = ref.watch(cancelOrderProvider(id));
-    final busy = order.isLoading || cancel.isLoading;
+    final isLoading = order.isLoading || cancel.isLoading;
 
     return Scaffold(
       body: SafeArea(
@@ -150,15 +164,15 @@ class OrderScreen extends ConsumerWidget { // ConsumerWidget gives you `ref`
                 if (quote.allowed)
                   Text('Refund: \$${(quote.refundCents / 100).toStringAsFixed(2)}'),
                 FilledButton(              // onPressed: null disables the button
-                  onPressed: quote.allowed && !busy
-                      ? () => ref.read(cancelOrderProvider(id).notifier).run(value, quote)
+                  onPressed: quote.allowed && !isLoading
+                      ? () => ref.read(cancelOrderProvider(id).notifier).cancelOrder(value, quote)
                       : null,
                   child: const Text('Cancel order'),
                 ),
                 if (cancel.hasError && !cancel.isLoading)
                   Text(switch (cancel.error) {
-                    OrderAlreadyShipped() => 'Order already shipped',
-                    RefundChanged() => 'The refund changed. Check the new amount.',
+                    OrderAlreadyShippedException() => 'Order already shipped',
+                    RefundChangedException() => 'The refund changed. Check the new amount.',
                     _ => 'Try again',
                   }),
               ],
@@ -172,17 +186,49 @@ class OrderScreen extends ConsumerWidget { // ConsumerWidget gives you `ref`
 }
 ```
 
+### `lib/routing/router.dart`
+
+```dart
+import 'package:go_router/go_router.dart';
+
+import '../features/orders/presentation/order_screen.dart';
+
+final router = GoRouter(
+  initialLocation: '/orders/1',
+  routes: [
+    GoRoute(
+      path: '/orders/:id',
+      builder: (context, state) =>
+          OrderScreen(id: int.parse(state.pathParameters['id']!)),
+    ),
+  ],
+);
+```
+
+### `lib/app.dart`
+
+```dart
+import 'package:material_ui/material_ui.dart';
+
+import 'routing/router.dart';
+
+class App extends StatelessWidget {
+  const App({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp.router(routerConfig: router);
+}
+```
+
 ### `lib/main.dart`
 
 ```dart
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'ui/order/order_screen.dart';
+import 'app.dart';
 
 void main() {
-  runApp(                                  // ProviderScope is like QueryClientProvider
-    const ProviderScope(child: MaterialApp(home: OrderScreen(id: 1))),
-  );
+  runApp(const ProviderScope(child: App())); // ProviderScope is like QueryClientProvider
 }
 ```

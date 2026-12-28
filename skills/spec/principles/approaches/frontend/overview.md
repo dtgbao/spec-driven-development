@@ -65,8 +65,8 @@ The idea is the same in all examples, but each community uses a different folder
 | Framework | Rule | Flow | Names from |
 |---|---|---|---|
 | React, React Native | `utils/` in the feature | `hooks/` in the feature | Bulletproof React |
-| Flutter | `domain/` | `ui/` | Flutter's official sample app |
-| Flutter with DDD | `domain/`, in the entity | `application/` | Flutter DDD guides |
+| Flutter | `domain/` in the feature | `presentation/` in the feature | Common Flutter projects |
+| Flutter with DDD | `domain/` in the feature, in the entity | `application/` in the feature | Flutter DDD guides |
 | Swift | `Models/`, as a method | `Features/` | Common SwiftUI projects |
 | Kotlin | `domain/`, as a `UseCase` class | `ui/` | Google's Android guide |
 | Electron | `main/services/` | `main/services/` | Common Electron projects |
@@ -88,10 +88,16 @@ The examples with a server use this API. It extends the backend examples: you mu
 ```text
 GET  /orders/{id}         -> 200 {"id": 1, "status": "paid", "totalCents": 5000,
                                   "placedAt": "2026-12-27T08:00:00Z"}
-POST /orders/{id}/cancel  -> 200 {"status": "cancelled"} | 404 | 409 (shipped)
+POST /orders/{id}/cancel  -> 200 {"id": 1, "status": "cancelled"} | 404 | 409 (shipped)
 ```
 
-The code does not include project files that the tools make, such as `index.html`, `package.json` and `Cargo.toml`.
+**What each example contains:** the screen, the flow, the rule, the HTTP or SQL code, the expected errors, a start file and one short test. The examples with a server also have a router. Most real projects have these parts.
+
+**What the code does not show**
+
+- Project files that the tools make, such as `index.html`, `package.json` and `Cargo.toml`.
+- Styles and translations. A real app puts the texts for the user in translation files.
+- On Android, the `INTERNET` permission and the `Application` class in the manifest.
 
 ## Same idea, different names
 
@@ -103,9 +109,13 @@ The code does not include project files that the tools make, such as `index.html
 | Rule | Function in `utils/` | Function in `domain/`, or a method on the entity (DDD) | Method in `Models/` | `UseCase` class in `domain/` |
 | Flow with several steps | Custom hook | `AsyncNotifier` or `Bloc` | ViewModel | ViewModel |
 | Load on open | `useQuery` | `FutureProvider` or first event | `.task` | `init` + `viewModelScope` |
-| Interface | `interface` | `abstract interface class` | `protocol` | `interface` |
+| Interface | `interface` | `abstract class` | `protocol` | `interface` |
 | Async | `Promise` | `Future` | `async` + `Task` | `suspend` + coroutine |
-| Dependency injection | Context | Riverpod provider or `RepositoryProvider` | Environment | Hilt |
+| Dependency injection | Context | Riverpod provider or `RepositoryProvider` | `init`, or `@Environment` | Hilt |
+| Implementation of an interface | Usually no interface | `OrderRepositoryImpl` | `DefaultOrderService` | `DefaultOrderRepository` |
+| Expected error | `class OrderError extends Error` | `OrderAlreadyShippedException` | `enum OrderError: LocalizedError` | `OrderAlreadyShippedException` |
+| Router | React Router | go_router | `NavigationStack` | Navigation 3 |
+| Test | Vitest | `flutter_test`, `bloc_test` | Swift Testing | JUnit |
 
 ## Do you need Hexagonal on the frontend?
 
@@ -117,4 +127,18 @@ Use it when the client owns many rules, for example:
 - A desktop app keeps its data on the computer.
 - The app has heavy local logic, such as an editor or a design tool.
 
-`flutter/ddd.md` uses the same idea: `OrderRepository` is the port, and `ApiOrderRepository` is the adapter.
+`flutter/ddd.md` uses the same idea: `OrderRepository` is the port, and `OrderRepositoryImpl` is the adapter.
+
+## Compared with real projects
+
+The names and folders were compared with 133 open source projects in December 2026. The numbers are from a text search, so read them as approximate. If the repository already uses the other name of a split, keep it.
+
+| Framework | Projects | Examples | Most common | Split between projects |
+|---|---|---|---|---|
+| React | 14 | Bulletproof React, Twenty, Langfuse, Documenso | `components`, `hooks`, `lib`, `api`, `utils` | `OrderPage.tsx` or `order-page.tsx` (6 and 6) |
+| React Native | 14 | Expensify, Mattermost, Rainbow, Bluesky | `OrderScreen`, `useOrder.ts`, NetInfo | React Navigation (13) or Expo Router (5) |
+| Flutter | 29 | Immich, Lichess, AppFlowy, the `bloc` examples | `widgets`, `models`, `data`, `domain`, `Impl` | `features/orders/` (10), used here, or `ui/order/` (7) |
+| Swift | 21 | Ice Cubes, Element X, Bitwarden, WooCommerce | `Views`, `Models`, `Services`, `Networking` | `OrderService` or `OrderServiceProtocol` for the protocol |
+| Kotlin | 14 | Now in Android, Bitwarden, Tivi, Pocket Casts | `data`, `ui`, `di`, `OrderUiState` | `DefaultOrderRepository` (5) or `OrderRepositoryImpl` (6) |
+| Electron | 21 | VS Code, Signal, Cherry Studio, Hydra | `main`, `renderer`, `services`, `shared` | `orderService.ts`, `OrderService.ts` or `order-service.ts` |
+| Tauri | 20 | GitButler, Yaak, Jan, Spacedrive | `commands`, `error.rs`, `lib.rs`, `main.rs` | `services/` (2) or files by subject |

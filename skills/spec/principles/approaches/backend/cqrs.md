@@ -39,7 +39,8 @@ app/
 │   │   └── order_summary.py   # read model table
 │   ├── exception_handlers.py  # errors of orders -> HTTP errors
 │   ├── models.py              # table
-│   └── router.py              # HTTP
+│   ├── router.py              # HTTP
+│   └── schemas.py             # DTO: request and response
 ├── shared/
 │   ├── exception_handlers.py  # common errors -> HTTP errors
 │   └── exceptions.py          # common errors, such as not found
@@ -54,7 +55,8 @@ app/
 | Folder | Holds | Can import |
 |---|---|---|
 | `commands/` | One write in each file | The rules, the tables, `read_models/` |
-| `queries/` | One read in each file | `read_models/`. Never the rules |
+| `queries/` | One read in each file | `read_models/`, `schemas.py`. Never the rules |
+| `schemas.py` | The DTOs. A command is a dataclass, not a DTO | Pydantic only |
 
 ## Good and Bad
 
@@ -186,6 +188,19 @@ class CancelOrderHandler:
         await self.session.commit()  # both tables together
 ```
 
+### `app/orders/schemas.py`
+
+```python
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class OrderSummaryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)  # reads the fields of an object
+
+    id: int = Field(validation_alias="order_id")  # a different name in the read model
+    label: str
+```
+
 ### `app/orders/queries/list_orders.py`
 
 ```python
@@ -193,11 +208,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.orders.read_models.order_summary import OrderSummary
+from app.orders.schemas import OrderSummaryResponse
 
 
-async def list_orders(session: AsyncSession) -> list[dict]:
+async def list_orders(session: AsyncSession) -> list[OrderSummaryResponse]:
     rows = await session.scalars(select(OrderSummary))
-    return [{"id": r.order_id, "label": r.label} for r in rows]
+    return [OrderSummaryResponse.model_validate(row) for row in rows]
 ```
 
 ### `app/orders/router.py`
@@ -208,6 +224,7 @@ from fastapi import APIRouter
 from app.db import SessionDep
 from app.orders.commands.cancel_order import CancelOrderCommand, CancelOrderHandler
 from app.orders.queries.list_orders import list_orders
+from app.orders.schemas import OrderSummaryResponse
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -218,7 +235,7 @@ async def cancel(order_id: int, session: SessionDep) -> None:
 
 
 @router.get("")
-async def get_orders(session: SessionDep):
+async def get_orders(session: SessionDep) -> list[OrderSummaryResponse]:
     return await list_orders(session)
 ```
 

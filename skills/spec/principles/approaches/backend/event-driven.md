@@ -39,6 +39,7 @@ app/
 │   ├── exceptions.py          # business errors
 │   ├── models.py              # orders table
 │   ├── router.py              # HTTP
+│   ├── schemas.py             # DTO: request and response
 │   └── service.py             # rules, adds the event
 ├── shared/
 │   ├── exception_handlers.py  # common errors -> HTTP errors
@@ -56,6 +57,7 @@ app/
 | Folder | Holds | Can import |
 |---|---|---|
 | `<domain>/events.py` | Plain data with the IDs | Nothing |
+| `<domain>/schemas.py` | The DTOs. An event is a dataclass, not a DTO | Pydantic only |
 | `<domain>/handlers.py` | The reactions | `events.py` of another module, and nothing else of it |
 
 ## Good and Bad
@@ -198,17 +200,31 @@ from app.orders.models import Order
 from app.shared.outbox import add_event
 
 
-async def cancel_order(session: AsyncSession, order_id: int) -> None:
+async def cancel_order(session: AsyncSession, order_id: int) -> Order:
     order = await session.get(Order, order_id)
     if order is None:
         raise OrderNotFoundError()
     if order.status == "shipped":
         raise OrderAlreadyShippedError()
     if order.status == "cancelled":  # prevents a second refund
-        return
+        return order
     order.status = "cancelled"
     add_event(session, OrderCancelled(order_id))
     await session.commit()  # the order and the event together
+    return order
+```
+
+### `app/orders/schemas.py`
+
+```python
+from pydantic import BaseModel, ConfigDict
+
+
+class OrderResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)  # reads the fields of an object
+
+    id: int
+    status: str
 ```
 
 ### `app/orders/router.py`
@@ -217,15 +233,16 @@ async def cancel_order(session: AsyncSession, order_id: int) -> None:
 from fastapi import APIRouter
 
 from app.db import SessionDep
+from app.orders.schemas import OrderResponse
 from app.orders.service import cancel_order
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
 
 @router.post("/{order_id}/cancel")
-async def cancel(order_id: int, session: SessionDep):
-    await cancel_order(session, order_id)
-    return {"status": "cancelled"}
+async def cancel(order_id: int, session: SessionDep) -> OrderResponse:
+    order = await cancel_order(session, order_id)
+    return OrderResponse.model_validate(order)  # only the fields of the response
 ```
 
 ### `app/billing/models.py`

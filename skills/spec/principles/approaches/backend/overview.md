@@ -57,6 +57,51 @@ request -> open session -> router -> service, repository -> commit -> response
 - An error goes into `app/shared/` only if two modules need it.
 - Layered and Vertical slice have no modules, so `app/exception_handlers.py` has all handlers. If this file grows, divide it by domain in the same way.
 
+## Where the DTOs live
+
+A DTO is the form of a request or a response. In Python, it is a Pydantic model.
+
+| Approach | File | Who can import it |
+|---|---|---|
+| Layered | `app/schemas/<name>.py` | `routers/`. `services/` only for an input with many fields |
+| DDD + Hexagonal | `app/<module>/presentation/schemas.py` | `presentation/` |
+| Vertical slice | `app/features/<feature>/schemas.py` | That slice |
+| CQRS | `app/<module>/schemas.py` | `router.py`, and `queries/` for its result |
+| Event-driven | `app/<module>/schemas.py` | `router.py` |
+
+```python
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Cents = Annotated[int, Field(gt=0)]  # one rule for the form, used by many fields
+
+
+class CreateOrderRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # an unknown field gives 422
+
+    customer_id: int
+    total_cents: Cents
+
+
+class OrderResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)  # reads the fields of an object
+
+    id: int
+    status: str
+```
+
+- **One class for each direction:** the request and the response are two classes. Thus a private field cannot go out by accident.
+- **Object to DTO:** set `from_attributes=True`, and call `OrderResponse.model_validate(order)`. `OrderResponse(**order)` fails, because an object is not a dict.
+- **Different name:** use `Field(validation_alias="order_id")`. For a different type, such as `Money`, map the field by hand.
+- **Return type:** write `-> OrderResponse` on the route. FastAPI uses it for the docs and removes all other fields. Use `response_model=` only if the route returns a different type.
+- **Unknown field:** Pydantic ignores it by default, so a wrong name gets no error. `extra="forbid"` on a request refuses it.
+- **Form or business rule:** a DTO checks the form, such as "more than 0". A rule that needs stored data stays in the service or the entity. A validator makes no query.
+- **`PATCH`:** make each field optional, and use `body.model_dump(exclude_unset=True)`. It has only the fields that the client sent.
+- **Related rows:** load them in the query before `model_validate`. It reads each attribute, and lazy loading fails with `AsyncSession`.
+- **JSON text from another system:** use `model_validate_json(text)`. This DTO stays in the adapter that calls the system.
+- **Commands and events** are frozen dataclasses. They are not a part of the API.
+
 ## Other languages and frameworks
 
 The approaches work in all languages, but some frameworks make an approach easier or harder.

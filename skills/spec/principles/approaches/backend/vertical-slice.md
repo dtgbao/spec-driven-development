@@ -23,7 +23,7 @@ app/
 │   └── cancel_order/
 │       ├── handler.py     # rules, database access
 │       ├── router.py      # HTTP
-│       └── schemas.py     # response model
+│       └── schemas.py     # DTO: request and response
 ├── models/
 │   └── order.py           # table, all slices use it
 ├── db.py                  # shared setup
@@ -38,7 +38,7 @@ app/
 
 | Folder | Holds | Can import |
 |---|---|---|
-| `features/<feature>/` | The full path of one feature | `models/`, `db.py`, `exceptions.py`. Never another slice |
+| `features/<feature>/` | The full path of one feature, with its own DTOs | `models/`, `db.py`, `exceptions.py`. Never another slice |
 | `models/` | The tables, and a rule that two slices need | `db.py` |
 
 ## Good and Bad
@@ -76,10 +76,13 @@ class OrderAlreadyShippedError(Exception): ...
 ### `app/features/cancel_order/schemas.py`
 
 ```python
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class CancelOrderResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)  # reads the fields of an object
+
+    id: int
     status: str
 ```
 
@@ -92,7 +95,7 @@ from app.exceptions import OrderAlreadyShippedError, OrderNotFoundError
 from app.models.order import Order
 
 
-async def handle(session: AsyncSession, order_id: int) -> str:
+async def handle(session: AsyncSession, order_id: int) -> Order:
     order = await session.get(Order, order_id)
     if order is None:
         raise OrderNotFoundError()
@@ -100,7 +103,7 @@ async def handle(session: AsyncSession, order_id: int) -> str:
         raise OrderAlreadyShippedError()
     order.status = "cancelled"
     await session.commit()  # one commit for each use case
-    return order.status
+    return order
 ```
 
 ### `app/features/cancel_order/router.py`
@@ -117,7 +120,8 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 
 @router.post("/{order_id}/cancel")
 async def cancel(order_id: int, session: SessionDep) -> CancelOrderResponse:
-    return CancelOrderResponse(status=await handle(session, order_id))
+    order = await handle(session, order_id)
+    return CancelOrderResponse.model_validate(order)  # only the fields of the response
 ```
 
 ### `app/exception_handlers.py`
