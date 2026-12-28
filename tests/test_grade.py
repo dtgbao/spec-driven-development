@@ -514,6 +514,30 @@ print(json.dumps({{"type": "result", "is_error": stop, "result": json.dumps(got)
         self.assertLess(text.index("Two ways"), text.index("How large?"))
         self.assertLess(text.index("How large?"), text.index("Answer: 50 MB"))
 
+    def test_a_turn_waits_for_its_background_subagent(self):
+        """The main agent ends its reply while a subagent works. The session goes on when the subagent reports."""
+        import run_turn
+
+        tasks = lambda *kinds: {
+            "type": "system",
+            "subtype": "background_tasks_changed",
+            "tasks": [{"task_type": k} for k in kinds],
+        }
+        done = lambda text: {"type": "result", "result": text}
+        for events, reply in (
+            ([tasks("local_agent"), done("I wait"), tasks(), done("The design")], "The design"),
+            ([tasks("local_bash"), done("The server runs")], "The server runs"),
+            ([{**done(""), "num_turns": 0, "origin": {"kind": "task-notification"}}, done("Resumed")], "Resumed"),
+        ):
+            code = "import sys\nsys.stdin.readline(), sys.stdin.readline()\n"
+            code += "".join(f"print({json.dumps(json.dumps(e))}, flush=True)\n" for e in events) + "sys.stdin.read()\n"
+            with self.subTest(reply), tempfile.TemporaryDirectory() as tmp:
+                fake, log = Path(tmp) / "claude", io.StringIO()
+                fake.write_text(f"#!{sys.executable}\n{code}")
+                fake.chmod(0o755)
+                run_turn.converse([str(fake)], "hi", Path(tmp), log, None)
+                self.assertEqual(json.loads(log.getvalue().splitlines()[-1]).get("result"), reply)
+
     def test_an_open_gate_ends_the_turn(self):
         turn, text = self.play(answers=lambda *_: self.fail("the user must not answer"), until=lambda: True)
         self.assertEqual((turn["error"], turn["denied"], turn["questions"]), (None, 0, 0))

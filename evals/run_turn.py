@@ -126,6 +126,7 @@ def converse(
         p.stdin.flush()
 
     denied, said, grace = 0, [], None
+    working = False  # a subagent runs in the background. The main agent continues when it reports
     try:
         send({"type": "control_request", "request_id": "init", "request": {"subtype": "initialize", "hooks": None}})
         send(
@@ -168,7 +169,11 @@ def converse(
                         "response": {"subtype": "success", "request_id": d["request_id"], "response": res},
                     }
                 )
-            if d.get("type") == "result":
+            if d.get("subtype") == "background_tasks_changed":
+                working = any(t.get("task_type") == "local_agent" for t in d.get("tasks") or [])
+            # A resumed session first reports that its old subagent stopped. That result has no turn, and no answer to MESSAGE
+            notice = d.get("num_turns") == 0 and (d.get("origin") or {}).get("kind") == "task-notification"
+            if d.get("type") == "result" and not working and not notice:
                 p.stdin.close()
                 break
         p.wait(timeout=60)
@@ -301,6 +306,7 @@ def play(
         if d.get("type") == "result":
             turn.update(reply=d.get("result", ""), cost_usd_session=round(d.get("total_cost_usd", 0), 2))
             turn["denied"] += refused(d) or denied
+            denied = 0  # a turn that waits for a subagent has two results
             if d.get("is_error") and not stopped:
                 turn["error"] = (d.get("subtype") or "error") + ": " + str(d.get("result", ""))[:200]
     if not stopped and not any('"type":"result"' in l or '"type": "result"' in l for l in log.read_text().splitlines()):
