@@ -50,11 +50,13 @@ lib/
 ├── app.dart                                # MaterialApp, dependency injection
 └── main.dart                               # starts the app
 test/
-└── features/orders/
-    ├── domain/
-    │   └── cancel_quote_test.dart          # in `shared.md`
-    └── presentation/bloc/
-        └── order_bloc_test.dart            # test of the flow
+└── features/
+    └── orders/
+        ├── domain/
+        │   └── cancel_quote_test.dart      # in `shared.md`
+        └── presentation/
+            └── bloc/
+                └── order_bloc_test.dart    # test of the flow
 ```
 
 **Also add, if the app needs them:** `lib/core/` for the theme, the shared widgets and the shared models.

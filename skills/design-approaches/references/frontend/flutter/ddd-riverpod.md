@@ -35,38 +35,42 @@ infrastructure   OrderRepositoryImpl
 lib/
 ├── presentation/
 │   ├── core/
-│   │   └── app.dart                           # MaterialApp
+│   │   └── app.dart                       # MaterialApp
 │   ├── orders/
-│   │   ├── order_failure_message.dart         # in `ddd-shared.md`
-│   │   ├── order_page.dart                    # screen
-│   │   └── order_view_model.dart              # state of the screen
+│   │   ├── order_failure_message.dart     # in `ddd-shared.md`
+│   │   ├── order_page.dart                # screen
+│   │   └── order_view_model.dart          # state of the screen
 │   └── routes/
-│       └── router.dart                        # routes
+│       └── router.dart                    # routes
 ├── application/
 │   └── orders/
-│       ├── cancel_order.dart                  # use case
-│       └── get_order.dart                     # use case
-├── domain/                                    # in `ddd-shared.md`
-│   ├── core/                                  # for all features
-│   │   ├── money.dart                         # value object
-│   │   └── result.dart                        # a value or a failure
+│       ├── cancel_order.dart              # use case
+│       └── get_order.dart                 # use case
+├── domain/                                # in `ddd-shared.md`
+│   ├── core/                              # for all features
+│   │   ├── money.dart                     # value object
+│   │   └── result.dart                    # a value or a failure
 │   └── orders/
-│       ├── order.dart                         # entity, rules
-│       ├── order_failure.dart                 # expected problems
-│       ├── order_id.dart                      # value object
-│       └── order_repository.dart              # interface
-├── infrastructure/                            # in `ddd-shared.md`
+│       ├── order.dart                     # entity, rules
+│       ├── order_failure.dart             # expected problems
+│       ├── order_id.dart                  # value object
+│       └── order_repository.dart          # interface
+├── infrastructure/                        # in `ddd-shared.md`
 │   ├── core/
-│   │   └── api_exception.dart                 # HTTP code
+│   │   └── api_exception.dart             # HTTP code
 │   └── orders/
-│       ├── order_dto.dart                     # JSON -> entity
-│       ├── order_remote_data_source.dart      # HTTP
-│       └── order_repository_impl.dart         # exception -> failure
-├── injection.dart                             # dependency injection
-└── main.dart                                  # starts the app
+│       ├── order_dto.dart                 # JSON -> entity
+│       ├── order_remote_data_source.dart  # HTTP
+│       └── order_repository_impl.dart     # exception -> failure
+├── injection.dart                         # dependency injection
+└── main.dart                              # starts the app
 test/
-├── application/orders/cancel_order_test.dart  # test of the steps
-└── domain/orders/order_test.dart              # in `ddd-shared.md`
+├── application/
+│   └── orders/
+│       └── cancel_order_test.dart         # test of the steps
+└── domain/
+    └── orders/
+        └── order_test.dart                # in `ddd-shared.md`
 ```
 
 **Also add, if the app needs them:** `presentation/core/` for the theme and the shared widgets, and `order_local_data_source.dart` for a cache.

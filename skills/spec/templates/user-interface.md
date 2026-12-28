@@ -45,7 +45,26 @@ shadcn/ui gives `Dialog`, `Button` and `Alert`.
 
 ### Files
 
-<The file tree of the flow: the web app and the server.>
+```diff
+ src/x/
+!├── loans.py                     # Library.renew, Loan.renewals
++├── renewals.py                  # the route
+ └── storage/
++    └── 004_renewals.sql         # the new column
+ tests/
++└── test_renew.py
+ web/src/
+ └── features/
+     └── loans/
+!        ├── api.ts               # renew()
+         ├── components/
+!        │   ├── LoanRow.tsx      # the Renew button
+!        │   ├── LoanScreen.tsx   # owns `renewal`
+!        │   ├── LoanScreen.test.tsx
++        │   └── RenewDialog.tsx
+         └── hooks/
++            └── useRenewLoan.ts  # the call, and the new load of the list
+```
 
 ### Call Tree
 

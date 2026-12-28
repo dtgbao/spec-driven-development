@@ -33,34 +33,52 @@ lib/
 ├── config/
 │   └── dependencies.dart                     # gives the services and repositories
 ├── data/                                     # by type, in `mvvm-shared.md`
-│   ├── repositories/order/
-│   │   ├── order_repository.dart             # interface
-│   │   └── order_repository_remote.dart      # API model -> model
-│   └── services/api/
-│       ├── api_client.dart                   # HTTP
-│       └── model/order/order_api_model.dart  # the form of the JSON
-├── domain/models/order/                      # in `mvvm-shared.md`
-│   ├── order.dart                            # model, with the rule
-│   └── order_exception.dart                  # expected errors
+│   ├── repositories/
+│   │   └── order/
+│   │       ├── order_repository.dart         # interface
+│   │       └── order_repository_remote.dart  # API model -> model
+│   └── services/
+│       └── api/
+│           ├── api_client.dart               # HTTP
+│           └── model/
+│               └── order/
+│                   └── order_api_model.dart  # the form of the JSON
+├── domain/                                   # in `mvvm-shared.md`
+│   └── models/
+│       └── order/
+│           ├── order.dart                    # model, with the rule
+│           └── order_exception.dart          # expected errors
 ├── routing/
 │   ├── router.dart                           # path -> view model and screen
 │   └── routes.dart                           # the paths, in `mvvm-shared.md`
-├── ui/order/                                 # by feature
-│   ├── view_models/
-│   │   ├── order_bloc.dart                   # event -> state
-│   │   ├── order_event.dart                  # what the user did
-│   │   └── order_state.dart                  # UI state
-│   └── widgets/
-│       ├── order_error_message.dart          # error -> text, in `mvvm-shared.md`
-│       └── order_screen.dart                 # view
-├── utils/result.dart                         # in `mvvm-shared.md`
+├── ui/                                       # by feature
+│   └── order/
+│       ├── view_models/
+│       │   ├── order_bloc.dart               # event -> state
+│       │   ├── order_event.dart              # what the user did
+│       │   └── order_state.dart              # UI state
+│       └── widgets/
+│           ├── order_error_message.dart      # error -> text, in `mvvm-shared.md`
+│           └── order_screen.dart             # view
+├── utils/
+│   └── result.dart                           # in `mvvm-shared.md`
 └── main.dart                                 # starts the app
 test/                                         # the same folders as `lib/`
-├── data/repositories/order/order_repository_remote_test.dart
-├── domain/models/order/order_test.dart
-└── ui/order/order_bloc_test.dart
+├── data/
+│   └── repositories/
+│       └── order/
+│           └── order_repository_remote_test.dart
+├── domain/
+│   └── models/
+│       └── order/
+│           └── order_test.dart
+└── ui/
+    └── order/
+        └── order_bloc_test.dart
 testing/
-└── fakes/repositories/fake_order_repository.dart
+└── fakes/
+    └── repositories/
+        └── fake_order_repository.dart
 ```
 
 **Also add, if the app needs them:** `lib/ui/core/` for the theme and the shared widgets, `lib/domain/use_cases/`, `main_development.dart`, `main_staging.dart`, and a `BlocObserver` in `lib/utils/`.

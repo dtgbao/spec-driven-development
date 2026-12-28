@@ -26,29 +26,30 @@ A `StateFlow` is like a small Zustand store: it has one current value, and the s
 ## Folder hierarchy
 
 ```text
-orders/                                # package com.example.orders
+orders/                                   # package com.example.orders
 ├── data/
 │   ├── model/
-│   │   └── Order.kt                   # model
+│   │   └── Order.kt                      # model
 │   ├── network/
-│   │   └── OrderApi.kt                # HTTP
+│   │   └── OrderApi.kt                   # HTTP
 │   └── repository/
-│       ├── DefaultOrderRepository.kt  # implementation
-│       └── OrderRepository.kt         # interface
+│       ├── DefaultOrderRepository.kt     # implementation
+│       └── OrderRepository.kt            # interface
 ├── di/
-│   └── DataModules.kt                 # dependency injection
+│   └── DataModules.kt                    # dependency injection
 ├── domain/
-│   └── GetCancelQuoteUseCase.kt       # rules
+│   └── GetCancelQuoteUseCase.kt          # rules
 ├── ui/
 │   ├── order/
-│   │   ├── OrderScreen.kt             # screen, preview
-│   │   └── OrderViewModel.kt          # flow, state
-│   └── OrdersApp.kt                   # navigation
-├── MainActivity.kt                    # opens the UI
-└── OrdersApplication.kt               # starts Hilt
+│   │   ├── OrderScreen.kt                # screen, preview
+│   │   └── OrderViewModel.kt             # flow, state
+│   └── OrdersApp.kt                      # navigation
+├── MainActivity.kt                       # opens the UI
+└── OrdersApplication.kt                  # starts Hilt
 test/
-└── orders/domain/
-    └── GetCancelQuoteUseCaseTest.kt   # test of the rules
+└── orders/
+    └── domain/
+        └── GetCancelQuoteUseCaseTest.kt  # test of the rules
 ```
 
 **Also add, if the app needs them:** `ui/theme/` for the colors and the type, `data/local/` for a database, and `androidTest/`.

@@ -113,7 +113,7 @@ class DesignApproaches(unittest.TestCase):
                 self.assertEqual(parts[-1], "Code")
                 self.assertRegex(text, r"(?m)^- \*\*Good:\*\* \S.*\n- \*\*Bad:\*\* \S")
                 self.assertIn("| Folder | Holds | Can import |", text)
-                self.assertLessEqual(len(text.split("\n## Code\n")[0].splitlines()), 90)
+                self.assertLessEqual(len(text.split("\n## Code\n")[0].splitlines()), 100)
 
     def test_the_backend_overview_has_the_commit_and_the_other_frameworks(self):
         text = self.helpers["backend/overview"]

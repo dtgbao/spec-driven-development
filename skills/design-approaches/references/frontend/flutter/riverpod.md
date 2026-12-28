@@ -43,8 +43,10 @@ lib/
 ├── app.dart                                # MaterialApp
 └── main.dart                               # starts the app
 test/
-└── features/orders/domain/
-    └── cancel_quote_test.dart              # in `shared.md`
+└── features/
+    └── orders/
+        └── domain/
+            └── cancel_quote_test.dart      # in `shared.md`
 ```
 
 **Also add, if the app needs them:** `lib/core/` for the theme, the shared widgets and the shared models.

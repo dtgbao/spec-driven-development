@@ -13,6 +13,7 @@ Work in this order:
 6. Obey the approach and the design approach that the user selected in `ANSWERS`. See Approach and stack, and Design approach below.
 7. Name the flows. See Flows below.
 8. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
+9. After you write the design, go through the criteria one time. Find the line of code that decides each one, and check that its comment has the number. A criterion that no line decides needs only its test case: a text on the screen, or "stays unchanged".
 
 ## Principles
 
@@ -161,9 +162,9 @@ Select the smallest view that shows the point:
 
 - Use the language of the repository and the real names of the design. For the rest, use plain pseudocode.
 - A comment gives a reason or a failure. It does not repeat its line. It has 15 words or less.
-- A file tree has each folder on its own line, with its files below it. It is not a list of paths. Each comment is on the line of its file, and the comments start in one column.
+- A file tree has each folder on its own line, with its files below it, as deep as the folders are. An entry is one name and never a path: `models/`, then `asset.py` below it, not `models/asset.py`. Only a top folder can be a path, such as `src/x/`. Each comment is on the line of its file, and the comments start in one column.
 - The steps of a script go in a `bash` block, not in a tree. Each step has its comment above it, and an empty line before that comment.
-- A criterion is the suffix of the comment: `# from the due date, so no day is lost (1.1)`. A comment never starts with it.
+- A criterion is the suffix of the comment: `# from the due date, so no day is lost (1.1)`. A comment never starts with it. It is on the line that decides the criterion, also if Data Models or a test case has the same number.
 - Show each save, outside call and delete in its order. A stop between two of them is a case that the design must survive.
 - Each function, route, status and error in a code block is defined in the design or in the repository.
 - Leave out imports, logs, wiring and the setup of a library. The tests come first, so this is the shape of the code and not the final file.
