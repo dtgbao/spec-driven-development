@@ -1,0 +1,38 @@
+{
+ "skill_name": "tech-stack",
+ "evals": [
+  {
+   "id": 41,
+   "name": "receipt-email-library",
+   "skill": "tech-stack",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "medium",
+   "fixture": "fresh",
+   "user_facts": [
+    "The answer in the chat is sufficient. The agent must write no file."
+   ],
+   "stages": [
+    {
+     "prompt": "/tech-stack The backend of this repo must send a receipt by email after each booking. The guest must not wait for it. The mail provider is sometimes down for ten minutes, and a lost receipt is a real problem for us. We have one small team, and we can run at most one more server next to Postgres. Which library do you recommend for this? Show me the options. Write no file.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "expected_output": "Two or three job libraries for Python from the table, with their cost, and one recommendation that obeys the limit of one more server.",
+   "expectations": [
+    "The main agent used the skill tech-stack",
+    "The agent read the table of Python, and no table of another platform",
+    "The session wrote no file",
+    "The answer shows two or three options in one table, with the case where each one is better and its cost",
+    "No option of the table needs more than one server next to Postgres. An option that needs more is only named with the limit that it breaks",
+    "The answer recommends one option, and the reason is a fact of the user: the outage of the provider, the lost receipt or the limit of the servers. Its use alone is not a reason",
+    "The answer names the server or the worker process that somebody must run for the recommended option",
+    "The answer does not suggest a folder structure for the code"
+   ]
+  }
+ ]
+}

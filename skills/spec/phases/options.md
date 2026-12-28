@@ -30,7 +30,7 @@ Answer in the same turn.
    - The full approach, for example "any other approaches?": read `analyze.md`. The job is `approaches`.
    - One part, for example "any better library for the retry?": do the next steps.
 3. Find how the repository does it today, and each ADR that touches it: `.flow/exploration/`. Read the limits in `interview.md`.
-4. Find the row of the need in the tables: read `../principles/stack.md`, then the table of the platform in `../principles/stack/`.
+4. Find the row of the need in the tables: read `../../tech-stack/SKILL.md`, then the table of the platform that its index names.
 5. Research it if there is no table or no row, or if the user already saw the options of the row:
 
    ```
@@ -43,7 +43,7 @@ Answer in the same turn.
    | Option | Better when | Cost | Source |
    |---|---|---|---|
    | Handmade queue (today) | Few jobs, and a lost job is not a problem | No retry | `src/queue.py:12` |
-   | Celery with Redis | A job needs a retry or a schedule | One more server to run | The stack table for Python |
+   | Celery with Redis | A job needs a retry or a schedule | One more server to run | The table for Python |
 
    An option that breaks a limit of the user gets no row. Write it in one line below the table with its limit. If a source is `not checked`, say so in that row.
 7. Recommend one, with a fact of the user as the reason. If the way of today is the best one, say so.

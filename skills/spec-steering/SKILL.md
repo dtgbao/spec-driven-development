@@ -235,7 +235,7 @@ Do the sections 1 to 6 with these changes:
    - The library list has the rows Lint, Format and Types. Read the rule list of these tools. They catch their rules from the first task.
 3. **Section 3:** a rule comes from the docs, an outside skill, a guide or the user. The examples use the names of the requirements and the tree, not `foo`.
    - Write the proposals of the filter to `.specs/<name>/checks.md`, in the form of `templates/checks.md`. The design reads that file. A lint setting goes into the first task, and a test into the task of its feature.
-   - `code-conventions` has one rule for the folders: what each folder of the tree holds, and what it can import. Take it from "Can import" in the file of the selected design approach. `overview.md` in `../spec/principles/approaches/backend/` or `frontend/` names the file. If the user selected a request-scoped commit, one more rule says that no other code commits.
+   - `code-conventions` has one rule for the folders: what each folder of the tree holds, and what it can import. Take it from "Can import" in the file of the selected design approach. `overview.md` in `../design-approaches/references/backend/` or `frontend/` names the file. If that skill is not installed, take the rule from the tree and its comments. If the user selected a request-scoped commit, one more rule says that no other code commits.
    - The globs of `_topics.md` use the folders of the tree.
 4. **Section 4:** only round 2 and round 3 have items. Ask about a choice that the docs leave open and that changes many files, for example the form of an error answer.
 5. **Section 6:** the warning `GLOB_NO_MATCH` is correct for now, because the files do not exist. Each other finding needs a correction.

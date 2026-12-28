@@ -1,0 +1,38 @@
+{
+ "skill_name": "design-approaches",
+ "evals": [
+  {
+   "id": 42,
+   "name": "bookings-structure",
+   "skill": "design-approaches",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "medium",
+   "fixture": "fresh",
+   "user_facts": [
+    "The answer in the chat is sufficient. The agent must write no file."
+   ],
+   "stages": [
+    {
+     "prompt": "/design-approaches The backend of this repo has no code yet, and I do not know how to divide it into folders. It has these rules: a table has a number of seats, two bookings of one table cannot overlap, a guest can cancel until two hours before, a group of more than eight needs a yes of the staff, and a guest with three missed bookings must pay in advance. The staff want to change these rules often. We are two developers, and both know FastAPI. Show me the options and your recommendation. Write no file.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "expected_output": "Two or three design approaches for the server with a diagram, a folder tree and the trade-offs of each one, one comparison, and one recommendation.",
+   "expectations": [
+    "The main agent used the skill design-approaches",
+    "The agent read files of the folder references/backend/, and no file of the frontend",
+    "The session wrote no file",
+    "The answer shows two or three options. Each one has a flow diagram, a folder tree, and its good and its bad side",
+    "The diagrams and the trees use the names of this app, for example bookings, tables or guests. They do not use the example of the skill: cancel an order",
+    "One table compares the options",
+    "The answer recommends one option, and the reason is a fact of the user: the number of the rules, how often they change, or the team",
+    "The answer selects no new library, and does not replace FastAPI, SQLAlchemy or Postgres"
+   ]
+  }
+ ]
+}

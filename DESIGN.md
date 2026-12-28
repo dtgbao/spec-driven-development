@@ -38,19 +38,19 @@ spec-driven-development/
   skills/spec/SKILL.md         router, and the rules to ask the user. 70 lines maximum
   skills/spec/phases/          requirements, approach, checks, project, design-approach, write, options, analyze, diagnose, sync, execute, review
   skills/spec/templates/       one template for each artifact, design-bugfix.md, design-first.md and design-high.md (each changes design.md), user-interface.md (a part of design.md), rules.md, smells.md
-  skills/spec/principles/      stack, approaches, backend, modules, contracts, retries, frontend, mobile, desktop: design principles, applied only on a signal
-  skills/spec/principles/stack/  one table of libraries for each platform
-  skills/spec/principles/approaches/  backend/ and frontend/<framework>/: one file for each design approach, and an overview.md
+  skills/spec/principles/      backend, modules, contracts, retries, frontend, mobile, desktop: design principles, applied only on a signal
   skills/spec/checks/          guide.md (lint, format and type tools), check_file.py (the hook of the agent, copied to the repository of the user)
   skills/spec/scripts/         spec.py, spec_lint.py, checks.py (finds the present and the missing tools)
   skills/spec-setup/           SKILL.md, verify.md (creates verify-<app>), templates/, scripts/spec_setup.py, scripts/verify_lint.py
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
   skills/spec-adr/             SKILL.md, templates/adr.md, scripts/adr.py (find, lint)
+  skills/tech-stack/           SKILL.md, references/ (one table of libraries for each platform)
+  skills/design-approaches/    SKILL.md, references/backend/ and references/frontend/<framework>/ (one file for each design approach, and an overview.md)
   skills/design-patterns/      SKILL.md, patterns/ (one file for each of the 22 GoF patterns)
   skills/database-design/      SKILL.md, references/<engine>/ (one file for each rule), LICENSE of the Postgres copy
   tests/                       unit tests, good specs in tests/specs/, a good coding standard in tests/standards/, a good verify skill in tests/verify/, good ADRs in tests/adr/
   evals/                       cases/ (spec/: one file for each workflow gate), run, grade and benchmark scripts, fixtures, runs in iteration-N/ (not in Git)
-  CLAUDE.md                    commands, and the steps for a change of the format
+  .claude/CLAUDE.md            commands, and the steps for a change of the format. At the root, `claude plugin validate --strict` fails
 ```
 
 The scripts are inside the skill folders. Only the skill base folder is known in all four harnesses.
@@ -86,6 +86,8 @@ The approval of the review gate deletes `.flow/`. Then only the artifacts and th
 | `spec-setup` | `<harness>`, `verify` | User only |
 | `spec-steering` | `new`, `update`, `readme` | User only |
 | `spec-adr` | `<spec name>`, `code [<path or topic>]` | Model and user |
+| `tech-stack` | None. The `spec` skill also reads it by its path | Model and user |
+| `design-approaches` | None. The `spec` skill also reads it by its path | Model and user |
 | `design-patterns` | None. The `spec` skill also reads it by its path | Model and user |
 | `database-design` | None. The `spec` skill also reads it by its path | Model and user |
 
@@ -130,7 +132,7 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 
 ## 4. Workflows
 
-A run ends at each gate (◆). The yes of the user starts the next run, in the same session or in a new one.
+The agent waits for the user at each gate (◆). After a yes, it starts the next phase in the same turn. `approve` prints `GO ON` for this. In the eval of 2026-12-28, the agent ended its turn after the yes and told the user to type `continue`. A new session is also possible at each gate, because the files hold all that it needs.
 
 | Workflow | Sequence |
 |---|---|
@@ -165,6 +167,7 @@ flowchart LR
 - **`step`**: `spec.py` holds each phase at `understand` (no `agree` yet), `approach` (no answer yet) or `work`. A repository with a missing tool also has `checks` (§8, Static analysis). A new project also has `project` and `standards` (§8, A new project). A repository with code whose user wants another structure has `restructure` (§8, The design approach). `next` prints the phase file of the step, and the brief comes only with `work`.
 - **Explorers**: each one gets one focus and writes one file, so they run at the same time. `explore` refuses `architecture` and `stack` before the requirements exist. An empty repository needs no explorer.
 - **Rounds**: a round has at most 4 questions that do not depend on each other. The agent uses the question tool of the harness, for the gates too. The chat is only for a harness with no such tool. The first version asked one question in each message, and an interview took too many turns.
+- **Recommendation**: the first option of each question has "(Recommended)" at the end of its label. In the eval of 2026-12-28, the agent wrote the word only in the description, because the rule did not say which part. The eval checks the label.
 - **What the agent asks**: it asks no question that the code answers, such as the error for an unknown id. For each decision of the history that the request conflicts with, it shows the decision and its reason, and asks which one applies.
 - **Agree**: the agent restates outcome, user, why now, success, constraint and out of scope. A field never holds an assumption. A choice that the user gave to the agent, or a rule that comes from the code, is a line below the fields. The next session reads only the files, so a rule with no line is asked again (old eval 58, old iteration-41). `spec.py agree` needs each field and the exact words of the user. "Sounds good" causes one more question.
 - **Parked wishes**: "use Postgres" is not a requirement. `park` keeps it, `next` shows it before the approach, and `approach --none` is refused while one exists.
@@ -445,7 +448,7 @@ OPEN: <decisions for the user, or none>
 
 ## 8. Spec format
 
-The templates in `skills/spec/templates/` are the source of truth. This section is a summary. [CLAUDE.md](CLAUDE.md) lists the steps for a change of the format.
+The templates in `skills/spec/templates/` are the source of truth. This section is a summary. [CLAUDE.md](.claude/CLAUDE.md) lists the steps for a change of the format.
 
 The layout copies the newest Kiro specs, because their outline is shallow and easy to read. Additions of the plugin are `###` parts below the Kiro `##` parts.
 
@@ -497,9 +500,11 @@ A design goes from high to low: the systems, the flows, the shared data, then on
 
 - **Names**: the user refused "Flow F1:" in the headings. So a `##` part is a flow if its name is a row of Flows. A name has no number.
 - **Criterion**: the suffix of a comment, as in a test case: `# no day is lost (1.1)`. In design-first, the requirements phase adds the suffixes, because no criterion exists before it.
-- **Width**: a line of a tree has 58 characters or less, because the pane of the user broke longer ones and the tree was not readable. A comment that does not fit goes below its call. In other code, it goes above its line. `LAYOUT` reports both.
-- **Shared code**: the first flow has the code of a function. A later call tree has `# → Renew a loan`. `FLOW_PART` reports code that is there two times, also in one flow.
-- **Two processes**: one code block for each, with a bold label above it. `# → Server` in the block of the app is a link to the label `**Server:**`. A comment line as the name of a process was not easy to see.
+- **Width**: a line of a tree or of code has no limit. An earlier version had 58 characters, for a narrow pane. The user removed it on 2026-12-28, because it was too strict: it moved comments away from their files.
+- **File trees**: each folder has its own line, with its files below it. Each comment is on the line of its file. In the eval of 2026-12-28, the agent corrected the old width with a script. The script put each comment above its file, and a list of paths replaced the tree. `LAYOUT` now reports both. The steps of a script go in a `bash` block, which is no tree. Each step has an empty line before its comment.
+- **Call trees**: a tree has no comments, because the user found the business logic hard to read between them (2026-12-28). A file tree keeps its comments, because each one is a short label. The rules and the criteria are comments in the pseudocode. A table `Step`, `Rule`, `Criteria` below the tree was tried on the same day. The user rejected it: the pseudocode already has the rules. The lint does not check this, because the user wants no more checks for old documents. An old tree with comments stays correct.
+- **Shared code**: the first flow has the code of a function. The call in a later call tree ends with `→ Renew a loan`. `FLOW_PART` reports code that is there two times, also in one flow.
+- **Two processes**: one code block for each, with a bold label above it. `→ Server` in the block of the app is a link to the label `**Server:**`. A comment line as the name of a process was not easy to see.
 - **Shared files**: a file is in the tree of each flow that changes it. `### Project Files` has only the files of no flow, such as lint settings.
 - **Errors** are in the flow that raises them: the type and message in the pseudocode, the status in the table of the route, the text and form in User Interface. A part of its own said each error two times.
 - **Data Models** comes before the first flow, because each flow reads it. A type of one flow is in its Implementation. If a type is in the right place needs judgment, so the lint checks only the order.
@@ -566,8 +571,8 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
   - `rules.md`: the writer reads each rule again before the gate. If no shape obeys the rule, it asks the user.
   - `spec-reviewer`: the Standards axis proves that the change obeys the rule when it runs.
 - `design-patterns` stays a skill, because it also works alone. The main agent reads the file by its path, because the brief gives the folder. If the skill is not installed, the author continues without it.
-- The brief gives the folder, not the files. With a list of paths, the author opens all of them. With the folder, it leaves out `design-patterns`. It can open the eight small principle files, because they have only about 4,900 tokens. The tables of `stack/` are in their own folder, and an agent reads only the ones of the change. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
-- `database-design` is a skill for the same reason. See The database rules below.
+- The brief gives the folder, not the files. With a list of paths, the author opens all of them. With the folder, it leaves out `design-patterns`. It can open the small principle files, because they have only about 4,500 tokens. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
+- `database-design` is a skill for the same reason. See The database rules below. So are `tech-stack` and `design-approaches`. See Two skills for the choices below.
 - API style, such as route names and status codes, has one owner: the `coding-standards` skill.
 - The spec gets no new heading. The lint checks one thing: a pattern in Key Decisions has its cost (`PATTERN_COST`).
 - **Stack**: the user selects the new libraries and servers before the design. See The approach question below.
@@ -576,6 +581,22 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
   - `modules.md`: known variants are in one list in the code.
   - `templates/design.md`: a rationale cites a criterion only if its text asks for the choice.
   - `spec-reviewer`: a structure for cases that do not exist is scope creep, P3.
+
+### Two skills for the choices
+
+`tech-stack` selects a library, and `design-approaches` selects the structure of the code. They were folders of `spec/principles/`. Each one is a skill now, so an owner can change one alone, and a user can ask it without a spec.
+
+| Shape | Result |
+|---|---|
+| Rejected: a library, with only the rules and the files | The rules for showing an option depend on the form of its file. A change of the form would touch two skills |
+| Chosen: an advisor, which also has how to prepare, compare and show the options | It answers alone. `spec` keeps when to ask, the question and the record, because these depend on `spec.py` |
+| Rejected: a workflow, which also asks and writes a file | Two interviews with their own rules, and a second format for `spec.py` |
+
+- **They are isolated**: no file of the two names the other skill, `spec` or a phase. An example can name a library, such as MVVM with Riverpod. `spec` gives the libraries that the user selected to the question about the design approach.
+- **The path, not the skill tool**: each harness has another tool for skills, and a subagent can have none. `ROUTES` of `spec.py` has the two paths.
+- **A skill that is not installed**: `spec.py` leaves out its line, and `spec-explorer` researches the options. A stop would block a user who installed only `spec`.
+- **Another workflow wins**: the two files say that the steps, questions and formats of a workflow that opened them win over their own.
+- A test compares the platforms of the two skills, because a new app needs both. It is with the tests of `spec`, the only reader of both.
 
 ### The database rules
 
@@ -609,11 +630,11 @@ In iteration-3, eval 1 put the full stack into one row of Key Decisions. The use
 
 - `next` prints `READ phases/approach.md` in place of the brief. `approach` records the answer in `interview.md` and `state.json`, and gives the brief in the same run.
 - `gate` refuses a design with no answer. `--none "<reason>"` is the answer for a change with only one real approach and no new part. The user sees no question.
-- The order is: what the repository has, a stated limit of the user, the default of `stack.md`. A new app gets the usual libraries. A part by hand needs a reason that the user knows.
+- The order is: what the repository has, a stated limit of the user, the default of the table. A new app gets the usual libraries. A part by hand needs a reason that the user knows.
 - In an app that exists, the table has a gap only if the change touches it. After a no, the design follows the present code.
 - A bugfix gets the question only for a critical fix, or if the request asks for options.
 - Two approaches differ in the owner of a state, a boundary of the modules or the way to run the work. Two libraries for one shape are one approach.
-- `stack.md` has the rules, the index and the signs. `stack/` has one table for each platform: `python`, `react`, `apple`, `android`, `flutter`, `react-native`, `electron`, `tauri` and `windows`. A row has a need and at most three options. They are in the order of their use, and the default is bold.
+- The skill `tech-stack` has the rules, the index and the signs. Its `references/` has one table for each platform: `python`, `react`, `apple`, `android`, `flutter`, `react-native`, `electron`, `tauri` and `windows`. A row has a need and at most three options. They are in the order of their use, and the default is bold.
 - The owner of the plugin maintains the tables. `tests/stack_check.py` checks each library on its registry before a release. It finds a library with no maintainer, and a row with a wrong order. Each table has a `Checked:` date.
 
 **A need with no table.** `spec.py research <name> "<need>"` writes a brief for `spec-explorer`. It searches, opens the official pages and writes `options.md`: a recommendation, an alternative, the cost, what it left out, a table that compares the options, and the practices. `approach` refuses the answer until each need is complete. The design gets the file on an `OPTIONS` line.
@@ -638,7 +659,7 @@ In iteration-3, eval 1 put the full stack into one row of Key Decisions. The use
 
 **A part that no longer fits.** The library of the repository wins, but a need can grow past it. Example: a handmade task queue, and a change that needs a retry.
 
-- `spec-explorer` compares the stack with the signs of `stack.md`, and gives the `file:line` of each one. A popular library is not a sign. A question of the user needs no sign.
+- `spec-explorer` compares the stack with the signs of `tech-stack`, and gives the `file:line` of each one. A popular library is not a sign. A question of the user needs no sign.
 - A later feature counts only if the user or a file of the repository names it.
 - The user selects one of three: keep the part, use the new part for this feature only, or move everything now. Each one has its cost.
 - The callers of the old part decide the recommendation. If the change touches each caller, it is to move everything: in iteration-4, the second choice left a queue with no caller. If another caller stays, it is the second choice.
@@ -658,14 +679,14 @@ An **approach** is the way to build one change (The approach question). A **desi
 | Another change in a repository with code | No question. `spec-explorer` finds the design approach, and the design names it in one or two sentences |
 | A bugfix | Nothing. `restructure` refuses it |
 
-- `principles/approaches.md` has the rules and the index. Each design approach is one file in `principles/approaches/backend/` or `principles/approaches/frontend/<framework>/`, with one form: When to use, Flow, Folder hierarchy, Can import, Good and Bad, Caution, Code. `overview.md` of each folder lists the options with the default first, and has what they share: the commit and the notes about other frameworks, or the owner of a rule on a client.
+- The skill `design-approaches` has the rules, the index, and how to show the options. Each design approach is one file in its `references/backend/` or `references/frontend/<framework>/`, with one form: When to use, Flow, Folder hierarchy, Can import, Good and Bad, Caution, Code. `overview.md` of each folder lists the options with the default first, and has what they share: the commit and the notes about other frameworks, or the owner of a rule on a client.
 - **Code is the last part.** It is the full code of one use case: cancel an order. The agent shows 2 or 3 options, and reads each file only up to `## Code`. It reads the code only of the selected option. The backend code commits in the service, or in the adapter for DDD + Hexagonal, and the overview also has the request-scoped commit. The second option of a client has the code of the first one in other folders. Windows has no code.
 - **Flutter** has six options: feature folders, MVVM and DDD, each with Riverpod and with BLoC. With feature folders, the features hold the layers. MVVM is the official guide: `ui/` is by feature, and `data/` is by type. With DDD, the layers hold the features. The tests check the imports of each layer, and the one place that catches an exception. NOTES.md §12 has the sources.
 - **Other backends:** the five backend files are for each language, because the division of the code does not depend on the framework. `spec-explorer` researches only the folder names of the framework.
 - CQRS and Event-driven are additions. They go on top of one of the options, and only for a criterion that needs them.
 - `phases/design-approach.md` shows each option in full in the chat, and then asks with the question tool. The tool cannot show a diagram or a tree.
 - `project` records the answer: the name for each app, the tree, and in a repository with code how far the move goes.
-- `### Design Approach` is the first part of Architecture. `DESIGN_APPROACH` checks its form, and `FOLDER_NEW` checks each new file of a flow. `spec-reviewer` checks the direction of the imports, because that needs judgment. The extract of each task has the section with no diagram and no tree.
+- `### Design Approach` is the first part of Architecture. Each app has the line `**Server:** Layered`, and one list item for its reason and for each rejected option. One paragraph for each app was too compact to read. The app starts with a capital letter, also in the brief. `DESIGN_APPROACH` checks its form, and `FOLDER_NEW` checks each new file of a flow. `spec-reviewer` checks the direction of the imports, because that needs judgment. The extract of each task has the section with no diagram and no tree.
 - The user selected it, so it wins over `backend.md` and `modules.md`. For example, Hexagonal permits a port with one adapter.
 - **The commit:** the service commits, unless the user selected a request-scoped commit. In DDD + Hexagonal, the adapter commits in `save`, so the use case knows no session and needs no port for the transaction. That approach never has the request-scoped commit. With a request-scoped commit, a `publish()` in the service runs before the commit, so an event goes through an outbox table in the same transaction. Workers and commands have no request, so each one opens its own transaction.
 - **The DTOs:** a request and a response are Pydantic models in `schemas.py`, next to the routes. The domain, the use cases, the commands and the events do not import them. `model_validate` changes an object into a response, and a request refuses an unknown field.
@@ -716,7 +737,7 @@ The app of the first full run of eval 1 had no linter, no formatter and no type 
 | Hook before a commit | format, lint, types, Gitleaks | Staged files. The type check reads the full project |
 | Final task, after the full suite | lint, format, types | The full project. Only a file that this spec changed can stop the task |
 
-- **Selection:** the tables of `stack/` have the rows Lint, Format and Types. A new project selects them in the library list, and `approach` refuses a list with no row Lint or Format.
+- **Selection:** the tables of `tech-stack` have the rows Lint, Format and Types. A new project selects them in the library list, and `approach` refuses a list with no row Lint or Format.
 - **Existing project:** `checks.py` reads the manifests and the settings. `next` gives the step `checks` only for a gap. It never offers to replace a tool. A no goes to `.specs/checks.json`, so no later spec asks again. A bugfix gets no offer.
 - **The first task** adds the tools, the settings and the two hooks. `checks/guide.md` has the forms for Claude Code, Codex, Copilot and Devin. If a CI file exists, the task adds the same commands to it.
 - **Old findings:** `wave` runs each check one time before the change is complete, and keeps the old files with a finding. `green` of the final task reads the paths in the output. It gives the number of the other findings, and they do not stop the task. An old file with an old form stays, because a full format hides the change in the diff.
@@ -805,7 +826,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 | error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | error, design | `FLOW_MISSING` (Flows has no row, or a flow has no part, no Files, no Call Tree, no Implementation or no Test Cases), `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT`, `VERIFY_MISSING` (a verify skill exists, and the design has no V case or the plan has no verify-app task. Also a new project whose user wants the skill, and no verify-skill task), `VERIFY_CASE` (a V case with no result, an unknown criterion or an unknown skill), `DESIGN_APPROACH` (the user selected a design approach, and the section is absent, does not name it, or has no diagram, tree or table), `FOLDER_NEW` (the user selected the folders, and a new file is in another one, or a new project has another top folder. Hidden folders and `docs/` are permitted) |
 | error, tasks | `CHECKS` (a `checks` value with a wrong form, one outside the final task, or no command for a kind that the project has), `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, a required step in the e2e task, or a V case outside the verify-app task), `TASK_FIELD` (also a verify-app task with a command, a test case, no V case or a file outside the feature map, a verify-skill task with a command, with a file outside its folder or with no yes of the user, an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` (also a verify-app task that is not directly after `final` and alone in the last wave, or a verify-skill task that is not between the two and alone in its wave) |
-| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, a line of a tree with more than 58 characters, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `REQ_TECHNICAL` (`requirements.md` has a name of the code: a class, a function, a setting, a route or a source file. An error class counts also with no backticks. A file that a person gets, such as `report.csv`, does not count), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size, or two sizes in two flows), `SEAM_TOOL` (a large seam names no framework), `LEVEL_PART` (a design does not have a part of its level, or a bugfix at level low has no code in its fix), `CODE_FIRST` (at level low, a part has steps or long prose and no code), `UI_PART` (User Interface does not have a necessary part, or a flow changes a view and has no User Interface, or a theme has no reason or an open value, or the design has its own design system, or a component tree has only new components and signs), `UI_ERROR` (an error of the interface has no form or no component), `UI_BEHAVIOR` (the call tree of a flow with a screen does not start with a component and an event), `FILE_CHANGES` (a file tree has no `diff` block with a changed line, or each file is new and the tree has signs), `DESIGN_APPROACH` (a design does not name the design approach of the code, or names it after Flows), `FLOW_PART` (a flow has a number in its name, an empty cell, parts in the wrong order or no row; a function is not in its call tree, or its code is there two times; a bugfix has flows; a test case is in no flow; a link names no flow and no block of its call tree; Data Models comes after the first flow; a comment starts with its criterion or cites an unknown one; Components and Interfaces, Error Handling, Testing Strategy or User Interface is there too, as a `##` part), `UI_CASE` (a text that the user sees has no test case), `MESSAGE_LOST` (at level high, a message has no receiver, or the component table does not have it), `START_MISSING` (a task makes a compose file, and no task or explorer gives the start command) |
+| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, a comment alone on its line in a file tree, a step of a script with no empty line before it, a list of paths in place of a file tree, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `REQ_TECHNICAL` (`requirements.md` has a name of the code: a class, a function, a setting, a route or a source file. An error class counts also with no backticks. A file that a person gets, such as `report.csv`, does not count), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size, or two sizes in two flows), `SEAM_TOOL` (a large seam names no framework), `LEVEL_PART` (a design does not have a part of its level, or a bugfix at level low has no code in its fix), `CODE_FIRST` (at level low, a part has steps or long prose and no code), `UI_PART` (User Interface does not have a necessary part, or a flow changes a view and has no User Interface, or a theme has no reason or an open value, or the design has its own design system, or a component tree has only new components and signs), `UI_ERROR` (an error of the interface has no form or no component), `UI_BEHAVIOR` (the call tree of a flow with a screen does not start with a component and an event), `FILE_CHANGES` (a file tree has no `diff` block with a changed line, or each file is new and the tree has signs), `DESIGN_APPROACH` (a design does not name the design approach of the code, or names it after Flows), `FLOW_PART` (a flow has a number in its name, an empty cell, parts in the wrong order or no row; a function is not in its call tree, or its code is there two times; a bugfix has flows; a test case is in no flow; a link names no flow and no block of its call tree; Data Models comes after the first flow; a comment starts with its criterion or cites an unknown one; Components and Interfaces, Error Handling, Testing Strategy or User Interface is there too, as a `##` part), `UI_CASE` (a text that the user sees has no test case), `MESSAGE_LOST` (at level high, a message has no receiver, or the component table does not have it), `START_MISSING` (a task makes a compose file, and no task or explorer gives the start command) |
 | info | `OPTIONAL` |
 
 A refusal is an `IF` criterion whose result has a word such as "raise", "reject" or "refuse". Two criteria with the same quoted message are one refusal, for example the two sides of a limit. A refusal that says in its own text what it keeps is complete. The two rules are warnings, because they read words and not the meaning.
@@ -1038,7 +1059,7 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 5. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
 6. Codex, Devin and Copilot: install, setup, one subagent run, then removal of all added files.
 
-[CLAUDE.md](CLAUDE.md) has the commands and the steps for a change of the format.
+[CLAUDE.md](.claude/CLAUDE.md) has the commands and the steps for a change of the format.
 
 ## 14. Limits of version 1
 

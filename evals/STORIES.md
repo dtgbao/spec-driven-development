@@ -132,7 +132,7 @@ Build an assets storage system that has a dashboard that allow user to upload as
 
 Eval 4 starts from the saved spec `fixtures/asset-storage/`, so it needs no earlier run. Its requirements come from the first run of eval 1. A person did not write them: Claude added the pages, the keyboard and the end of a stopped upload.
 
-The first run of eval 1 had no rule for a stack. The plugin has `principles/stack.md`, `principles/backend.md`, the tables in `principles/stack/` and the question about the approach now.
+The first run of eval 1 had no rule for a stack. The plugin has the skill `tech-stack` with its tables, `principles/backend.md` and the question about the approach now.
 
 ## Story 2: trash
 

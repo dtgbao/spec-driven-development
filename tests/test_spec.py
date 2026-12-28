@@ -18,6 +18,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import ClassVar
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "skills/spec/scripts/spec.py"
@@ -416,6 +417,26 @@ class GateTests(Flow):
         self.stops(2, "approve", "--quote", " ")
         self.ok("approve", "--quote", "ship it")
         self.assertEqual(self.state["artifacts"]["requirements"]["approved"]["quote"], "ship it")
+
+    def test_the_next_phase_starts_in_the_turn_of_the_approval(self):
+        self.intake()
+        for artifact, after in (("requirements", "design"), ("design", "tasks"), ("tasks", "execute")):
+            with self.subTest(artifact):
+                self.artifact(artifact)
+                self.ok("gate")
+                if artifact == "tasks":
+                    self.ok("mode", "single", "--quote", "one agent")
+                out = self.ok("approve", "--quote", "yes")
+                self.assertIn(f"NEXT {after}. ", out)
+                self.assertIn("GO ON Start that phase in the same turn", out)
+                self.assertEqual("unless the user selected a new session" in out, after == "execute")
+                self.ok("next")
+
+    def test_the_rules_for_the_agent_name_the_same_turn_and_the_label(self):
+        skill, write = ((ROOT / "skills/spec" / f).read_text() for f in ("SKILL.md", "phases/write.md"))
+        self.assertIn("An approval does not end your turn.", skill)
+        self.assertIn("start the phase that it prints in the same turn", write)
+        self.assertIn('end its **label** with "(Recommended)"', skill)
 
     def test_reject_gives_feedback_to_the_next_run(self):
         self.intake()
@@ -2100,7 +2121,10 @@ SELECTED = (  # the part Design Approach of a design, after a choice of the user
     "### Design Approach\n\nOne module with the rules: the desk calls `Library`, and `Library` keeps the loans. The change keeps it.\n",
     """### Design Approach
 
-**app:** Layered, because the rules are few. Rejected: Vertical slice, because the flows share their rules.
+**App:** Layered
+
+- **Why:** the rules are few.
+- **Rejected:** Vertical slice, because the flows share their rules.
 
 ```text
 desk -> Library (rules) -> loans in memory
@@ -2181,16 +2205,18 @@ class NewProject(Flow):
         self.assertIn("folders of the new project", self.stops(2, "gate"))
         out = self.ok("project", self.TREE, *self.DESIGN, "--standards", "no", "--verify", "no")
         self.assertIn("phases/write.md", out)
-        self.assertIn("DESIGN_APPROACH app=Layered\nFOLDERS src/ tests/", self.brief)
+        self.assertIn("DESIGN_APPROACH App=Layered\nFOLDERS src/ tests/", self.brief)
         self.assertNotIn("MOVE", self.brief)
         self.assertIn("CHECKS_ADD lint=Ruff\nCHECKS_ADD format=Ruff\nCHECKS_GUIDE ", self.brief)
         self.assertNotIn("VERIFY", self.brief)
         self.assertIn("A: by layer", (self.work / "interview.md").read_text())
         self.assertIn("DESIGN_APPROACH", self.stops(1, "gate"))
         self.change("design", *SELECTED)
-        self.assertIn("Design approach app: Layered, because", self.ok("gate"))
+        self.assertIn(
+            "Design approach App: Layered. Why: the rules are few. Rejected: Vertical slice, because", self.ok("gate")
+        )
         self.ok("approve", "--quote", "yes")
-        self.assertIn("DECISION Design approach app: Layered", self.ok("decisions"))
+        self.assertIn("DECISION Design approach App: Layered. Why: ", self.ok("decisions"))
 
     def test_the_design_approach_needs_its_form(self):
         self.to_folders()
@@ -2306,6 +2332,26 @@ class NewProject(Flow):
                 shutil.rmtree(self.dir)
 
 
+class NoOtherSkill(Flow):
+    """A user can install the spec skill alone. The path line is then absent, and the research gives the options."""
+
+    def test_the_spec_continues_with_research(self):
+        absent = {word: Path("/absent/SKILL.md") for word in spec.ROUTES}
+        with mock.patch.dict(spec.ROUTES, absent):
+            self.intake(approach=False)
+            self.ok("restructure", "use layers")
+            self.phase("requirements")
+            out = self.ok("next", "--take")
+            self.ok("explore", "architecture", "stack")
+            self.ok("research", "Slow jobs, Python")
+            self.ok("analyze")
+            out += self.ok("approach", "--none", "only the structure changes")
+        self.assertIn("phases/design-approach.md", out)
+        briefs = ("explore-architecture", "explore-stack", "options", "analyst")
+        for text in (out, *((self.work / f"briefs/{name}.md").read_text() for name in briefs)):
+            self.assertNotRegex(text, r"(?m)^(STACK|APPROACHES)\b")
+
+
 class Restructure(Flow):
     """A repository with code: the user wants another design approach, so the design waits for the choice."""
 
@@ -2322,6 +2368,7 @@ class Restructure(Flow):
         if "phases/checks.md" in out:
             self.fail("the fixture has its tools")
         self.assertIn("phases/design-approach.md", out)
+        self.assertIn("design-approaches/SKILL.md\n", out)
         for path in re.findall(r"^(?:READ|STACK|APPROACHES) (.+)$", out, re.MULTILINE):
             self.assertTrue(Path(path).is_file(), path)
         self.assertNotIn("BRIEF", out)
@@ -2330,7 +2377,7 @@ class Restructure(Flow):
         self.assertIn("--move", self.stops(2, "project", self.TREE, "--design", "app=Layered"))
         self.assertIn("new project", self.stops(2, "project", self.TREE, "--verify", "no"))
         self.assertIn("phases/write.md", self.ok("project", self.TREE, "--design", "app=Layered", "--move", "modules"))
-        self.assertIn("DESIGN_APPROACH app=Layered\nFOLDERS src/ tests/", self.brief)
+        self.assertIn("DESIGN_APPROACH App=Layered\nFOLDERS src/ tests/", self.brief)
         self.assertIn("MOVE modules\n", self.brief)
         self.assertIn("DESIGN_APPROACH", self.stops(1, "gate"))
         self.change("design", *SELECTED)
@@ -2433,7 +2480,7 @@ class Explore(Flow):
         self.assertIn("after the requirements", self.stops(2, "research", "Slow jobs"))
         self.assertIn("phases/approach.md", self.agree())
         self.ok("explore", "architecture", "stack")
-        self.assertIn("principles/stack.md", self.text("explore-stack"))
+        self.assertIn("tech-stack/SKILL.md", self.text("explore-stack"))
         self.assertIn("FIND", self.text("explore-architecture"))
 
     def test_design_first_starts_with_the_technical_focus(self):
@@ -2460,7 +2507,7 @@ class Analyze(Flow):
         self.put(f".specs/{self.name}/.flow/reports/approaches.json", "old")
         brief = self.job()
         self.assertIn("JOB approaches\n", brief)
-        self.assertIn("principles/stack.md", brief)
+        self.assertIn("tech-stack/SKILL.md", brief)
         self.assertFalse((self.work / "reports/approaches.json").exists())
         self.assertIn("JOB requirements\n", self.job("--job", "requirements"))
 
@@ -2613,7 +2660,8 @@ class Quick(Flow):
         self.assertIn("templates/rules.md", self.brief)
         folder = Path(re.findall(r"^PRINCIPLES (.+)$", self.brief, re.MULTILINE)[0])
         self.assertTrue((folder / "spec/principles/modules.md").is_file())  # the folder only, not a list of files
-        self.assertTrue((folder / "design-patterns/SKILL.md").is_file())
+        for skill in ("design-patterns", "database-design", "tech-stack", "design-approaches"):
+            self.assertTrue((folder / skill / "SKILL.md").is_file(), skill)
         self.assertIn("LEVEL low", self.brief)
         self.assertNotIn("REPORT", self.brief)
         self.artifact("requirements")

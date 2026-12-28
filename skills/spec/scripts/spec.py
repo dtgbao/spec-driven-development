@@ -69,8 +69,10 @@ FOCUS = {  # what one spec-explorer looks for. True: it is technical, so it wait
     "stack": True,
 }
 EXPLORERS = 3  # the most explorers at the same time
-STACK = SKILL / "principles" / "stack.md"  # its rules, its signs and the index of the tables in stack/
-APPROACHES = SKILL / "principles" / "approaches.md"  # the rules and the index of the design approaches in approaches/
+ROUTES = {  # the skills next to this one. A user can install spec alone, so route checks the file
+    "STACK": SKILL.parent / "tech-stack" / "SKILL.md",
+    "APPROACHES": SKILL.parent / "design-approaches" / "SKILL.md",
+}
 MOVES = ("all", "modules", "none")  # a new design approach moves all code now, one module at a time, or nothing
 OPTION_FIELDS = ("Recommendation", "Alternative", "Cost", "Left out")
 LEASE = timedelta(minutes=30)
@@ -543,6 +545,11 @@ def cmd_next(store: Store, a) -> None:
             print(f"SYNC an earlier artifact changed. READ {PHASE_DIR / 'sync.md'}")
 
 
+def route(word: str) -> list[str]:
+    """The line with the path of another skill, or nothing if it is not installed. The phase then uses research."""
+    return [f"{word} {ROUTES[word]}"] if ROUTES[word].is_file() else []
+
+
 def print_interview(store: Store, state: dict) -> None:
     """The input of an interview. The brief of the document comes after the answer of the user."""
     before = [store.artifact(k) for k in inputs(state, state["phase"])]
@@ -556,19 +563,19 @@ def print_interview(store: Store, state: dict) -> None:
         print(f"NEW PROJECT The repository has no source code. READ {PHASE_DIR / 'project.md'}")
     if "restructure" in state:
         print(f"RESTRUCTURE {state['restructure']['request']}")
-    print(f"STACK {STACK}")
+    print("".join(f"{l}\n" for l in route("STACK")), end="")
     if step(state) == "checks":
         print("\n".join(checks.lines(store.root)))
         print(f"The brief of this phase comes after: spec.py checks {store.name} …")
         return
     if step(state) == "project":
         print(f"ASK approach {' '.join(open_offers(store))}".strip())
-        print(f"APPROACHES {APPROACHES}")
+        print("".join(f"{l}\n" for l in route("APPROACHES")), end="")
         print(f"VERIFY_GUIDE {VERIFY_GUIDE}")
         print(f"The brief of this phase comes after: spec.py project {store.name} …")
         return
     if step(state) == "restructure":
-        print(f"APPROACHES {APPROACHES}")
+        print("".join(f"{l}\n" for l in route("APPROACHES")), end="")
         print(f"The brief of this phase comes after: spec.py project {store.name} …")
         return
     for wish in state["parked"]:
@@ -725,8 +732,8 @@ def cmd_explore(store: Store, a) -> None:
                 f"OUT {store.rel(out)}",
                 *(find_suite(state) if kind == finder else []),
                 *([f"ADR {x}" for x in find_adrs(store)] if kind in ("history", "architecture") else []),
-                *([f"STACK {STACK}"] if kind == "stack" else []),
-                *([f"APPROACHES {APPROACHES}"] if kind == "architecture" else []),
+                *(route("STACK") if kind == "stack" else []),
+                *(route("APPROACHES") if kind == "architecture" else []),
             ]
             print(write_lines(store, f"explore-{kind}", lines))
 
@@ -746,7 +753,7 @@ def cmd_analyze(store: Store, a) -> None:
             f"OUT {store.rel(out)}",
         ]
         if job == "approaches":
-            lines += [f"STACK {STACK}", f"PRINCIPLES {SKILL.parent}", *(f"PARKED {w}" for w in state.get("parked", []))]
+            lines += [*route("STACK"), f"PRINCIPLES {SKILL.parent}", *(f"PARKED {w}" for w in state.get("parked", []))]
             lines += [f"ADRS {' '.join(state['adrs'])}"] if state.get("adrs") else []
     print(write_lines(store, "analyst", lines))
 
@@ -767,7 +774,7 @@ def cmd_research(store: Store, a) -> None:
             f"SPEC {store.name} WORKFLOW {state['workflow']} PHASE {state['phase']}",
             "FOCUS options",
             *(f"NEED {n}" for n in needs),
-            f"STACK {STACK}",
+            *route("STACK"),
             f"IN {' '.join(store.rel(f) for f in known(store, *before) if f != options)}",
             f"OUT {store.rel(options)}",
             *([f"STANDARDS {' '.join(state['standards'])}"] if state.get("standards") else []),
@@ -1078,7 +1085,9 @@ def write_brief(store: Store, state: dict) -> Path:
                 f"VERIFY_SKILL {plan['verify']} does not exist yet. A verify-skill task creates it with {plan['tool']}"
             )
     if (chosen_ := structure(state)) and phase in APPROACH_PHASES:
-        lines += [f"DESIGN_APPROACH {app}={name}" for app, name in chosen_.get("approaches", {}).items()]
+        lines += [
+            f"DESIGN_APPROACH {spec_lint.app_title(app)}={name}" for app, name in chosen_.get("approaches", {}).items()
+        ]
         lines.append(f"FOLDERS {' '.join(f + '/' for f in chosen_['folders'])} The tree is in ANSWERS")
         if chosen_.get("move", "none") != "none":
             lines.append(f"MOVE {chosen_['move']}")
@@ -1663,11 +1672,12 @@ def cmd_approve(store: Store, a) -> None:
             "Record only a decision that had a real alternative and that is expensive to change. "
             f"On a yes, READ {ADR_SKILL}. Then run next in the same turn"
         )
-    print(
-        f"NEXT {new}. Run: spec.py next {store.name}"
-        if new != "done"
-        else f"DONE {store.name}. The plugin made no commit. The changes are in the working tree."
-    )
+    if new == "done":
+        print(f"DONE {store.name}. The plugin made no commit. The changes are in the working tree.")
+        return
+    print(f"NEXT {new}. Run: spec.py next {store.name}")
+    unless = ", unless the user selected a new session" if new == "execute" else ""
+    print(f"GO ON Start that phase in the same turn{unless}. The approval is the yes of the user.")
 
 
 def cmd_reject(store: Store, a) -> None:

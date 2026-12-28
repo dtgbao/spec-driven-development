@@ -49,7 +49,8 @@ After the answer:
 
 - `Approve`: with a mode, first run `TOOL mode <name> <mode> --quote "<exact words>"`. Then run `TOOL approve <name> --quote "<exact words>"`.
   - `approve` prints `ADR`: do the section "Record the decisions".
-  - Then run `TOOL next <name>`. For a new session, give the `CONTINUE` line instead, and stop.
+  - Then run `TOOL next <name>`, and start the phase that it prints in the same turn. Do not write a summary and stop: the user already said yes.
+  - Only if the user selected a new session for the code: give the `CONTINUE` line instead, and stop.
 - `Change something`: get the change in the words of the user. Run `TOOL reject <name> --note "<exact words>"`, then `TOOL next <name>`. Make the change.
 - A question for other or better options: read `options.md`.
 - Another question: answer it with its reason, and nothing that the user did not ask about. Do not change the document. Then ask for the approval again.

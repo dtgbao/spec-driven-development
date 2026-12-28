@@ -76,11 +76,8 @@ The desk renews an active loan, and the member gets 14 more days.
 ```diff
 +Library.renew(loan_id, today) -> Loan
 +├── Library.loan(loan_id) -> Loan
-+│     # LoanError: unknown loan
 +├── refuse a second renewal
-+│     # LoanError, before a write (1.2, 1.3)
-+└── loan.due, loan.renewals
-+      # save: the two fields change together (1.1)
++└── save loan.due and loan.renewals
 ```
 
 ### Implementation

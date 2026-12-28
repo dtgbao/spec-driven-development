@@ -51,13 +51,11 @@ The interface calls the route that exists, and shows its answer.
 ### User Interface
 
 ```diff
- <LoanScreen>
-   # web/src/loans/LoanScreen.tsx, owns `renewal`
+ <LoanScreen>  # web/src/loans/LoanScreen.tsx, owns `renewal`
    <LoanList>
      <LoanRow>  # shows one loan, has no state
 +      <RenewButton>
-+  <RenewDialog>
-+    # web/src/loans/RenewDialog.tsx, no API call
++  <RenewDialog>  # web/src/loans/RenewDialog.tsx, no API call
 ```
 
 The component library of the app gives `Dialog`, `Button` and `Alert`.
@@ -78,8 +76,7 @@ The component library of the app gives `Dialog`, `Button` and `Alert`.
 !    ├── LoanScreen.test.tsx
 !    ├── LoanRow.tsx     # the Renew button
 +    ├── RenewDialog.tsx
-+    └── useRenewLoan.ts
-+          # the call, and the new load of the list
++    └── useRenewLoan.ts # the call, and the new load of the list
 ```
 
 ### Call Tree
@@ -87,19 +84,15 @@ The component library of the app gives `Dialog`, `Button` and `Alert`.
 ```diff
 +<RenewButton>
 +└── on(press): renewal = open(loan.id)
-+    └── <RenewDialog>  # focus -> Confirm
++    └── <RenewDialog>
 +        ├── on(Confirm)
 +        │   ├── stop if renewal is saving
-+        │   │     # a second press sends nothing
 +        │   ├── renewal = saving
 +        │   └── useRenewLoan().mutate(loan.id)
 +        │       ├── api.renew(loanId) -> RenewAnswer
          │       │   └── POST /loans/{loan_id}/renewals
-         │       │         # outside call
-+        │       ├── renewed: renewal = closed
-+        │       │     # then the list loads again
-+        │       └── refused or no answer
-+        │             # renewal = refused(message)
++        │       ├── renewed: renewal = closed, load the list again
++        │       └── refused or no answer: renewal = refused(message)
 +        └── on(Escape | Cancel)
 +            └── renewal = closed, if it is not saving
 ```
@@ -115,6 +108,7 @@ type Renewal =
   | { status: "open" | "saving"; loanId: number }
   | { status: "refused"; loanId: number; message: string }
 
+// the focus starts on Confirm. A second press sends nothing
 type RenewDialogProps = {
   renewal: Renewal
   onConfirm: (loanId: number) => void

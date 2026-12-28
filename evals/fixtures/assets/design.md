@@ -26,9 +26,15 @@ The API does only I/O work. The Worker does all CPU work.
 
 ### Design Approach
 
-**backend:** Layered, because the API has few rules. Rejected: Vertical slice, because all routes share the owner check.
+**Backend:** Layered
 
-**frontend:** Feature folders + query cache, because the page shows server data. Rejected: By type, because more pages come later.
+- **Why:** the API has few rules.
+- **Rejected:** Vertical slice, because all routes share the owner check.
+
+**Frontend:** Feature folders + query cache
+
+- **Why:** the page shows server data.
+- **Rejected:** By type, because more pages come later.
 
 ```text
 route -> service (rules) -> repository -> Postgres

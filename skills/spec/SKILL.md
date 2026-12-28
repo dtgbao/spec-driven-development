@@ -47,7 +47,10 @@ Use the question tool of the harness for each interview round and each gate, for
 
 - A round has 1 to 4 questions that do not depend on each other. A question that needs an open answer waits for the next round. If the tool takes fewer questions, send more calls.
 - Each question stands alone, because the tool can hide the chat. Give the fact that it depends on, in one sentence.
-- Give 2 to 4 options. Each label is a full answer. Put your choice first, with "(Recommended)" and its reason in the description. The user can always type another answer.
+- Give 2 to 4 options. Each label is a full answer. The user can always type another answer.
+- Each question has your recommendation. Put that option first, and end its **label** with "(Recommended)", for example `15 minutes (Recommended)`. Its description gives the reason. The word in the description only is not sufficient.
+- If the user can select more than one option, mark each one that you recommend. If you recommend none, the first option says so: `None of these (Recommended)`.
+- Only two questions need no recommendation: a yes to a text or a gate, and what to change in it.
 - Do not write the same questions in the chat. With no question tool, write the round in the chat with numbers and letters, then stop.
 - Ask only for a decision of the user. Find each fact yourself, or start `spec-explorer`.
 - Record each round with its exact answers: `TOOL log`. A selected label is the exact words of the user.
@@ -67,3 +70,4 @@ Use the question tool of the harness for each interview round and each gate, for
 - If a name exists with and without the prefix, use the name without it. `spec-setup` wrote that one.
 - If the harness does not have the named subagent, stop. Tell the user to run the `spec-setup` skill.
 - Only the user approves a gate. Show the output of `TOOL gate`, then ask.
+- An approval does not end your turn. Run `TOOL next`, and do the phase that it prints in the same turn, up to its first question. Do not tell the user to type `continue`. Stop only if the user selected a new session, or if a phase file or `TOOL` says to stop.

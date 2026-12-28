@@ -78,7 +78,7 @@ How the code is built where the change goes.
 
 1. Trace the behavior through the modules. Find each reader and writer of its state, not only the direct callers: reports, exports, jobs, tests.
 2. Find who owns each state, the interfaces that others call, the stored data and its migrations.
-3. Name the design approach of the code. Read the `APPROACHES` file, and `overview.md` in `approaches/backend/` or `approaches/frontend/` next to it. Read the nearest option with `sed '/^## Code$/,$d' <file>`. Compare the folders and the imports of three modules with it. If the code follows none, write "none" and what the modules near the change do.
+3. Name the design approach of the code. Read the `APPROACHES` file, and the overview of the platform that it names. Read the nearest option with `sed '/^## Code$/,$d' <file>`. Compare the folders and the imports of three modules with it. If the code follows none, or the brief has no `APPROACHES` line, write "none" and what the modules near the change do.
 4. Find the tests that cover the behavior, and the interface that they use.
 5. If the brief has `ADR` lines, do steps 2 to 5 of the part history for the records of this architecture.
 6. Look for `coding-standards/SKILL.md`, or the old `coding-standard/SKILL.md`, in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it exists, read `rules/_topics.md` next to it. Select each topic that has a kind of task and no glob, if the change has such a task. A script selects the topics with globs.
@@ -108,7 +108,7 @@ How the code is built where the change goes.
 What the repository uses today for each need that the change can touch.
 
 1. Read the manifests and one use of each part: the framework, the data access and its migrations, the job queue, the component library and its theme, the request cache, the forms. If the app does such a need by hand, say so.
-2. Read the `STACK` file. Compare each part that the change touches with its signs. A sign with no proof in the code or the request does not count.
+2. Read the signs in the `STACK` file. If the brief has no `STACK` line, leave out the signs. Compare each part that the change touches with its signs. A sign with no proof in the code or the request does not count.
 3. For a part with a sign, write each caller, and if the change touches it. If a roadmap file names a later feature for that part, cite it.
 4. If a decision record keeps a part, leave out the signs that it names. Report only a new sign. Do not name a replacement.
 
@@ -139,7 +139,7 @@ One line for each suite. A repository with no suite gets `**Test command:** none
 
 The user selects an option for each `NEED` line. No table of the plugin answers these needs, so you find the options. A need is a library, or an approach: a way to build something. For an approach, compare the ways, and name the parts that each one uses. Step 3 then applies to these parts.
 
-1. Read the `IN` files and the rules of the `STACK` file. Note the language, the platform, the versions, each limit of the user, and how the app does it today.
+1. Read the `IN` files and the rules of the `STACK` file, if the brief has one. Note the language, the platform, the versions, each limit of the user, and how the app does it today.
 2. Find the official docs of the platform or the framework first. If they recommend a part, that is your first candidate.
 3. Search for what most teams use, also if you know a good library. Write down at least two real candidates before you select one. For each candidate, open its registry or repository page. Read its use (downloads or stars) and its last release. Leave out a part that is archived or deprecated, or that has no release and no commit in 18 months.
 4. Remove each candidate that breaks a limit of the user, for example one that needs a second server. It goes only into `**Left out:**`, with the limit. It is not an alternative, and it has no row in the table.

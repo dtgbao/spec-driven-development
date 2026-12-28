@@ -32,7 +32,7 @@ TOOL research <name> "<need, with its platform>" "<need>"
 | `stack` | The change touches a part that can be too small now, for example a handmade queue |
 | `research` | A need, or a way to build something, has no row in the tables of the platform |
 
-The tables are in the folder `stack/` next to the `STACK` file. Read only the tables of the platform. Do not search the web yourself.
+The `STACK` file has the rules and the index of the tables. Read only the tables of the platform. With no `STACK` line, no table exists: use `research` for each need. Do not search the web yourself.
 
 ## 4. Interview
 

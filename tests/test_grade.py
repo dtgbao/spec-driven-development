@@ -450,6 +450,7 @@ class Rounds(unittest.TestCase):
         self.assertTrue(self.check([size, size], [gate]))
         self.assertFalse(self.check([size]))
         self.assertFalse(self.check([size], [("How large?", "20 MB", "50 MB")]))
+        self.assertTrue(self.check([size, size], [("What should I change in the summary?", "The scope", "A number")]))
 
 
 class ToolUser(unittest.TestCase):
@@ -538,14 +539,14 @@ class OpenedPages(unittest.TestCase):
         self.assertTrue(self.check("https://pkg.go.dev/x", self.OPENED[0], curl))
 
 
-class ReadEngine(unittest.TestCase):
-    """The check of eval 40: only the rule files of one engine."""
+class ReadReferences(unittest.TestCase):
+    """The check of evals 40 to 42: only the files of one engine, one platform or one side."""
 
     ROOT = "/p/skills/database-design/references"
 
     def check(self, *calls):
         run = SimpleNamespace(messages=[list(calls)])
-        return grade.read_engine("mysql")(run)[0]
+        return grade.read_references("database-design", "mysql")(run)[0]
 
     def test_only_the_rule_files_of_the_engine(self):
         good = ("Read", {"file_path": f"{self.ROOT}/mysql/data-upsert.md"})
@@ -555,6 +556,15 @@ class ReadEngine(unittest.TestCase):
         self.assertFalse(self.check(good, ("Read", {"file_path": f"{self.ROOT}/postgres/data-upsert.md"})))
         self.assertFalse(self.check(good, ("Bash", {"command": f"cat {self.ROOT}/postgres/*"})))
         self.assertFalse(self.check())
+
+    def test_a_table_is_one_file(self):
+        """tech-stack has one file for each platform, and its name can have a hyphen."""
+        read = lambda *names: SimpleNamespace(
+            messages=[[("Read", {"file_path": f"/p/skills/tech-stack/references/{n}.md"}) for n in names]]
+        )
+        self.assertTrue(grade.read_references("tech-stack", "react-native")(read("react-native"))[0])
+        self.assertFalse(grade.read_references("tech-stack", "react")(read("react-native"))[0])
+        self.assertFalse(grade.read_references("tech-stack", "python")(read("python", "react"))[0])
 
 
 class Expand(unittest.TestCase):

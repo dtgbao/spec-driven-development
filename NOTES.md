@@ -369,6 +369,8 @@ One real session on the same day started `spec-e2e` cold on that copy, with `PRO
 
 ## 11. The stack tables
 
+The tables are in `skills/tech-stack/references/`.
+
 Read on 2026-12-25 from the registries (npm, PyPI, pub.dev, crates.io, NuGet, GitHub). `tests/stack_check.py` reads them again: 162 packages, 0 problems.
 
 The order of a row is the use on one registry. A part of the platform has no download number, so its place is a judgment. These defaults are not the most used option:
@@ -392,6 +394,8 @@ Four choices differ from official docs or from popularity:
 Popular, but absent because nobody maintains them: KeychainAccess, Moya, Hive, Isar, keytar, `backoff` and arq (maintenance only). EncryptedSharedPreferences is deprecated. The package of usehooks.com had its last release in 2023. Tauri 3 is an alpha.
 
 ## 12. Flutter with MVVM and DDD
+
+The files are in `skills/design-approaches/references/frontend/flutter/`.
 
 Read on 2026-12-28:
 

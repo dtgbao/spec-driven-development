@@ -1,4 +1,4 @@
-"""Check the libraries of skills/spec/principles/stack/ on their registries. The owner of the plugin runs this before a release.
+"""Check the libraries of skills/tech-stack/references/ on their registries. The owner of the plugin runs this before a release.
 
 Usage: python3 -B tests/stack_check.py [table ...]
 
@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-TABLES = Path(__file__).resolve().parent.parent / "skills/spec/principles/stack"
+TABLES = Path(__file__).resolve().parent.parent / "skills/tech-stack/references"
 OLD = timedelta(days=548)
 # The name in the table: its registry and its ID. The first name that an option contains is its package.
 PACKAGES: dict[str, dict[str, str]] = {

@@ -266,7 +266,15 @@ BAD = [
         "## Architecture\n\n### Flows\n\n| Flow | Trigger | Data in | Data out |\n|---|---|---|---|\n| Return a book | The desk | Loan ID | The fee |\n\n---\n\n## Fix Implementation",
         "a bugfix has no flows",
     ),
-    ("FLOW_PART", "warning", F, "design.md", "# LoanError: unknown loan", "# → Find a loan", "names no flow"),
+    (
+        "FLOW_PART",
+        "warning",
+        F,
+        "design.md",
+        "+├── Library.loan(loan_id) -> Loan",
+        "+├── Library.loan(loan_id)  # → Find a loan",
+        "names no flow",
+    ),
     (
         "FLOW_PART",
         "warning",
@@ -281,18 +289,54 @@ BAD = [
         "warning",
         F,
         "design.md",
-        "+├── Library.loan(loan_id) -> Loan\n",
-        "+├── Library.loan(loan_id) -> Loan  # LoanError: the desk typed an unknown ID\n",
-        "line of a tree has more than 58",
+        "!└── loans.py  # Loan.renewals and Library.renew\n",
+        " # Loan.renewals and Library.renew\n!└── loans.py\n",
+        "this comment is alone on its line",
     ),
     (
         "LAYOUT",
         "warning",
         F,
         "design.md",
-        "    loan.renewals += 1\n",
-        "    loan.renewals += 1  # a second renewal then stops at the check above\n",
-        "the comment makes this line longer than 58",
+        "```diff\n src/lending/\n",
+        "```diff\n# the rules\n src/lending/\n",
+        "this comment is alone on its line",
+    ),
+    (
+        "LAYOUT",
+        "warning",
+        F,
+        "design.md",
+        " src/lending/\n!└── loans.py  # Loan.renewals and Library.renew\n tests/\n+└── test_renew.py\n",
+        "!src/lending/loans.py\n+tests/test_renew.py\n",
+        "list of paths and not a file tree",
+    ),
+    (
+        "LAYOUT",
+        "warning",
+        F,
+        "design.md",
+        "### Alternatives Considered",
+        "### Project Files\n\n```diff\n # the hook\n+lefthook.yml\n!README.md\n```\n\n### Alternatives Considered",
+        "this comment is alone on its line",
+    ),
+    (
+        "LAYOUT",
+        "warning",
+        F,
+        "design.md",
+        "!└── loans.py  # Loan.renewals and Library.renew\n",
+        "!└── loans.py\n      # Loan.renewals and Library.renew\n",
+        "this comment is alone on its line",
+    ),
+    (
+        "LAYOUT",
+        "warning",
+        F,
+        "design.md",
+        "### Alternatives Considered",
+        "### Project Files\n\n```diff\n+start.sh\n!README.md\n```\n\n```bash\n# the tables\nalembic upgrade head\n# the server\nuvicorn app:app\n```\n\n### Alternatives Considered",
+        "empty line before the comment of each step",
     ),
     ("FLOW_PART", "warning", F, "design.md", "so no day is lost (1.1)", "so no day is lost (9.1)", "cites 9.1"),
     (
@@ -346,8 +390,8 @@ BAD = [
         "warning",
         U,
         "design.md",
-        "# a second press sends nothing",
-        "# " + "a second press sends nothing " * 4,
+        "// the message of the route",
+        "// " + "the message of the route " * 4,
         "this code comment has 20 words",
     ),
     (
@@ -916,7 +960,7 @@ BAD = [
         ".flow/state.json",
         '"verify_skills"',
         '"project": {"approaches": {"app": "Layered"}}, "verify_skills"',
-        "**app:** Layered",
+        "**App:** Layered",
     ),
     (
         "DESIGN_APPROACH",
@@ -1293,6 +1337,67 @@ class FormatTests(LintCase):
         p.write_text(p.read_text().replace('"waves": [', '"waves": [,'))
         self.assertEqual([f.rule for f in spec_lint.lint(folder) if f.severity == "error"], ["GRAPH_JSON"])
 
+    def test_the_trees_of_the_template_are_good(self):
+        """An agent copies the example. It has a tree with each comment next to its file, and the steps of a script."""
+        text = (ROOT / "skills/spec/templates/design.md").read_text()
+        part = text[text.index("### Project Files\n\n<") :]
+        example = part[part.index("```text") : part.index("### Alternatives Considered")]
+        self.assertIn("```bash\n", example)
+        more = "```bash\n# the server\n# it answers on port 8000\nif true; then\n  # the default\n  uvicorn app:app\nfi\n```\n\n"
+        folder = self.copy(F)
+        p = folder / "design.md"
+        p.write_text(
+            p.read_text().replace(
+                "### Alternatives Considered",
+                f"### Project Files\n\n{example}{more}### Alternatives Considered",
+            )
+        )
+        found = [f for f in spec_lint.lint(folder) if f.rule in ("LAYOUT", "FILE_CHANGES")]
+        self.assertEqual(found, [])
+
+    def test_a_long_line_is_no_fault(self):
+        """The old limit of 58 characters moved comments away from their files."""
+        folder = self.copy(F)
+        p = folder / "design.md"
+        long = "# the renewal, the limit of one renewal and each error of the desk"
+        text = p.read_text()
+        for line in ("!└── loans.py", "+├── Library.loan(loan_id) -> Loan", "    loan.renewals += 1"):
+            old = next(l for l in text.splitlines() if l.startswith(line))
+            text = text.replace(f"{old}\n", f"{line}  {long}\n", 1)
+        p.write_text(text)
+        self.assertEqual([f for f in spec_lint.lint(folder) if f.rule == "LAYOUT"], [])
+
+    def test_the_form_of_a_selected_design_approach(self):
+        good = "**Server:** Layered\n\n- **Why:** the rules are few.\n- **Rejected:** By type, because all flows share the rules.\n"
+        rest = "\n```text\ndesk -> Library\n```\n\n```text\nsrc/\n└── lending/\ntests/\n```\n\n| Folder | Holds | Can import |\n|---|---|---|\n| `src/` | The rules | Nothing |\n"
+        for text, ok in (
+            (good, True),
+            (good.replace("Server", "server"), False),
+            (
+                "**Server:** Layered, because the rules are few. Rejected: By type, because all flows share the rules.\n",
+                False,
+            ),
+            (good.replace("- **Why:** the rules are few.\n", ""), False),
+            (good[: good.index("- **Rejected")], False),
+        ):
+            with self.subTest(text):
+                folder = self.copy(D)
+                state = folder / ".flow/state.json"
+                state.write_text(
+                    state.read_text().replace(
+                        '"verify_skills"', '"project": {"approaches": {"server": "Layered"}}, "verify_skills"'
+                    )
+                )
+                p = folder / "design.md"
+                before, after = p.read_text().split("### Design Approach\n\n")
+                p.write_text(f"{before}### Design Approach\n\n{text}{rest}\n### Flows{after.split('### Flows', 1)[1]}")
+                found = [f.severity for f in spec_lint.lint(folder) if f.rule == "DESIGN_APPROACH"]
+                self.assertEqual(found, [] if ok else ["warning"])
+
+    def test_the_name_of_an_app(self):
+        names = {"server": "Server", "web app": "Web app", "iOS": "iOS", "Web": "Web"}
+        self.assertEqual({n: spec_lint.app_title(n) for n in names}, names)
+
     def test_checkbox_layout_is_also_brief(self):
         """The checkbox layout: a checkbox for each task, and a criteria line below each step."""
         folder = self.copy(F)
@@ -1650,7 +1755,7 @@ class CommandTests(LintCase):
 
 ```diff
 +Library.renew_all(member_id, today)
-+└── Library.renew(loan_id, today)  # → Renew a loan
++└── Library.renew(loan_id, today) → Renew a loan
 ```
 
 ### Implementation

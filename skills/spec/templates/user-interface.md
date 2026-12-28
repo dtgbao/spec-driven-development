@@ -54,17 +54,14 @@ shadcn/ui gives `Dialog`, `Button` and `Alert`.
 ```diff
 +<RenewButton>
 +└── on(press): renewal = open(loan.id)
-+    └── <RenewDialog>  # focus -> Confirm
++    └── <RenewDialog>
 +        ├── on(Confirm)
 +        │   ├── stop if renewal is saving
-+        │   │     # a second press sends nothing (1.1)
 +        │   ├── renewal = saving
 +        │   └── useRenewLoan().mutate(loan.id)
-+        │       ├── api.renew(loan.id)  # → Server
-+        │       ├── renewed: renewal = closed
-+        │       │     # the list loads again (1.1)
-+        │       └── refused or no answer
-+        │             # renewal = refused(message) (2.1)
++        │       ├── api.renew(loan.id) → Server
++        │       ├── renewed: renewal = closed, load the list again
++        │       └── refused or no answer: renewal = refused(message)
 +        └── on(Cancel | Escape | back gesture)
 +            └── renewal = closed, if it is not saving
 ```
@@ -84,6 +81,7 @@ type Renewal =
   | { status: "open" | "saving"; loanId: number }
   | { status: "refused"; loanId: number; message: string }
 
+// the focus starts on Confirm
 type RenewDialogProps = {
   loan: Loan
   renewal: Renewal
@@ -92,7 +90,23 @@ type RenewDialogProps = {
 }
 ```
 
-<Then the hook, the API client and the server, in the order of the call tree.>
+#### `useRenewLoan()`
+
+```tsx
+async function confirm(loanId: number) {
+  // a second press sends nothing (1.1)
+  if (renewal.status === "saving") return
+  setRenewal({ status: "saving", loanId })
+  const answer = await api.renew(loanId)
+  // the dialog stays open with the message (2.1, 2.2)
+  if (!answer.ok) return setRenewal({ status: "refused", loanId, message: answer.message })
+  setRenewal({ status: "closed" })
+  // the row shows the new due date (1.1)
+  await reloadLoans()
+}
+```
+
+<Then the API client and the server, in the order of the call tree.>
 
 ### Test Cases
 
@@ -146,7 +160,7 @@ A row for a failure has its text, its form, its component in backticks, and what
 ## Call tree
 
 - The first line is the component that the user operates. Then `on(<event>)`. Then the hook, the request and each answer.
-- Write one block for the app and one block for the server, with a bold label above each one. The call that leaves the app has the comment `# → Server`.
+- Write one block for the app and one block for the server, with a bold label above each one. The call that leaves the app ends with `→ Server`.
 - If the server does not change, the app block stops at the route. There is no server block.
 - Show the success, the failure, a second press, and what occurs if the user leaves before the answer.
 - Name each input that the platform has: pointer, touch, keyboard, back gesture, screen reader. An action that has only one of them is not complete.

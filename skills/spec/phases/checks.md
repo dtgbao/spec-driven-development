@@ -9,7 +9,7 @@ A new project does not come here: its library list has the rows Lint, Format and
 The output of `next` has one `CHECKS` line for each language, with the tools of today, and one `MISSING` line for each gap.
 
 - A tool that exists stays. Never offer to replace it.
-- The options for a gap are in the rows `Lint`, `Format` and `Types` of the platform tables, in the folder `stack/` next to the `STACK` file. Recommend the default.
+- The options for a gap are in the rows `Lint`, `Format` and `Types` of the platform tables. The `STACK` file has their index. Recommend the default.
 
 ## 2. Ask
 

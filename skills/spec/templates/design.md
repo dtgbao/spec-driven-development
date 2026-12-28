@@ -16,12 +16,12 @@ Work in this order:
 
 ## Principles
 
-The `PRINCIPLES` line of the brief has the folder of these files. You can read each file of `spec/principles/`: they are small. Of its folder `stack/`, read only the files of the platforms of the change. Of its folder `approaches/`, read only the overview and the file of the selected option. Open `design-patterns/SKILL.md` and `database-design/SKILL.md` only after their signal matches. Then open only the file of the selected pattern, and only the rule files that the change touches, from the folder of the engine. If a file is not there, continue without it.
+The `PRINCIPLES` line of the brief has the folder of these files. You can read each file of `spec/principles/`: they are small. The other files of the table are skills. Open the `SKILL.md` of a skill only after its signal matches. Then open only the files that the change needs: the table of its platform, the overview and the file of the selected design approach, the file of the selected pattern, or the rule files of the engine. If a file is not there, continue without it.
 
 | Signal in the change | File | The result goes into |
 |---|---|---|
-| A new app, or a need that no library of the repository covers | `spec/principles/stack.md`, and the table of the platform in `spec/principles/stack/` | Key Decisions |
-| A new app, or another structure of the code | `spec/principles/approaches.md`, and the file of the selected option in `spec/principles/approaches/` | Design Approach, Files |
+| A new app, or a need that no library of the repository covers | `tech-stack/SKILL.md`, and its table of the platform | Key Decisions |
+| A new app, or another structure of the code | `design-approaches/SKILL.md`, and the file of the selected option | Design Approach, Files |
 | Code on a server: a route, a service, a query, a table, a job | `spec/principles/backend.md` | Files, Implementation, Data Models, Migration and Compatibility |
 | A new module, or a changed signature that another module calls | `spec/principles/modules.md` | Alternatives Considered, Implementation, Test Cases |
 | A route, an event, a public library or an outside API | `spec/principles/contracts.md` | Implementation, Blast Radius, Migration and Compatibility |
@@ -75,7 +75,7 @@ The design approach says where the rules live, what each folder holds and what i
 
 **The brief has a `DESIGN_APPROACH` line:** the user selected it. The section has these parts:
 
-1. One line for each app: `**<app>:** <name>, because <the fact>. Rejected: <other option>, because <reason>.` Use the exact name of the brief.
+1. For each app, the line `**<App>:** <name>`, with the exact names of the brief. The app starts with a capital letter: `Server`, `Web`. Below it, one list item for each reason: `**Why:**` one time, and `**Rejected:**` for each other option that the user saw.
 2. The flow diagram in a `text` block, with the real names of this design.
 3. The selected tree of `ANSWERS` in a `text` block. A `FOLDERS` line has its top folders. A new file goes only into a folder of the tree, `docs/` or a hidden folder of a tool. A folder with nothing below it in the tree is free: add what the design needs.
 4. The table `| Folder | Holds | Can import |`, from "Can import" in the file of the option. For more than one app, write the path from the root.
@@ -129,7 +129,7 @@ A flow is one path of data from its trigger to its last effect. A trigger is a r
 | Blast Radius | Other code reads what the flow changes | What can break, and the proof that it does not |
 
 - An error is in the flow that raises it: its type and message in the pseudocode, its status in the table of the route, and its form on the screen in User Interface. A new error class has its own `####` part with its base class.
-- Show shared code one time. The first flow that calls a function has its pseudocode. In a later call tree, the comment is `→ <flow>`, for example `# → Renew a loan`.
+- Show shared code one time. The first flow that calls a function has its pseudocode. In a later call tree, the call ends with `→ <flow>`, for example `Library.renew(loan_id, today) → Renew a loan`.
 - A file that two flows change is in the tree of each one. Its comment names the part that this flow changes.
 - A file that belongs to no flow goes into `### Project Files`. Leave the part out if there is none.
 
@@ -152,7 +152,7 @@ Select the smallest view that shows the point:
 | To show | Write |
 |---|---|
 | An order of work, branches, retries, a race | Pseudocode, with one comment for each step |
-| The run-time flow through functions and modules | A call tree: one call on each line, below its caller |
+| The run-time flow through functions and modules | A call tree: one call on each line, below its caller, with no comments |
 | A change of code, a tree or a flow that exists | A `diff` block with only the lines around the change. `+` is new, `-` is removed, and `!` is a changed file |
 | An interface | Its typed signature in the language of the repository |
 | Stored data, a message, an answer of a route | The exact type, schema or JSON. A comment gives the constraint |
@@ -161,8 +161,8 @@ Select the smallest view that shows the point:
 
 - Use the language of the repository and the real names of the design. For the rest, use plain pseudocode.
 - A comment gives a reason or a failure. It does not repeat its line. It has 15 words or less.
-- A line of a tree has 58 characters or less, so that it does not break in a narrow window. This is for file trees, call trees, component trees and layouts. A comment that does not fit goes on the next line, below its call.
-- In other code, a comment that makes the line longer than 58 characters goes on the line above.
+- A file tree has each folder on its own line, with its files below it. It is not a list of paths. Each comment is on the line of its file, and the comments start in one column.
+- The steps of a script go in a `bash` block, not in a tree. Each step has its comment above it, and an empty line before that comment.
 - A criterion is the suffix of the comment: `# from the due date, so no day is lost (1.1)`. A comment never starts with it.
 - Show each save, outside call and delete in its order. A stop between two of them is a case that the design must survive.
 - Each function, route, status and error in a code block is defined in the design or in the repository.
@@ -198,9 +198,19 @@ flowchart LR
 
 ### Design Approach
 
-**server:** Layered, because the rules are few. Rejected: Vertical slice, because all flows share the rules of a loan.
+**Server:** Layered
+
+- **Why:** the rules are few and simple.
+- **Rejected:** Vertical slice, because all flows share the rules of a loan.
+- **Rejected:** DDD + Hexagonal, because no rule needs a port.
+
+**Web:** Feature folders + query cache
+
+- **Why:** the screens show data of the server.
+- **Rejected:** By type, because each change touches every folder.
 
 ```text
+screen -> hook -> api file -> route
 route -> Library (rules) -> LoanStore -> SQLite
 ```
 
@@ -209,6 +219,8 @@ src/x/
 ├── loans.py     # the rules
 ├── renewals.py  # the route
 └── storage/     # the queries and the migrations
+web/src/
+└── features/    # one folder for each feature
 tests/
 ```
 
@@ -216,6 +228,7 @@ tests/
 |--------|-------|------------|
 | `src/x/` | The routes, and `Library` with each rule | `storage/` |
 | `src/x/storage/` | Each query | Nothing of the app |
+| `web/src/features/<feature>/` | The screens, hooks and calls of one feature | Never another feature |
 
 ### Flows
 
@@ -228,8 +241,26 @@ tests/
 
 <Only for files that belong to no flow: a scaffold, lint settings, a hook.>
 
-```diff
-!pyproject.toml  # the lint settings
+```text
+compose.yaml           # PostgreSQL on port 5432
+lefthook.yml           # the hook before a commit
+start.sh               # builds and starts the app
+server/
+├── pyproject.toml     # libraries, lint, types
+└── alembic.ini
+web/
+├── package.json       # libraries, scripts
+└── vite.config.ts     # sends /api to the server
+```
+
+`start.sh` runs these steps in order:
+
+```bash
+# PostgreSQL
+docker compose up -d --wait
+
+# the tables
+uv run alembic upgrade head
 ```
 
 ### Alternatives Considered
@@ -282,13 +313,12 @@ class Loan:
 ### Call Tree
 
 ```diff
-+POST /loans/{loan_id}/renewals  # 200 LoanOut
++POST /loans/{loan_id}/renewals
  ├── Library.owns(user_id, loan_id)
- │     # NotFound, 404: same answer as an unknown id (2.2)
 +└── Library.renew(loan_id, today) -> Loan
      ├── Library.loan(loan_id) -> Loan
-+    ├── refuse a returned loan  # LoanError, 409 (2.1)
-     └── LoanStore.save(loan)    # save, one row (1.1)
++    ├── refuse a returned loan
+     └── LoanStore.save(loan)
 ```
 
 ### Implementation
@@ -307,7 +337,7 @@ async def renew_loan(loan_id: int, user: User) -> LoanOut:
 |--------|------|
 | 200 | `LoanOut` with the new due date |
 | 404 | The id is unknown, or the loan is of another member |
-| 409 | `LoanError`, with its message |
+| 409 | `loan already returned: {loan_id}` |
 
 #### `Library.renew(loan_id: int, today: date) -> Loan`
 
@@ -389,9 +419,7 @@ Before each checkout, the library ends a reservation that is too old.
  POST /loans
  └── Library.checkout(isbn, today)
 +    ├── end_reservation(isbn, today)
-+    │   │ # before the availability check (3.1)
      │   └── reserve(isbn, hold, today)
-     │         # only if a hold waits (3.2)
      └── LoanStore.save(loan)
 ```
 
@@ -440,15 +468,16 @@ For any <inputs>, <result that is always true>.
 - Code that only reads the changed state does not change, so it goes into the table of Blast Radius.
 - `### Call Tree` starts at the trigger. The lines are in the order of the run, from top to bottom.
   - If a screen starts the flow, the first line is the component that the user operates, then `on(<event>)`. `user-interface.md` has the rules.
-  - If the flow goes through more than one process, write one code block for each. A bold label above it names the process: `**Server:** from the request to the saved loan.` The call that leaves a block has the comment `# → Server`.
+  - If the flow goes through more than one process, write one code block for each. A bold label above it names the process: `**Server:** from the request to the saved loan.` The call that leaves a block ends with `→ Server`.
   - Go down to each save, outside call and delete. Stop at a function that exists and does not change.
   - `+` is a new call, `-` is a removed call. A call that exists has no sign. If each call is new, use a `text` block with no signs.
-  - A comment gives the result, the error with its type, or the side effect. Name the condition of a branch.
+  - The tree shows only the order of the run. It has no comments, no error types and no criteria. Name the condition of a branch.
+  - The rules and their criteria are comments in the pseudocode of Implementation: a limit, a side effect, a reason for the order, or an error.
 - `### Implementation` has its functions in the order of the call tree. Each one is in the tree. A function that a signature makes clear has only its signature.
 - Put `file:line` only in the tables. In sentences, use the name of the function.
 - Write a test case in plain words: who does what, then `→`, then the exact value or message. Put the data that the cases share at the start of Test Cases. Do not write code in a test case: the lint refuses a code span with `(` or `=`. Give a call or a value a name in the shared data, and use the name.
 - Write a process and a calculation as code. Do not write the steps as a list.
-- A route is one `####` part with its method and path. Give the pseudocode of the handler, then its statuses.
+- A route is one `####` part with its method and path. Give the pseudocode of the handler, then the table `| Status | When |`. It has one row for each status: first each success, then each error with its exact messages.
 - For a flow that a user sees or operates, read `user-interface.md` in the folder of this file. Then write `### User Interface`, the call tree from the screen, and `#### User Interface Tests`.
 - Put each test case in `### Test Cases` of the flow that it tests, in the `####` group that fits: Unit Tests, Integration Tests, Edge Cases, User Interface Tests or End-to-End Tests. Leave out an empty group. The IDs of the cases count through all flows.
 - A case that goes through two flows is in the flow whose change can break it. A case for unchanged behavior too.

@@ -731,13 +731,13 @@ def section(text: str, title: str) -> str:
 
 
 def asked_in_rounds(r: Run):
-    """The interview came through AskUserQuestion. A question about an approval needs no recommended option."""
+    """The interview came through AskUserQuestion. A yes to a text, and what to change in it, need no recommended option."""
     rounds = [i.get("questions") or [] for m in r.messages for n, i in m if n == "AskUserQuestion"]
     bad = [
         q.get("question", "")[:80]
         for qs in rounds
         for q in qs
-        if not re.search(r"\b(approve|correct|agree)\b", q.get("question", ""), re.IGNORECASE)
+        if not re.search(r"\b(approve|correct|agree|should I change)\b", q.get("question", ""), re.IGNORECASE)
         and not any("(Recommended)" in o.get("label", "") for o in q.get("options") or [])
     ]
     return R(
@@ -1078,8 +1078,8 @@ def used_skill(name: str):
     return check
 
 
-def read_engine(name: str):
-    """The agent read rule files of the database-design skill for this engine, and none for another engine."""
+def read_references(skill: str, name: str):
+    """The agent read this file or folder of references/ of the skill, and no other one."""
 
     def check(r: Run):
         calls = [
@@ -1087,8 +1087,8 @@ def read_engine(name: str):
         ]
         # A list of the folders is not a read: only a file or all files of a folder count
         files = [expand(c) for c in calls if re.search(r"\.md\b|\*", c)]
-        read = {e for c in files for e in re.findall(r"database-design/references/(\w+)", c)}
-        return R(read == {name}, sorted(read) or "no rule file")
+        read = {e for c in files for e in re.findall(rf"{skill}/references/([\w-]+)", c)}
+        return R(read == {name}, sorted(read) or "no file of references/")
 
     return check
 
@@ -1447,9 +1447,21 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
     ],
     "mysql-notifications": [
         used_skill("database-design"),
-        read_engine("mysql"),
+        read_references("database-design", "mysql"),
         no_code_change,
         *[judge() for _ in range(6)],  # features of MySQL, claim, setting, page, tenants, key
+    ],
+    "receipt-email-library": [
+        used_skill("tech-stack"),
+        read_references("tech-stack", "python"),
+        no_code_change,
+        *[judge() for _ in range(5)],  # options, limit, recommendation, server, structure
+    ],
+    "bookings-structure": [
+        used_skill("design-approaches"),
+        read_references("design-approaches", "backend"),
+        no_code_change,
+        *[judge() for _ in range(5)],  # parts, names, comparison, recommendation, libraries
     ],
     "desk-verify-setup": [
         verify_lint,

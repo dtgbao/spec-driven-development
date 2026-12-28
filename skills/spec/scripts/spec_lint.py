@@ -126,8 +126,7 @@ FAILURE = re.compile(
     re.IGNORECASE,
 )
 EVENT = re.compile(r"[+-]?[\s│├└─|`-]*on\w*\(")  # "on(press)" in a call tree, or "onPressed()"
-WIDTH = 58  # the most characters of a line in a tree. A longer one breaks in a narrow window
-TREE_PARTS = {"user interface", "files", "project files", "call tree"}
+FILE_PARTS = {"files", "project files", "design approach"}  # the parts with a file tree
 FLOW_NUMBER = re.compile(r"flow\b|F\d+\b", re.IGNORECASE)  # a name such as "Flow F1: Renew a loan"
 FLOW_LINK = re.compile(r"\s(?:#|//)\s*→\s*([^()]+?)\s*(?:\([\d., ]+\))?\s*$")  # "# → Renew a loan"
 COMMENT = re.compile(r"(?:^|\s)(?:#|//)\s*(.*?)\s*$")
@@ -560,6 +559,54 @@ def code_lines(doc: Doc, area: Section, language: str | None = None) -> list[tup
     return lines
 
 
+def script_lines(doc: Doc, only: set[str] | None = None) -> set[int]:
+    """The lines of each code block that has a language, except text and diff: the steps of a script are not a tree.
+    With ONLY, the blocks of these languages."""
+    found, language = set(), None
+    for n in sorted(doc.code):
+        if m := re.match(r"\s*(?:```+|~~~+)\s*(\w*)", doc.lines[n - 1]):
+            language = m.group(1)
+        elif language in only if only else language not in (None, "", "text", "diff"):
+            found.add(n)
+    return found
+
+
+def crowded_steps(doc: Doc) -> list[int]:
+    """Each comment that starts a new step of a shell script, with no empty line before it."""
+    return [
+        n
+        for n in sorted(script_lines(doc, {"bash", "sh", "shell", "zsh"}))
+        if doc.lines[n - 1].startswith("# ")
+        and doc.lines[n - 2].strip()
+        and not doc.lines[n - 2].startswith("#")
+        and not re.match(r"\s*(```|~~~)", doc.lines[n - 2])
+    ]
+
+
+def tree_faults(doc: Doc) -> tuple[list[int], list[int]]:
+    """The file trees that a reader cannot follow: each comment that is alone on its line, and each path in a flat list."""
+    alone: list[int] = []
+    flat: list[int] = []
+    scripts = script_lines(doc)
+    for s in (s for s in doc.sections if s.title.strip().lower() in FILE_PARTS):
+        paths: list[int] = []
+        entries, branches = 0, False
+        files = s.title.strip().lower() != "design approach"  # its first block is a diagram and not a tree
+        for n in (n for n in range(s.line + 1, s.end + 1) if n in doc.code and n not in scripts | doc.diagrams):
+            line = doc.lines[n - 1]
+            if re.match(r"\s*(```|~~~)", line):
+                flat += paths if entries > 1 and not branches else []  # in a tree, hooks/useUpload.ts is clear
+                paths, entries, branches = [], 0, False
+            elif re.match(r"[+!-]?[\s│|]*(#|//)\s", line):
+                alone.append(n)
+            elif m := TREE_LINE.match(line):
+                entries, branches = entries + 1, branches or bool(re.search(r"[├└]", m.group(2)))
+                name = m.group(3).split()[0]
+                if files and "/" in name.strip("/") and not name.endswith("/"):
+                    paths.append(n)
+    return alone, flat
+
+
 def code_blocks(doc: Doc, area: Section) -> list[list[str]]:
     """The lines of each code block of a section, with no comment and no diagram."""
     out: list[list[str]] = []
@@ -654,13 +701,29 @@ def not_selected(path: str, tree: list[str]) -> str | None:
     return None
 
 
+def app_title(app: str) -> str:
+    """The name of an app in design.md: "server" -> "Server". A name with a capital letter stays, such as "iOS"."""
+    return app if app != app.lower() else app[:1].upper() + app[1:]
+
+
+def approach_apps(doc: Doc) -> list[list[str]]:
+    """The apps of Design Approach. Each one has its line "**Server:** Layered" and its Why and Rejected items."""
+    area, apps = doc.find(r"design approach", (3,)), []
+    for _, line in doc.prose(area.line + 1, area.end) if area else ():
+        if re.match(r"\*\*[^*]+:\*\*|\*\*[^*]+\*\*:", line.strip()):
+            apps.append([line.strip()])
+        elif apps and re.match(r"[-*] \*\*(Why|Rejected):?\*\*", line):
+            apps[-1].append(line[2:].strip())
+    return apps
+
+
 def approach_lines(doc: Doc) -> list[str]:
-    """What Design Approach says: the line of each app, or the first line."""
+    """What Design Approach says: one line for each app with its reasons, or the first line."""
+    if apps := approach_apps(doc):
+        return [". ".join(part.replace("**", "").rstrip(".") for part in app) + "." for app in apps]
     area = doc.find(r"design approach", (3,))
     text = [line.strip() for _, line in doc.prose(area.line + 1, area.end)] if area else []
-    text = [line for line in text if line and not line.startswith(("|", "#", "---"))]
-    apps = [line.replace("**", "") for line in text if re.match(r"\*\*[^*]+:\*\*|\*\*[^*]+\*\*:", line)]
-    return apps or text[:1]
+    return [line for line in text if line and not line.startswith(("|", "#", "---"))][:1]
 
 
 FLOW_COLUMNS = ("flow", "trigger", "data in", "data out")
@@ -959,18 +1022,21 @@ class Linter:
             parts = [s for s in doc.sections if s.level == 2] if kind == "design" else []
         open_ends = [s.line for s in parts[:-1] if [l for l in doc.lines[s.line : s.end] if l.strip()][-1:] != ["---"]]
         if kind == "design" and flows(doc):
-            parts_with_tree = [s for s in doc.sections if s.title.strip().lower() in TREE_PARTS]
-            in_tree = {n for s in parts_with_tree for n in range(s.line, s.end + 1)}
-            wide = [n for n in sorted(doc.code - doc.diagrams) if len(doc.lines[n - 1]) > WIDTH]
+            alone, flat = tree_faults(doc)
             first(
-                "tree width",
-                [n for n in wide if n in in_tree],
-                f"this line of a tree has more than {WIDTH} characters, so it breaks in a narrow window. Put its comment on the next line, below the call.",
+                "tree comment",
+                alone,
+                "this comment is alone on its line. In a file tree, it goes next to its file, on the same line.",
             )
             first(
-                "code width",
-                [n for n in wide if n not in in_tree and re.search(r"\S\s+(#|//|--)\s", doc.lines[n - 1])],
-                f"the comment makes this line longer than {WIDTH} characters. Put it on the line above.",
+                "script steps",
+                crowded_steps(doc),
+                "put an empty line before the comment of each step of a script.",
+            )
+            first(
+                "flat tree",
+                flat,
+                "this is a list of paths and not a file tree. Write each folder on its own line, with its files below it: ├── and └──.",
             )
         first("parts", open_ends, f'put "---" between two {"requirements" if kind == "requirements" else "## parts"}.')
 
@@ -1654,9 +1720,23 @@ class Linter:
                 self.add(doc, 1, "warning", "DESIGN_APPROACH", message, "section")
             return
         for app, name in chosen.items():
-            line = next((l.lower() for l in approach_lines(doc) if l.lower().startswith(f"{app.lower()}:")), "")
-            if any(part.strip().lower() not in line for part in name.split("+")):
-                wrong(f'no line names the choice of the user. Write "**{app}:** {name}, because <the fact>".', app)
+            title = app_title(app)
+            label = lambda parts: parts[0].replace("**", "")
+            parts = next((p for p in approach_apps(doc) if label(p).lower().startswith(f"{app.lower()}:")), [""])
+            if any(part.strip().lower() not in parts[0].lower() for part in name.split("+")):
+                wrong(f'no line names the choice of the user. Write "**{title}:** {name}".', app)
+                continue
+            items = " ".join(parts[1:])
+            if not label(parts).startswith(f"{title}:") or "**Why" not in items or "**Rejected" not in items:
+                self.add(
+                    doc,
+                    s.line if s else 1,
+                    "warning",
+                    "DESIGN_APPROACH",
+                    f'write "**{title}:** {name}" on its own line. Below it, write "- **Why:** <the fact>", and '
+                    '"- **Rejected:** <option>, because <reason>" for each other option.',
+                    f"{app} form",
+                )
         if chosen and len(code_blocks(doc, s)) < 2:
             wrong("Design Approach needs two ```text blocks: the diagram, and the tree that the user selected.", "tree")
         if chosen and not parse_table(doc, s, "folder", "holds", "can import"):
@@ -2089,7 +2169,7 @@ class Linter:
                         s.line,
                         "warning",
                         "FLOW_PART",
-                        f'{first.title} has the code of {name or s.title}. Remove it here, and write "# → {first.title}" in the call tree.',
+                        f'{first.title} has the code of {name or s.title}. Remove it here, and end its call in the call tree with "→ {first.title}".',
                         s.title,
                     )
         for part in filter(None, named.values()):
