@@ -1,4 +1,4 @@
-# MVVM with Riverpod
+# Feature folders with Riverpod
 
 A `FutureProvider` is like `useQuery`, and an `AsyncNotifier` is like `useMutation`.
 
@@ -86,7 +86,8 @@ import '../data/order_repository_impl.dart';
 import '../domain/cancel_quote.dart';
 import '../domain/order.dart';
 
-final orderRepositoryProvider = Provider<OrderRepository>((ref) { // dependency injection
+// Dependency injection.
+final orderRepositoryProvider = Provider<OrderRepository>((ref) {
   final client = http.Client();
   ref.onDispose(client.close);
   return OrderRepositoryImpl(OrderApi(client));
@@ -100,35 +101,31 @@ final orderProvider = FutureProvider.autoDispose.family<Order, int>(
 // Like `select`: applies the rule each time the order changes.
 final cancelQuoteProvider = Provider.autoDispose.family<CancelQuote?, int>((ref, id) {
   final order = ref.watch(orderProvider(id)).value;
-  return order == null ? null : quoteCancel(order, DateTime.now());
+  return order == null ? null : quoteCancel(order, .now());
 });
 
-class RefundChangedException implements Exception {}
+class const RefundChangedException() implements Exception;
 
 // Like useMutation. The flow with several steps is here.
 final cancelOrderProvider = AsyncNotifierProvider.autoDispose
     .family<CancelOrderNotifier, void, int>(CancelOrderNotifier.new);
 
-class CancelOrderNotifier extends AsyncNotifier<void> {
-  CancelOrderNotifier(this.id);
-
-  final int id;
-
+class CancelOrderNotifier(final int id) extends AsyncNotifier<void> {
   @override
-  FutureOr<void> build() {}                // no work at the start
+  FutureOr<void> build() {} // no work at the start
 
   Future<void> cancelOrder(Order order, CancelQuote shown) async {
-    if (state.isLoading) return;           // ignores a double tap
+    if (state.isLoading) return; // ignores a double tap
     state = const AsyncLoading();
-    final result = await AsyncValue.guard(() async { // changes an exception to AsyncError
-      final quote = quoteCancel(order, DateTime.now());                  // 1. calculate again
-      if (quote.refundCents != shown.refundCents) {                      // 2. stop if it changed
-        throw RefundChangedException();
-      }
-      await ref.read(orderRepositoryProvider).cancelOrder(id);           // 3. the server decides
+    // `guard` changes an exception to AsyncError.
+    final result = await AsyncValue.guard(() async {
+      final quote = quoteCancel(order, .now()); // 1. calculate again
+      // 2. stop if it changed
+      if (quote.refundCents != shown.refundCents) throw const RefundChangedException();
+      await ref.read(orderRepositoryProvider).cancelOrder(id); // 3. the server decides
     });
-    if (!ref.mounted) return;              // the user closed the screen
-    ref.invalidate(orderProvider(id));     // 4. load again
+    if (!ref.mounted) return; // the user closed the screen
+    ref.invalidate(orderProvider(id)); // 4. load again
     state = result;
   }
 }
@@ -143,11 +140,8 @@ import 'package:material_ui/material_ui.dart';
 import '../data/order_repository.dart';
 import 'order_providers.dart';
 
-class OrderScreen extends ConsumerWidget { // ConsumerWidget gives you `ref`
-  const OrderScreen({super.key, required this.id});
-
-  final int id;
-
+// ConsumerWidget gives you `ref`.
+class const OrderScreen({super.key, required final int id}) extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final order = ref.watch(orderProvider(id)); // watch: builds again on a change
@@ -159,24 +153,24 @@ class OrderScreen extends ConsumerWidget { // ConsumerWidget gives you `ref`
       body: SafeArea(
         child: switch (order) {
           AsyncValue(:final value?) when quote != null => Column(
-              children: [
-                Text('Order #$id: ${value.status.name}'),
-                if (quote.allowed)
-                  Text('Refund: \$${(quote.refundCents / 100).toStringAsFixed(2)}'),
-                FilledButton(              // onPressed: null disables the button
-                  onPressed: quote.allowed && !isLoading
-                      ? () => ref.read(cancelOrderProvider(id).notifier).cancelOrder(value, quote)
-                      : null,
-                  child: const Text('Cancel order'),
-                ),
-                if (cancel.hasError && !cancel.isLoading)
-                  Text(switch (cancel.error) {
-                    OrderAlreadyShippedException() => 'Order already shipped',
-                    RefundChangedException() => 'The refund changed. Check the new amount.',
-                    _ => 'Try again',
-                  }),
-              ],
-            ),
+            children: [
+              Text('Order #$id: ${value.status.name}'),
+              if (quote.allowed) Text('Refund: \$${(quote.refundCents / 100).toStringAsFixed(2)}'),
+              FilledButton(
+                // null disables the button
+                onPressed: quote.allowed && !isLoading
+                    ? () => ref.read(cancelOrderProvider(id).notifier).cancelOrder(value, quote)
+                    : null,
+                child: const Text('Cancel order'),
+              ),
+              if (cancel.hasError && !cancel.isLoading)
+                Text(switch (cancel.error) {
+                  OrderAlreadyShippedException() => 'Order already shipped',
+                  RefundChangedException() => 'The refund changed. Check the new amount.',
+                  _ => 'Try again',
+                }),
+            ],
+          ),
           AsyncValue(hasError: true) => const Text('Cannot load the order.'),
           _ => const CircularProgressIndicator(),
         },
@@ -198,8 +192,7 @@ final router = GoRouter(
   routes: [
     GoRoute(
       path: '/orders/:id',
-      builder: (context, state) =>
-          OrderScreen(id: int.parse(state.pathParameters['id']!)),
+      builder: (context, state) => OrderScreen(id: .parse(state.pathParameters['id']!)),
     ),
   ],
 );
@@ -212,9 +205,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'routing/router.dart';
 
-class App extends StatelessWidget {
-  const App({super.key});
-
+class const App({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp.router(routerConfig: router);
 }

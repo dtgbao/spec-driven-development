@@ -112,7 +112,13 @@ class DesignApproaches(unittest.TestCase):
 
     ROOT = FLOW / "principles/approaches"
     PARTS = ("When to use", "Flow", "Folder hierarchy", "Can import", "Good and Bad", "Code")
-    HELPERS = ("backend/overview", "frontend/overview", "frontend/flutter/shared")  # they are no design approach
+    HELPERS = (  # they are no design approach
+        "backend/overview",
+        "frontend/overview",
+        "frontend/flutter/shared",
+        "frontend/flutter/mvvm-shared",
+        "frontend/flutter/ddd-shared",
+    )
 
     def setUp(self):
         texts = {
@@ -132,9 +138,9 @@ class DesignApproaches(unittest.TestCase):
     def full(self, name):
         """The code of an option with the shared files that it names."""
         shared = {"backend": "backend/overview", "frontend/flutter": "frontend/flutter/shared"}
-        files = self.code[name]
-        extra = self.code[shared.get(name.rpartition("/")[0], name)] if name != "frontend/flutter/ddd" else {}
-        return extra | files
+        layers = re.match(r"frontend/flutter/(mvvm|ddd)-", name)
+        helper = f"{layers[0]}shared" if layers else shared.get(name.rpartition("/")[0], name)
+        return self.code[helper] | self.code[name]
 
     def tree(self, name):
         block = re.search(r"(?ms)^## Folder hierarchy\n.*?^```text\n(.*?)^```", self.options[name])
@@ -163,7 +169,8 @@ class DesignApproaches(unittest.TestCase):
             with self.subTest(platform=platform):
                 folder = folders.get(platform, f"frontend/{platform}")
                 default = [d for file, _, d in rows if file.rpartition("/")[0] == folder]
-                self.assertIn(len(default), (2, 3))
+                # Flutter has three structures, and each one has a file for Riverpod and for BLoC
+                self.assertIn(len(default), (6,) if platform == "flutter" else (2, 3))
                 self.assertEqual(default, [True] + [False] * (len(default) - 1))
 
     def test_each_file_has_the_same_parts_and_the_code_is_last(self):
@@ -246,6 +253,51 @@ class DesignApproaches(unittest.TestCase):
                 module = schemas[0].removesuffix(".py").replace("/", ".")
                 self.assertEqual(sorted(p for p, code in files.items() if f"from {module} import" in code), expected)
                 self.assertTrue(any(".model_validate(" in files[p] for p in expected))
+
+    def test_the_layers_of_flutter_ddd_point_to_the_domain(self):
+        """The domain knows no other layer and no framework. Only a repository catches an exception."""
+        allowed = {
+            "domain": {"domain"},
+            "application": {"application", "domain"},
+            "infrastructure": {"infrastructure", "domain"},
+            "presentation": {"presentation", "application", "domain", "injection"},
+        }
+        packages = {"domain": {"equatable"}, "application": {"bloc", "equatable"}, "infrastructure": {"http"}}
+        for name in ("ddd-riverpod", "ddd-bloc"):
+            files = {p: c for p, c in self.full(f"frontend/flutter/{name}").items() if p.startswith("lib/")}
+            self.assertEqual({p.split("/")[1] for p in files if p.count("/") > 1}, set(allowed), name)
+            for path, code in files.items():
+                layer = path.split("/")[1]
+                if layer in allowed:
+                    with self.subTest(name=name, path=path):
+                        own = set(re.findall(r"import 'package:orders/(\w+)", code))
+                        self.assertLessEqual(own, allowed[layer])
+                        other = set(re.findall(r"import 'package:(\w+)/", code)) - {"orders"}
+                        self.assertLessEqual(other, packages.get(layer, other))
+            catches = [p for p, code in files.items() if re.search(r"\bcatch \(", code)]
+            self.assertEqual(catches, ["lib/infrastructure/orders/order_repository_impl.dart"])
+
+    def test_the_layers_of_flutter_mvvm_follow_the_official_guide(self):
+        """View -> view model -> repository -> service. A layer knows only the next one, and only a service catches."""
+        allowed = {
+            r"ui/\w+/widgets/": r"ui/\w+/(widgets|view_models)/|domain/models/",
+            r"ui/\w+/view_models/": r"ui/\w+/view_models/|domain/|data/repositories/\w+/\w+_repository$|config/|utils/",
+            r"domain/": r"domain/|utils/",
+            r"data/repositories/(\w+)/": r"data/repositories/{0}/|data/services/|domain/models/|utils/",
+            r"data/services/": r"data/services/|utils/",
+            r"utils/": r"utils/",
+        }
+        for name in ("mvvm-riverpod", "mvvm-bloc"):
+            files = {p: c for p, c in self.full(f"frontend/flutter/{name}").items() if p.startswith("lib/")}
+            for path, code in files.items():
+                found = [(m, to) for layer, to in allowed.items() if (m := re.match(f"lib/{layer}", path))]
+                for layer, targets in found:
+                    for target in re.findall(r"import '([^:']+)\.dart'", code):
+                        full = posixpath.normpath(f"{posixpath.dirname(path)}/{target}")
+                        with self.subTest(name=name, path=path, target=full):
+                            self.assertRegex(full, f"^lib/(?:{targets.replace('{0}', (*layer.groups(), '')[0])})")
+            catches = [p for p, code in files.items() if re.search(r"\bcatch \(", code)]
+            self.assertEqual(catches, ["lib/data/services/api/api_client.dart"])
 
     def test_the_phase_shows_each_part_before_the_question(self):
         text = (FLOW / "phases/design-approach.md").read_text(encoding="utf-8")

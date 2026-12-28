@@ -390,3 +390,30 @@ Four choices differ from official docs or from popularity:
 - HeroUI is absent, because Ant Design has more use.
 
 Popular, but absent because nobody maintains them: KeychainAccess, Moya, Hive, Isar, keytar, `backoff` and arq (maintenance only). EncryptedSharedPreferences is deprecated. The package of usehooks.com had its last release in 2023. Tauri 3 is an alpha.
+
+## 12. Flutter with MVVM and DDD
+
+Read on 2026-12-28:
+
+- [Domain-Driven Design principles](https://resocoder.com/2020/03/09/flutter-firebase-ddd-course-1-domain-driven-design-principles/) of Reso Coder, and the folders of its [repository](https://github.com/ResoCoder/flutter-ddd-firebase-course). Its last push was in 2021.
+- [Architecting Flutter apps](https://docs.flutter.dev/app-architecture) with its sections, and the folders of its [Compass app](https://github.com/flutter/samples/tree/main/compass_app). The guide names Riverpod and BLoC as other choices for its view models.
+- [Dart language evolution](https://dart.dev/resources/language/evolution), [primary constructors](https://dart.dev/language/primary-constructors) and [Effective Dart](https://dart.dev/effective-dart/usage). The code uses the syntax of Dart 3.13: primary constructors, private named parameters and dot shorthands.
+- [Flutter Todos](https://bloclibrary.dev/tutorials/flutter-todos/), and the pages Architecture, Modeling State, Naming Conventions, Concepts and FAQs of the `bloc` docs.
+
+| Taken from the Flutter guide | Changed or left out | Reason |
+|---|---|---|
+| Views, view models, repositories and services, with the rules of who knows whom | `ChangeNotifier` and `Command` became an `AsyncNotifier` or a BLoC | They already have the running and error states |
+| The folders, the file names, `Result`, and the fakes in `testing/` | `provider` became Riverpod or `RepositoryProvider` | One tool for the state and the dependencies |
+| The view model comes from the router (BLoC) | With Riverpod, the view reads the provider of its view model | A provider has its own life cycle |
+| | `freezed` became `Equatable` with primary constructors | No generated code |
+
+`go_router` keeps the page when only the ID of a path changes. Thus each `BlocProvider` of a page has a `ValueKey` with the ID. Without it, the page shows the old order (a widget test proved it).
+
+| Taken from the course and the `bloc` docs | Changed or left out | Reason |
+|---|---|---|
+| Four layers, and the layers hold the features with a `core/` folder | | |
+| Entities, value objects, failures, DTOs, data sources, and one place that catches exceptions | `Either` and the generated unions became `sealed` classes | Dart 3 has them, so no package is necessary |
+| The BLoC in `application/`, or use cases with another state library | For Riverpod, the view model is in `presentation/`, as the diagram of the course says | |
+| | All packages of the course, such as the ones for injection and routes | They are old |
+| | All code of the course | Its license is GPL-3.0 |
+| `Equatable`, one state class with a status, `BlocObserver`, `BlocListener`, and the names of the events | One package for each layer, as in Flutter Todos | One app does not need it |

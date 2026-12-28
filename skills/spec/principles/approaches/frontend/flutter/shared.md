@@ -1,6 +1,6 @@
 # Flutter: shared files
 
-Flutter's official guide recommends MVVM with `ChangeNotifier`. `riverpod.md` and `bloc.md` show the two popular community choices. They replace only the ViewModel:
+`riverpod.md` and `bloc.md` keep all the code of a feature in one folder. This is the most common layout of the community.
 
 ```text
 Screen -> Riverpod provider | BLoC -> Repository -> API
@@ -9,20 +9,18 @@ Screen -> Riverpod provider | BLoC -> Repository -> API
             domain (rules)
 ```
 
-`ddd.md` adds DDD. DDD models the rules, and Riverpod or BLoC manages the state. Thus DDD goes with one of them and does not replace it.
-
-All three use feature folders: `features/orders/` contains all the code for orders. With MVVM, each feature has `data/`, `domain/` and `presentation/`. In real Flutter projects, a `features/` folder is more common than a `ui/` folder.
+`riverpod.md` and `bloc.md` use feature folders: `features/orders/` contains all the code for orders. Each feature has `data/`, `domain/` and `presentation/`. In real Flutter projects, a `features/` folder is more common than a `ui/` folder.
 
 - **More than one feature uses a model:** put it in `lib/common/` or `lib/core/`.
-- **Other layout:** Flutter's official sample app sorts by type. It has `lib/data/`, `lib/domain/` and `lib/ui/order/`. It is a good choice for a small app.
+- **Other layouts:** `mvvm-shared.md` has the layers of the official Flutter guide, and `ddd-shared.md` has the layers of DDD.
 
 A widget is like a React component.
 
 ## Code
 
-Riverpod and BLoC both use these files in `data/` and `domain/`, and the test. The rule is in `cancel_quote.dart`. DDD does not use them.
+`riverpod.md` and `bloc.md` use these files in `data/` and `domain/`, and the test. The rule is in `cancel_quote.dart`.
 
-`Equatable` compares two objects by their values, not by reference. The package name in the test is `orders`.
+`Equatable` compares two objects by their values, not by reference. The syntax is Dart 3.13: a primary constructor, such as `class OrderApi(final http.Client _client)`, also declares the fields. The package name in the test is `orders`.
 
 ### `lib/features/orders/domain/order.dart`
 
@@ -31,32 +29,34 @@ import 'package:equatable/equatable.dart';
 
 enum OrderStatus { paid, shipped, cancelled }
 
-class Order extends Equatable {            // immutable, compared by value
-  const Order({
-    required this.id,
-    required this.status,
-    required this.totalCents,
-    required this.placedAt,
-  });
-
-  factory Order.fromJson(Map<String, dynamic> json) => Order(
-        id: json['id'] as int,
-        status: OrderStatus.values.byName(json['status'] as String),
-        totalCents: json['totalCents'] as int,
-        placedAt: DateTime.parse(json['placedAt'] as String),
-      );
-
-  final int id;
-  final OrderStatus status;
-  final int totalCents;
-  final DateTime placedAt;
-
-  Order copyWith({OrderStatus? status}) => Order(
+// Immutable, compared by value.
+class const Order({
+  required final int id,
+  required final OrderStatus status,
+  required final int totalCents,
+  required final DateTime placedAt,
+}) extends Equatable {
+  // The pattern checks the names and the types.
+  factory fromJson(Map<String, dynamic> json) => switch (json) {
+    {
+      'id': final int id,
+      'status': final String status,
+      'totalCents': final int totalCents,
+      'placedAt': final String placedAt,
+    } =>
+      Order(
         id: id,
-        status: status ?? this.status,
+        status:
+            OrderStatus.values.asNameMap()[status] ??
+            (throw FormatException('Unknown order status', status)),
         totalCents: totalCents,
-        placedAt: placedAt,
-      );
+        placedAt: .parse(placedAt),
+      ),
+    _ => throw const FormatException('The order has a wrong form.'),
+  };
+
+  Order copyWith({OrderStatus? status}) =>
+      Order(id: id, status: status ?? this.status, totalCents: totalCents, placedAt: placedAt);
 
   @override
   List<Object?> get props => [id, status, totalCents, placedAt];
@@ -70,19 +70,15 @@ import 'package:equatable/equatable.dart';
 
 import 'order.dart';
 
-class CancelQuote extends Equatable {
-  const CancelQuote({required this.allowed, required this.refundCents});
-
-  final bool allowed;
-  final int refundCents;
-
+class const CancelQuote({required final bool allowed, required final int refundCents})
+    extends Equatable {
   @override
   List<Object?> get props => [allowed, refundCents];
 }
 
 // Pure code: no Flutter, no HTTP. `now` is an input, so a test can use any time.
 CancelQuote quoteCancel(Order order, DateTime now) {
-  if (order.status != OrderStatus.paid) {
+  if (order.status != .paid) {
     return const CancelQuote(allowed: false, refundCents: 0);
   }
   final percent = now.difference(order.placedAt) <= const Duration(hours: 24) ? 100 : 90;
@@ -98,15 +94,11 @@ import 'package:http/http.dart' as http;
 // flutter run --dart-define=API_HOST=...
 const _host = String.fromEnvironment('API_HOST', defaultValue: 'api.example.com');
 
-class OrderApi {                           // service: HTTP only, no state
-  OrderApi(this._client);
-
-  final http.Client _client;
-
+// Service: HTTP only, no state.
+class OrderApi(final http.Client _client) {
   Future<http.Response> getOrder(int id) => _client.get(Uri.https(_host, '/orders/$id'));
 
-  Future<http.Response> cancelOrder(int id) =>
-      _client.post(Uri.https(_host, '/orders/$id/cancel'));
+  Future<http.Response> cancelOrder(int id) => _client.post(Uri.https(_host, '/orders/$id/cancel'));
 }
 ```
 
@@ -115,9 +107,10 @@ class OrderApi {                           // service: HTTP only, no state
 ```dart
 import '../domain/order.dart';
 
-class OrderAlreadyShippedException implements Exception {}
+class const OrderAlreadyShippedException() implements Exception;
 
-abstract class OrderRepository {           // like a TypeScript interface
+// Like a TypeScript interface.
+abstract interface class OrderRepository {
   Future<Order> getOrder(int id);
   Future<void> cancelOrder(int id);
 }
@@ -134,11 +127,7 @@ import '../domain/order.dart';
 import 'order_api.dart';
 import 'order_repository.dart';
 
-class OrderRepositoryImpl implements OrderRepository {
-  OrderRepositoryImpl(this._api);
-
-  final OrderApi _api;
-
+class OrderRepositoryImpl(final OrderApi _api) implements OrderRepository {
   @override
   Future<Order> getOrder(int id) async {
     final response = _check(await _api.getOrder(id));
@@ -149,10 +138,10 @@ class OrderRepositoryImpl implements OrderRepository {
   Future<void> cancelOrder(int id) async => _check(await _api.cancelOrder(id));
 
   http.Response _check(http.Response response) => switch (response.statusCode) {
-        >= 200 && < 300 => response,
-        409 => throw OrderAlreadyShippedException(),
-        final code => throw http.ClientException('HTTP $code'),
-      };
+    >= 200 && < 300 => response,
+    409 => throw const OrderAlreadyShippedException(),
+    final code => throw http.ClientException('HTTP $code'),
+  };
 }
 ```
 
@@ -165,8 +154,7 @@ import 'package:orders/features/orders/domain/order.dart';
 
 void main() {
   final placedAt = DateTime.utc(2026, 12, 27, 8);
-  final order =
-      Order(id: 1, status: OrderStatus.paid, totalCents: 5000, placedAt: placedAt);
+  final order = Order(id: 1, status: .paid, totalCents: 5000, placedAt: placedAt);
 
   test('refunds 100% for 24 hours, then 90%', () {
     final day = placedAt.add(const Duration(hours: 24));

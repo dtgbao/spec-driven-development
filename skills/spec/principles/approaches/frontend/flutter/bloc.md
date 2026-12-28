@@ -1,4 +1,4 @@
-# MVVM with BLoC
+# Feature folders with BLoC
 
 BLoC is like Redux for one screen: an event goes in, and a new state comes out.
 
@@ -85,20 +85,15 @@ Use case: cancel an order, and show the refund first. The files of `data/` and `
 ```dart
 part of 'order_bloc.dart';
 
-sealed class OrderEvent extends Equatable { // like a union type of Redux actions
-  const OrderEvent();
-
+// Like a union type of Redux actions.
+sealed class const OrderEvent() extends Equatable {
   @override
   List<Object?> get props => [];
 }
 
-final class OrderStarted extends OrderEvent {
-  const OrderStarted();
-}
+final class const OrderStarted() extends OrderEvent;
 
-final class OrderCancelPressed extends OrderEvent {
-  const OrderCancelPressed();
-}
+final class const OrderCancelPressed() extends OrderEvent;
 ```
 
 ### `lib/features/orders/presentation/bloc/order_state.dart`
@@ -108,31 +103,24 @@ part of 'order_bloc.dart';
 
 enum OrderStateStatus { loading, success, failure }
 
-final class OrderState extends Equatable { // immutable: one object for the full screen
-  const OrderState({
-    this.status = OrderStateStatus.loading,
-    this.order,
-    this.quote,
-    this.errorMessage,
-  });
-
-  final OrderStateStatus status;
-  final Order? order;
-  final CancelQuote? quote;
-  final String? errorMessage;
-
+// Immutable: one object for the full screen.
+final class const OrderState({
+  final OrderStateStatus status = .loading,
+  final Order? order,
+  final CancelQuote? quote,
+  final String? errorMessage,
+}) extends Equatable {
   OrderState copyWith({
     required OrderStateStatus status,
     Order? order,
     CancelQuote? quote,
     String? errorMessage,
-  }) =>
-      OrderState(
-        status: status,
-        order: order ?? this.order,
-        quote: quote ?? this.quote,
-        errorMessage: errorMessage,        // each new state removes the old message
-      );
+  }) => OrderState(
+    status: status,
+    order: order ?? this.order,
+    quote: quote ?? this.quote,
+    errorMessage: errorMessage, // each new state removes the old message
+  );
 
   @override
   List<Object?> get props => [status, order, quote, errorMessage];
@@ -149,59 +137,52 @@ import '../../data/order_repository.dart';
 import '../../domain/cancel_quote.dart';
 import '../../domain/order.dart';
 
-part 'order_event.dart';                   // the three files are one library
+part 'order_event.dart'; // the three files are one library
 part 'order_state.dart';
 
-class OrderBloc extends Bloc<OrderEvent, OrderState> {
-  OrderBloc({
-    required OrderRepository orderRepository,
-    required int orderId,
-    DateTime Function() now = DateTime.now,
-  })  : _orderRepository = orderRepository,
-        _orderId = orderId,
-        _now = now,
-        super(const OrderState()) {
+class OrderBloc({
+  required final OrderRepository _orderRepository, // a caller writes `orderRepository:`
+  required final int _orderId,
+  final DateTime Function() _now = DateTime.now,
+}) extends Bloc<OrderEvent, OrderState> {
+  this : super(const OrderState()) {
     on<OrderStarted>(_onStarted);
     on<OrderCancelPressed>(_onCancelPressed);
   }
-
-  final OrderRepository _orderRepository;
-  final int _orderId;
-  final DateTime Function() _now;
 
   Future<void> _onStarted(OrderStarted event, Emitter<OrderState> emit) =>
       _run(emit, () => _orderRepository.getOrder(_orderId));
 
   // The flow with several steps is here.
-  Future<void> _onCancelPressed(
-    OrderCancelPressed event,
-    Emitter<OrderState> emit,
-  ) async {
+  Future<void> _onCancelPressed(OrderCancelPressed event, Emitter<OrderState> emit) async {
     final order = state.order;
-    if (order == null || state.status == OrderStateStatus.loading) return; // double tap
-    final quote = quoteCancel(order, _now());        // 1. calculate again
-    if (quote != state.quote) {                      // 2. stop if it changed
-      return emit(state.copyWith(
-        status: OrderStateStatus.failure,
-        quote: quote,
-        errorMessage: 'The refund changed. Check the new amount.',
-      ));
+    if (order == null || state.status == .loading) return; // double tap
+    final quote = quoteCancel(order, _now()); // 1. calculate again
+    // 2. stop if it changed
+    if (quote != state.quote) {
+      return emit(
+        state.copyWith(
+          status: .failure,
+          quote: quote,
+          errorMessage: 'The refund changed. Check the new amount.',
+        ),
+      );
     }
     await _run(emit, () async {
-      await _orderRepository.cancelOrder(_orderId);  // 3. the server decides
-      return order.copyWith(status: OrderStatus.cancelled); // 4. show the result
+      await _orderRepository.cancelOrder(_orderId); // 3. the server decides
+      return order.copyWith(status: .cancelled); // 4. show the result
     });
   }
 
   Future<void> _run(Emitter<OrderState> emit, Future<Order> Function() action) async {
-    emit(state.copyWith(status: OrderStateStatus.loading));
+    emit(state.copyWith(status: .loading));
     try {
-      emit(_withOrder(await action(), OrderStateStatus.success));
+      emit(_withOrder(await action(), .success));
     } on OrderAlreadyShippedException {
-      final shipped = state.order!.copyWith(status: OrderStatus.shipped);
-      emit(_withOrder(shipped, OrderStateStatus.failure, 'Order already shipped'));
+      final shipped = state.order!.copyWith(status: .shipped);
+      emit(_withOrder(shipped, .failure, 'Order already shipped'));
     } on Exception {
-      emit(state.copyWith(status: OrderStateStatus.failure, errorMessage: 'Try again'));
+      emit(state.copyWith(status: .failure, errorMessage: 'Try again'));
     }
   }
 
@@ -225,32 +206,29 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/order_repository.dart';
 import '../bloc/order_bloc.dart';
 
-class OrderPage extends StatelessWidget {  // the page creates the bloc
-  const OrderPage({super.key, required this.id});
-
-  final int id;
-
+// The page creates the bloc. BlocProvider closes it with the page.
+class const OrderPage({super.key, required final int id}) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => BlocProvider( // closes the bloc with the page
-        create: (context) => OrderBloc(
-          orderRepository: context.read<OrderRepository>(),
-          orderId: id,
-        )..add(const OrderStarted()),
-        child: const OrderView(),
-      );
+  Widget build(BuildContext context) => BlocProvider(
+    key: ValueKey(id), // another order gets a new bloc
+    create: (context) =>
+        OrderBloc(orderRepository: context.read<OrderRepository>(), orderId: id)
+          ..add(const OrderStarted()),
+    child: const OrderView(),
+  );
 }
 
-class OrderView extends StatelessWidget {  // the view reads the bloc
-  const OrderView({super.key});
-
+// The view reads the bloc.
+class const OrderView({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: BlocBuilder<OrderBloc, OrderState>( // builds again on a new state
+        child: BlocBuilder<OrderBloc, OrderState>(
+          // builds again on a new state
           builder: (context, state) {
             final OrderState(:order, :quote, :errorMessage) = state; // like JS destructuring
-            final isLoading = state.status == OrderStateStatus.loading;
+            final isLoading = state.status == .loading;
             return Column(
               children: [
                 if (order == null && isLoading) const CircularProgressIndicator(),
@@ -258,7 +236,8 @@ class OrderView extends StatelessWidget {  // the view reads the bloc
                   Text('Order #${order.id}: ${order.status.name}'),
                   if (quote.allowed)
                     Text('Refund: \$${(quote.refundCents / 100).toStringAsFixed(2)}'),
-                  FilledButton(            // onPressed: null disables the button
+                  FilledButton(
+                    // null disables the button
                     onPressed: quote.allowed && !isLoading
                         ? () => context.read<OrderBloc>().add(const OrderCancelPressed())
                         : null,
@@ -288,8 +267,7 @@ final router = GoRouter(
   routes: [
     GoRoute(
       path: '/orders/:id',
-      builder: (context, state) =>
-          OrderPage(id: int.parse(state.pathParameters['id']!)),
+      builder: (context, state) => OrderPage(id: .parse(state.pathParameters['id']!)),
     ),
   ],
 );
@@ -307,14 +285,12 @@ import 'features/orders/data/order_repository.dart';
 import 'features/orders/data/order_repository_impl.dart';
 import 'routing/router.dart';
 
-class App extends StatelessWidget {
-  const App({super.key});
-
+class const App({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RepositoryProvider<OrderRepository>(
-        create: (_) => OrderRepositoryImpl(OrderApi(http.Client())), // dependency injection
-        child: MaterialApp.router(routerConfig: router),
-      );
+    create: (_) => OrderRepositoryImpl(OrderApi(http.Client())), // dependency injection
+    child: MaterialApp.router(routerConfig: router),
+  );
 }
 ```
 
@@ -343,8 +319,7 @@ class MockOrderRepository extends Mock implements OrderRepository {}
 
 void main() {
   final placedAt = DateTime.utc(2026, 12, 27, 8);
-  final order =
-      Order(id: 1, status: OrderStatus.paid, totalCents: 5000, placedAt: placedAt);
+  final order = Order(id: 1, status: .paid, totalCents: 5000, placedAt: placedAt);
   final repository = MockOrderRepository();
 
   blocTest<OrderBloc, OrderState>(
@@ -354,15 +329,14 @@ void main() {
       orderId: 1,
       now: () => placedAt.add(const Duration(hours: 25)), // the refund is now 90%
     ),
-    seed: () => OrderState(                // the user saw 100%
-      status: OrderStateStatus.success,
+    // the user saw 100%
+    seed: () => OrderState(
+      status: .success,
       order: order,
       quote: const CancelQuote(allowed: true, refundCents: 5000),
     ),
     act: (bloc) => bloc.add(const OrderCancelPressed()),
-    expect: () => [
-      isA<OrderState>().having((s) => s.quote?.refundCents, 'refund', 4500),
-    ],
+    expect: () => [isA<OrderState>().having((s) => s.quote?.refundCents, 'refund', 4500)],
     verify: (_) => verifyNever(() => repository.cancelOrder(1)),
   );
 }

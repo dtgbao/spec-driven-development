@@ -17,9 +17,12 @@ The default comes first for each framework.
 | React | By type | `react/by-type.md` | The app is small, with one or two developers | Query cache |
 | React Native | Feature folders + query cache (default) | `react-native/feature-folders.md` | The app has more than a few screens | Query cache |
 | React Native | By type | `react-native/by-type.md` | The app is small, with one or two developers | Query cache |
-| Flutter | MVVM with Riverpod (default) | `flutter/riverpod.md` | The server owns the rules | Provider |
-| Flutter | MVVM with BLoC | `flutter/bloc.md` | A large team needs one strict pattern | BLoC |
-| Flutter | DDD with Riverpod | `flutter/ddd.md` | The client owns many rules | Provider |
+| Flutter | Feature folders with Riverpod (default) | `flutter/riverpod.md` | The server owns the rules, and each feature has its own data | Provider |
+| Flutter | Feature folders with BLoC | `flutter/bloc.md` | The same, and a large team needs one strict pattern | BLoC |
+| Flutter | MVVM with Riverpod | `flutter/mvvm-riverpod.md` | Many screens use the same data, or the team follows the official guide | Provider |
+| Flutter | MVVM with BLoC | `flutter/mvvm-bloc.md` | The same, and a large team needs one strict pattern | BLoC |
+| Flutter | DDD with Riverpod | `flutter/ddd-riverpod.md` | The client owns many rules | Provider |
+| Flutter | DDD with BLoC | `flutter/ddd-bloc.md` | The client owns many rules, and a large team needs one strict pattern | BLoC |
 | Swift (iOS, macOS) | MVVM by feature (default) | `swift/mvvm.md` | The app has one target | ViewModel |
 | Swift (iOS, macOS) | Local packages | `swift/local-packages.md` | There is more than one target or team | ViewModel |
 | Kotlin (Android) | MVVM + one-way data flow (default) | `kotlin/mvvm.md` | The app has one module | ViewModel |
@@ -66,7 +69,8 @@ The idea is the same in all examples, but each community uses a different folder
 |---|---|---|---|
 | React, React Native | `utils/` in the feature | `hooks/` in the feature | Bulletproof React |
 | Flutter | `domain/` in the feature | `presentation/` in the feature | Common Flutter projects |
-| Flutter with DDD | `domain/` in the feature, in the entity | `application/` in the feature | Flutter DDD guides |
+| Flutter with MVVM | `domain/models/`, in the model | `ui/<feature>/view_models/` | Official Flutter guide |
+| Flutter with DDD | `domain/<feature>/`, in the entity | `application/<feature>/`, as a use case or a BLoC | Flutter DDD guides |
 | Swift | `Models/`, as a method | `Features/` | Common SwiftUI projects |
 | Kotlin | `domain/`, as a `UseCase` class | `ui/` | Google's Android guide |
 | Electron | `main/services/` | `main/services/` | Common Electron projects |
@@ -106,14 +110,14 @@ POST /orders/{id}/cancel  -> 200 {"id": 1, "status": "cancelled"} | 404 | 409 (s
 | Screen | Component | Widget | `View` | Composable |
 | Local state | `useState` | `setState` | `@State` | `remember` |
 | Screen state | Custom hook | `AsyncNotifier` or `Bloc` | `@Observable` class | `ViewModel` + `StateFlow` |
-| Rule | Function in `utils/` | Function in `domain/`, or a method on the entity (DDD) | Method in `Models/` | `UseCase` class in `domain/` |
-| Flow with several steps | Custom hook | `AsyncNotifier` or `Bloc` | ViewModel | ViewModel |
+| Rule | Function in `utils/` | Function in `domain/`, or a method on the model (MVVM, DDD) | Method in `Models/` | `UseCase` class in `domain/` |
+| Flow with several steps | Custom hook | `AsyncNotifier` or `Bloc`. With DDD and Riverpod, a use case | ViewModel | ViewModel |
 | Load on open | `useQuery` | `FutureProvider` or first event | `.task` | `init` + `viewModelScope` |
 | Interface | `interface` | `abstract class` | `protocol` | `interface` |
 | Async | `Promise` | `Future` | `async` + `Task` | `suspend` + coroutine |
 | Dependency injection | Context | Riverpod provider or `RepositoryProvider` | `init`, or `@Environment` | Hilt |
-| Implementation of an interface | Usually no interface | `OrderRepositoryImpl` | `DefaultOrderService` | `DefaultOrderRepository` |
-| Expected error | `class OrderError extends Error` | `OrderAlreadyShippedException` | `enum OrderError: LocalizedError` | `OrderAlreadyShippedException` |
+| Implementation of an interface | Usually no interface | `OrderRepositoryImpl`, or `OrderRepositoryRemote` (MVVM) | `DefaultOrderService` | `DefaultOrderRepository` |
+| Expected error | `class OrderError extends Error` | `OrderAlreadyShippedException`, or a `sealed` type (MVVM, DDD) | `enum OrderError: LocalizedError` | `OrderAlreadyShippedException` |
 | Router | React Router | go_router | `NavigationStack` | Navigation 3 |
 | Test | Vitest | `flutter_test`, `bloc_test` | Swift Testing | JUnit |
 
@@ -127,7 +131,7 @@ Use it when the client owns many rules, for example:
 - A desktop app keeps its data on the computer.
 - The app has heavy local logic, such as an editor or a design tool.
 
-`flutter/ddd.md` uses the same idea: `OrderRepository` is the port, and `OrderRepositoryImpl` is the adapter.
+The two DDD files of Flutter use the same idea: `OrderRepository` is the port, and `OrderRepositoryImpl` is the adapter.
 
 ## Compared with real projects
 
@@ -137,7 +141,7 @@ The names and folders were compared with 133 open source projects in December 20
 |---|---|---|---|---|
 | React | 14 | Bulletproof React, Twenty, Langfuse, Documenso | `components`, `hooks`, `lib`, `api`, `utils` | `OrderPage.tsx` or `order-page.tsx` (6 and 6) |
 | React Native | 14 | Expensify, Mattermost, Rainbow, Bluesky | `OrderScreen`, `useOrder.ts`, NetInfo | React Navigation (13) or Expo Router (5) |
-| Flutter | 29 | Immich, Lichess, AppFlowy, the `bloc` examples | `widgets`, `models`, `data`, `domain`, `Impl` | `features/orders/` (10), used here, or `ui/order/` (7) |
+| Flutter | 29 | Immich, Lichess, AppFlowy, the `bloc` examples | `widgets`, `models`, `data`, `domain`, `Impl` | `features/orders/` (10) or `ui/order/` (7, the MVVM files) |
 | Swift | 21 | Ice Cubes, Element X, Bitwarden, WooCommerce | `Views`, `Models`, `Services`, `Networking` | `OrderService` or `OrderServiceProtocol` for the protocol |
 | Kotlin | 14 | Now in Android, Bitwarden, Tivi, Pocket Casts | `data`, `ui`, `di`, `OrderUiState` | `DefaultOrderRepository` (5) or `OrderRepositoryImpl` (6) |
 | Electron | 21 | VS Code, Signal, Cherry Studio, Hydra | `main`, `renderer`, `services`, `shared` | `orderService.ts`, `OrderService.ts` or `order-service.ts` |
