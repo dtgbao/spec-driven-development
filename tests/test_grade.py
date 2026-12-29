@@ -321,9 +321,8 @@ class Stages(unittest.TestCase):
                     text=True,
                     check=False,
                 )
-                found = [l for l in (lint.stdout + lint.stderr).splitlines() if re.search(r" (error|warning) ", l)]
-                old = fixture == "expenses-upload"  # its requirements are older than REQ_TECHNICAL
-                self.assertEqual([l for l in found if not (old and "REQ_TECHNICAL" in l)], [])
+                found = [l for l in (lint.stdout + lint.stderr).splitlines() if re.search(r" error ", l)]
+                self.assertEqual(found, [])
                 self.assertIn("errors=0", lint.stdout + lint.stderr)
                 for commit in set(re.findall(r"\b[0-9a-f]{7}\b", (spec / ".flow/exploration/behavior.md").read_text())):
                     self.assertEqual(

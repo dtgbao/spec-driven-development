@@ -55,6 +55,7 @@ _Bugfix: 3.6_
     "1": {
       "design": ["Fix Implementation"],
       "files": ["src/expenses/config.py", "tests/test_config.py", "tests/test_rates.py"],
+      "tests": ["tests/test_config.py", "tests/test_rates.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_config tests.test_rates"
     },
     "2": {

@@ -59,10 +59,10 @@ If a blocker has the same cause as a finding of `PREVIOUS`, set `"same_as": "R<n
 - A test that does not give the code the input that its criterion names, for example a time zone that the function does not take. Compare each criterion with the signature and with its test.
 - A line of Blast Radius whose reader breaks. Follow the changed state to each reader.
 - Code that differs from the selected shape of the design: the owner of each state, the signatures, the errors, the order of saves and outside calls in a call tree. Also code that builds by hand what a library of Key Decisions does.
-- Code that breaks Design Approach: an import that its table does not permit, a rule outside its place, or a call that skips a layer. After a move of code, also a behavior that changed.
+- Code that breaks Design Approach: an import that its table does not permit, a rule outside its place, a call that skips a layer, or a folder that neither the tree nor the user has. After a move of code, also a behavior that changed.
 - A row of the table in User Interface, or an event of the call tree, that the code does not have. An example is a dialog with no keyboard exit.
 - An error of the user interface that the code shows in a form or a component other than the design names.
-- An event of the user interface with no test, for example a second press or a cancel. The lint finds only a text with no case.
+- An event of the user interface with no test, for example a second press or a cancel. Also a text of the design that the user sees and no test checks.
 - A mock of the repository's own code, or a test that checks calls and not results. The number of attempts is an exception: there, the number is the result.
 - Code that no criterion asks for: scope creep, P3. This includes a structure for cases that do not exist, such as a search for modules at run time when the repository has all of them. If the design cites a criterion for it, read the text of that criterion.
 - An ADR in the change, for example in `docs/adr/`, is a record that the user asked for. It is not scope creep. An ADR that the code contradicts is a finding.

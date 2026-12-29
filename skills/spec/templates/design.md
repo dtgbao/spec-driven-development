@@ -476,7 +476,7 @@ For any <inputs>, <result that is always true>.
   - The rules and their criteria are comments in the pseudocode of Implementation: a limit, a side effect, a reason for the order, or an error.
 - `### Implementation` has its functions in the order of the call tree. Each one is in the tree. A function that a signature makes clear has only its signature.
 - Put `file:line` only in the tables. In sentences, use the name of the function.
-- Write a test case in plain words: who does what, then `→`, then the exact value or message. Put the data that the cases share at the start of Test Cases. Do not write code in a test case: the lint refuses a code span with `(` or `=`. Give a call or a value a name in the shared data, and use the name.
+- Write a test case in plain words: who does what, then `→`, then the exact value or message. Put the data that the cases share at the start of Test Cases. Do not write code in a test case. Give a call or a value a name in the shared data, and use the name.
 - Write a process and a calculation as code. Do not write the steps as a list.
 - A route is one `####` part with its method and path. Give the pseudocode of the handler, then the table `| Status | When |`. It has one row for each status: first each success, then each error with its exact messages.
 - For a flow of an app with a screen, read `user-interface.md` in the folder of this file. Then write `### User Interface`, the call tree from the screen, and `#### User Interface Tests`.
@@ -499,7 +499,7 @@ For any <inputs>, <result that is always true>.
 - App Verification is a group of Test Cases. It is necessary if the brief has a `VERIFY` line. Else leave it out. `spec-e2e` does these cases in the running app after the full suite, as a developer who tests their own work.
   - A `VERIFY_SKILL` line says that the skill does not exist yet: a task of this plan creates it. Then write a V case for each main flow, and skip the next step.
   - Read the `SKILL.md` of each `VERIFY` skill, and the files that it names. A person can have written it in another form. Name the skill in the line above the list.
-  - Each app that the change can affect gets at least one V case, with its own list and its own skill. For each other app with a skill, write one sentence in Test Cases of the first flow: its name, and why the change cannot affect it.
+  - Each app that the change can affect gets at least one V case, with its own list and its own skill. For each other app with a skill, write one sentence in Test Cases of the first flow: the name of its skill, and why the change cannot affect the app.
   - Write one V case for each user flow that the change adds or changes. Each `Flow` of `Success Criteria` in `requirements.md` has a V case, with a `Typical input`. Give the steps that a user can do, the exact data, and the result that a user can see. Name the side effect too, such as a saved row or a sent mail.
   - If the change has no visible effect, write one V case for the flow that it can break.
   - A V case has no seam and does not replace a test case.

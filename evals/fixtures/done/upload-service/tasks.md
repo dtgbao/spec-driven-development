@@ -141,46 +141,55 @@ _Requirements: 13.1_
     "1": {
       "design": ["UploadResult", "Uploader.upload(name: str, data: bytes) -> UploadResult", "Store.put_new(key: str, data: bytes, content_type: str) -> None"],
       "files": ["src/expenses/upload.py", "tests/test_upload.py"],
+      "tests": ["tests/test_upload.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_upload.StoreTests"
     },
     "2": {
       "design": ["Uploader.upload(name: str, data: bytes) -> UploadResult", "Error Handling"],
       "files": ["src/expenses/upload.py", "tests/test_upload.py"],
+      "tests": ["tests/test_upload.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_upload.RefusalTests"
     },
     "3": {
       "design": ["UploadError(AppError)", "failure(status: int | None) -> UploadError", "Store.put_new(key: str, data: bytes, content_type: str) -> None"],
       "files": ["src/expenses/upload.py", "src/expenses/errors.py", "src/expenses/__init__.py", "tests/test_upload.py"],
+      "tests": ["tests/test_upload.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_upload.TemporaryFailureTests"
     },
     "4": {
       "design": ["failure(status: int | None) -> UploadError", "Store.put_new(key: str, data: bytes, content_type: str) -> None"],
       "files": ["src/expenses/upload.py", "tests/test_upload.py"],
+      "tests": ["tests/test_upload.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_upload.PermanentFailureTests"
     },
     "5": {
       "design": ["Store.put_new(key: str, data: bytes, content_type: str) -> None"],
       "files": ["src/expenses/upload.py", "tests/test_upload.py"],
+      "tests": ["tests/test_upload.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_upload.OverwriteTests"
     },
     "6": {
       "design": ["Reading the Upload Settings", "Data Models", "Blast Radius"],
       "files": ["src/expenses/config.py", "tests/test_config.py"],
+      "tests": ["tests/test_config.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_config"
     },
     "7": {
       "design": ["Reading the Upload Settings"],
       "files": ["src/expenses/config.py", "tests/test_config.py"],
+      "tests": ["tests/test_config.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_config.UnknownProviderTests"
     },
     "8": {
       "design": ["Reading the Upload Settings"],
       "files": ["src/expenses/config.py", "tests/test_config.py"],
+      "tests": ["tests/test_config.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_config.GcsCredentialsTests"
     },
     "9": {
       "design": ["make_store(settings: UploadSettings) -> Store"],
       "files": ["src/expenses/upload.py", "tests/test_upload.py"],
+      "tests": ["tests/test_upload.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_upload.WiringTests"
     },
     "10": {

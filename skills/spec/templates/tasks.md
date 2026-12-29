@@ -72,6 +72,7 @@ _Requirements: 1.1, 2.1_
     "1": {
       "design": ["Renew a loan"],
       "files": ["src/lending/loans.py", "tests/test_renew.py"],
+      "tests": ["tests/test_renew.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
     },
     "3": {
@@ -120,6 +121,7 @@ _Requirements: 1.1, 2.1_
 - The text has only what a person reads. What the scripts need goes into `details`, with one entry for each task:
   - `design`: the headings of design.md that the implementer needs. Name the flow, such as `Renew a loan`, if the task builds most of it: the extract then has its screen, files, call tree and pseudocode, but not its test cases. Else name its functions, such as `Library.renew`. Do not name both. `Blast Radius` gives that part of each flow. `Project Files` is for the setup task. A bugfix has no flow: name `Fix Implementation`. Level high has no flow: name `Components and Interfaces`, `Error Handling` or a topic part, such as `Mail States`. Do not name `User Interface`, `Files`, `Call Tree`, `Implementation` or `Test Cases`, because each flow has them. Leave it out if there is none. The extract also gets each test case and property that a step names, such as `(TC-3)`. Case and backticks do not matter. Do not name `Testing Strategy`, one of its test groups or `Correctness Properties`. The extract has the test setup already.
   - `files`: each file that the task changes or makes, tests included. The scripts reject other changes.
+  - `tests`: the test files of a behavior task. Each language has its own names, so the scripts do not guess. If a file holds the code and its test, as in Rust, name it here too. A task of another kind does not need it.
   - `verify`: one command that runs only the tests of this task. Run the command form in the repository before you use it. Do not start a service in it: `spec.py` runs the `START` command of the brief first.
   - `start`: only in the setup task that makes a service, such as a database in Docker. The command starts the service and waits until it is ready: `docker compose up -d --wait db`. After the task passes, `spec.py` runs it, then before each verify command. One task at most has it. Leave it out if the repository starts the service already.
   - `kind`: leave it out for a behavior, where the test fails before the code. Use `guard` for a test that passes before the change, for unchanged behavior or the safety fact. Use `setup` for files with no behavior: a project scaffold, configuration, a migration tool, or a module that only moves. A setup task has no file limit and names no test case. Its `verify` must pass, for example a build or a test collection. Use `e2e` for the task of end-to-end tests. Use `final` for the task of the full suite: only `verify-skill` and `verify-app` can come after it. Use `verify-skill` for the task that creates the verify skill of a new project. Use `verify-app` for the task that drives the running app. It has no `verify` command. Its `files` can name only feature files of the verify skill: name one if the change adds or changes a feature of the feature map.

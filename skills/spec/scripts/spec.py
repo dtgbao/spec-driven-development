@@ -320,8 +320,7 @@ def chosen(state: dict) -> tuple[bool, bool]:
 
 def optional_work(spec: spec_lint.Spec) -> tuple[list[str], list[str]]:
     """(tasks with optional property steps, e2e tasks)."""
-    last = spec_lint.final_task(spec.tasks)
-    kinds = {t.id: spec_lint.Linter.kind(t, last) for t in spec.tasks}
+    kinds = {t.id: spec_lint.task_kind(t) for t in spec.tasks}
     return [t.id for t in spec.tasks if kinds[t.id] != "e2e" and t.optional_steps], [
         t for t, k in kinds.items() if k == "e2e"
     ]
@@ -470,7 +469,6 @@ def cmd_new(store: Store, a) -> None:
         "status": "running",
         "lease": None,
         "artifacts": {},
-        "warnings": [],
         "tasks": {},
         "deviations": [],
         "reviews": 0,
@@ -1136,30 +1134,6 @@ def cmd_log(store: Store, a) -> None:
 # --- commands: gates
 
 
-def wanted_warnings(store: Store, state: dict, kinds: list[str]):
-    """Return (errors, warnings with a reason, warnings with no reason, infos)."""
-    found = [f for f in spec_lint.lint(store.dir) if f.file[:-3] in kinds]
-    reasons = {(w["rule"], w["file"], w["where"]): w["reason"] for w in state["warnings"]}
-    errors = [f for f in found if f.severity == "error"]
-    warns = [f for f in found if f.severity == "warning"]
-    given = [(f, reasons.get((f.rule, f.file, f.subject)) or reasons.get((f.rule, f.file, "*"))) for f in warns]
-    return (
-        errors,
-        [(f, r) for f, r in given if r],
-        [f for f, r in given if not r],
-        [f for f in found if f.severity == "info"],
-    )
-
-
-def cmd_reason(store: Store, a) -> None:
-    with store.edit() as state:
-        state["warnings"] = [
-            w for w in state["warnings"] if (w["rule"], w["file"], w["where"]) != (a.rule, a.file, a.where)
-        ]
-        state["warnings"].append({"rule": a.rule, "file": a.file, "where": a.where, "reason": a.reason})
-    print(f"REASON {a.rule} {a.file} {a.where}")
-
-
 def summary(store: Store, kinds: list[str]) -> list[str]:
     """The facts that the user approves at this gate, so that the main agent does not read the artifact."""
     spec, out = store.spec(), []
@@ -1204,6 +1178,11 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
             if table and not doc.find(r"data models"):
                 out.append("  No data changes")
             out.append(f"  {len(spec.cases)} test cases, {len(spec.properties)} properties")
+            by_test, by_app = spec_lint.proofs(spec)
+            if only := [c.id for c in spec.criteria if c.id in by_app - by_test]:
+                out.append(f"  Only an app flow proves: {', '.join(only)}")
+            if folders := spec_lint.new_folders(spec):
+                out.append(f"  New folders outside the selected tree: {', '.join(folders)}")
             out += [
                 f"  App {c} ({skill}): {flow} → {expected}"
                 for c, (_, (skill, flow, expected, _)) in spec.checks.items()
@@ -1300,15 +1279,11 @@ def cmd_gate(store: Store, a) -> None:
                 f"Restore the file, or run: /sdd:spec sync {store.name}",
                 4,
             )
-        errors, reasoned, open_, infos = wanted_warnings(store, state, kinds)
-        if errors or open_:
-            for f in (errors + open_)[:40]:
-                print(f)
-            print(f"LINT errors={len(errors)} warnings_without_reason={len(open_)}")
-            raise Stop(
-                "GATE closed. Fix each error. Fix each warning, or record a reason: "
-                f'spec.py reason {store.name} RULE FILE WHERE "reason"'
-            )
+        errors = [f for f in spec_lint.lint(store.dir) if f.file[:-3] in kinds]
+        if errors:
+            print("\n".join(map(str, errors[:40])))
+            print(f"LINT errors={len(errors)}")
+            raise Stop("GATE closed. Fix each error, then run the gate again.")
         arts = [state["artifacts"].get(k, {}) for k in kinds]
         if any(x.get("stale") for x in arts) and all(x.get("sha256") == store.digest(k) for k, x in zip(kinds, arts)):
             for k in kinds:
@@ -1321,16 +1296,12 @@ def cmd_gate(store: Store, a) -> None:
             return
         baseline = first_gate(store, state)
         paths = [store.rel(store.artifact(k)) for k in kinds]
-        open_gate(store, state, paths=paths, errors=0, warnings=len(reasoned), info=len(infos))
+        open_gate(store, state, paths=paths)
         print(f"GATE {phase} {' '.join(paths)}\nLINK {link(store, *(store.artifact(k) for k in kinds))}")
         print("\n".join(summary(store, kinds)))
         if "bugfix" in kinds and state.get("diagnosis"):
             print(f"CAUSE {state['diagnosis']['cause']}")
-        print(f"LINT errors=0 warnings={len(reasoned)} info={len(infos)}")
-        for f, reason in reasoned:
-            print(f"WARNING {f.rule} {f.subject}: {reason}")
-        for f in infos:
-            print(f"INFO {f.file}: {f.message}")
+        print("LINT errors=0")
         print("\n".join(baseline), end="\n" if baseline else "")
         if "requirements" in kinds and phase != "plan":
             for wish in state.get("parked", []):
@@ -1718,7 +1689,6 @@ def rebuild_state(store: Store) -> None:
         "phase": "done",
         "status": "done",
         "lease": None,
-        "warnings": [],
         "deviations": [],
         "reviews": 0,
         "runs": [],
@@ -1733,7 +1703,7 @@ def rebuild_state(store: Store) -> None:
             t.id: {
                 "status": "done",
                 "attempts": 0,
-                "kind": spec_lint.Linter.kind(t, last),
+                "kind": spec_lint.task_kind(t),
                 "fingerprint": fingerprint(store, spec, t),
             }
             for t in spec.tasks
@@ -1803,9 +1773,8 @@ def fingerprint(store: Store, spec: spec_lint.Spec, task: spec_lint.Task) -> str
 def load_tasks(store: Store, state: dict) -> None:
     spec, old = store.spec(), state["tasks"]
     state["tasks"] = {}
-    last = spec_lint.final_task(spec.tasks)
     for t in spec.tasks:
-        kind = spec_lint.Linter.kind(t, last)
+        kind = spec_lint.task_kind(t)
         mark = fingerprint(store, spec, t)
         before = old.get(t.id)
         if before and before["fingerprint"] == mark and before["status"] == "done" and kind not in AFTER_TESTS:
@@ -2493,11 +2462,8 @@ def task_of(store: Store, state: dict, task_id: str) -> spec_lint.Task:
 
 
 def test_hash(store: Store, task: spec_lint.Task) -> dict[str, str]:
-    return {
-        f: sha((store.root / f).read_text(encoding="utf-8"))
-        for f in task.files
-        if spec_lint.TEST_FILE.search(f) and (store.root / f).is_file()
-    }
+    """The hash of each test file that the task names in "tests"."""
+    return {f: sha((store.root / f).read_text(encoding="utf-8")) for f in task.tests if (store.root / f).is_file()}
 
 
 def cmd_red(store: Store, a) -> None:
@@ -2513,9 +2479,7 @@ def cmd_red(store: Store, a) -> None:
     tests = test_hash(store, task)
     start_services(store, state)
     if not tests:
-        raise Stop(
-            f"RED not accepted. None of the declared test files exists: {', '.join(f for f in task.files if spec_lint.TEST_FILE.search(f))}"
-        )
+        raise Stop(f"RED not accepted. None of the declared test files exists: {', '.join(task.tests)}")
     code, log = run_command(store, task.verify, f"task-{a.task}-red")
     if code == 0:
         raise Stop(
@@ -3449,7 +3413,7 @@ def add_fix_steps(store: Store, fixes: list[tuple[dict, str]], n: int) -> None:
         lines.insert(steps[-1] + 1, f"- [ ] {task}.{last + 1} Fix [R{n} {f['id']}] {f['title']}")
     old = p.read_text(encoding="utf-8")
     p.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    errors = [f for f in spec_lint.lint(store.dir, "tasks") if f.severity == "error"]
+    errors = spec_lint.lint(store.dir, "tasks")
     if errors:  # the decisions must not break the plan
         p.write_text(old, encoding="utf-8")
         raise Stop("tasks.md would have lint errors. Nothing changed.\n" + "\n".join(str(f) for f in errors[:10]))
@@ -3773,14 +3737,6 @@ def parser() -> argparse.ArgumentParser:
                 "help": "a file that the user changed in this phase",
             },
         ),
-    )
-    add(
-        "reason",
-        cmd_reason,
-        (["rule"], {}),
-        (["file"], {}),
-        (["where"], {"help": 'the criterion, case or task ID, or "*"'}),
-        (["reason"], {}),
     )
     add("approve", cmd_approve, (["--quote"], {"required": True}))
     add("mode", cmd_mode, (["mode"], {"choices": list(MODES)}), (["--quote"], {"required": True}))

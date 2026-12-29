@@ -49,6 +49,7 @@ _Bugfix: 1.1, 2.1_
     "2": {
       "design": ["Fix Implementation"],
       "files": ["src/lending/loans.py", "tests/test_due_date.py"],
+      "tests": ["tests/test_due_date.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_due_date"
     },
     "3": {

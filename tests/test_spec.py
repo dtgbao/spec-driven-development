@@ -342,14 +342,6 @@ class GateTests(Flow):
         self.assertIn("CRIT_EARS", self.stops(1, "gate"))
         self.stops(2, "approve", "--quote", "yes")
 
-    def test_warning_needs_a_reason(self):
-        self.intake()
-        self.artifact("requirements")
-        self.change("requirements", "As a desk clerk", "As a system")
-        self.assertIn("STORY_ACTOR", self.stops(1, "gate"))
-        self.ok("reason", "STORY_ACTOR", "requirements.md", "2", "The report job is the only reader.")
-        self.assertIn("WARNING STORY_ACTOR 2: The report job", self.ok("gate"))
-
     def test_approve_needs_the_version_that_the_user_saw(self):
         self.intake()
         self.artifact("requirements")
@@ -807,6 +799,18 @@ class VerifyTests(VerifyFlow):
         self.ok("next")
         shutil.copy(SPECS / "good-feature/design.md", self.dir / "design.md")
         self.assertIn("VERIFY_MISSING", self.stops(1, "gate"))
+
+    def test_the_gate_shows_a_criterion_that_only_the_app_proves(self):
+        self.intake()
+        self.phase("requirements")
+        self.ok("next")
+        shutil.copy(SPECS / "good-design-first/design.md", self.dir / "design.md")
+        self.assertNotIn("Only an app flow proves", self.ok("gate"))
+        self.ok("reject", "--note", "Prove the refusal in the app")
+        self.ok("next")
+        p = self.dir / "design.md"
+        p.write_text(re.sub(r"- \*\*TC-2\*\*.*\n", "", p.read_text()))
+        self.assertIn("  Only an app flow proves: 1.2\n", self.ok("gate"))
 
     def test_the_app_runs_after_the_full_suite(self):
         folder = self.to_verify()
@@ -2181,6 +2185,18 @@ class NewProject(Flow):
         )
         self.ok("approve", "--quote", "yes")
         self.assertIn("DECISION Design approach App: Layered. Why: ", self.ok("decisions"))
+
+    def test_the_gate_shows_a_folder_outside_the_selected_tree(self):
+        self.to_folders()
+        self.ok("project", self.TREE, *self.DESIGN, "--standards", "no", "--verify", "no")
+        self.artifact("design")
+        self.change("design", *SELECTED)
+        self.change("design", "!└── loans.py", "!├── loans.py\n+└── fees/\n+    └── late.py")
+        self.assertNotIn("New folders", self.ok("gate"))  # a folder with no folder below it is free
+        self.ok("reject", "--note", "Put the fees in a package of their own")
+        self.ok("next")
+        self.change("design", "+└── fees/\n+    └── late.py", "+└── fees.py\n+fees/\n+└── late.py")
+        self.assertIn("  New folders outside the selected tree: fees\n", self.ok("gate"))
 
     def test_the_design_approach_needs_its_form(self):
         self.to_folders()

@@ -128,6 +128,7 @@ _Requirements: 10.1, 10.2, 10.3_
     "1": {
       "design": ["Uploads.upload(name: str, data: bytes) -> str", "Store.put(key: str, data: bytes, content_type: str) -> None", "Provider modules"],
       "files": ["src/expenses/uploads.py", "src/expenses/storage/base.py", "src/expenses/storage/s3.py", "tests/test_uploads.py"],
+      "tests": ["tests/test_uploads.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_uploads.StoreTests"
     },
     "2": {
@@ -139,31 +140,37 @@ _Requirements: 10.1, 10.2, 10.3_
     "3": {
       "design": ["Store.put(key: str, data: bytes, content_type: str) -> None", "Provider modules"],
       "files": ["src/expenses/storage/gcs.py", "tests/test_uploads.py"],
+      "tests": ["tests/test_uploads.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_uploads.GcsStoreTests"
     },
     "4": {
       "design": ["Uploads.upload(name: str, data: bytes) -> str"],
       "files": ["src/expenses/uploads.py", "tests/test_uploads.py"],
+      "tests": ["tests/test_uploads.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_uploads.SizeTests"
     },
     "5": {
       "design": ["upload_error(status: int | None, key: str) -> UploadError", "Data Models", "Error Handling"],
       "files": ["src/expenses/errors.py", "src/expenses/__init__.py", "src/expenses/uploads.py", "tests/test_uploads.py"],
+      "tests": ["tests/test_uploads.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_uploads.RefusedWriteTests"
     },
     "6": {
       "design": ["upload_error(status: int | None, key: str) -> UploadError", "Uploads.upload(name: str, data: bytes) -> str"],
       "files": ["src/expenses/uploads.py", "tests/test_uploads.py"],
+      "tests": ["tests/test_uploads.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_uploads.TransientFaultTests"
     },
     "7": {
       "design": ["PROVIDERS: dict[str, Provider]", "load_settings(env: Mapping[str, str]) -> Settings", "open_uploads(settings: Settings) -> Uploads", "Data Models"],
       "files": ["src/expenses/config.py", "src/expenses/storage/__init__.py", "src/expenses/storage/gcs.py", "src/expenses/uploads.py", "tests/test_config.py"],
+      "tests": ["tests/test_config.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_config.UploadSettingsTests tests.test_config.ConfigTests"
     },
     "8": {
       "design": ["load_settings(env: Mapping[str, str]) -> Settings"],
       "files": ["src/expenses/config.py", "tests/test_config.py"],
+      "tests": ["tests/test_config.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_config.UnknownProviderTests"
     },
     "9": {

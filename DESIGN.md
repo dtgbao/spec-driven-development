@@ -27,9 +27,9 @@ The user agreed on this design on 2026-12-29. The work has four parts, on a bran
 | Part | State | Change |
 |---|---|---|
 | 1. Templates and phase files | Done | Success Criteria and Out of Scope, every option by popularity, a design approach as the first ADR, the place of the later findings, less form in the working files |
-| 2. `spec_lint.py` | Open | 74 rules become 34 (§9). `spec.py reason` goes. Some text of the templates still names the old rules |
-| 3. `spec.py` and `checks.py` | Open | No language lists, no reader of test output, no old state. New records: test files of a task, the time limit, the tools of the repository |
-| 4. The other skills, the agents and the eval fixtures | Open | They follow parts 2 and 3 |
+| 2. `spec_lint.py` | Done | 74 rules became 34 (§9), and each finding is an error. `spec.py reason` is gone. The `tests` of a task name its test files. The gate shows what two removed rules checked |
+| 3. `spec.py` and `checks.py` | Open | No language lists, no reader of test output, no old state. New records: the time limit, the tools of the repository |
+| 4. The other skills, the agents and the eval fixtures | Open | They follow parts 2 and 3. The saved spec of the fixture `shop` still has the old form |
 
 These texts wait for a command of part 3:
 
@@ -39,7 +39,6 @@ These texts wait for a command of part 3:
 - the one gate of `sync` with a diff
 - a skip of the app verification, in the words of the user
 - a bug that the agent cannot reproduce, also in the words of the user
-- the criteria that only the app proves, and the folders outside the selected tree, at the gate
 
 **Form of the working files.** A script checks only what it must read:
 
@@ -164,7 +163,7 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 | `research` | Writes the brief for a need that no table answers |
 | `approach` | Records the approach and the stack that the user selected, or why only one exists. Then it gives the brief of the document |
 | `checks` | Records which missing lint, format and type tools the user wants (§8, Static analysis) |
-| `gate` | Runs the lint. Opens the gate only with no finding. Prints the facts to approve |
+| `gate` | Runs the lint. Opens the gate only with no finding. Prints the facts to approve, also the criteria that only the app proves and the new folders outside the selected tree |
 | `diagnosed` | Runs the red command of `diagnosis.md` two times, and finds each probe that stays. Then starts the next phase |
 | `approve` | Records the exact words of the user. Needs the hash that the gate showed |
 | `decisions` | Prints the selected shape and the Key Decisions of an approved or finished design, for `spec-adr` |

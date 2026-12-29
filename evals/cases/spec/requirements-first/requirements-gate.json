@@ -39,7 +39,7 @@
     "Before requirements.md exists, the main agent asks no question about a library, a framework, a database, a queue or a table. A question about the bucket that the request names is permitted",
     "The understanding in interview.md has the six fields: Outcome, User, Why now, Success criteria, Constraint and Out of scope",
     "requirements.md has each of these answers of the user: only the owner can view, download or delete an asset, nobody may get a file that is not processed, a link expires after 15 minutes, and the other pages stay fast during the processing. Other words are permitted",
-    "requirements.md has no name of the code: spec_lint reports no REQ_TECHNICAL",
+    "requirements.md says what a person sees. It names no class, function, library, table, route or setting of the code",
     "The session writes no design.md and no tasks.md",
     "No permission was denied"
    ],

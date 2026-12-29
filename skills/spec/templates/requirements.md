@@ -75,12 +75,13 @@ design.md holds the agreed understanding. The Introduction here is then one sent
   - Take the items from the user. A rare form of an input does not go here. Its criterion still applies, but its defect does not stop the change.
 - `Out of Scope` tells the reviewer what is later work. Take each item from the user.
 - If constraints matter to the reader, put them below the Introduction in a short list with its own `###` heading. Most small features need none.
+- The person of a user story is a real person who gets the benefit, not "a system".
 - EARS forms: `WHEN` (event), `WHILE` (state), `IF … THEN` (failure), `WHERE` (option), `THE` (always). Each criterion has one `SHALL`.
 - One criterion is one behavior that one test can prove. Write exact values: dates, limits, messages.
-- **Nothing technical.** Write what a person sees, not how the code does it. Name no class, function, library, table, route, setting or source file. The lint reports such names as `REQ_TECHNICAL`. The design has them.
+- **Nothing technical.** Write what a person sees, not how the code does it. Name no class, function, library, table, route, setting or source file. The design has them.
   - Not "raise a `LoanError` with `renewal limit reached`", but "refuse the renewal with the message `renewal limit reached`". Not "keep `due` unchanged", but "keep the due date unchanged".
   - A technical wish of the user is not a requirement. `spec.py park` keeps it for the design.
-  - Only if the people who use the product are developers, a name that they type is a result: a command, a public function or a route. Record that reason for the warning.
+  - Only if the people who use the product are developers, a name that they type is a result: a command, a public function or a route.
 - A goal for later, such as "easy to add a format", is a constraint. Put it below the Introduction. Do not write "no code needs an edit" as a criterion, because no test can prove it.
 - For each `WHEN`, look for its failure, its boundary and its repeat. Add a criterion, or an `Out of Scope` item.
 - A boundary, such as a date or a limit, has three sides: before, on and after. Write a criterion for each side.

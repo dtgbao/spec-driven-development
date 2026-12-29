@@ -245,7 +245,7 @@ The review gate deletes `.flow/`. Only the three artifacts and the review report
 python3 <plugin>/skills/spec/scripts/spec_lint.py .specs/<name>
 ```
 
-It prints one finding on each line: `file:line severity RULE message`. The exit code is 1 if there is an error. An **error** closes the gate. A **warning** needs a correction or a recorded reason. An **info** line names an optional section and when to add it. [DESIGN.md](DESIGN.md) has the list of rules.
+It prints one finding on each line: `file:line error RULE message`. The exit code is 1 if there is an error, and an error closes the gate. It checks only the form and the links that the next step reads. It judges no style, no words and no length. [DESIGN.md](DESIGN.md) has the list of rules.
 
 ## Tests
 

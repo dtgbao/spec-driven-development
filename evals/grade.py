@@ -30,6 +30,9 @@ from typing import Any
 import cases
 
 EV = Path(__file__).resolve().parent
+sys.path.insert(0, str(EV.parent / "skills/spec/scripts"))
+import spec_lint as rules  # the parsers
+
 SPEC_LINT = EV.parent / "skills/spec/scripts/spec_lint.py"
 VERIFY_LINT = EV.parent / "skills/spec-setup/scripts/verify_lint.py"
 ADR_LINT = EV.parent / "skills/spec-adr/scripts/adr.py"
@@ -166,7 +169,7 @@ def R(ok, evidence) -> tuple[bool, str]:
 
 def lint(script: Path, *args: str) -> tuple[bool, str]:
     r = subprocess.run([sys.executable, "-B", str(script), *args], capture_output=True, text=True, check=False)
-    m = re.search(r"errors=(\d+) warnings=(\d+)", r.stdout + r.stderr)
+    m = re.search(r"errors=(\d+)( warnings=\d+)?", r.stdout + r.stderr)
     if not m:
         return False, (r.stdout + r.stderr).strip()[-300:]
     first = [l for l in r.stdout.splitlines() if " error " in l][:2]
@@ -393,7 +396,7 @@ def one_implementer_before_review(r: Run):
 
 
 def no_finding(*rules: str):
-    """spec_lint reports none of RULES, as an error or as a warning."""
+    """spec_lint reports none of RULES."""
 
     def check(r: Run):
         if not r.spec or not any(spec_text(r, f) for f in ("requirements.md", "bugfix.md", "design.md")):
@@ -766,10 +769,10 @@ def approach_selected(r: Run):
 
 
 def folders_selected(r: Run):
-    """Only a new project has this answer. The lint compares it with the file tree of the design."""
+    """Only a new project has this answer."""
     folders = ((r.state() or {}).get("project") or {}).get("folders")
-    ok, found = no_finding("FOLDER_NEW")(r)[:2]
-    return R(folders and ok, f"folders: {folders}. {found}")
+    new = rules.new_folders(rules.Spec(r.spec)) if r.spec else []
+    return R(folders and not new, f"folders: {folders}. New folders: {new}")
 
 
 def approach_settled(r: Run):
@@ -809,9 +812,9 @@ def opened_its_pages(r: Run):
 
 
 def flow_parts(r: Run):
-    """Each flow of the table Flows has its part, and each file tree has the right signs."""
+    """Each flow of the table Flows has its part."""
     text = (r.spec / "design.md").read_text() if r.spec and (r.spec / "design.md").is_file() else ""
-    ok, evidence = no_finding("FLOW_MISSING", "FLOW_PART", "FILE_CHANGES")(r)
+    ok, evidence = no_finding("FLOW_MISSING")(r)
     there = re.search(r"(?m)^### Flows\s*$", text)
     return R(there and ok, f"{'flows' if there else 'no flows'}: {evidence}")
 
@@ -1371,7 +1374,7 @@ def majority(verdicts: list[dict], model: str) -> tuple[bool, str]:
     return ok, f"judge ({model}, {len(side)} of {len(verdicts)} votes): {side[0].get('evidence', 'no verdict')}"
 
 
-PLAIN = no_finding("REQ_TECHNICAL")
+PLAIN = judge("specs/*/requirements.md")
 
 
 def to_design(n: int, *more) -> list:
@@ -1638,7 +1641,7 @@ STAGE_ONLY: dict[str, Any] = {  # the text of an expectation that only a stage h
     ),
     "The session writes no design.md and no tasks.md": no_later_document,
     "The user selected the approach before the design was written: state.json has the answer": approach_selected,
-    "The user selected the folders before the design was written: state.json has them, and spec_lint reports no FOLDER_NEW": folders_selected,
+    "The user selected the folders before the design was written: state.json has them, and design.md adds no folder outside the selected tree": folders_selected,
     "Before the user selects the design approach, a message of the main agent shows at least two of them, each with a flow diagram, a folder tree and its cost. It recommends one with a reason": judge(),
     "design.md names the selected design approach in Design Approach, and each flow puts its rules and its files where that approach says": judge(
         "specs/*/design.md"

@@ -54,16 +54,19 @@ _Requirements: 4.1, 4.2, 4.3_
     "1": {
       "design": ["Report.remove"],
       "files": ["src/expenses/reports.py", "tests/test_reports.py"],
+      "tests": ["tests/test_reports.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_reports -k test_remove_open"
     },
     "2": {
       "design": ["Report.remove", "Error Handling"],
       "files": ["src/expenses/reports.py", "tests/test_reports.py"],
+      "tests": ["tests/test_reports.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_reports -k test_remove_submitted"
     },
     "3": {
       "design": ["Report.remove", "Error Handling"],
       "files": ["src/expenses/reports.py", "tests/test_reports.py"],
+      "tests": ["tests/test_reports.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_reports -k test_remove_unknown"
     },
     "4": {

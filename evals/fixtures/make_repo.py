@@ -343,8 +343,6 @@ def saved_spec(repo: Path, fixture: str, gate: str) -> None:
             if "project" in state:  # no source code exists
                 run("project", FOLDERS, *DESIGN, "--standards", "no", "--verify", "no")
         shutil.copy(src / f"{phase}.md", spec / f"{phase}.md")
-        if phase == "requirements" and fixture == "expenses-upload":  # older than the rule
-            run("reason", "REQ_TECHNICAL", "requirements.md", "*", "The callers of this app are developers.")
         run("gate")
         if phase == gate:
             return

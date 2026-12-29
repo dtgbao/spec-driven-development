@@ -76,7 +76,7 @@ ANSWER
 ```
 
 - Give `--design` one time for each app, with the name that you showed: `--design "server=Layered" --design "web=By type"`.
-- The ` ```text ` block is the tree that the user selected. The lint compares each new file of `design.md` with it.
+- The ` ```text ` block is the tree that the user selected. The gate of the design shows each new folder that the tree does not have.
 - `<folder>` is the folder of the new skill: `.claude/skills/verify-<app>` in Claude Code, `.github/skills/verify-<app>` in Copilot, and `.agents/skills/verify-<app>` in Codex, Devin or a team with more than one harness.
 - Leave out `--standards` or `--verify` if the `ASK` line does not have it.
 

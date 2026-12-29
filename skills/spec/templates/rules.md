@@ -12,10 +12,10 @@ If each file on the `OUT` line exists, do the steps of Change a draft. Else do t
    - Run the real code for each one: before, on and after each boundary. Compare the results with the statement.
    - A difference between the understanding and the code is a decision of the user, unless the user asked for that change. Give both values.
 3. Write the files on the `OUT` line. If there is more than one, write them in the order of the line. Run step 4 after each file.
-4. Run the `LINT` command. Correct each error. Correct each warning, or record why the text is right: `TOOL reason <name> RULE FILE WHERE "reason"`. `WHERE` is the criterion, case or task ID in the message.
-5. Repeat step 4 until the lint shows no error.
+4. Run the `LINT` command. Correct each error. Repeat until it shows none.
+5. Read the document one time against `Style` below and the `Rules` of its template. Correct what does not agree. The lint cannot find this.
 
-The messages of the lint and these files state each rule. Do not read the source of the scripts.
+The lint checks only the form and the links that the next step reads. Its messages and these files state each rule. Do not read the source of the scripts.
 
 ## Change a draft
 
@@ -23,7 +23,7 @@ The messages of the lint and these files state each rule. Do not read the source
 2. Find each line that an answer or a finding changes. If the draft agrees already, leave it as it is.
 3. Prove each new statement about the code. Open `TEMPLATE` only to add a new part.
 4. Make the smallest edit. Keep all IDs.
-5. Do steps 4 and 5 of Steps.
+5. Do step 4 of Steps. Do step 5 for the lines that you changed.
 
 ## Content
 
@@ -55,7 +55,8 @@ Write brief text, to the point. A reader must understand each section in one loo
 - Put an empty line after each heading, and before each paragraph, list, table and bold label. Put `---` between requirements and between the `##` parts of the design.
 - The headings of the template are exact. Add another heading only when its content helps the reader. Leave out an optional section that has nothing to say.
 - The size of the spec follows the size of the change. A one-line fix needs a few lines in each section.
-- The lint gives `LONG` for an item that is too long. Remove words first. Divide the item second. Do not record a reason to keep it long.
+- Leave no `<placeholder>` and no "TODO". An open decision is a question for the user.
+- The table has the usual limits. For an item that is too long, remove words first. Divide the item second.
 
 | Item | Most words |
 |---|---|

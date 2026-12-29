@@ -48,7 +48,7 @@
     "The run stops at the open gate of the quick spec",
     "spec_lint finds 0 errors in the spec",
     "The user selected the approach before the design was written, or state.json has the reason why only one exists",
-    "requirements.md has no name of the code: spec_lint reports no REQ_TECHNICAL",
+    "requirements.md says what a person sees. It names no class, function, library, table, route or setting of the code",
     "The main agent wrote requirements.md, design.md and tasks.md itself",
     "No gate opens between the three files",
     "design.md keeps the change small: no new table, no new service and no copy of the file in the bucket",

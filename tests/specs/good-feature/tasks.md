@@ -53,6 +53,7 @@ _Requirements: 1.2, 1.3, 2.1_
     "1": {
       "design": ["Renew a loan"],
       "files": ["src/lending/loans.py", "tests/test_renew.py"],
+      "tests": ["tests/test_renew.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
     },
     "2": {
@@ -64,6 +65,7 @@ _Requirements: 1.2, 1.3, 2.1_
     "3": {
       "design": ["Library.renew"],
       "files": ["src/lending/loans.py", "tests/test_renew.py"],
+      "tests": ["tests/test_renew.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
     },
     "4": {

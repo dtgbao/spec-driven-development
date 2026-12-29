@@ -179,7 +179,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
     - **Folder structure:**
       - Each stack table gets 2 or 3 known layouts with one default. It also gets root layouts for more than one app. `spec-explorer` researches only a stack with no layout.
       - The user selects the top 2 or 3 levels and the rule behind them. `design.md` adds the files.
-      - `spec.py` records the tree. The lint gives an error if the top folders of `design.md` differ. With standards, the rule also goes into `code-conventions`.
+      - `spec.py` records the tree. The gate of the design shows each new folder outside the tree. With standards, the rule also goes into `code-conventions`.
     - **Coding standards:**
       - After a yes, a new session runs `spec-steering new spec <name>` in the same checkout, if the harness can start one. Else the session stops, and gives that command and `/sdd:spec continue <name>`.
       - The session reads the requirements, the interview, the approach, the libraries and the folders. The versions come from the package registry. The design waits for the standards.

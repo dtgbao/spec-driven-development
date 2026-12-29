@@ -16,7 +16,7 @@ You write the documents yourself. The phase `plan` has three documents and one g
 
 Run `TOOL gate <name>`.
 
-- `GATE closed`: correct each finding and run it again. After three closed gates, show the findings to the user and stop.
+- `GATE closed`: correct each error and run it again. After three closed gates, show the findings to the user and stop.
 - `NO CHANGE`: run `TOOL next <name>` and continue.
 
 Show the gate to the user:
@@ -26,7 +26,8 @@ Show the gate to the user:
 - Each `BASELINE` line that is not `exit=0`, and each `PARKED` line.
 - `No data changes`, if the gate prints it.
 - Each `Not now` line: the practice that the design leaves out, and what would make it necessary.
-- Each warning with its reason. Each `INFO` line as one short item.
+- The `Only an app flow proves` line: these criteria have no test, so only the running app proves them.
+- The `New folders outside the selected tree` line. Give the reason for each folder. The user can refuse one.
 - What a yes means (see the table), and the `OPTIONAL` line, if the gate has one.
 - The `CONTINUE` line.
 
