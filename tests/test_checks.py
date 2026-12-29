@@ -1,4 +1,4 @@
-"""Checks the detector of lint, format and type tools, and the hook that a coding agent runs after an edit."""
+"""Checks the hook that a coding agent runs after an edit."""
 
 import json
 import shutil
@@ -9,8 +9,6 @@ import unittest
 from pathlib import Path
 
 SPEC = Path(__file__).resolve().parents[1] / "skills/spec"
-sys.path.insert(0, str(SPEC / "scripts"))
-import checks
 
 # This formatter removes spaces at the end of a line. This linter refuses the word BAD.
 FORMAT = "import sys, pathlib\np = pathlib.Path(sys.argv[1])\np.write_text('\\n'.join(l.rstrip() for l in p.read_text().split('\\n')))\n"
@@ -34,49 +32,6 @@ class Repo(unittest.TestCase):
         p = self.root / path
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text)
-
-
-class Detector(Repo):
-    def test_the_tools_of_each_area(self):
-        cases = (
-            ({"a.py": "", "pyproject.toml": "[tool.ruff]\n"}, "Python", ("ruff", "ruff", "")),
-            ({"a.py": "", ".flake8": "", "requirements-dev.txt": "black\n"}, "Python", ("flake8", "black", "")),
-            (
-                {"a.ts": "", "package.json": '{"devDependencies": {"@biomejs/biome": "2", "typescript": "7"}}'},
-                "JavaScript",
-                ("biome", "biome", "typescript"),
-            ),
-            ({"a.ts": "", "eslint.config.js": "", ".prettierrc": ""}, "JavaScript", ("eslint", "prettier", "")),
-            ({"a.js": ""}, "JavaScript", ("", "", "compiler")),
-            ({"a.rs": ""}, "Rust", ("compiler",) * 3),
-            (
-                {"a.dart": "", "analysis_options.yaml": "include: package:flutter_lints/flutter.yaml"},
-                "Dart",
-                ("flutter_lints", "compiler", "compiler"),
-            ),
-            ({"a.swift": "", ".swiftlint.yml": ""}, "Swift", ("swiftlint", "", "compiler")),
-        )
-        for files, area, want in cases:
-            with self.subTest(files=list(files)):
-                for f, text in files.items():
-                    self.put(f, text)
-                self.assertEqual(tuple(checks.find(self.root)[area].values()), want)
-                for f in files:
-                    (self.root / f).unlink()
-
-    def test_a_refused_gap_is_not_missing(self):
-        self.put("a.py", "")
-        self.assertEqual(checks.missing(self.root), ["Python lint", "Python format", "Python types"])
-        self.put(checks.REFUSED, json.dumps({"no": {"Python types": {"quote": "no"}}}))
-        self.assertEqual(checks.missing(self.root), ["Python lint", "Python format"])
-        self.put(checks.REFUSED, "{")
-        self.assertEqual(len(checks.missing(self.root)), 3)
-
-    def test_a_settings_file_alone_is_no_code(self):
-        self.put("vite.config.ts", "")
-        self.put("lefthook.yml", "pre-commit:\n")
-        self.assertEqual(checks.find(self.root), {})
-        self.assertEqual(checks.lines(self.root), ["HOOK lefthook"])
 
 
 class Hook(Repo):

@@ -28,17 +28,8 @@ The user agreed on this design on 2026-12-29. The work has four parts, on a bran
 |---|---|---|
 | 1. Templates and phase files | Done | Success Criteria and Out of Scope, every option by popularity, a design approach as the first ADR, the place of the later findings, less form in the working files |
 | 2. `spec_lint.py` | Done | 74 rules became 34 (§9), and each finding is an error. `spec.py reason` is gone. The `tests` of a task name its test files. The gate shows what two removed rules checked |
-| 3. `spec.py` and `checks.py` | Open | No language lists, no reader of test output, no old state. New records: the time limit, the tools of the repository |
+| 3. `spec.py` | Done | No language list, no reader of test output and no old state. `checks.py` is gone. New records: the offers, the time limit, the tools, the skip of the app and a bug with no proof. One gate for a sync |
 | 4. The other skills, the agents and the eval fixtures | Open | They follow parts 2 and 3. The saved spec of the fixture `shop` still has the old form |
-
-These texts wait for a command of part 3:
-
-- the questions about the companion skills at the start, with a no for the repository
-- a no to the record of the design approach, so that no later spec offers it again
-- the optional tests at the gate of the tasks
-- the one gate of `sync` with a diff
-- a skip of the app verification, in the words of the user
-- a bug that the agent cannot reproduce, also in the words of the user
 
 **Form of the working files.** A script checks only what it must read:
 
@@ -84,12 +75,12 @@ spec-driven-development/
   plugin.json                  Agent Plugins manifest (agent-plugins.org, schema 1.0.0)
   .claude-plugin/  .agents/plugins/    Claude Code manifest, and the local marketplaces
   agents/                      5 agents, Claude Code format. Source for the other formats
-  skills/spec/SKILL.md         router, and the rules to ask the user. 70 lines maximum
-  skills/spec/phases/          requirements, approach, checks, project, design-approach, write, options, analyze, diagnose, sync, execute, review
+  skills/spec/SKILL.md         router, and the rules to ask the user. short, because each session reads it
+  skills/spec/phases/          requirements, companions, approach, project, design-approach, write, options, analyze, diagnose, sync, execute, review
   skills/spec/templates/       one template for each artifact, design-bugfix.md, design-first.md and design-high.md (each changes design.md), user-interface.md (a part of design.md), rules.md, smells.md
   skills/spec/principles/      backend, modules, contracts, retries, frontend, mobile, desktop: design principles, applied only on a signal
   skills/spec/checks/          guide.md (the settings and the hooks), check_file.py (the hook of the agent, copied to the repository of the user)
-  skills/spec/scripts/         spec.py, spec_lint.py, checks.py
+  skills/spec/scripts/         spec.py, spec_lint.py
   skills/spec-setup/           SKILL.md, verify.md (creates verify-<app>), templates/, scripts/spec_setup.py, scripts/verify_lint.py
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
   skills/spec-adr/             SKILL.md, templates/adr.md, scripts/adr.py (find, lint)
@@ -109,7 +100,7 @@ The scripts are inside the skill folders. Only the skill base folder is known in
 In the repository of the user:
 
 ```
-.specs/checks.json              each offer that the user refused, for all specs
+.specs/offers.json              the answer to each offer, for all specs
 .specs/<name>/
   requirements.md | bugfix.md   design.md   tasks.md     the artifacts
   reviews/review-<n>.md         the review reports. They stay after the run
@@ -150,10 +141,11 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 
 | Command | Work |
 |---|---|
-| `new` | Makes `.flow/` with the workflow and the exact request |
+| `new` | Makes `.flow/` with the workflow and the exact request. `--new-project` records that no source code exists |
+| `offer` | Prints the companion skills and the missing tools with no answer, or records the answers (§4) |
 | `next` | Claims the next phase. Prints the `READ` line and writes the briefs |
 | `status` | Prints the phase and status of one spec or of all specs |
-| `set` | Sets `test_command`, `start_command`, `design_level` or `base_commit` |
+| `set` | Sets `test_command`, `start_command`, `time_limit`, `design_level` or `base_commit` |
 | `log` | Appends the questions of one round and their exact answers to `interview.md` |
 | `agree` | Records the understanding that the user confirmed. No document can start before it |
 | `park` | Keeps a technical wish for the design |
@@ -162,14 +154,14 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 | `asked` | Records that the request asks for options |
 | `research` | Writes the brief for a need that no table answers |
 | `approach` | Records the approach and the stack that the user selected, or why only one exists. Then it gives the brief of the document |
-| `checks` | Records which missing lint, format and type tools the user wants (§8, Static analysis) |
 | `gate` | Runs the lint. Opens the gate only with no finding. Prints the facts to approve, also the criteria that only the app proves and the new folders outside the selected tree |
-| `diagnosed` | Runs the red command of `diagnosis.md` two times, and finds each probe that stays. Then starts the next phase |
+| `diagnosed` | Runs the red command of `diagnosis.md` two times, and finds each probe that stays. Then starts the next phase. `--not-reproduced` records the words of a user who continues with only a log |
 | `approve` | Records the exact words of the user. Needs the hash that the gate showed |
 | `decisions` | Prints the selected shape and the Key Decisions of an approved or finished design, for `spec-adr` |
 | `reject` | Records the note, and opens the phase again. At the review gate, each blocker needs its decision first |
 | `mode` | Records `parallel`, `serial` or `single` with the exact words |
 | `optional` | Records `property`, `e2e`, `both` or `none` at the tasks gate |
+| `skip-app` | Records the words of a user who wants no run of the app |
 | `extract` | Writes the extract of one task |
 | `red` | Runs the verify command and needs a failure |
 | `green` | Runs the verify command and needs a pass |
@@ -180,7 +172,7 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 | `unblock` | Queues a blocked task again, with an optional note |
 | `decide` | Records a decision for each blocker. The other findings go to later work |
 | `review` | Starts another full review |
-| `sync` | Finds the first changed artifact. Makes each later artifact stale |
+| `sync` | Finds the first changed artifact. Makes each later artifact stale, and opens one gate for all of them |
 
 ## 4. Workflows
 
@@ -209,7 +201,10 @@ The agent waits for the user at each gate (◆). After a yes, it starts the next
 | At the start. In a new project, after the stack | Coding standards with `spec-steering`, and a `verify-<app>` skill with `spec-setup verify` | Recorded for the repository. No later spec asks again |
 | After the approval of the design | Record the decisions with `spec-adr` | Recorded for this design |
 
-- After a yes, the interview continues. Only the design waits.
+- `spec.py new` names a skill that is not installed one time (`RECOMMEND`), and the work continues.
+- `agree` and `approach` stop while an offer has no answer. In a new project, `project` does this.
+- After a yes, the interview continues. Only the design waits: the step `companions` prints how to start the other session.
+- The same round asks about a missing lint, format or type tool (§8, Static analysis).
 - A skill that exists gets no question. The work always uses it, also if a person wrote it by hand.
 - A bugfix gets no such question. The exception is a bug that only the running app shows: then the agent asks about `verify-<app>`.
 
@@ -229,7 +224,7 @@ flowchart LR
 | Chosen: the interview belongs to its document, and the document has the only gate | The user approves the text that counts, one time |
 | Rejected: an intake phase with its own gate and `intent.md` | The user approved the same content two times. Business and technical questions came in one list |
 
-- **`step`**: `spec.py` holds each phase at `understand` (no `agree` yet), `approach` (no answer yet) or `work`. A repository with a gap in its tools also has `checks` (§8, Static analysis). A new project also has `project` and `standards` (§8, A new project). A repository with code whose user wants another structure has `restructure` (§8, The design approach). `next` prints the phase file of the step, and the brief comes only with `work`.
+- **`step`**: `spec.py` holds each phase at `understand` (no `agree` yet), `approach` (no answer yet) or `work`. A spec that waits for a companion skill has `companions` before its design. A new project also has `project` (§8, A new project). A repository with code whose user wants another structure has `restructure` (§8, The design approach). `next` prints the phase file of the step, and the brief comes only with `work`.
 - **Explorers**: each one gets one focus and writes one file, so they run at the same time. `explore` refuses `architecture` and `stack` before the requirements exist. An empty repository needs no explorer.
 - **Rounds**: a round has at most 4 questions that do not depend on each other. The agent uses the question tool of the harness, for the gates too. The chat is only for a harness with no such tool. The first version asked one question in each message, and an interview took too many turns.
 - **Recommendation**: the first option of each question has "(Recommended)" at the end of its label. In the eval of 2026-12-28, the agent wrote the word only in the description, because the rule did not say which part. The eval checks the label.
@@ -244,6 +239,7 @@ These lines come from a file of an explorer, or from `diagnosis.md`:
 | `**Test command:**` | One command for each suite, or `none` for a repository with no suite yet |
 | `**Start:**` | A command that starts a service, for example a database in Docker |
 | `**Tools:**` | The commands that check lint, format and types in this repository, in any language |
+| `**Missing:**` | Each gap, for example `Go lint`. The user gets one offer for it |
 | `**Standards:**` | The `coding-standards` references that the change touches. `spec.py` puts them on a `STANDARDS` line of each brief and in each extract |
 | `**ADRs:**` | The Accepted ADRs that the request touches. `spec.py` puts them on an `ADRS` line of the briefs for the documents |
 
@@ -509,7 +505,7 @@ OPEN: <decisions for the user, or none>
 
 ```json
 {
-  "schema": 2, "name": "book-holds", "workflow": "requirements-first", "design_level": null,
+  "schema": 3, "name": "book-holds", "workflow": "requirements-first", "design_level": null,
   "base_commit": "3f2a…", "test_commands": ["cd backend && pytest", "cd frontend && npx vitest run"],
   "start_command": "docker compose up -d --wait db",
   "phase": "design", "status": "awaiting_approval",
@@ -518,7 +514,8 @@ OPEN: <decisions for the user, or none>
   "artifacts": {
     "design": {"sha256": "…", "inputs": {"requirements": "…"}, "approved": {"at": "…", "quote": "yes, approved"}}
   },
-  "optional": null, "mode": "parallel",
+  "optional": null, "mode": "parallel", "time_limit": 15,
+  "tools": {"lint": ["make lint"]}, "missing": ["Python types"], "offers": {"Python types": "ty"}, "wait": [],
   "tasks": {"1": {"status": "done", "attempts": 1, "red": {"exit": 1, "log": "…"}, "green": {"exit": 0, "log": "…"}}},
   "runs": [{"id": "r7", "phase": "design", "result": "reports/r7.json"}]
 }
@@ -527,12 +524,16 @@ OPEN: <decisions for the user, or none>
 - `status`: `running`, `awaiting_approval`, `blocked`, `done`.
 - `test_commands`: one command for each suite. An empty list means that the repository has no suite yet.
 - `start_command`: from `**Start:**` in a file of an explorer or in `diagnosis.md`, or from `start` of the setup task after it passes. `spec.py` runs it before the baseline, `red`, `green` and the wave check. A failure stops the run, and the attempt does not count.
-- `diagnosis`: in a bugfix, the cause, the red command with its exit code and log (or the evidence of the app), and the paths of the red tests.
+- `diagnosis`: in a bugfix, the cause, the red command with its exit code and log (or the evidence of the app), and the paths of the red tests. With no proof, it has `not_reproduced` (the words of the user) and `log`.
 - `lease`: stops two runs on the same spec.
 - `understanding`, `approach`: the confirmation of the user, and the selected approach. `null` stops the brief of the document. A finished spec that a sync opened has no key.
-- `project`: only in a new project. `null` until the round, then `{"approaches": {"server": "Layered"}, "folders": ["server", "web"], "tree": ["server", "server/app"], "standards": "wait", "verify": ".claude/skills/verify-app", "tool": "agent-browser"}`. `standards` is `wait`, `done` or `no`.
+- `project`: only in a new project. `null` until the round, then `{"approaches": {"server": "Layered"}, "folders": ["server", "web"], "tree": ["server", "server/app"], "verify": ".claude/skills/verify-app", "tool": "agent-browser"}`.
 - `restructure`: only in a repository with code whose user wants another structure. `{"request": "…"}` until the answer. Then it also has `approaches`, `folders`, `tree` and `move` (`all`, `modules` or `none`).
-- `checks`: `{"want": ["lint", "types"], "add": ["Python lint=Ruff"]}`. `null` until the user answers. `want` has the kinds that need a command in the final task. `first` has the old files with a finding, from the first wave.
+- `tools`, `missing`: what an explorer or the diagnosis found. `null` in `tools` means that nobody looked, and the first gate says so.
+- `offers`: what the user accepted in this spec. `wait` has each companion skill that the design waits for. A no goes to `.specs/offers.json`, because it holds for the repository.
+- `time_limit`: the minutes of each command. `app_skipped`: the words of a user who wants no run of the app.
+- `sync`: only while a sync is open. `{"kinds": ["design", "tasks"], "resume": "execute"}` has the documents of its gate and the phase after it.
+- `checks`: `{"want": ["lint", "types"], "add": ["Python lint=Ruff"]}`. `want` has the kinds that need a command in the final task. `first` has the old files with a finding, from the first wave.
 - `schema`: the version of this file. `spec.py` refuses another version. It does not convert an old state.
 - `mode`: `parallel`, `serial` or `single`, with the exact words in `mode_choice`. A missing value means `parallel`.
 - `optional`: the choice at the tasks gate, `{"property": true, "e2e": false, "quote": "…"}`.
@@ -820,7 +821,7 @@ flowchart LR
 - **New** is a statement of the agent: "this repository has no source code yet". The user corrects it. A script cannot know this, because it does not know each language. A bugfix is never a new project.
 - **Library list:** the script checks only that the answer of the user is recorded. The agent goes through each need of the project, with the rows of the tables as examples.
 - **Folders:** they come with the design approach. See The design approach above. `spec-explorer` researches only a platform with no file. `design.md` adds the files to the selected tree.
-- **Standards:** they come from another session, because their docs and skills fill a context. The design waits, and the run gives its lease back. `next` continues when the skill exists, also if a person wrote it. `project --standards no` ends the wait.
+- **Standards:** they come from another session, because their docs and skills fill a context. The design waits, and the run gives its lease back. `next` continues when the skill exists, also if a person wrote it. `offer --no standards` ends the wait. A repository with code waits in the same way.
 - **Verify skill:** the design gets its V cases before the skill exists. The kind `verify-skill` is the task between `final` and `verify-app`. The main agent does it, because the skill needs the running app and the answers of the user. `green` runs `verify_lint.py`, and a finding costs no attempt.
 - A skill that exists gets no question. A no is in the state, so the question does not come again.
 
@@ -841,8 +842,8 @@ The app of the first full run of eval 1 had no linter, no formatter and no type 
 | Hook before a commit | format, lint, types, Gitleaks | Staged files. The type check reads the full project |
 | Final task, after the full suite | lint, format, types | The full project. Only a file that this spec changed can stop the task |
 
-- **New project:** the user selects the tools in the library list. The tables of `tech-stack` have the rows Lint, Format and Types.
-- **Existing project:** `spec-explorer` finds the commands for lint, format and types, in any language. `spec` asks one time about a gap. It never offers to replace a tool. A no goes to `.specs/checks.json`, so no later spec asks again. A bugfix gets no offer.
+- **New project:** the user selects the tools in the library list, and `approach --add` records them. The tables of `tech-stack` have the rows Lint, Format and Types.
+- **Existing project:** `spec-explorer` finds the commands for lint, format and types, in any language. `spec` asks one time about a gap, in the round of the companion skills. It never offers to replace a tool. A no goes to `.specs/offers.json`, so no later spec asks again. A bugfix gets no offer.
 - **The first task** adds the tools, the settings and the two hooks. `checks/guide.md` has the forms for Claude Code, Codex, Copilot and Devin. If a CI file exists, the task adds the same commands to it.
 - **Old findings:** `wave` runs each check one time before the change is complete, and keeps the old files with a finding. `green` of the final task reads the paths in the output. It gives the number of the other findings, and they do not stop the task. An old file with an old form stays, because a full format hides the change in the diff.
 - **A review fix** opens the final task again, so the checks also run again.

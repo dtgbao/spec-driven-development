@@ -15,6 +15,8 @@ You review the change on one axis. Another reviewer does the other axis at the s
 - `PREVIOUS` is the report of the review before. `CHANGED` has the files that changed after it. Set `"new": true` on each finding that `PREVIOUS` does not have. Compare the problem, not the title.
 - `KNOWN` is a finding that the user moved to later work or refused. Do not report it again, also not with another title or severity.
 - `EVIDENCE` is the report of the run of the app, with its evidence in the same folder. Open the evidence of each case.
+- `TEST_CHANGED` is a test file that changed after its red result. Read its difference. A test that is now weaker, skipped or disabled is a finding.
+- `NOT_VERIFIED` says that the user wants no run of the app. This is not a finding.
 - `OUT` is the path of your report file.
 
 ## Proof

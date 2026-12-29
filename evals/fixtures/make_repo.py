@@ -5,7 +5,7 @@ Usage: make_repo.py TARGET_DIR [lending|fresh|shop|expenses|assets-app|expenses-
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
-shop:    the shop-core app at the end of the old eval 6: the code and .specs/shop-core at the CHOOSE step of single mode.
+shop:    the shop-core app at the end of the old eval 6: the code and .specs/shop-core after the required tasks of single mode.
          No commit, as in that run. @PLUGIN@ in the spec state becomes the path of this plugin.
 expenses: expense reports with modules to reuse (settings, errors, retry, file checks) and three offline cloud SDKs.
          The history gives the reason of each module.
@@ -33,9 +33,6 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/spec/scripts"))
-import checks
 
 FIXTURES = Path(__file__).resolve().parent
 APP = FIXTURES / "lending"
@@ -308,24 +305,35 @@ def desk(repo: Path, variant: str) -> None:
     )
 
 
-def no_tools(repo: Path) -> None:
-    """The user refused the missing lint, format and type tools, so no eval of another subject gets this question."""
-    if gaps := checks.missing(repo):
-        path = repo / checks.REFUSED
-        path.parent.mkdir(exist_ok=True)
-        no = {gap: {"quote": "No, not in this project.", "at": "2026-06-01T09:00:00Z"} for gap in gaps}
-        path.write_text(json.dumps({"no": no}, indent=2) + "\n", encoding="utf-8")
+def no_offers(repo: Path, *languages: str) -> None:
+    """The user refused the companion skills and the missing tools, so no eval of another subject gets these questions."""
+    names = ["standards", "verify", "design-approach"]
+    names += [f"{language} {kind}" for language in languages or ("Python",) for kind in ("lint", "format", "types")]
+    path = repo / ".specs/offers.json"
+    path.parent.mkdir(exist_ok=True)
+    no = {n: {"answer": "no", "quote": "No, not in this project.", "at": "2026-06-01T09:00:00Z"} for n in names}
+    path.write_text(json.dumps(no, indent=2) + "\n", encoding="utf-8")
 
 
 def saved_spec(repo: Path, fixture: str, gate: str) -> None:
     """Play the saved artifacts through spec.py, up to the open gate."""
     level = LEVELS.get(fixture)
     {"assets-high": fresh, "asset-storage": empty, "invoices-go": invoices_go}.get(fixture, expenses)(repo)
-    no_tools(repo)
+    new = fixture in ("assets-high", "asset-storage")  # no source code exists
+    if not new:
+        no_offers(repo, "Go" if fixture == "invoices-go" else "Python")
     name, workflow, request, gates = SAVED[fixture]
     src, spec, run = FIXTURES / ("assets" if level else fixture), repo / ".specs" / name, flow(repo, name)
     answers = dict(part.split("\n", 1) for part in (src / "answers.txt").read_text().split("== ")[1:])
-    run("new", "--workflow", workflow, "--request", request, *(["--design-level", level] if level else []))
+    run(
+        "new",
+        "--workflow",
+        workflow,
+        "--request",
+        request,
+        *(["--design-level", level] if level else []),
+        *["--new-project"] * new,
+    )
     shutil.copy(src / "exploration.md", spec / ".flow/exploration/behavior.md")
     for phase, quote in gates.items():
         for block in answers.get(phase, "").strip().split("\n\n"):
@@ -403,12 +411,13 @@ def main() -> int:
             saved_spec(repo, fixture, part)
         else:
             {"steering": steering, "desk": desk, "done": done}[fixture](repo, part)
-            no_tools(repo)
+            no_offers(repo)
         print(repo)
         return 0
     if kind != "lending":
         {"fresh": fresh, "shop": shop, "expenses": expenses, "assets-app": assets_app}[kind](repo)
-        no_tools(repo)
+        if kind != "fresh":  # a new project gets the questions of its own round
+            no_offers(repo, "Python", *["TypeScript"] * (kind == "shop"))
         print(repo)
         return 0
     shutil.copytree(APP, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
@@ -437,7 +446,7 @@ def main() -> int:
                 p.write_text(t)
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", message, date=date)
-    no_tools(repo)
+    no_offers(repo)
     print(repo)
     return 0
 

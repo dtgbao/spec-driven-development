@@ -45,7 +45,7 @@ Read all the sources before the first question about a rule. Each question must 
 2. The `skill` lines of `CONFIG`: the other skills of the project. Check each claim against the code: each path, symbol, command and flag. A false claim is a `CONFLICT`. Mark each skill:
    - `MERGE`: it holds coding rules. Its true rules go into the topics. Section 5 deletes it after a yes.
    - `KEEP`: it holds a workflow, for example a review or a release. If it repeats a rule, it gets a pointer to `coding-standards`.
-3. The lint, format and type configs. Run `python3 <folder of this file>/../spec/scripts/checks.py` for the tools and the gaps. Find what each config enforces. Do this before you count a pattern in the code, because a config can already enforce the pattern.
+3. The lint, format and type configs. Look at the manifests, the settings and the CI files, for each language. Name each language with no tool as a gap. Find what each config enforces. Do this before you count a pattern in the code, because a config can already enforce the pattern.
 4. The decision records. Run `python3 <folder of this file>/../spec-adr/scripts/adr.py find`, and read each accepted record. A record already gives its decision, so no rule repeats it.
 5. The code, and `git log` of the files that set a rule.
 6. The official docs of each `STACK` version, as `sources.md` says.
@@ -202,7 +202,7 @@ A kept docs form adds its docs page to `## Reference` of the rule. Apply the fil
    - The proposals for a linter and for a test. The user can start a spec for them.
    - The debt that no rule covers, and the items that the user did not decide.
 
-   A `MISSING` line of `checks.py`, or a config of few rules, is a finding of the report. The next `/sdd:spec new` offers the missing tools.
+   A gap in the tools, or a config of few rules, is a finding of the report. The next `/sdd:spec new` offers the missing tools.
 8. Tell the user to read the files and to commit them. A team reviews a standard as it reviews code. If the harness does not show the skill, start a new session.
 
 ## Update

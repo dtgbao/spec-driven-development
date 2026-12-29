@@ -34,7 +34,7 @@ Each other finding is later work. It does not stop the merge, and it needs no qu
 
 Your message has these parts, and no other text of the report:
 
-1. The text after `SAY`, with its link unchanged. The link opens the report: the findings, the proofs, the notes and the run of the app are all there.
+1. The text after `SAY`, with its link unchanged. It also says "Not verified in the app" or "The bug was not reproduced", if that is so. The link opens the report: the findings, the proofs, the notes and the run of the app are all there.
 2. One line with the command that shows the change: `git diff <BASE>`. The plugin makes no commit.
 3. The question. Name a finding by its ID and title only.
 

@@ -22,13 +22,15 @@ TOOL explore <name> behavior history "domain: <question>"
 
 | Focus | Use it when |
 |---|---|
-| `behavior` | The repository has code. It finds what people see today, the rules, the limits and the test commands |
+| `behavior` | The repository has code. It finds what people see today, the rules, the limits, the test commands and the commands for lint, format and types |
 | `history` | The request can change a rule that exists. It finds the reasons and the decision records |
 | `domain` | The rules of the domain are not known to you or the user. It searches the web for one question |
 
-Use no explorer only if the repository has no code and no question about the domain is open. Then run `TOOL set <name> test_command none`.
+Use no explorer only if the repository has no code and no question about the domain is open.
 
 Read each file in `.flow/exploration/`. Do not ask what it answers. List each decision of `## Why it is so` that the request conflicts with.
+
+If `next` printed an `OFFERS` line, or an explorer wrote a `**Missing:**` line, read `companions.md` now. Its questions go into the rounds below. `agree` needs an answer for each offer.
 
 ## 2. Interview
 

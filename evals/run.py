@@ -210,7 +210,7 @@ def waiting(text: str) -> bool:
     tail = text[-1500:]
     return bool(
         re.search(
-            r"\?|`(CONTINUE|CHOOSE|GATE|BLOCKED)\b|\b(reply|choose|pick|select|answer|approve|options?|confirm|which|decide|tell me|let me know|waiting for)\b",
+            r"\?|`(CONTINUE|GATE|BLOCKED)\b|\b(reply|choose|pick|select|answer|approve|options?|confirm|which|decide|tell me|let me know|waiting for)\b",
             tail,
             re.IGNORECASE,
         )

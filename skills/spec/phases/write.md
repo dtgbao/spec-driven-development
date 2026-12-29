@@ -1,6 +1,6 @@
 # Phase: write the documents
 
-You write the documents yourself. The phase `plan` has three documents and one gate. Each other phase has one.
+You write the documents yourself. The phase `plan` has three documents and one gate. Each other phase has one. After an edit of an approved document, the phase is `sync`: its file is `sync.md`.
 
 ## 1. Write
 
@@ -28,7 +28,9 @@ Show the gate to the user:
 - Each `Not now` line: the practice that the design leaves out, and what would make it necessary.
 - The `Only an app flow proves` line: these criteria have no test, so only the running app proves them.
 - The `New folders outside the selected tree` line. Give the reason for each folder. The user can refuse one.
-- What a yes means (see the table), and the `OPTIONAL` line, if the gate has one.
+- What a yes means (see the table).
+- The `NOT REPRODUCED` line in full: the fix has no proof that the bug is real.
+- The `TOOLS` line: no explorer looked for the lint, format and type commands. Find them, write the `**Tools:**` line into `.flow/exploration/behavior.md`, and run `gate` again.
 - The `CONTINUE` line.
 
 | Phase | A yes means |
@@ -45,11 +47,12 @@ Ask one round:
 
 1. "Do you approve `<files>`?" Options: `Approve`, `Change something`, and `Dig deeper` if the gate has an `OPTION` line. `Dig deeper` starts `spec-analyst`: read `analyze.md`.
 2. If the gate has a `MODE` line: "How do the tasks run?" The options are its three modes, with the cost and the speed of each. Parallel is the default.
-3. If the gate has a `MODE` line: "Where does the code run?" Options: `New session (Recommended)`, because the files have all that it needs and the context stays small, and `This session`.
+3. If the gate has an `OPTIONAL` line: "Which optional tests do you want?" The options are the names on the line. Recommend `none` if the test cases cover each criterion. Else say what a test adds.
+4. If the gate has a `MODE` line: "Where does the code run?" Options: `New session (Recommended)`, because the files have all that it needs and the context stays small, and `This session`.
 
 After the answer:
 
-- `Approve`: with a mode, first run `TOOL mode <name> <mode> --quote "<exact words>"`. Then run `TOOL approve <name> --quote "<exact words>"`.
+- `Approve`: first run `TOOL mode <name> <mode> --quote "<exact words>"` and `TOOL optional <name> <choice> --quote "<exact words>"`, if the gate asked for them. `approve` refuses a plan whose optional tests have no answer. Then run `TOOL approve <name> --quote "<exact words>"`.
   - `approve` prints `ADR`: do the section "Record the decisions".
   - Then run `TOOL next <name>`, and start the phase that it prints in the same turn. Do not write a summary and stop: the user already said yes.
   - Only if the user selected a new session for the code: give the `CONTINUE` line instead, and stop.
@@ -66,7 +69,7 @@ Each `DECISION` line of `approve` is a candidate for an architecture decision re
 1. Select the significant ones: a real alternative existed, and a later change of the choice is expensive. Examples are the design approach, a dependency, a data model, a public interface, the owner of a state, or the owner of the commit.
 2. Ask one question: "Do you want to record these decisions in `docs/adr/`?" List each candidate in one line: record or skip, and the reason.
    - A design approach that the user selected is the first item, and you recommend to record it. The next spec then follows the same structure.
-   - If a repository with code has no record of its design approach, offer that record. Use the name that the design gives.
+   - An `OFFER design-approach` line: this repository has code. If no decision record holds its design approach, offer that record in the same question, with the name that the design gives. Then run `TOOL offer <name> --yes design-approach - `, or `--no design-approach`, with the question and the exact answer. A no holds for each later spec.
    - If no candidate is significant, recommend no.
    If the user already answered, do not ask.
 3. On a yes, read the file on the `ADR` line and do its steps for the decisions that the user selected.

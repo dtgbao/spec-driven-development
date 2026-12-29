@@ -12,7 +12,7 @@ The prompt names a `BRIEF` file. Read it first. `FOCUS` is your job: do only the
 
 Write one line for each fact that the change can touch, and nothing else. Write facts, not proposals. Prove each one with a `file:line`, a commit or a page. If no source gives a reason, write "unknown". Change no other file.
 
-If the brief has the line `FIND the test commands`, also do the part Test commands.
+If the brief has the line `FIND the test commands`, also do the part Test commands. If it has the line `FIND the lint, format and type commands`, also do the part Tools.
 
 ## behavior
 
@@ -85,7 +85,7 @@ How the code is built where the change goes.
 3. Name the design approach of the code. Read the `APPROACHES` file, and the overview of the platform that it names. Read the nearest option with `sed '/^## Code$/,$d' <file>`. Compare the folders and the imports of three modules with it. If the code follows none, or the brief has no `APPROACHES` line, write "none" and what the modules near the change do.
 4. Find the tests that cover the behavior, and the interface that they use.
 5. If the brief has `ADR` lines, do steps 2 to 5 of the part history for the records of this architecture.
-6. Look for `coding-standards/SKILL.md`, or the old `coding-standard/SKILL.md`, in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it exists, read `rules/_topics.md` next to it. Select each topic that has a kind of task and no glob, if the change has such a task. A script selects the topics with globs.
+6. Look for `coding-standards/SKILL.md` in `.claude/skills/`, `.agents/skills/` and `.github/skills/`. If it exists, read `rules/_topics.md` next to it. Select each topic that has a kind of task and no glob, if the change has such a task. A script selects the topics with globs.
 
 ```markdown
 # Exploration: architecture
@@ -138,6 +138,20 @@ Find the command that runs each full suite, for example one for the backend and 
 ```
 
 One line for each suite. A repository with no suite gets `**Test command:** none`.
+
+## Tools
+
+Find how this repository checks its code, in any language. Look in the manifests, the scripts, the settings, the hooks and the CI files. Run each check one time without a pipe. Old findings are no problem: write only the command. Use a command that changes no file.
+
+```markdown
+**Tools:** lint `<command>`, format `<command>`, types `<command>`
+**Missing:** `<language> lint`, `<language> format`, `<language> types`
+```
+
+- One `**Tools:**` line has all commands. Write the kind before each command. With no tool, write `**Tools:** none`.
+- `**Missing:**` has each gap of a language that people write by hand in this repository, for example `Go lint`. A compiler that checks the types is not a gap. With no gap, write `**Missing:** none`.
+- A `NO` line of the brief is a tool that the user refused. Leave it out.
+- Do not name a tool that would close a gap, and install nothing.
 
 ## options
 

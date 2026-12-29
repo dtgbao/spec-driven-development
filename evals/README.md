@@ -26,7 +26,7 @@ Two kinds of eval exist:
 | `cases.py` | Loads the evals of each JSON file under `cases/`. `run.py` and `grade.py` import it. An eval id is unique over all files. |
 | `fixtures/lending/` | The lending library app. Eval 24, `tests/test_spec.py`, `tests/test_adr.py` and `tests/test_steering.py` use it. |
 | `fixtures/fresh/` | A new bookings project: a README and two manifests with pinned versions. No code. |
-| `fixtures/shop/` | The shop-core app at the end of the old eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` at `CHOOSE` in single mode. Evals 25 and 27 use it. |
+| `fixtures/shop/` | The shop-core app at the end of the old eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` after its required tasks in single mode. Its state and its spec have the old form, so part 4 of DESIGN.md must renew it. Evals 25 and 27 use it. |
 | `fixtures/expenses/` | An expense-report app with modules to reuse and offline editions of three cloud SDKs. Python standard library only. Eval 37 uses it. |
 | `fixtures/expenses-upload/` | The artifacts and the answers of the user for a spec over `expenses`. `make_repo.py` plays them through `spec.py` up to a gate. Eval 35 starts at the gate `design`. |
 | `fixtures/assets/` | The artifacts and the answers of the user for a design-first spec over `fresh`. `make_repo.py` plays them as `assets-high/<gate>`. `design.md` has three planted defects: do not correct them. Eval 36 starts at the gate `design`. |
@@ -118,7 +118,7 @@ Rules for a gate eval:
 
 - It starts at the previous gate: `"fixture": {"from": <id of the eval of the previous gate>}`. The eval of the first gate starts from a fixture. An eval can also start from a saved spec at the previous gate. Then it needs no earlier run.
 - Its prompt approves the previous artifact, for example `/sdd:spec continue shop-core. I approve design.md.`
-- Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at `awaiting_choice`.
+- Its stop rule is the state of its own gate: `{"phase": "<phase>", "status": "awaiting_approval"}`. The execute gate stops at the phase `review`.
 - Its expectations check only the artifact and the behavior of its own phase. The workflow eval checks the full run.
 - Write each item of `user_facts` for one topic. A sentence that answers a second question makes the simulated user give an answer too early, and the check of that question then fails.
 - `"base": <id>` takes the models, the efforts and the facts of the user from that eval. An expectation with the same text has the same check.
@@ -174,7 +174,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
     - The format of existing ADRs in a repository still wins.
     - Change `templates/adr.md`, `SKILL.md`, `adr.py`, `tests/test_adr.py` with its `BAD` cases, `tests/adr/`, the checks of evals 32 to 38 and DESIGN.md.
   - **The user agreed on this design for a new project (2026-12-26). Built on 2026-12-26 (DESIGN.md §8, A new project), and no run has checked it yet:**
-    - **New project:** Git has no source code file. A README, `CLAUDE.md` or a manifest alone is still a new project. `spec.py` decides, and prints `NEW PROJECT`. It holds in requirements-first, design-first and quick, never in a bugfix.
+    - **New project:** Git has no source code file. A README, `CLAUDE.md` or a manifest alone is still a new project. The agent says it with `new --new-project`, and `spec.py` prints `NEW PROJECT`. It holds in requirements-first, design-first and quick, never in a bugfix.
     - **Order:** requirements, approach with the full library list, one round, standards, `design.md`. The round asks for the folder structure, the coding standards and the verify skill with its tool.
     - **Folder structure:**
       - Each stack table gets 2 or 3 known layouts with one default. It also gets root layouts for more than one app. `spec-explorer` researches only a stack with no layout.

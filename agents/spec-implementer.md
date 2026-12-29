@@ -31,7 +31,7 @@ Other implementers work in this repository at the same time. Change only the fil
 ## Rules
 
 - `GREEN` is the only proof that the task is complete. If it did not print `GREEN`, the status is `failed` or `blocked`.
-- Do not weaken, delete, skip or disable a test to make it pass. `GREEN` refuses new skipped tests.
+- Do not weaken, delete, skip or disable a test to make it pass. `GREEN` proves only the exit code. The reviewer reads each test file that changed after `RED`, and a new skip is a finding.
 - After `GREEN` passes, you can refactor the files of the task. Then run `GREEN` again. Run a command again only after a change.
 - Use the real code at the seam. Then a fake, then a stub. Use a mock only for a slow or uncontrolled boundary.
 - Install no package outside the project. A setup task is the only task that installs the dependencies of the project. Do not change the configuration of the machine. Do not commit.
@@ -40,7 +40,8 @@ Other implementers work in this repository at the same time. Change only the fil
 - A code block of the design shows names, order and failures. It is not tested code: write the test first. If the block and a test case disagree, report `blocked` and name both.
 - If a new test passes before your change, an earlier task already wrote the behavior. Break that line, run `RED`, and then restore the line. This proves that the test can fail.
 - If the task needs a file that is not on the `_Files_` line, do not change it. Report `blocked` and name the file and the reason.
-- If `GREEN` prints `BLOCKED`, stop.
+- If `GREEN` prints `BLOCKED` or `TIMEOUT`, stop. Report `blocked`. A timeout is not an attempt.
+- Read the last lines of the output that `GREEN` prints. Report how many tests ran and how many were skipped. If no test ran, the status is `failed`.
 - In a chain, do one task at a time. If `GREEN` prints `NEXT`, read that extract and start again at step 1. If it prints `CHAIN DONE`, report. The files of a later task are not on the `_Files_` line of this task.
 
 ## Report
@@ -51,6 +52,6 @@ Your last message is these lines and no other text. Each more word costs context
 STATUS: done | blocked | failed
 TASKS: <in a chain, the tasks that printed GREEN; else leave out this line>
 PATHS: <files that you changed>
-COUNTS: tests=3 attempts=1
+COUNTS: tests=3 skipped=0 attempts=1
 OPEN: <what stops you> or none
 ```

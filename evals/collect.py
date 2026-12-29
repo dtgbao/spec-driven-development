@@ -279,7 +279,7 @@ def collect(
         }
     else:  # no spec, for example a spec-steering session only
         state = {"workflow": None, "phase": None, "status": None}
-    commands = state.get("test_commands") or ([state["test_command"]] if state.get("test_command") else [])
+    commands = state.get("test_commands") or []
     runs = [subprocess.run(c, shell=True, cwd=repo, capture_output=True, text=True, check=False) for c in commands]
     suite = {
         "exit": max((r.returncode for r in runs), default=None),  # None: no suite yet

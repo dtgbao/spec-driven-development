@@ -26,7 +26,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from collections.abc import Collection
 
-import checks
 import spec_lint
 
 SKILL = Path(__file__).resolve().parents[1]
@@ -35,7 +34,7 @@ ADR_SKILL = SKILL.parent / "spec-adr" / "SKILL.md"
 STEERING_SKILL = SKILL.parent / "spec-steering" / "SKILL.md"
 VERIFY_GUIDE = SKILL.parent / "spec-setup" / "verify.md"
 PROPOSALS = "checks.md"  # what spec-steering leaves to a tool or a test, in the folder of a new project
-CHECK_FILE = re.compile(r"(?:check_file\.py|checks\.json|lefthook\.ya?ml|\.pre-commit-config\.yaml)$")
+CHECK_FILE = "check_file.py"  # the hook of this skill. The setup task that has it adds the tools
 CHECKS_GUIDE = SKILL / "checks" / "guide.md"  # the settings and the hooks of the lint, format and type tools
 BAD_REPORT = (ValueError, KeyError, TypeError, AssertionError)  # a report that does not have its form
 TOOL = f"python3 {Path(__file__).resolve()}"
@@ -51,7 +50,8 @@ DOCUMENTS = {  # the documents of each workflow, in order. The phase "plan" writ
     "bugfix": ["bugfix", "design", "tasks"],
     "quick": ["requirements", "design", "tasks"],
 }
-SCHEMA = 2  # 1: the format with the phase "intake" and the file intent.md
+PLAN_PHASES = ("tasks", "plan", "sync", "execute")  # the user can choose the mode and the optional tests
+SCHEMA = 3  # the version of state.json. An open spec of another version starts again
 APPROACH_PHASES = ("design", "plan")  # the user selects the approach and its stack before these documents
 UNDERSTAND = {  # the phase file that has the first interview of each workflow
     "requirements-first": "requirements",
@@ -73,6 +73,20 @@ ROUTES = {  # the skills next to this one. A user can install spec alone, so rou
     "STACK": SKILL.parent / "tech-stack" / "SKILL.md",
     "APPROACHES": SKILL.parent / "design-approaches" / "SKILL.md",
 }
+COMPANIONS = {  # the skills that make something for the repository of the user. Each one can be absent
+    "standards": STEERING_SKILL,
+    "verify": VERIFY_GUIDE,
+    "design-approach": ADR_SKILL,
+}
+ASKED_FIRST = ("standards", "verify")  # the user gets these offers before the design
+GIVES = {  # what a companion skill gives, for the offer or the recommendation
+    "standards": "spec-steering writes the coding standards that each agent obeys",
+    "verify": "spec-setup writes a skill that starts the app and uses it as a user does, at the end of each spec",
+    "design-approach": "spec-adr records the decisions, so that the next spec follows them",
+}
+OFFERS = ".specs/offers.json"  # the answers of the user that hold for the repository, so that no later spec asks again
+DIFF_LINES = 200  # of the gate of a sync. The file has the rest
+TIME_LIMIT = 15  # minutes for one command. "spec.py set" changes it for a slow build
 MOVES = ("all", "modules", "none")  # a new design approach moves all code now, one module at a time, or nothing
 LEASE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
@@ -86,16 +100,10 @@ WORK = ".flow"
 ARTIFACTS = ("requirements", "bugfix", "design", "tasks")  # the only files that stay
 AFTER_TESTS = ("final", "verify-app")  # these tasks have no code, and they run again after each change
 AT_END = ("e2e", "verify-skill", *AFTER_TESTS)  # each one runs alone, after the tasks with code
-CODE_FILE = re.compile(
-    r"\.(py|[cm]?[jt]sx?|vue|svelte|astro|go|rs|java|kt|swift|mm?|dart|rb|cs|fs|php|c|cc|cpp|h|hpp|exs?|scala|lua|sql)$"
-)
-NOT_SOURCE = re.compile(  # hidden folders, documents, and the settings of a tool
-    r"(^|/)\.|^docs?/|(^|/)(setup\.py|conftest\.py|Package\.swift|[\w.-]+\.config\.[cm]?[jt]s|[\w-]+\.d\.ts)$"
-)
 VERIFY_FOLDER = re.compile(r"\.(claude|agents|github)/skills/verify-[a-z0-9]+(-[a-z0-9]+)*")
 MARK = {"pending": " ", "queued": "~", "red": "-", "failed": "-", "blocked": "-", "done": "x"}
+NO_COMMAND = (126, 127)  # the shell did not find the command, or cannot run it
 PROBED = ("confirmed", "false", "not tested")  # the results of a hypothesis
-NO_TESTS = re.compile(r"^(NO TESTS RAN|Ran 0 tests|no tests ran|collected 0 items)", re.MULTILINE)
 
 
 class Stop(Exception):
@@ -165,10 +173,10 @@ class Store:
         if not self.path.is_file():
             raise Stop(f"there is no spec {self.name} in {self.root / '.specs'}.", 2)
         state = json.loads(self.path.read_text(encoding="utf-8"))
-        if state.get("schema", 1) < SCHEMA:
+        if state.get("schema") != SCHEMA:
             raise Stop(
-                f"the spec {self.name} is open in the format of an older version of the plugin. Finish it with that version, "
-                f"or start it again: delete {self.rel(self.work)}, and run spec.py new {self.name}. The documents stay.",
+                f"{self.rel(self.path)} has another schema than {SCHEMA}. Start the spec again: delete {self.rel(self.work)}, "
+                f"and run spec.py new {self.name}. The documents stay.",
                 2,
             )
         return state
@@ -197,14 +205,11 @@ def order(state: dict) -> list[str]:
     return DOCUMENTS[state["workflow"]]
 
 
-def flow_of(state: dict) -> list[str]:
-    """The phases of this spec. A sync can give each document of the phase "plan" its own gate."""
-    return state.get("flow") or FLOWS[state["workflow"]]
-
-
 def outputs(state: dict, phase: str) -> list[str]:
     if phase == "plan":
         return order(state)
+    if phase == "sync":
+        return state["sync"]["kinds"]
     if phase == "requirements" and state["workflow"] == "design-first":
         return ["requirements", "design"]  # this phase writes the criterion IDs into the design
     return [phase] if phase in order(state) else []
@@ -218,32 +223,29 @@ def inputs(state: dict, phase: str) -> list[str]:
 
 
 def step(state: dict) -> str:
-    """The step inside a phase: understand, approach, checks, project, restructure, standards or work. A spec that sync
-    opened again has no such keys. Only a new project has the key "project". Only a repository with code that gets
-    another design approach has the key "restructure"."""
+    """The step inside a phase: understand, approach, project, restructure, companions or work. A spec that sync opened
+    again has no such keys. Only a new project has the key "project". Only a repository with code that gets another
+    design approach has the key "restructure". "wait" has the companion skills that the user wants before the design."""
     if state.get("understanding", True) is None:
         return "understand"
     if state["phase"] in APPROACH_PHASES:
         if state.get("approach", True) is None:
             return "approach"
-        if state.get("checks", True) is None:
-            return "checks"
         if state.get("project", True) is None:
             return "project"
         if "folders" not in state.get("restructure", {"folders": []}):
             return "restructure"
-        if (state.get("project") or {}).get("standards") == "wait":
-            return "standards"
+        if state.get("wait"):
+            return "companions"
     return "work"
 
 
 OPEN_STEP = {
     "understand": "the user did not confirm your understanding",
     "approach": "the approach has no answer",
-    "checks": "the missing lint, format or type tools have no answer",
     "project": "the design approach and the folders of the new project have no answer",
     "restructure": "the new design approach has no answer",
-    "standards": "the design waits for the coding-standards skill",
+    "companions": "the design waits for a skill that the user wants",
 }
 
 
@@ -289,9 +291,12 @@ def need_decisions(store: Store, state: dict, quote: str) -> None:
 
 
 def advance(state: dict) -> None:
-    flow = flow_of(state)
-    i = flow.index(state["phase"]) + 1
-    state["phase"], state["status"] = (flow[i], "running") if i < len(flow) else ("done", "done")
+    flow = FLOWS[state["workflow"]]
+    if state["phase"] == "sync":
+        state["phase"], state["status"] = state.pop("sync")["resume"], "running"
+    else:
+        i = flow.index(state["phase"]) + 1
+        state["phase"], state["status"] = (flow[i], "running") if i < len(flow) else ("done", "done")
     state["lease"] = None
 
 
@@ -311,11 +316,9 @@ CHOICES = {"none": (False, False), "property": (True, False), "e2e": (False, Tru
 
 
 def chosen(state: dict) -> tuple[bool, bool]:
-    """(property tests, end-to-end tests) that the user selected after the required tasks."""
-    opt = state.get("optional")
-    if opt is True:  # an older state: one choice for all optional steps
-        return True, True
-    return (bool(opt.get("property")), bool(opt.get("e2e"))) if isinstance(opt, dict) else (False, False)
+    """(property tests, end-to-end tests) that the user selected at the gate of the tasks."""
+    opt = state.get("optional") or {}
+    return bool(opt.get("property")), bool(opt.get("e2e"))
 
 
 def optional_work(spec: spec_lint.Spec) -> tuple[list[str], list[str]]:
@@ -326,19 +329,22 @@ def optional_work(spec: spec_lint.Spec) -> tuple[list[str], list[str]]:
     ]
 
 
+def optional_names(spec: spec_lint.Spec) -> list[str]:
+    """The choices of the user at the gate of the tasks. Empty: the plan has no optional step."""
+    props, e2e = optional_work(spec)
+    if not props and not e2e:
+        return []
+    return ["property"] * bool(props) + ["e2e"] * bool(e2e) + ["both"] * bool(props and e2e) + ["none"]
+
+
 def agent_for(kind: str) -> str:
     """spec-e2e drives the running app. spec-implementer writes all code and all tests."""
     return "spec-e2e" if kind == "verify-app" else "spec-implementer"
 
 
 def find_verify_skills(store: Store) -> list[str]:
-    """Each verify-<app> skill of the repository. The feature map shows that spec-setup wrote it, or a compatible tool."""
-    return [
-        store.rel(p)
-        for folder in SKILL_FOLDERS
-        for p in sorted((store.root / folder).glob("verify-*/SKILL.md"))
-        if (p.parent / "features" / "README.md").is_file()
-    ]
+    """Each verify-<app> skill of the repository, also one that a person wrote."""
+    return [store.rel(p) for folder in SKILL_FOLDERS for p in sorted((store.root / folder).glob("verify-*/SKILL.md"))]
 
 
 def find_adrs(store: Store) -> list[str]:
@@ -359,10 +365,8 @@ def find_adrs(store: Store) -> list[str]:
 
 
 def test_commands(state: dict) -> list[str]:
-    """One command for each suite. An older state holds one string in test_command."""
-    if state.get("test_commands") is not None:
-        return list(state["test_commands"])
-    return [state["test_command"]] if state.get("test_command") else []
+    """One command for each suite."""
+    return list(state.get("test_commands") or [])
 
 
 def start_services(store: Store, state: dict) -> None:
@@ -373,7 +377,7 @@ def start_services(store: Store, state: dict) -> None:
     code, log = run_command(store, command, "start")
     if code:
         raise Stop(
-            f"START failed: `{command}` exit={code}. LOG {store.rel(log)}\n{failures(log)}\n"
+            f"START failed: `{command}` exit={code}. LOG {store.rel(log)}\n{tail(log)}\n"
             "Start the service, then run the same command again. This attempt does not count.",
             5,
         )
@@ -390,14 +394,12 @@ def phase_file(state: dict) -> Path:
     phase, now_ = state["phase"], step(state)
     if now_ == "understand":
         name = UNDERSTAND[state["workflow"]]
-    elif now_ in ("approach", "checks", "project"):
+    elif now_ in ("approach", "project", "companions"):
         name = now_
-    elif now_ == "standards":
-        name = "project"
     elif now_ == "restructure":
         name = "design-approach"
     else:
-        name = phase if phase in ("diagnose", "execute", "review") else "write"
+        name = phase if phase in ("diagnose", "execute", "review", "sync") else "write"
     return PHASE_DIR / f"{name}.md"
 
 
@@ -406,25 +408,24 @@ def link(store: Store, *paths: Path) -> str:
     return " ".join(f"[{p.name}]({store.rel(p)})" for p in paths)
 
 
-def save_change(store: Store, state: dict, kinds: list[str]) -> None:
-    """During a sync, keep the differences of each artifact for the next one."""
-    old_dir = store.work / "approved"
-    old_dir.mkdir(exist_ok=True)
+def change_diff(store: Store, kinds: list[str]) -> str:
+    """The differences of the documents since their approval. It also goes to a file, for the brief and the user."""
+    out = []
     for k in kinds:
-        new, old = store.artifact(k), old_dir / f"{k}.md"
-        if state["artifacts"].get(k, {}).get("stale") and old.is_file():
-            diff = "".join(
-                difflib.unified_diff(
-                    old.read_text(encoding="utf-8").splitlines(True),
-                    new.read_text(encoding="utf-8").splitlines(True),
-                    f"approved/{k}.md",
-                    f"{k}.md",
-                    n=1,
-                )
-            )
-            with open(store.work / "reports" / "change.diff", "a", encoding="utf-8") as f:
-                f.write(diff)
-        old.write_text(new.read_text(encoding="utf-8"), encoding="utf-8")
+        old = store.work / "approved" / f"{k}.md"
+        if old.is_file() and store.artifact(k).is_file():
+            before, after = (p.read_text(encoding="utf-8").splitlines(True) for p in (old, store.artifact(k)))
+            out += difflib.unified_diff(before, after, f"approved/{k}.md", f"{k}.md", n=1)
+    diff = "".join(out)
+    (store.work / "reports" / "change.diff").write_text(diff, encoding="utf-8")
+    return diff
+
+
+def save_approved(store: Store, kinds: list[str]) -> None:
+    folder = store.work / "approved"
+    folder.mkdir(exist_ok=True)
+    for k in kinds:
+        shutil.copy(store.artifact(k), folder / f"{k}.md")
 
 
 def go_on(name: str) -> str:
@@ -439,16 +440,13 @@ def words(value: str) -> str:
     return (sys.stdin.read() if value == "-" else value).strip()
 
 
-def is_new_project(store: Store) -> bool:
-    """No source file exists. A README, a CLAUDE.md, a manifest or the settings of a tool do not count."""
-    return not any(CODE_FILE.search(f) and not NOT_SOURCE.search(f) for f in repo_files(store))
-
-
 def cmd_new(store: Store, a) -> None:
     if store.path.exists():
         raise Stop(f"the spec {store.name} exists. Use: /sdd:spec continue {store.name}", 2)
     if a.workflow == "design-first" and not a.design_level:
         raise Stop("design-first needs --design-level high or --design-level low. Ask the user.", 2)
+    if a.new_project and a.workflow == "bugfix":
+        raise Stop("a repository with no source code has no bug.", 2)
     request = words(a.request)
     if not request:
         raise Stop("--request must hold the exact request of the user.", 2)
@@ -464,6 +462,12 @@ def cmd_new(store: Store, a) -> None:
         "base_commit": head.stdout.strip() if head.returncode == 0 else None,
         "test_commands": [],
         "start_command": None,
+        "time_limit": TIME_LIMIT,
+        "tools": None,  # the lint, format and type commands that somebody found
+        "missing": [],  # the kinds with no tool, for example "Go lint"
+        "checks": {"want": [], "add": []},  # what the final task runs, and the tools that this spec adds
+        "offers": {},  # what the user wants of the companion skills and the missing tools
+        "wait": [],
         "baseline": None,
         "phase": FLOWS[a.workflow][0],
         "status": "running",
@@ -478,15 +482,16 @@ def cmd_new(store: Store, a) -> None:
         "approach": None,  # the approach and the stack that the user selected
         "parked": [],  # technical wishes from the interview about the requirements
     }
-    new_project = a.workflow != "bugfix" and is_new_project(store)
-    if new_project:
-        state["project"] = None  # the design approach, the standards and the verify skill that the user selects
-        state["no_suite"] = True
+    if a.new_project:
+        state["project"] = None  # the design approach and the verify skill that the user selects
+        state["no_suite"], state["tools"] = True, {}
     (store.work / "request.md").write_text(request + "\n", encoding="utf-8")
     store.path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     print(f"CREATED {store.rel(store.dir)} workflow={a.workflow}")
-    if new_project:
+    if a.new_project:
         print("NEW PROJECT The repository has no source code. Start no explorer for its code.")
+    if a.workflow != "bugfix":
+        print("".join(f"{l}\n" for l in recommend(store, ASKED_FIRST)), end="")
     cmd_next(store, argparse.Namespace(run=None, take=False))
 
 
@@ -522,10 +527,11 @@ def cmd_next(store: Store, a) -> None:
                 if v["status"] == "blocked":
                     print(f"BLOCKED task {t} after {v['attempts']} attempts. LOG {v.get('log')}")
             print(f"Ask the user. Then run: spec.py unblock {store.name} TASK")
-        open_ = settle_standards(store, state) if step(state) == "standards" else []
+        if step(state) == "companions":  # a skill can also come from a person
+            state["wait"] = [n for n in state["wait"] if not made(store, n)]
         print(f"READ {phase_file(state)}")
-        if open_:
-            print_standards(store, open_)
+        if step(state) == "companions":
+            print_wait(store, state)
             state["lease"] = None  # this session stops here, and a later one continues
             return
         if step(state) != "work":
@@ -538,8 +544,6 @@ def cmd_next(store: Store, a) -> None:
             print(f"BRIEF {store.rel(write_brief(store, state))}")
         if phase == "diagnose":
             start_diagnosis(store)
-        if any(v.get("stale") for v in state["artifacts"].values()):
-            print(f"SYNC an earlier artifact changed. READ {PHASE_DIR / 'sync.md'}")
 
 
 def route(word: str) -> list[str]:
@@ -553,6 +557,8 @@ def print_interview(store: Store, state: dict) -> None:
     print(f"IN {' '.join(store.rel(f) for f in known(store, *before))}")
     for asked in state.get("asked", []):
         print(f"ASKED {asked}")
+    if "project" not in state and (names := open_offers(store, state)):
+        print(f"OFFERS {', '.join(names)}. After the explorers, READ {PHASE_DIR / 'companions.md'}")
     if step(state) == "understand":
         print(f"The brief of this phase comes after: spec.py agree {store.name} …")
         return
@@ -561,12 +567,8 @@ def print_interview(store: Store, state: dict) -> None:
     if "restructure" in state:
         print(f"RESTRUCTURE {state['restructure']['request']}")
     print("".join(f"{l}\n" for l in route("STACK")), end="")
-    if step(state) == "checks":
-        print("\n".join(checks.lines(store.root)))
-        print(f"The brief of this phase comes after: spec.py checks {store.name} …")
-        return
     if step(state) == "project":
-        print(f"ASK approach {' '.join(open_offers(store))}".strip())
+        print(f"ASK approach {' '.join(open_offers(store, state))}".strip())
         print("".join(f"{l}\n" for l in route("APPROACHES")), end="")
         print(f"VERIFY_GUIDE {VERIFY_GUIDE}")
         print(f"The brief of this phase comes after: spec.py project {store.name} …")
@@ -580,33 +582,125 @@ def print_interview(store: Store, state: dict) -> None:
     print(f"The brief of this phase comes after: spec.py approach {store.name} …")
 
 
-def open_offers(store: Store) -> list[str]:
-    """The skills that a new project does not have yet. A skill that exists gets no question."""
-    return ["standards"] * (not standards_skills(store)) + ["verify"] * (not find_verify_skills(store))
+def answers(store: Store) -> dict[str, dict]:
+    """The answers that hold for the repository: {"verify": {"answer": "no", "quote": …}}."""
+    path = store.root / OFFERS
+    try:
+        found = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        return {k.lower(): v for k, v in found.items() if v["answer"]}
+    except (*BAD_REPORT, AttributeError):
+        return {}
 
 
-def settle_standards(store: Store, state: dict) -> list[str]:
-    """Take the coding-standards skill if it exists, also one that a person wrote. Return what is open."""
-    skill = next((s for s in standards_skills(store) if (s / "SKILL.md").is_file()), None)
-    if not skill:
-        return ["no coding-standards skill exists"]
-    state["project"]["standards"] = "done"
-    state["standards"] = [store.rel(skill / "SKILL.md")]
-    return []
+def keep_answer(store: Store, name: str, answer: str, quote: str = "") -> None:
+    found = answers(store) | {name.lower(): {"answer": answer, "quote": quote, "at": stamp(now())}}
+    (store.root / OFFERS).write_text(json.dumps(found, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def print_standards(store: Store, open_: list[str]) -> None:
-    print("\n".join(f"WAIT {o}" for o in open_))
-    print(f"PROMPT Read {STEERING_SKILL} and do: new spec {store.name}")
-    print(f"COMMAND /sdd:spec-steering new spec {store.name}")
-    print(f"If the user does not want the standards now: spec.py project {store.name} --standards no")
-    print(go_on(store.name))
+def made(store: Store, name: str) -> bool:
+    """The repository has the result of the companion skill."""
+    return bool(standards_skills(store) if name == "standards" else find_verify_skills(store))
+
+
+def open_offers(store: Store, state: dict) -> list[str]:
+    """What the user did not answer yet: the companion skills with no result here, and the kinds with no tool. A bugfix
+    gets no offer."""
+    if state["workflow"] == "bugfix" or "offers" not in state:
+        return []
+    no = {k for k, v in answers(store).items() if v["answer"] == "no"}
+    names = [n for n in ASKED_FIRST if COMPANIONS[n].is_file() and not made(store, n)] + state["missing"]
+    return [n for n in names if n.lower() not in no and n not in state["offers"]]
+
+
+def need_offers(store: Store, state: dict) -> None:
+    """The user answers each offer before the design. A new project has its own round for them."""
+    read_facts(store, state)
+    if "project" not in state and (names := open_offers(store, state)):
+        raise Stop(f"no answer for: {', '.join(names)}. READ {PHASE_DIR / 'companions.md'}", 2)
+
+
+def recommend(store: Store, names: Collection[str]) -> list[str]:
+    """A companion skill that is not installed gets one recommendation in a repository."""
+    new = [n for n in names if not COMPANIONS[n].is_file() and n not in answers(store)]
+    new = [n for n in new if n not in ASKED_FIRST or not made(store, n)]
+    for n in new:
+        keep_answer(store, n, "recommended")
+    return [f"RECOMMEND {GIVES[n]}. It is not installed. Tell the user this one time, and continue" for n in new]
+
+
+def add_tools(state: dict, pairs: list[str]) -> None:
+    """The tools that this spec adds: "lint=Ruff", or "Go lint=golangci-lint" for one language."""
+    for pair in pairs:
+        gap, _, tool = (x.strip() for x in pair.partition("="))
+        if not tool or gap.split()[-1:] and gap.split()[-1] not in spec_lint.CHECK_KINDS or not gap:
+            raise Stop(
+                f"--add {pair}: use 'lint=<tool>' or '<language> lint=<tool>'. The kinds: lint, format, types.", 2
+            )
+        state["checks"]["add"].append(f"{gap}={tool}")
+        state["offers"][gap] = tool
+    plan_checks(state)
+
+
+def plan_checks(state: dict) -> None:
+    """The final task runs each kind that has a command now, or that this spec adds."""
+    kinds = {*(state["tools"] or {}), *(x.split("=")[0].split()[-1] for x in state["checks"]["add"])}
+    state["checks"]["want"] = [k for k in spec_lint.CHECK_KINDS if k in kinds]
+
+
+def last_answer(text: str) -> str:
+    """The exact words of the user after the last "A:" line."""
+    if not (re.search(r"^Q:", text, re.MULTILINE) and re.search(r"^A:[ \t]*\S", text, re.MULTILINE)):
+        raise Stop('the text must have the lines "Q: <what you showed>" and "A: <exact words of the user>".', 2)
+    return re.split(r"^A:\s*", text, flags=re.MULTILINE)[-1].strip()
+
+
+def cmd_offer(store: Store, a) -> None:
+    """Print what the user did not answer yet, or record the answers. A "no" holds for each later spec."""
+    text = words(a.text or "")
+    with store.edit() as state:
+        read_facts(store, state)
+        open_ = open_offers(store, state)
+        if not (a.yes or a.no or a.add):
+            print(
+                "\n".join(f"OFFER {n}{': ' + GIVES[n] if n in GIVES else ' has no tool'}" for n in open_) or "NO OFFER"
+            )
+            print("".join(f"{l}\n" for l in route("STACK") if {*open_} & {*state["missing"]}), end="")
+            return
+        quote = last_answer(text)
+        named = [*a.yes, *a.no, *(x.partition("=")[0].strip() for x in a.add)]
+        problems = [f"{n} is not an offer" for n in [*a.yes, *a.no] if n not in {*open_, *COMPANIONS}]
+        problems += [f"{n} has two answers" for n in dict.fromkeys(named) if named.count(n) > 1]
+        problems += [f"--yes {n} names no tool. Use --add '{n}=<tool>'" for n in a.yes if n not in COMPANIONS]
+        if problems:
+            raise Stop("; ".join(problems) + ".", 2)
+        before, lease = step(state), state["lease"]
+        for n in a.no:
+            keep_answer(store, n, "no", quote)
+        if "design-approach" in a.yes:  # a script cannot see if a decision record holds it
+            keep_answer(store, "design-approach", "yes", quote)
+        state["offers"] |= dict.fromkeys((n for n in a.yes if n in ASKED_FIRST), "yes")
+        wait = [*state["wait"], *(n for n in a.yes if n in ASKED_FIRST)]
+        state["wait"] = [n for n in dict.fromkeys(wait) if n not in a.no]
+        add_tools(state, a.add)
+    add_note(store, "Offers", text)
+    go_next(store, before, lease)
+
+
+def print_wait(store: Store, state: dict) -> None:
+    """Each skill that another session writes, because its work would fill this one."""
+    scope = f"new spec {store.name}" if "project" in state else "new"
+    for n in state["wait"]:
+        do, command = (scope, "spec-steering") if n == "standards" else ("verify", "spec-setup")
+        print(
+            f"WAIT {n}: no such skill exists yet\nPROMPT Read {COMPANIONS[n]} and do: {do}\nCOMMAND /sdd:{command} {do}"
+        )
+    print(f"If the user does not want to wait: spec.py offer {store.name} --no <name> …\n{go_on(store.name)}")
 
 
 def go_next(store: Store, before: str, lease: dict | None) -> None:
     """The same run continues, if next stopped for this answer."""
     state = store.load()
-    if (lease or before == "standards") and state["status"] == "running" and step(state) != before:
+    if (lease or before == "companions") and state["status"] == "running" and step(state) != before:
         cmd_next(store, argparse.Namespace(run=lease and lease["run"], take=False))
 
 
@@ -626,6 +720,7 @@ def cmd_agree(store: Store, a) -> None:
             )
         if not quote and not bug:  # the symptoms of a bug come from the user, and the diagnosis proves them
             raise Stop("--quote must hold the exact words of the user.", 2)
+        need_offers(store, state)
         before, lease = step(state), state["lease"]
         state["understanding"] = {"at": stamp(now()), "quote": quote}
     add_note(store, "Understanding", text + (f"\n\nThe user: {quote}" if quote else ""))
@@ -660,7 +755,7 @@ def cmd_restructure(store: Store, a) -> None:
     if not request:
         raise Stop("give the exact words of the user.", 2)
     with store.edit() as state:
-        flow = flow_of(state)
+        flow = FLOWS[state["workflow"]]
         if "project" in state:
             raise Stop("a new project gets the question about the design approach without this command.", 2)
         if state["workflow"] == "bugfix":
@@ -685,9 +780,13 @@ def write_lines(store: Store, name: str, lines: list[str]) -> str:
     return f"BRIEF {store.rel(path)}"
 
 
-def find_suite(state: dict) -> list[str]:
-    """The line that tells a subagent to find the test commands, until somebody did."""
-    return [] if test_commands(state) or state.get("no_suite") else ["FIND the test commands"]
+def find_commands(store: Store, state: dict) -> list[str]:
+    """The lines that tell the finder which commands nobody found yet. NO: the user refused a tool for it."""
+    out = [] if test_commands(state) or state.get("no_suite") else ["FIND the test commands"]
+    if state.get("tools", {}) is None:
+        out.append("FIND the lint, format and type commands")
+        out += [f"NO {k}" for k, v in answers(store).items() if v["answer"] == "no" and k not in COMPANIONS]
+    return out
 
 
 def cmd_explore(store: Store, a) -> None:
@@ -718,7 +817,7 @@ def cmd_explore(store: Store, a) -> None:
                 f"FOCUS {kind}" + (f": {text}" if text else ""),
                 f"IN {' '.join(store.rel(f) for f in known(store, *before) if f != out)}",
                 f"OUT {store.rel(out)}",
-                *(find_suite(state) if kind == finder else []),
+                *(find_commands(store, state) if kind == finder else []),
                 *([f"ADR {x}" for x in find_adrs(store)] if kind in ("history", "architecture") else []),
                 *(route("STACK") if kind == "stack" else []),
                 *(route("APPROACHES") if kind == "architecture" else []),
@@ -752,7 +851,9 @@ def cmd_research(store: Store, a) -> None:
     if not needs:
         raise Stop("give the need.", 2)
     with store.edit() as state:
-        if step(state) == "understand" and state["workflow"] in ("requirements-first", "quick"):
+        read_facts(store, state)
+        early = step(state) == "understand" and state["workflow"] in ("requirements-first", "quick")
+        if early and not set(needs) <= set(state["missing"]):
             raise Stop("a library or an approach comes after the requirements. Park the wish: spec.py park", 2)
         state["research"] = list(dict.fromkeys([*state.get("research", []), *needs]))
         needs = [n for n in state["research"] if n in needs or option_gaps(store, [n])]
@@ -793,8 +894,6 @@ def cmd_approach(store: Store, a) -> None:
             raise Stop("this spec has no question about the approach.", 2)
         if reason and "project" in state:
             raise Stop("a new project needs the approach and its full library list. Show them.", 2)
-        if text and "project" in state and (gap := library_gap(text)):
-            raise Stop(gap, 2)
         if reason and state.get("asked"):
             raise Stop("the user asked for options: " + "; ".join(state["asked"]) + ". Show them.", 2)
         if reason and state.get("parked"):
@@ -804,111 +903,24 @@ def cmd_approach(store: Store, a) -> None:
             )
         if text and (gaps := option_gaps(store, state.get("research", []))):
             raise Stop("options.md is not complete: " + "; ".join(gaps) + ". Start spec-explorer again.", 2)
+        need_offers(store, state)  # in design-first, the first explorer runs after the agreement
         before, lease = step(state), state["lease"]
         state["approach"] = (
             {"none": reason} if reason else {"answer": re.split(r"^A:\s*", text, flags=re.MULTILINE)[-1]}
         )
         state["approach"]["at"] = stamp(now())
-        plan_checks(store, state, text)
+        add_tools(state, a.add)
     add_note(store, "Approach", text or f"Only one real approach, and no new library or server. {reason}")
     go_next(store, before, lease)
 
 
-def list_rows(text: str) -> list[list[str]]:
-    lines = [re.sub(r"^\s*(?:Q:)?\s*", "", l).rstrip() for l in text.splitlines()]
-    return [[c.strip() for c in l.removeprefix("|").removesuffix("|").split("|")] for l in lines if l[:1] == "|"]
-
-
-def check_rows(text: str) -> dict[str, list[str]]:
-    """The rows Lint, Format and Types of the library list: the kind, and each choice."""
-    found: dict[str, list[str]] = {}
-    for row in list_rows(text):
-        for kind, word in (("lint", r"lint"), ("format", r"format"), ("types", r"types?\b|type check")):
-            if len(row) == 3 and re.match(rf"(?:{word})", row[0], re.IGNORECASE):
-                found.setdefault(kind, []).append(row[1])
-    return found
-
-
-def plan_checks(store: Store, state: dict, text: str) -> None:
-    """A new project gets its lint, format and type tools from the library list. A repository with a gap gets one
-    question. A bugfix uses only the tools that exist."""
-    if "project" in state:
-        none = re.compile(r"none\b|no\b|-$", re.IGNORECASE)
-        want = [k for k, choices in check_rows(text).items() if any(not none.match(c) for c in choices)]
-        tools = {k: ", ".join(choices) for k, choices in check_rows(text).items() if k in want}
-        state["checks"] = {"want": want, "add": [], "tools": tools}
-    elif state["workflow"] != "bugfix" and checks.missing(store.root):
-        state["checks"] = None
-    else:
-        state["checks"] = {"want": present_checks(store), "add": []}
-
-
-def present_checks(store: Store) -> list[str]:
-    """The kinds that a tool of the repository does. The build does the work of a compiler."""
-    tools = checks.find(store.root).values()
-    return [k for k in checks.KINDS if any(t[k] not in ("", checks.COMPILER) for t in tools)]
-
-
-def cmd_checks(store: Store, a) -> None:
-    """Record which missing tools the user wants. A "no" stays in .specs/checks.json, so no later spec asks again."""
-    text = words(a.text)
-    if not (re.search(r"^Q:", text, re.MULTILINE) and re.search(r"^A:[ \t]*\S", text, re.MULTILINE)):
-        raise Stop(
-            'the text must have the lines "Q: <the tools that you offered>" and "A: <exact words of the user>".', 2
-        )
-    with store.edit() as state:
-        if step(state) != "checks":
-            raise Stop("no question about the checks is open.", 2)
-        gaps = checks.missing(store.root)
-        add = dict(x.rsplit("=", 1) if "=" in x else (x, "") for x in a.add)
-        named = [*add, *a.no]
-        problems = [f"{x} is not on a MISSING line" for x in named if x not in gaps]
-        problems += [f"{x} has no answer" for x in gaps if x not in named]
-        problems += [f"{x} has two answers" for x in gaps if named.count(x) > 1]
-        problems += [f"--add {x} names no tool. Use --add '{x}=<tool>'" for x, tool in add.items() if not tool.strip()]
-        if problems:
-            raise Stop("; ".join(problems) + ".", 2)
-        if a.no:
-            quote = re.split(r"^A:\s*", text, flags=re.MULTILINE)[-1].strip()
-            no = checks.refused(store.root) | {x: {"quote": quote, "at": stamp(now())} for x in a.no}
-            path = store.root / checks.REFUSED
-            path.write_text(json.dumps({"no": no}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        before, lease = step(state), state["lease"]
-        kinds = {x.rsplit(" ", 1)[1] for x in add}
-        want = [k for k in checks.KINDS if k in kinds or k in present_checks(store)]
-        state["checks"] = {"want": want, "add": [f"{x}={tool.strip()}" for x, tool in add.items()]}
-    add_note(store, "Checks", text)
-    go_next(store, before, lease)
-
-
-def check_lines(store: Store, state: dict) -> list[str]:
+def check_lines(state: dict) -> list[str]:
     """What the design and the tasks need to know about the lint, format and type tools."""
     plan = state.get("checks") or {}
     if not plan.get("want"):
         return []
-    lines = [l for l in checks.lines(store.root) if not l.startswith("MISSING")]
-    if "project" in state:
-        lines += [f"CHECKS_ADD {kind}={tool}" for kind, tool in plan["tools"].items()]
-    lines += [f"CHECKS_ADD {x}" for x in plan["add"]]
-    return [*lines, f"CHECKS_GUIDE {CHECKS_GUIDE}"]
-
-
-def library_gap(text: str) -> str | None:
-    """A new project has no library yet, so the user sees each one before the design."""
-    rows = list_rows(text)
-    head = next((i for i, r in enumerate(rows) if [c.lower() for c in r] == ["need", "choice", "why"]), None)
-    if head is None:
-        return (
-            "a new project needs the full library list in the text: a table | Need | Choice | Why |, "
-            "with one row for each language, framework, database, server and tool."
-        )
-    body = [r for r in rows[head + 1 :] if not all(re.fullmatch(r":?-+:?", c) for c in r)]
-    bad = [r[0] or "?" for r in body if len(r) != 3 or not all(r)]
-    if bad:
-        return f"the library list has a row that is not complete: {', '.join(bad)}."
-    if absent := [k.capitalize() for k in ("lint", "format") if k not in check_rows(text)]:
-        return f"the library list has no row {' and no row '.join(absent)}. If the user wants no such tool, its choice is None."
-    return None if body else "the library list has no row."
+    lines = [f"CHECKS {kind} `{c}`" for kind, found in (state["tools"] or {}).items() for c in found]
+    return [*lines, *(f"CHECKS_ADD {x}" for x in plan["add"]), f"CHECKS_GUIDE {CHECKS_GUIDE}"]
 
 
 def structure(state: dict) -> dict:
@@ -950,7 +962,7 @@ def read_structure(a, text: str, new: bool) -> dict:
 
 def cmd_project(store: Store, a) -> None:
     """Record the design approach and its folders. In a new project, also the standards and the verify skill."""
-    text = words(a.text or "")
+    text = words(a.text)
     with store.edit() as state:
         new = "project" in state
         if not new and "restructure" not in state:
@@ -963,20 +975,10 @@ def cmd_project(store: Store, a) -> None:
             raise Stop(f"{OPEN_STEP['approach']}. Record it first.", 2)
         if not new and (a.standards or a.verify or a.tool):
             raise Stop("--standards, --verify and --tool are only for a new project.", 2)
-        if not text and (a.design or a.move):
-            raise Stop("--design and --move need the text with the question, the answer and the tree.", 2)
-        key = "project" if new else "restructure"
-        old = state[key] or {}
-        project = dict(old)
-        if text or "folders" not in old:
-            project |= read_structure(a, text, new)
-        for offer in open_offers(store) if new else ():
-            if getattr(a, offer) is None and offer not in old:
+        project = {**(state["project" if new else "restructure"] or {}), **read_structure(a, text, new)}
+        for offer in open_offers(store, state) if new else ():
+            if getattr(a, offer) is None:
                 raise Stop(f"--{offer} has no value. Ask the user, and give the answer.", 2)
-        if a.standards:
-            project["standards"] = "wait" if a.standards == "yes" else "no"
-        elif new and "standards" not in project:
-            project["standards"] = "done"
         if a.verify:
             if a.verify != "no" and not VERIFY_FOLDER.fullmatch(a.verify):
                 raise Stop(
@@ -985,15 +987,15 @@ def cmd_project(store: Store, a) -> None:
             if a.verify != "no" and not words(a.tool or ""):
                 raise Stop("--tool must name the tool that the user selected.", 2)
             project["verify"], project["tool"] = (None, None) if a.verify == "no" else (a.verify, words(a.tool))
+        for offer in ASKED_FIRST:
+            if getattr(a, offer) == "no":
+                keep_answer(store, offer, "no", last_answer(text))
+        if a.standards == "yes":
+            state["wait"] = ["standards"]
         before, lease = step(state), state["lease"]
-        state[key] = {**project, "at": stamp(now())}
-    if text:
-        add_note(store, "Design approach", text)
-    more = (
-        f"standards={project.get('standards')} verify={project.get('verify') or 'no'}"
-        if new
-        else f"move={project['move']}"
-    )
+        state["project" if new else "restructure"] = {**project, "at": stamp(now())}
+    add_note(store, "Design approach", text)
+    more = f"verify={project.get('verify') or 'no'}" if new else f"move={project['move']}"
     print(f"PROJECT folders={','.join(project['folders'])} {more}")
     go_next(store, before, lease)
 
@@ -1018,66 +1020,66 @@ def write_brief(store: Store, state: dict) -> Path:
     """The input of the phase, as a file. The main agent writes the documents and the diagnosis."""
     phase = state["phase"]
     kinds = outputs(state, phase)
+    designs = phase in APPROACH_PHASES or phase == "sync" and "design" in kinds
+    plans = designs or "tasks" in kinds
     lines = [f"SPEC {store.name} WORKFLOW {state['workflow']} PHASE {phase}", f"TOOL {TOOL}"]
     if phase == "diagnose":
         files, out = [store.work / "request.md"], [store.artifact("diagnosis")]
         lines.append(f"TEMPLATE {SKILL / 'templates' / 'diagnosis.md'}")
         lines.append(f"CHECK {TOOL} diagnosed {store.name}")
         lines += [f"VERIFY {s}" for s in find_verify_skills(store)]
-        lines += [*find_suite(state), *(f"ADR {x}" for x in find_adrs(store))]
+        lines += [*find_commands(store, state), *(f"ADR {x}" for x in find_adrs(store))]
     else:
         options = store.artifact("options")
         files = [f for f in notes(store) if f != options] + [store.artifact(i) for i in inputs(state, phase)]
         out = [store.artifact(k) for k in kinds]
-        names = [*(kinds if phase == "plan" else [phase]), *(design_forms(state) if phase in APPROACH_PHASES else [])]
+        names = [*(kinds if phase in ("plan", "sync") else [phase]), *(design_forms(state) if designs else [])]
         lines.append(f"TEMPLATE {' '.join(str(SKILL / 'templates' / f'{n}.md') for n in names)}")
         lines.append(f"RULES {SKILL / 'templates' / 'rules.md'}")
-        if (
-            "design" in kinds and phase != "requirements"
-        ):  # the folder only: with a list of files, the writer opens each one
+        if designs:  # the folder only: with a list of files, the writer opens each one
             lines.append(f"PRINCIPLES {SKILL.parent}")
             if options.is_file():
                 lines.append(f"OPTIONS {store.rel(options)}")
         lines.append(f"LINT python3 {SKILL / 'scripts' / 'spec_lint.py'} {store.rel(store.dir)}")
     lines.append(f"IN {' '.join(store.rel(f) for f in files if f.is_file())}")
     lines.append(f"OUT {' '.join(store.rel(f) for f in out)}")
-    if phase in APPROACH_PHASES:  # a skill that comes after the design does not change an approved plan
+    if designs:
         plan = planned_skill(state)
         state["verify_skills"] = find_verify_skills(store) or ([f"{plan['verify']}/SKILL.md"] if plan else [])
-    if state.get("verify_skills") and phase in (*APPROACH_PHASES, "tasks"):
+    if state.get("verify_skills") and plans:
         lines.append(f"VERIFY {' '.join(state['verify_skills'])}")
         if (plan := planned_skill(state)) and not (store.root / plan["verify"] / "SKILL.md").is_file():
             lines.append(
                 f"VERIFY_SKILL {plan['verify']} does not exist yet. A verify-skill task creates it with {plan['tool']}"
             )
-    if (chosen_ := structure(state)) and phase in APPROACH_PHASES:
+    if (chosen_ := structure(state)) and designs:
         lines += [
             f"DESIGN_APPROACH {spec_lint.app_title(app)}={name}" for app, name in chosen_.get("approaches", {}).items()
         ]
         lines.append(f"FOLDERS {' '.join(f + '/' for f in chosen_['folders'])} The tree is in ANSWERS")
         if chosen_.get("move", "none") != "none":
             lines.append(f"MOVE {chosen_['move']}")
-    if phase in (*APPROACH_PHASES, "tasks"):
-        lines += check_lines(store, state)
+    if plans:
+        lines += check_lines(state)
     lines += [f"TEST {c}" for c in test_commands(state)]
     if state.get("start_command"):
         lines.append(f"START {state['start_command']} (spec.py runs it before each verify command)")
-    if state.get("standards") and phase in (*APPROACH_PHASES, "tasks"):
+    if state.get("standards") and plans:
         lines.append(f"STANDARDS {' '.join(state['standards'])}")
-    if (store.dir / PROPOSALS).is_file() and phase in (*APPROACH_PHASES, "tasks"):
+    if (store.dir / PROPOSALS).is_file() and plans:
         lines.append(f"PROPOSALS {store.rel(store.dir / PROPOSALS)}")
     if state.get("adrs") and phase not in ("diagnose", "tasks"):  # the design already obeys them
         lines.append(f"ADRS {' '.join(state['adrs'])}")
-    if state.get("design_level") and phase in APPROACH_PHASES:
+    if state.get("design_level") and designs:
         lines.append(f"LEVEL {state['design_level']}")
     feedback = sorted((store.work / "reports").glob(f"feedback-{phase}-*.md"), key=lambda p: p.stat().st_mtime)
     if feedback:
         lines.append(f"FEEDBACK {store.rel(feedback[-1])}")
     if store.artifact("interview").is_file():
         lines.append(f"ANSWERS {store.rel(store.artifact('interview'))}")
-    change = store.work / "reports" / "change.diff"
-    if change.is_file() and any(v.get("stale") for v in state["artifacts"].values()):
-        lines.append(f"CHANGE {store.rel(change)}")
+    if phase == "sync":
+        change_diff(store, kinds)
+        lines.append(f"CHANGE {store.rel(store.work / 'reports' / 'change.diff')}")
     path = store.work / "brief.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
@@ -1091,8 +1093,7 @@ def cmd_status(store: Store | None, a) -> None:
         s = json.loads(path.read_text(encoding="utf-8"))
         done = sum(t["status"] == "done" for t in s["tasks"].values())
         tasks = f" tasks={done}/{len(s['tasks'])}" if s["tasks"] else ""
-        old = " (format of an older version)" if s.get("schema", 1) < SCHEMA else ""
-        print(f"{s['name']} workflow={s['workflow']} phase={s['phase']} status={s['status']}{tasks}{old}")
+        print(f"{s['name']} workflow={s['workflow']} phase={s['phase']} status={s['status']}{tasks}")
 
 
 def cmd_set(store: Store, a) -> None:
@@ -1101,7 +1102,10 @@ def cmd_set(store: Store, a) -> None:
             commands = test_commands(state)
             state["no_suite"] = a.value == "none" and not commands
             state["test_commands"] = commands + [a.value] * (a.value not in (*commands, "none"))
-            state.pop("test_command", None)
+        elif a.key == "time_limit":
+            if not re.fullmatch(r"[1-9]\d*", a.value):
+                raise Stop("time_limit is a number of minutes, for example 40.", 2)
+            state["time_limit"] = int(a.value)
         elif a.key == "base_commit":  # the fixed point of the review
             r = subprocess.run(
                 ["git", "rev-parse", "--verify", f"{a.value}^{{commit}}"],
@@ -1114,7 +1118,7 @@ def cmd_set(store: Store, a) -> None:
                 raise Stop(f"{a.value} is not a commit.", 2)
             state["base_commit"] = a.value = r.stdout.strip()
         else:
-            state[a.key.replace("-", "_")] = a.value
+            state[a.key] = a.value
         print(f"SET {a.key}={a.value}")
         if a.key == "base_commit" and state["phase"] == "review" and review_round(state)["stage"] == "briefed":
             print_review_briefs(store, state)  # the briefs of this round get the new fixed point, so no next is needed
@@ -1193,17 +1197,18 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
                 out.append(f"  Wave {wid}: " + "; ".join(f"{i}. {titles.get(i, '?')}" for i in ids))
             steps = [f"{sid} {title}" for t in spec.tasks for sid, title, _ in t.subtasks if sid in t.optional_steps]
             if steps:
-                out.append(f"OPTIONAL {'; '.join(steps)}. The user chooses them after the required tasks.")
+                out.append(f"  Optional steps: {'; '.join(steps)}")
     return out
 
 
 def design_is_final(state: dict) -> bool:
     """The user approved the design, and no later phase writes it again. In design-first, the requirements phase does."""
-    art, flow = state["artifacts"].get("design", {}), flow_of(state)
+    art, flow = state["artifacts"].get("design", {}), FLOWS[state["workflow"]]
+    phase = state["sync"]["resume"] if state["phase"] == "sync" else state["phase"]
     return (
         bool(art.get("approved"))
         and not art.get("stale")
-        and all("design" not in outputs(state, p) for p in flow[flow.index(state["phase"]) :])
+        and all("design" not in outputs(state, p) for p in flow[flow.index(phase) :])
     )
 
 
@@ -1291,23 +1296,36 @@ def cmd_gate(store: Store, a) -> None:
                 approve_inputs(store, state, k)
             record(store, state, "unchanged", paths=[store.rel(store.artifact(k)) for k in kinds])
             print(f"NO CHANGE {', '.join(kinds)}. The earlier approval stays.")
-            after_approval(store, state)
+            after_approval(store, state, kinds)
             print(f"NEXT {state['phase']}. Run: spec.py next {store.name}")
             return
         baseline = first_gate(store, state)
         paths = [store.rel(store.artifact(k)) for k in kinds]
         open_gate(store, state, paths=paths)
         print(f"GATE {phase} {' '.join(paths)}\nLINK {link(store, *(store.artifact(k) for k in kinds))}")
-        print("\n".join(summary(store, kinds)))
-        if "bugfix" in kinds and state.get("diagnosis"):
-            print(f"CAUSE {state['diagnosis']['cause']}")
+        if phase == "sync":
+            print_change(store, state, kinds)
+        else:
+            print("\n".join(summary(store, kinds)))
+        if "bugfix" in kinds and (found := state.get("diagnosis")):
+            print(f"CAUSE {found['cause']}")
+            if "not_reproduced" in found:
+                print(f"NOT REPRODUCED {not_reproduced(found)}")
         print("LINT errors=0")
         print("\n".join(baseline), end="\n" if baseline else "")
         if "requirements" in kinds and phase != "plan":
             for wish in state.get("parked", []):
                 print(f"PARKED {wish}. The design decides it")
-        if phase != "tasks":
+        if phase not in ("tasks", "sync"):
             print(f"OPTION /sdd:spec analyze {store.name}")
+        if "tasks" in kinds and (names := optional_names(store.spec())):
+            now_ = next(
+                (n for n, c in CHOICES.items() if state.get("optional") and c == chosen(state)), "no answer yet"
+            )
+            print(
+                f"OPTIONAL {now_}. Ask the user to choose: {', '.join(names)}. Recommend none if the test cases cover each "
+                f'criterion. Then: spec.py optional {store.name} <{"|".join(names)}> --quote "<exact words>"'
+            )
         if "tasks" in kinds:
             print(
                 f"MODE {state.get('mode') or 'parallel'}. Ask the user to choose one: "
@@ -1317,6 +1335,20 @@ def cmd_gate(store: Store, a) -> None:
                 f'Then: spec.py mode {store.name} <mode> --quote "<exact words>"'
             )
         print(go_on(store.name))
+
+
+def print_change(store: Store, state: dict, kinds: list[str]) -> None:
+    """The gate of a sync shows what changed in each document, so that no old part goes through unseen."""
+    same = [k for k in kinds if state["artifacts"][k]["sha256"] == store.digest(k)]
+    diff = change_diff(store, kinds).splitlines()
+    print(f"UNCHANGED {', '.join(same)}\n" * bool(same) + "DIFF Show it to the user in a ```diff block")
+    print("\n".join(diff[:DIFF_LINES]))
+    if len(diff) > DIFF_LINES:
+        print(f"MORE {len(diff) - DIFF_LINES} lines. {link(store, store.work / 'reports' / 'change.diff')}")
+
+
+def not_reproduced(found: dict) -> str:
+    return f'The user said: "{found["not_reproduced"]}". The log is {found["log"]}'
 
 
 def read_facts(store: Store, state: dict) -> None:
@@ -1339,12 +1371,16 @@ def read_facts(store: Store, state: dict) -> None:
         )
     if not state.get("start_command"):
         state["start_command"] = next((m[1] for line in lines("Start") if (m := re.match(r"\s*`([^`]+)`", line))), None)
+    if state.get("tools", {}) is None and (lines("Tools") or lines("Missing")):
+        pairs = [p for line in lines("Tools") for p in re.findall(r"\b(lint|format|types)\b[^`]*`([^`]+)`", line)]
+        state["tools"] = {k: [c for kind, c in pairs if kind == k] for k in dict.fromkeys(k for k, _ in pairs)}
+        gaps = [g for line in lines("Missing") for g in re.findall(r"`([^`]+)`", line)]
+        state["missing"] = [g for g in dict.fromkeys(gaps) if g.split()[-1] in spec_lint.CHECK_KINDS]
+        plan_checks(state)
     if lines("Standards"):  # the topics that have a kind of task and no glob, for example the text of a commit
         state["standard_topics"] = [t for line in lines("Standards") for t in re.findall(r"`([a-z0-9-]+)`", line)]
     if step(state) == "work":
-        state["standards"] = [
-            store.rel(p / "SKILL.md") for p in standards_skills(store)[:1] if (p / "SKILL.md").is_file()
-        ]
+        state["standards"] = [store.rel(p / "SKILL.md") for p in standards_skills(store)[:1]]
     if lines("ADRs"):  # the decision records that the change touches
         state["adrs"] = paths("ADRs")
 
@@ -1381,9 +1417,15 @@ def first_gate(store: Store, state: dict) -> list[str]:
             code, log = run_command(store, command, "baseline")
             runs.append({"command": command, "exit": code, "log": store.rel(log)})
         state["baseline"] = {"exit": max((r["exit"] for r in runs), default=None), "runs": runs}
+    more = (
+        ['TOOLS nobody recorded them. No note has the line "**Tools:**", so no task runs a lint, format or type check.']
+        if state["tools"] is None
+        else []
+    )
     if not runs:
-        return ["BASELINE none. The repository has no test suite yet. The tasks create it, and the last task runs it."]
-    return [
+        text = "BASELINE none. The repository has no test suite yet. The tasks create it, and the last task runs it."
+        return [text, *more]
+    return more + [
         f"{'START' if r.get('start') else 'BASELINE'} exit={r['exit']} `{r['command']}`"
         + ("" if r["exit"] == 0 else f" LOG {r['log']}. Tell the user that this fails before any change.")
         for r in runs
@@ -1416,8 +1458,8 @@ def cited(store: Store, text: str) -> bool:
     return False
 
 
-def read_diagnosis(store: Store) -> tuple[dict, list[str]]:
-    """The fields of diagnosis.md, and each problem of its form."""
+def read_diagnosis(store: Store, proven: bool = True) -> tuple[dict, list[str]]:
+    """The fields of diagnosis.md, and each problem of its form. With no proof, a log or a recording shows the bug."""
     path = store.artifact("diagnosis")
     if not path.is_file():
         raise Stop(f"MISSING {store.rel(path)}")
@@ -1440,13 +1482,15 @@ def read_diagnosis(store: Store) -> tuple[dict, list[str]]:
         "command": code("Red command"),
         "output": code("Red output"),
         "evidence": code("App evidence"),
-        "tests": re.findall(r"`([^`]+)`", field("Test")),
+        "log": code("Log"),
+        "tests": re.findall(r"`([^`]+)`", field("Test")) if proven else [],
     }
-    wanted = ["Symptom", "Red command", "Test", "Cause", "Proof"] + (
-        ["Red output"] if found["command"] else ["App evidence"]
-    )
+    shows = ["Red command", "Test", "Red output" if found["command"] else "App evidence"] if proven else ["Log"]
+    wanted = ["Symptom", *shows, "Cause", "Proof"]
     problems = [f'no text for "**{k}:**"' for k in wanted if not field(k)]
-    if found["command"] and field("Red output") and not found["output"]:
+    if not proven and field("Log") and not (store.root / found["log"]).is_file():
+        problems.append("Log needs the path of a file in backticks: the log or the recording of the user")
+    if proven and found["command"] and field("Red output") and not found["output"]:
         problems.append("Red output needs the exact text of the failure in backticks")
     if found["cause"] and not cited(store, found["cause"]):
         problems.append("Cause cites no line that exists. Use `file:line`")
@@ -1461,7 +1505,7 @@ def read_diagnosis(store: Store) -> tuple[dict, list[str]]:
     problems += [
         f'the result "{r}" is not one of: {", ".join(PROBED)}' for r in dict.fromkeys(results) if r not in PROBED
     ]
-    if "confirmed" not in results:
+    if proven and "confirmed" not in results:
         problems.append("no hypothesis is confirmed")
     return found, problems
 
@@ -1474,28 +1518,28 @@ def show_red(store: Store, found: dict) -> tuple[int, Path]:
             raise Stop(
                 f"NOT RED. In run {n}, the command passes, so it does not show the bug each time. LOG {store.rel(log)}"
             )
-        if code in (124, 126, 127) or ran_no_tests(code, log):
-            raise Stop(
-                f"NOT RED. In run {n}, the command did not run the test (exit {code}). LOG {store.rel(log)}\n{failures(log)}"
-            )
+        if code in NO_COMMAND:
+            raise Stop(f"NOT RED. In run {n}, the command did not run (exit {code}). LOG {store.rel(log)}\n{tail(log)}")
         if (
             found["output"] not in log.read_text(encoding="utf-8", errors="replace").split("\n", 1)[1]
         ):  # line 1 is the command
             raise Stop(
                 f"NOT RED. In run {n}, the output does not have the text `{found['output']}`, so this can be a different failure. "
-                f"LOG {store.rel(log)}\n{failures(log)}"
+                f"LOG {store.rel(log)}\n{tail(log)}"
             )
     return code, log
 
 
 def cmd_diagnosed(store: Store, a) -> None:
-    """Prove the bug: the red command fails with the symptom, and no probe stays in the code. Then start the next phase."""
+    """Prove the bug: the red command fails with the symptom, and no probe stays in the code. Then start the next phase.
+    With --not-reproduced, the user continues with a log and no proof."""
+    quote = words(a.not_reproduced or "")
     state = store.load()
     if state["phase"] != "diagnose":
         raise Stop(f"the phase is {state['phase']}, not diagnose.", 2)
     if not diagnosis_base(store).is_file():
         raise Stop(f"run first: spec.py next {store.name}", 2)
-    found, problems = read_diagnosis(store)
+    found, problems = read_diagnosis(store, proven=not quote)
     base = json.loads(diagnosis_base(store).read_text(encoding="utf-8"))
     problems += [f"the test {t} does not exist" for t in found["tests"] if not (store.root / t).is_file()]
     problems += [
@@ -1517,7 +1561,10 @@ def cmd_diagnosed(store: Store, a) -> None:
     with store.edit() as state:
         need_facts(store, state, adrs=True)
     result = {"cause": found["cause"], "at": stamp(now())}
-    if found["command"]:
+    if quote:
+        result.update(not_reproduced=quote, log=found["log"])
+        proof = f"NOT REPRODUCED {not_reproduced(result)}"
+    elif found["command"]:
         start_services(store, state)
         code, log = show_red(store, found)
         if problems := left():  # the command itself can write files
@@ -1552,8 +1599,8 @@ def approve_inputs(store: Store, state: dict, kind: str) -> None:
     state["artifacts"][kind]["inputs"] = {b: store.digest(b) for b in before if store.digest(b)}
 
 
-def after_approval(store: Store, state: dict) -> None:
-    if "tasks" in outputs(state, state["phase"]):
+def after_approval(store: Store, state: dict, kinds: list[str]) -> None:
+    if "tasks" in kinds:
         load_tasks(store, state)
     advance(state)
 
@@ -1581,24 +1628,34 @@ def cmd_approve(store: Store, a) -> None:
                 4,
             )
         need_no_drift(store, state, skip=kinds)
-        save_change(store, state, kinds)
+        if "tasks" in kinds and state.get("optional") is None and optional_names(store.spec()):
+            raise Stop(
+                "the optional tests have no answer. Ask the user, then run: "
+                f'spec.py optional {store.name} <choice> --quote "<exact words>"',
+                2,
+            )
+        save_approved(store, kinds)
         for k in kinds:
-            state["artifacts"][k] = {"sha256": store.digest(k), "approved": approved}
+            before = state["artifacts"].get(k, {})
+            same = before.get("sha256") == store.digest(k)  # a document with no change keeps its approval
+            state["artifacts"][k] = {"sha256": store.digest(k), "approved": before["approved"] if same else approved}
             approve_inputs(store, state, k)
         if phase == "review":
             state["final_approval"] = approved
-        if "tasks" in kinds:
-            state["optional"] = None  # the user chooses after the required tasks
-        after_approval(store, state)
+        after_approval(store, state, kinds)
         new = state["phase"]
-        ask_adr = (
-            "design" in kinds
-            and design_is_final(state)
-            and state.get("adr") != store.digest("design")
-            and ADR_SKILL.is_file()
-        )
+        final = "design" in kinds and design_is_final(state) and state.get("adr") != store.digest("design")
+        ask_adr = final and COMPANIONS["design-approach"].is_file()
         if ask_adr:  # one question for each version of the design
             state["adr"] = store.digest("design")
+        elif final:
+            print("".join(f"{l}\n" for l in recommend(store, ["design-approach"])), end="")
+        ask_structure = (
+            ask_adr
+            and state["workflow"] != "bugfix"
+            and not structure(state)
+            and answers(store).get("design-approach", {}).get("answer") not in ("yes", "no")
+        )
     later = [
         f for f in (state.get("review") or {}).get("findings", []) if f.get("decision", "").startswith("fix later")
     ]
@@ -1613,6 +1670,11 @@ def cmd_approve(store: Store, a) -> None:
             "Mark each DECISION in the question: record or skip, and the reason. "
             "Record only a decision that had a real alternative and that is expensive to change. "
             f"On a yes, READ {ADR_SKILL}. Then run next in the same turn"
+        )
+    if ask_structure:
+        print(
+            "OFFER design-approach: this design follows the structure that the code has. If no decision record holds it, "
+            f"offer that record in the same question. Then: spec.py offer {store.name} --yes|--no design-approach …"
         )
     if new == "done":
         print(f"DONE {store.name}. The plugin made no commit. The changes are in the working tree.")
@@ -1651,6 +1713,18 @@ def cmd_reject(store: Store, a) -> None:
     if phase == "review":
         print(f"REWORK task {', '.join(tasks)}")
     print(f"FEEDBACK {store.rel(path)}\nNEXT {state['phase']}. Run: spec.py next {store.name}")
+
+
+def done_options(spec: spec_lint.Spec) -> dict[str, bool]:
+    """The optional work of a finished run: its steps have a check mark."""
+    props, e2e = optional_work(spec)
+    marked = lambda ids: any(
+        re.match(r"\s*- \[x\]", line) and any(f" {s}" in line for s in t.optional_steps)
+        for t in spec.tasks
+        if t.id in ids
+        for _, line in t.body
+    )
+    return {"property": marked(props), "e2e": marked(e2e)}
 
 
 def rebuild_state(store: Store) -> None:
@@ -1708,7 +1782,7 @@ def rebuild_state(store: Store) -> None:
             }
             for t in spec.tasks
         },
-        "optional": None,
+        "optional": {**done_options(spec), "quote": "the committed spec"},
         "created": stamp(now()),
         **({"verify_skills": find_verify_skills(store)} if spec.checks else {}),
     }
@@ -1717,7 +1791,7 @@ def rebuild_state(store: Store) -> None:
 
 
 def cmd_sync(store: Store, a) -> None:
-    """Find the first changed artifact. Make each later artifact stale."""
+    """Find the first changed artifact. Make each later artifact stale. One gate then covers all of them."""
     with store.edit() as state:
         changed = drift(store, state)
         if not changed:
@@ -1725,23 +1799,22 @@ def cmd_sync(store: Store, a) -> None:
             return
         if state["lease"] and state["lease"]["expires"] > stamp(now()) and not a.take:
             raise Stop(f"run {state['lease']['run']} holds this spec. If no other session works on it, add --take.", 3)
-        first = min(changed, key=order(state).index)
-        rest = order(state)[order(state).index(first) :]
-        if "plan" in FLOWS[state["workflow"]]:  # one gate for three files would let a stale file through
-            state["flow"] = [*order(state), "execute", "review"]
-        for k in order(state):
-            art = state["artifacts"].get(k)
-            if art and (k in rest or k in changed):
-                art["stale"] = True
-        state["phase"], state["status"], state["lease"] = first, "running", None
-        (store.work / "reports" / "change.diff").unlink(missing_ok=True)
+        docs = order(state)
+        old = [k for k in docs if state["artifacts"].get(k, {}).get("stale")]
+        first = min([*changed, *old], key=docs.index)
+        stale = [k for k in docs[docs.index(first) :] if k in state["artifacts"]]
+        for k in stale:
+            state["artifacts"][k]["stale"] = True
+        flow = FLOWS[state["workflow"]]
+        open_ = [
+            p for p in flow if p not in ("diagnose", "review") and not set(outputs(state, p)) <= set(state["artifacts"])
+        ]
+        state["sync"] = {"kinds": stale, "resume": (open_ or ["execute"])[0]}
+        state["phase"], state["status"], state["lease"] = "sync", "running", None
         state["reviews"] = 0
         if "review" in state:  # the code changes, so the reports and the fixes of this round do not count
             state["review"].update(stage="none", next="full")
-        stale = [k for k in order(state) if state["artifacts"].get(k, {}).get("stale")]
-    print(
-        f"CHANGED {' '.join(changed)}\nSTALE {' '.join(stale)}\nREAD {PHASE_DIR / 'sync.md'}\nNEXT {first}. Run: spec.py next {store.name}"
-    )
+    print(f"CHANGED {' '.join(changed)}\nSTALE {' '.join(stale)}\nNEXT sync. Run: spec.py next {store.name}")
 
 
 # --- commands: tasks
@@ -1837,12 +1910,9 @@ def repo_files(store: Store) -> list[str]:
         names = [
             store.rel(p)
             for p in store.root.rglob("*")
-            if p.is_file()
-            and not any(
-                x.startswith(".") or x in ("__pycache__", "node_modules") for x in p.relative_to(store.root).parts
-            )
+            if p.is_file() and not any(x.startswith(".") for x in p.relative_to(store.root).parts)
         ]
-    return [n for n in names if not n.startswith(".specs/") and "__pycache__" not in n and (store.root / n).is_file()]
+    return [n for n in names if not n.startswith(".specs/") and (store.root / n).is_file()]
 
 
 def snapshot(store: Store) -> dict[str, str]:
@@ -1885,7 +1955,9 @@ def cmd_wave(store: Store, a) -> None:
         if wave and not wave.get("checked") and all(state["tasks"][t]["status"] == "done" for t in wave["tasks"]):
             cmd_wave_check(store, a)
         ready = start_wave(store)
-        if not ready and store.load()["phase"] == "execute" and store.load()["status"] != "awaiting_choice":
+        if ready is None:  # the plan must change first
+            return
+        if not ready and store.load()["phase"] == "execute":
             continue  # each task of this wave was skipped, so check it and go on
         if not ready or any(store.load()["tasks"][t]["kind"] != "final" for t in ready):
             return
@@ -1926,7 +1998,7 @@ def first_checks(store: Store, state: dict) -> None:
     if not (old := base_files(store, state)) or "project" in state:
         return
     known_ = state["checks"].setdefault("first", {})
-    add = {x.split("=")[0].rsplit(" ", 1)[1] for x in state["checks"]["add"]}
+    add = {x.split("=")[0].split()[-1] for x in state["checks"]["add"]}
     for kind, command in final_checks(store):
         if command in known_:
             continue
@@ -2041,8 +2113,24 @@ def save_chain_base(store: Store, spec: spec_lint.Spec, chain: list[str]) -> Non
     path.write_text(json.dumps(chain_hashes(store, spec, chain)), encoding="utf-8")
 
 
-def start_wave(store: Store) -> list[str]:
-    """Select the next wave and write one extract for each task. Return the tasks that must run."""
+def late_skills(store: Store, state: dict) -> list[str]:
+    """Each verify-<app> skill that came after the design. A flow or a sentence of the design names each one."""
+    design = store.artifact("design").read_text(encoding="utf-8")
+    name = lambda s: re.escape(Path(s).parent.name)
+    skipped_ = state.get("app_skipped")
+    return [s for s in find_verify_skills(store) if not skipped_ and not re.search(rf"{name(s)}(?![\w-])", design)]
+
+
+def queue_property_tests(store: Store, state: dict) -> None:
+    """The second pass of a task writes its optional property tests, after the code of all required tasks exists."""
+    for t in optional_work(store.spec())[0] if chosen(state)[0] else []:
+        if not state["tasks"][t].get("property_done"):
+            state["tasks"][t].update(status="queued", **{"pass": "property"})
+
+
+def start_wave(store: Store) -> list[str] | None:
+    """Select the next wave and write one extract for each task. Return the tasks that must run, or None if the plan must
+    change first."""
     with store.edit() as state:
         need_execute(state)
         need_no_drift(store, state)
@@ -2054,14 +2142,18 @@ def start_wave(store: Store) -> list[str]:
             wid = state["wave"]["id"]
         else:
             waves = spec_lint.parse_graph(store.spec().docs["tasks"])[2] or []
-            todo = [(w, [t for t in ids if state["tasks"][t]["status"] != "done"]) for w, ids in waves]
-            todo = [(w, ids) for w, ids in todo if ids]
-            props, e2e = optional_work(store.spec())
-            required = [t for _, ids in todo for t in ids if state["tasks"][t]["kind"] not in AT_END]
-            if todo and not required and (props or e2e) and state.get("optional") is None:
-                state["status"] = "awaiting_choice"
-                print_choice(store, props, e2e)
-                return []
+            left = lambda: [(w, [t for t in ids if state["tasks"][t]["status"] != "done"]) for w, ids in waves]
+            todo = [(w, ids) for w, ids in left() if ids]
+            if todo and all(state["tasks"][t]["kind"] in AT_END for _, ids in todo for t in ids):
+                queue_property_tests(store, state)
+                todo = [(w, ids) for w, ids in left() if ids]
+            if not todo and (late := late_skills(store, state)):
+                print(
+                    f"NEW SKILL {' '.join(late)} came after the design. Add its flows to design.md and a verify-app task to "
+                    "tasks.md. If the change cannot affect that app, write one sentence in the design that names the skill "
+                    f"and gives the reason. Then run: spec.py sync {store.name}"
+                )
+                return None
             if not todo:
                 state["phase"] = "review"
                 rv = review_round(state)
@@ -2071,7 +2163,7 @@ def start_wave(store: Store) -> list[str]:
                     open_gate(store, state, review=store.rel(path), fixed=True)
                     print(
                         f"ALL TASKS DONE. FIXED review {rv['round']}.\nREAD {PHASE_DIR / 'review.md'}\n"
-                        f"SAY **Ready to merge.** The fixes are done, and the full suite passes. Report: {link(store, path)}\n{finish_or_review(store)}"
+                        f"SAY **Ready to merge.** The fixes are done, and the full suite passes. {app_note(state)}Report: {link(store, path)}\n{finish_or_review(store)}"
                     )
                     return []
                 print(f"ALL TASKS DONE. NEXT review\nREAD {PHASE_DIR / 'review.md'}")
@@ -2098,10 +2190,12 @@ def start_wave(store: Store) -> list[str]:
         chains = state["wave"].get("chains", {})
         later = {t for c in chains.values() for t in c[1:]}
         for t in list(ready):
-            if state["tasks"][t]["kind"] == "e2e" and not chosen(state)[1]:  # each step is optional
+            kind = state["tasks"][t]["kind"]
+            if kind == "e2e" and not chosen(state)[1] or kind == "verify-app" and state.get("app_skipped"):
                 state["tasks"][t].update(status="done", skipped=True)
+                state["tasks"][t].pop("green", None)
                 ready.remove(t)
-                print(f"TASK {t} kind=e2e SKIPPED. The user did not select the optional steps.")
+                print(f"TASK {t} kind={kind} SKIPPED. The user did not want it.")
         for t in ready:
             chain = chains.get(t)
             if chain or t in later:
@@ -2131,30 +2225,13 @@ def start_wave(store: Store) -> list[str]:
         return ready
 
 
-def print_choice(store: Store, props: list[str], e2e: list[str]) -> None:
-    spec = store.spec()
-    steps = [
-        f"{sid} {title}" for t in spec.tasks if t.id in props for sid, title, _ in t.subtasks if sid in t.optional_steps
-    ]
-    print("CHOOSE The required tasks are done. These optional steps remain:")
-    if steps:
-        print(f"  Property tests: {'; '.join(steps)}")
-    if e2e:
-        print(f"  End-to-end tests: {'; '.join(f'task {t.id} {t.title}' for t in spec.tasks if t.id in e2e)}")
-    names = (["property"] if steps else []) + (["e2e"] if e2e else []) + (["both"] if steps and e2e else []) + ["none"]
-    print(
-        f"Ask the user one question with these options: {', '.join(names)}. Recommend none if the test cases cover each criterion."
-    )
-    print(f'Then run: {TOOL} optional {store.name} <{"|".join(names)}> --quote "<exact words>"')
-
-
 def cmd_mode(store: Store, a) -> None:
     """Record how the tasks run: parallel (one implementer for each task), serial (one for up to 5 tasks) or single (one for all)."""
     a.quote = words(a.quote)
     if not a.quote:
         raise Stop("--quote must hold the exact words of the user.", 2)
     with store.edit() as state:
-        if state["phase"] not in ("tasks", "plan", "execute"):
+        if state["phase"] not in PLAN_PHASES:
             raise Stop(f"the phase is {state['phase']}. Choose the mode at the gate of the tasks or during execute.", 2)
         state["mode"] = a.mode
         state["mode_choice"] = {
@@ -2165,25 +2242,41 @@ def cmd_mode(store: Store, a) -> None:
 
 
 def cmd_optional(store: Store, a) -> None:
-    """Record the choice of the user, then queue the optional steps."""
-    if a.choice not in CHOICES:
-        raise Stop(f"the choice is one of: {', '.join(CHOICES)}.", 2)
+    """Record which optional tests the user wants. Their tasks run after the required ones."""
     if not words(a.quote):
         raise Stop("--quote must hold the exact words of the user.", 2)
     with store.edit() as state:
-        need_execute(state)
-        if state["status"] != "awaiting_choice":
-            raise Stop(f"no choice is open. Run: {TOOL} wave {store.name}", 2)
+        if state["phase"] not in PLAN_PHASES or not store.artifact("tasks").is_file():
+            raise Stop(
+                f"the phase is {state['phase']}. The user chooses the optional tests at the gate of the tasks.", 2
+            )
+        if a.choice not in (names := optional_names(store.spec())):
+            raise Stop(f"this plan has these choices: {', '.join(names) or 'none, because no step is optional'}.", 2)
         prop, e2e = CHOICES[a.choice]
-        props, e2es = optional_work(store.spec())
-        if (prop and not props) or (e2e and not e2es):
-            raise Stop(f"this spec has no {'property' if prop and not props else 'end-to-end'} steps.", 2)
         state["optional"] = {"property": prop, "e2e": e2e, "quote": words(a.quote), "at": stamp(now())}
-        state["status"] = "running"
-        for t in props if prop else []:
-            state["tasks"][t].update(status="queued", **{"pass": "property"})
-        record(store, state, "optional", choice=a.choice)
-    print(f"CHOSEN {a.choice}. Run: {TOOL} wave {store.name}")
+    print(f"OPTIONAL {a.choice}. These tests run after the required tasks.")
+
+
+def cmd_skip_app(store: Store, a) -> None:
+    """Record that the user wants no run of the app, in their own words. The report then says so."""
+    quote = words(a.quote)
+    if not quote:
+        raise Stop("--quote must hold the exact words of the user. Never offer this.", 2)
+    with store.edit() as state:
+        need_execute(state)
+        state["app_skipped"] = {"quote": quote, "at": stamp(now())}
+        for v in state["tasks"].values():
+            if v["kind"] == "verify-app":
+                v.update(status="done", skipped=True)
+                v.pop("green", None)
+        if state["status"] == "blocked" and not any(v["status"] == "blocked" for v in state["tasks"].values()):
+            state["status"] = "running"
+        show_marks(store, state)
+    print(f"SKIPPED the run of the app. The report says it. Run: {TOOL} wave {store.name}")
+
+
+def app_note(state: dict) -> str:
+    return "Not verified in the app. " if state.get("app_skipped") else ""
 
 
 def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
@@ -2198,7 +2291,7 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
         skipped = [] if chosen(state)[1] else [s for s in task.subtasks if s[0] in task.optional_steps]
     elif info.get("pass") == "property":  # the code is done. Only the property tests remain
         skipped = [s for s in task.subtasks if s[0] not in task.optional_steps]
-    else:  # the user chooses the optional steps after the required tasks
+    else:  # the property tests are a second pass
         skipped = [s for s in task.subtasks if s[0] in task.optional_steps]
     left_out = {i for _, title, _ in skipped for i in re.findall(r"\b(?:P\d+|TC-\d+)\b", title)}
     refs = [r for r in refs if r not in left_out]
@@ -2216,7 +2309,7 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
     elif skipped:
         out += [
             "",
-            f"This run leaves out the optional step {', '.join(s[0] for s in skipped)}. The user chooses it after the required tasks.",
+            f"This run leaves out the optional step {', '.join(s[0] for s in skipped)}. If the user wants it, it is a later run.",
         ]
     if info.get("kind") == "verify-app":
         return save_extract(store, task_id, out + verify_part(store, state, spec, task))
@@ -2300,8 +2393,8 @@ def write_extract(store: Store, state: dict, task_id: str) -> tuple[str, int]:
     out += ["", "## Full test commands", ""] + (
         [f"- `{c}`" for c in commands] or ["None yet. The last task runs the suites that the tasks create."]
     )
-    if info.get("kind") == "setup" and any(CHECK_FILE.search(f) for f in task.files):
-        plan = [f"- {l.split(' ', 1)[1]}" for l in check_lines(store, state) if l.startswith("CHECKS_ADD")]
+    if info.get("kind") == "setup" and any(Path(f).name == CHECK_FILE for f in task.files):
+        plan = [f"- {l.split(' ', 1)[1]}" for l in check_lines(state) if l.startswith("CHECKS_ADD")]
         guide = (
             f"Read `{CHECKS_GUIDE}`. Its folder has `check_file.py`. Add these tools, their settings and the two hooks:"
         )
@@ -2397,30 +2490,12 @@ def cmd_extract(store: Store, a) -> None:
     print(f"EXTRACT {path} characters={size}")
 
 
-def skipped(log: Path) -> int:
-    """The number of skipped tests that the log reports: pytest, unittest, Vitest and Jest forms."""
-    if not log.is_file():
-        return 0
-    text = log.read_text(encoding="utf-8", errors="replace")
-    return sum(int(a or b) for a, b in re.findall(r"\b(\d+) skipped\b|\bskipped=(\d+)", text))
-
-
-def skip_limit(store: Store, state: dict, info: dict) -> int:
-    """A task can keep the skipped tests that existed before it. It adds none."""
-    if info.get("red"):
-        return skipped(store.root / info["red"]["log"])
-    if info["kind"] == "final":
-        runs = (state.get("baseline") or {}).get("runs", [])
-        return sum(skipped(store.root / r["log"]) for r in runs if not r.get("start"))
-    return 0
-
-
 def run_command(store: Store, command: str, label: str) -> tuple[int, Path]:
     logs = store.work / "logs"
     logs.mkdir(exist_ok=True)
     n = len(list(logs.glob(f"{label}-*.log"))) + 1
     log = logs / f"{label}-{n}.log"
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    minutes = json.loads(store.path.read_text(encoding="utf-8")).get("time_limit", TIME_LIMIT)
     with open(log, "w", encoding="utf-8") as f:
         f.write(f"$ {command}\n")
         f.flush()
@@ -2431,25 +2506,21 @@ def run_command(store: Store, command: str, label: str) -> tuple[int, Path]:
                 cwd=store.root,
                 stdout=f,
                 stderr=subprocess.STDOUT,
-                env=env,
-                timeout=900,
+                timeout=minutes * 60,
                 check=False,
             ).returncode
-        except subprocess.TimeoutExpired:
-            f.write("\nTIMEOUT after 900 seconds\n")
-            code = 124
+        except subprocess.TimeoutExpired:  # a slow command proves nothing about the code
+            raise Stop(
+                f"TIMEOUT `{command}` did not end in {minutes} minutes. LOG {store.rel(log)}\nThis attempt does not count. "
+                f"If the command is only slow, run: spec.py set {store.name} time_limit <minutes>. Then run this command again."
+            )
     return code, log
 
 
-def failures(log: Path, limit: int = 20) -> str:
-    """Only the failures. The full output stays in the log."""
+def tail(log: Path, limit: int = 20) -> str:
+    """The last lines of the output. The full output stays in the log."""
     lines = log.read_text(encoding="utf-8", errors="replace").splitlines()[1:]
-    picked = [l for l in lines if re.match(r"(FAIL|ERROR|FAILED|E  |Ran \d|NO TESTS)|.*\b\w*(Error|Exception)\b:", l)]
-    return "\n".join(l[:200] for l in (picked or [l for l in lines if l.strip()])[-limit:])
-
-
-def ran_no_tests(code: int, log: Path) -> bool:
-    return code == 5 or bool(NO_TESTS.search(log.read_text(encoding="utf-8", errors="replace")))
+    return "\n".join(l[:200] for l in [l for l in lines if l.strip()][-limit:])
 
 
 def task_of(store: Store, state: dict, task_id: str) -> spec_lint.Task:
@@ -2485,13 +2556,14 @@ def cmd_red(store: Store, a) -> None:
         raise Stop(
             f"RED not accepted. The test passes before the change. Make it test the new behavior. LOG {store.rel(log)}"
         )
-    if code in (124, 126, 127) or ran_no_tests(code, log):
-        raise Stop(f"RED not accepted. The command ran no test (exit {code}). LOG {store.rel(log)}\n{failures(log)}")
+    if code in NO_COMMAND:
+        raise Stop(f"RED not accepted. The command did not run (exit {code}). LOG {store.rel(log)}\n{tail(log)}")
     with store.edit() as state:
         state["tasks"][a.task].update(status="red", red={"exit": code, "log": store.rel(log), "tests": tests})
         show_marks(store, state)
     print(
-        f"RED {a.task} exit={code} LOG {store.rel(log)}\n{failures(log)}\nMake sure that this is the failure that you expect."
+        f"RED {a.task} exit={code} LOG {store.rel(log)}\n{tail(log)}\n"
+        "Make sure that the new test ran, and that this is the failure that you expect."
     )
     fix = store.work / "extracts" / f"task-{a.task}-fix.md"
     if fix.is_file():
@@ -2519,9 +2591,7 @@ def cmd_green(store: Store, a) -> None:
     absent = [f for f in task.files if not (store.root / f).exists()]
     start_services(store, state)
     code, log = run_command(store, task.verify, f"task-{a.task}-green")
-    empty = ran_no_tests(code, log) and info["kind"] != "setup"  # a setup task can have no test yet
-    extra_skips = skipped(log) - skip_limit(store, state, info)
-    ok = code == 0 and not empty and not absent and extra_skips <= 0
+    ok = code == 0 and not absent
     findings, check_notes = run_checks(store, state) if ok and info["kind"] == "final" else ("", [])
     ok = ok and not findings
     started = None
@@ -2541,8 +2611,9 @@ def cmd_green(store: Store, a) -> None:
         info = state["tasks"][a.task]
         info["log"] = store.rel(log)
         if ok:
-            changed = bool(info.get("red")) and info["red"].get("tests") != test_hash(store, task)
-            info.update(status="done", green={"exit": code, "log": store.rel(log)}, test_changed_after_red=changed)
+            before = (info.get("red") or {}).get("tests")
+            changed = [t for t, h in test_hash(store, task).items() if before and before.get(t) != h]
+            info.update(status="done", green={"exit": code, "log": store.rel(log)}, tests_after_red=changed)
             if task.start:
                 state["start_command"] = task.start
             info.pop("rework", None)
@@ -2557,7 +2628,7 @@ def cmd_green(store: Store, a) -> None:
         show_marks(store, state)
     if ok:
         print(
-            "\n".join([f"GREEN {a.task} LOG {store.rel(log)}", *check_notes])
+            "\n".join([f"GREEN {a.task} LOG {store.rel(log)}", tail(log, 5), *check_notes])
             + (f"\nSTART {task.start} (spec.py runs it before each verify command from now)" if task.start else "")
         )
         if chain:
@@ -2572,14 +2643,10 @@ def cmd_green(store: Store, a) -> None:
         if absent
         else "the full suite passes, but a check does not. Correct the files of this spec"
         if findings
-        else "the command ran no test"
-        if empty
         else f"exit {code}"
-        if code
-        else f"{extra_skips} more tests are skipped than before the task. Do not skip or disable a test"
     )
     raise Stop(
-        f"NOT GREEN {a.task} attempt {info['attempts']} of {MAX_ATTEMPTS}: {why}. LOG {store.rel(log)}\n{findings or failures(log)}"
+        f"NOT GREEN {a.task} attempt {info['attempts']} of {MAX_ATTEMPTS}: {why}. LOG {store.rel(log)}\n{findings or tail(log)}"
         + ("\nBLOCKED. Stop and report." if info["status"] == "blocked" else ""),
         5 if info["status"] == "blocked" else 1,
     )
@@ -2800,14 +2867,16 @@ def cmd_wave_check(store: Store, a) -> None:
     for command, ids in commands.items():
         code, log = run_command(store, command, f"wave-{wave['id']}")
         if code:
-            problems.append(f"REGRESSION task {', '.join(ids)} exit={code} LOG {store.rel(log)}\n{failures(log)}")
+            problems.append(f"REGRESSION task {', '.join(ids)} exit={code} LOG {store.rel(log)}\n{tail(log)}")
             problems += suspects(store, state, by_id, wave["tasks"], changed, ids, log)
     declared = {f for t in wave["tasks"] for f in by_id[t].files} | {d["file"] for d in state["deviations"]}
     for f in sorted(changed - declared):
         problems.append(f"UNDECLARED {f} changed, but no task of wave {wave['id']} declares it.")
     if problems:
         raise Stop(
-            "\n".join(problems) + "\nFor an undeclared file: restore it, or record why the task needs it: "
+            "\n".join(problems)
+            + "\nFor an undeclared file: restore it, or record why the task needs it. A file that a build "
+            "or a test run makes belongs in .gitignore. "
             f'spec.py allow {store.name} TASK FILE "reason"'
         )
     with store.edit() as state:
@@ -2889,21 +2958,14 @@ SKILL_FOLDERS = (".claude/skills", ".agents/skills", ".github/skills")
 
 
 def standards_skills(store: Store) -> list[Path]:
-    """The coding-standards folder of each harness. coding-standard is its name before 2026-12-17."""
-    return [
-        p
-        for folder in SKILL_FOLDERS
-        for p in [
-            store.root / folder / n
-            for n in ("coding-standards", "coding-standard")
-            if (store.root / folder / n).is_dir()
-        ][:1]
-    ]
+    """The folder of the coding-standards skill of each harness."""
+    folders = [store.root / folder / "coding-standards" for folder in SKILL_FOLDERS]
+    return [p for p in folders if (p / "SKILL.md").is_file()]
 
 
 def standard_rules(store: Store, state: dict, files: Collection[str]) -> tuple[str, list[str]]:
-    """(the folder of the rules, one line for each rule that matches the files). steering.py knows the globs. A skill of
-    the old layout has no rules/ folder, so the agent reads its SKILL.md."""
+    """(the folder of the rules, one line for each rule that matches the files). steering.py knows the globs. A skill
+    that a person wrote can have no rules/ folder, so the agent reads its SKILL.md."""
     script = STEERING_SKILL.parent / "scripts" / "steering.py"
     for skill in standards_skills(store):
         if not (skill / "rules" / "_topics.md").is_file() or not script.is_file():
@@ -2942,8 +3004,9 @@ def standards_sources(store: Store) -> list[str]:
     """Each file of the repository that tells how to write code. The rule files are on RULE lines, not here."""
     found = [skill / "SKILL.md" for skill in standards_skills(store)]
     found += [store.root / f for f in STANDARD_FILES]
+    own = set(repo_files(store))
     for pattern in STANDARD_GLOBS:
-        found += [p for p in sorted(store.root.glob(pattern)) if "node_modules" not in p.parts]
+        found += [p for p in sorted(store.root.glob(pattern)) if store.rel(p) in own]
     return list(dict.fromkeys(store.rel(p) for p in found if p.is_file()))
 
 
@@ -3109,6 +3172,8 @@ def write_review_briefs(store: Store, state: dict) -> list[Path]:
             files = [store.artifact(k) for k in ["interview", "diagnosis"] + order(state)]
             lines.append(f"IN {' '.join(store.rel(f) for f in files if f.is_file())}")
             lines += [f"EVIDENCE {p}" for p in app_reports(state)]
+            lines += [f"TEST_CHANGED {f} (task {t}, after its red result)" for t, f in changed_tests(state)]
+            lines += [f"NOT_VERIFIED {app_note(state)}The user wants no run of the app"] * bool(app_note(state))
         else:
             lines.append(f"SOURCES {' '.join(standards_sources(store)) or 'none'}")
             folder, rules = standard_rules(store, state, changed_files(store, state))
@@ -3140,6 +3205,11 @@ def app_reports(state: dict) -> list[str]:
         for v in state["tasks"].values()
         if v["kind"] == "verify-app" and v["status"] == "done" and v.get("green")
     ]
+
+
+def changed_tests(state: dict) -> list[tuple[str, str]]:
+    """Each test file that changed after its red result, with its task. A new skip there is a finding."""
+    return [(t, f) for t, v in state["tasks"].items() for f in v.get("tests_after_red", [])]
 
 
 def print_review_briefs(store: Store, state: dict) -> None:
@@ -3288,8 +3358,6 @@ def verdict(found: list[dict]) -> str:
 
 def locations(f: dict, indent: str = "  ") -> list[str]:
     """One bullet for each location of the description."""
-    if isinstance(f["description"], str):  # a state file from before 2026-12-24
-        return [f"{indent}- {f['description']}"]
     return [f"{indent}- `{d['where']}` - {d['note'].strip()}" for d in f["description"]]
 
 
@@ -3363,12 +3431,12 @@ def review_notes(store: Store, state: dict) -> list[str]:
             app.append(f"- {c['id']} {c['result']}: {c['saw']}. Evidence: {files}")
     if app:
         out += ["", "### Running app", "", *app, "", "The finish deletes the evidence."]
+    if skip := state.get("app_skipped"):
+        out += ["", "### Running app", "", f'Not verified in the app. The user said: "{skip["quote"]}".']
+    if "not_reproduced" in (found := state.get("diagnosis") or {}):
+        out += ["", "### The bug", "", f"Not reproduced. {not_reproduced(found)}."]
     plan = [f"- Task {d['task']} changed `{d['file']}`: {d['reason']}" for d in state["deviations"]]
-    plan += [
-        f"- Task {t}: a test changed after its red run"
-        for t, v in state["tasks"].items()
-        if v.get("test_changed_after_red")
-    ]
+    plan += [f"- Task {t}: `{f}` changed after its red result" for t, f in changed_tests(state)]
     if plan:
         out += ["", "### Differences from the plan", "", *plan]
     return out
@@ -3527,6 +3595,8 @@ def review_gate(store: Store, state: dict) -> None:
     later = len(found) - len(blockers)
     more = f"{later} go{'es' * (later == 1)} to later work. " if later else ""
     more += "The full suite passes. " if code == 0 else f"The full suite has exit code {code}. "
+    more += app_note(state)
+    more += "The bug was not reproduced. " * ("not_reproduced" in (state.get("diagnosis") or {}))
     print(review_say(store, state, found, more))
     for f in found:
         print(
@@ -3662,12 +3732,22 @@ def parser() -> argparse.ArgumentParser:
         c.set_defaults(fn=fn)
 
     task = (["task"], {})
+    add_tool = (
+        ["--add"],
+        {
+            "action": "append",
+            "default": [],
+            "metavar": "'[LANGUAGE] KIND=TOOL'",
+            "help": "a lint, format or types tool",
+        },
+    )
     add(
         "new",
         cmd_new,
         (["--workflow"], {"required": True, "choices": list(FLOWS)}),
         (["--design-level"], {"choices": ["high", "low"]}),
         (["--request"], {"required": True, "help": "the exact request of the user"}),
+        (["--new-project"], {"action": "store_true", "help": "the repository has no source code yet"}),
     )
     add("next", cmd_next, (["--run"], {}), (["--take"], {"action": "store_true"}))
     s = sub.add_parser("status")
@@ -3676,7 +3756,7 @@ def parser() -> argparse.ArgumentParser:
     add(
         "set",
         cmd_set,
-        (["key"], {"choices": ["test_command", "start_command", "design_level", "base_commit"]}),
+        (["key"], {"choices": ["test_command", "start_command", "time_limit", "design_level", "base_commit"]}),
         (["value"], {}),
     )
     add("log", cmd_log, (["text"], {"help": 'the question and the exact answer, or "-" for standard input'}))
@@ -3698,18 +3778,23 @@ def parser() -> argparse.ArgumentParser:
         cmd_approach,
         (["text"], {"nargs": "?", "help": 'the approaches and the exact answer, or "-" for standard input'}),
         (["--none"], {"metavar": "REASON", "help": "only one real approach exists, and it adds no library or server"}),
+        add_tool,
     )
     add(
-        "checks",
-        cmd_checks,
-        (["text"], {"help": 'the tools that you offered and the exact answer, or "-" for standard input'}),
-        (["--add"], {"action": "append", "default": [], "metavar": "'AREA KIND=TOOL'"}),
-        (["--no"], {"action": "append", "default": [], "metavar": "'AREA KIND'"}),
+        "offer",
+        cmd_offer,
+        (
+            ["text"],
+            {"nargs": "?", "help": 'what you offered and the exact answer, or "-". With no text: the open offers'},
+        ),
+        (["--yes"], {"action": "append", "default": [], "choices": list(COMPANIONS)}),
+        (["--no"], {"action": "append", "default": [], "metavar": "OFFER"}),
+        add_tool,
     )
     add(
         "project",
         cmd_project,
-        (["text"], {"nargs": "?", "help": 'the design approaches, the exact answers and the tree, or "-"'}),
+        (["text"], {"help": 'the design approaches, the exact answers and the tree, or "-"'}),
         (["--design"], {"action": "append", "default": [], "metavar": "'APP=DESIGN APPROACH'"}),
         (["--move"], {"choices": MOVES, "help": "in a repository with code: how far the change goes"}),
         (["--standards"], {"choices": ["yes", "no"]}),
@@ -3737,15 +3822,17 @@ def parser() -> argparse.ArgumentParser:
                 "help": "a file that the user changed in this phase",
             },
         ),
+        (["--not-reproduced"], {"metavar": "QUOTE", "help": "the words of the user that continue with only a log"}),
     )
     add("approve", cmd_approve, (["--quote"], {"required": True}))
     add("mode", cmd_mode, (["mode"], {"choices": list(MODES)}), (["--quote"], {"required": True}))
     add(
         "optional",
         cmd_optional,
-        (["choice"], {"help": "after the required tasks: property, e2e, both or none"}),
+        (["choice"], {"help": "at the gate of the tasks: property, e2e, both or none"}),
         (["--quote"], {"required": True}),
     )
+    add("skip-app", cmd_skip_app, (["--quote"], {"required": True}))
     add(
         "reject",
         cmd_reject,

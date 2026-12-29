@@ -26,7 +26,7 @@ Then do what the command prints.
 
 You prove the bug yourself. Read the `BRIEF` file, its `IN` files, `ANSWERS` and the `TEMPLATE`. You write the `OUT` file. If it exists, continue from it. If `.flow/repro/app.md` also exists and its evidence folder has no `report.json`, continue with step 3.
 
-If the brief has the line `FIND the test commands`, run each full suite one time, without a pipe, and write its command into `OUT`. If the brief has `ADR` lines, read each record whose title touches the bug.
+If the brief has the line `FIND the test commands`, run each full suite one time, without a pipe, and write its command into `OUT`. With the line `FIND the lint, format and type commands`, look in the manifests, the settings and the CI files, and write the `**Tools:**` line. If the brief has `ADR` lines, read each record whose title touches the bug.
 
 You need one command that fails because of this bug. Do not name a cause before you have it. Read only the code that the command needs. Use the cheapest proof, and stop at the first one that shows the symptom:
 
@@ -101,3 +101,9 @@ No proof exists, so do not name a cause, do not offer a fix, and do not go to th
 3. Tell the user that the spec stays in this phase until one of these shows the bug. Stop.
 
 After the answer, record it with `TOOL log`, run `TOOL next <name>`, and go to step 2 again.
+
+**One exception:** the user gives a log or a recording, no step shows the bug, and the user tells you in their own words to continue. Never offer this. Then:
+
+1. Save the file in `.flow/repro/`, with no secrets. Do section 4 with it: the cause must explain each line of the log that shows the symptom.
+2. Write `OUT` with a line `**Log:**` in place of the red command, its output and the test.
+3. Run the `CHECK` command with `--not-reproduced "<exact words>"`. The gate and the review report then say "not reproduced".

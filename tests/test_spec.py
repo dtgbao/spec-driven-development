@@ -221,8 +221,15 @@ class Flow(unittest.TestCase):
         self.ok("next", "--take")
         self.artifact(kind)
         out = self.ok("gate")
+        if kind == "tasks":
+            self.no_optional()
         self.ok("approve", "--quote", "approved")
         return out
+
+    def no_optional(self, choice="none"):
+        """The answer about the optional tests, if the plan has some."""
+        if spec.optional_names(spec.spec_lint.Spec(self.dir)):
+            self.ok("optional", choice, "--quote", choice)
 
     def plan(self):
         """The three documents of a quick spec or a bugfix, with one gate."""
@@ -230,6 +237,7 @@ class Flow(unittest.TestCase):
         for kind in ("bugfix" if self.workflow == "bugfix" else "requirements", "design", "tasks"):
             self.artifact(kind)
         out = self.ok("gate")
+        self.no_optional()
         self.ok("approve", "--quote", "approved")
         return out
 
@@ -263,9 +271,6 @@ class Flow(unittest.TestCase):
         self.ok("green", "3")
         out = self.ok("wave")
         self.assertIn("WAVE 1 OK", out)
-        self.assertIn("CHOOSE", out)
-        self.ok("optional", "none", "--quote", "no optional steps")
-        out = self.ok("wave")
         for part in ("GREEN 4", "WAVE 2 OK", "ALL TASKS DONE"):
             self.assertIn(part, out)
 
@@ -375,6 +380,7 @@ class GateTests(Flow):
         self.ok("next")
         self.artifact("tasks")
         self.ok("gate")
+        self.no_optional()
         self.assertNotIn("ADR", self.ok("approve", "--quote", "yes"))
         self.change("design", "No day is lost", "No day is free")
         self.stops(4, "decisions")
@@ -409,6 +415,7 @@ class GateTests(Flow):
                 self.ok("gate")
                 if artifact == "tasks":
                     self.ok("mode", "single", "--quote", "one agent")
+                    self.no_optional()
                 out = self.ok("approve", "--quote", "yes")
                 self.assertIn(f"NEXT {after}. ", out)
                 self.assertIn("GO ON Start that phase in the same turn", out)
@@ -558,6 +565,8 @@ class SuiteTests(Flow):
             self.artifact(kind)
             self.ok("gate")
             self.assertEqual(self.state["adrs"], [used])
+            if kind == "tasks":
+                self.no_optional()
             self.ok("approve", "--quote", "yes")
 
     def test_adrs_none_passes(self):
@@ -622,8 +631,6 @@ class StartTests(Flow):
         )
         self.assertIn("START python3 service.py --start", self.ok("green", "4"))
         self.assertEqual(self.state["start_command"], "python3 service.py --start")
-        self.assertIn("CHOOSE", self.ok("wave"))
-        self.ok("optional", "none", "--quote", "none")
         self.assertIn("GREEN 5", self.ok("wave"))
         self.assertEqual(
             (self.repo / self.MARK).read_text(), "xxxx"
@@ -684,7 +691,8 @@ class E2ETests(Flow):
             self.phase(kind)
         self.ok("next")
         self.artifact("tasks")
-        self.ok("gate")
+        self.assertIn("to choose: property, e2e, both, none", self.ok("gate"))
+        self.ok("optional", "e2e", "--quote", "only the end-to-end tests")
         self.ok("approve", "--quote", "approved")
         self.ok("next")
         self.first_wave()
@@ -694,9 +702,6 @@ class E2ETests(Flow):
         p = self.repo / "src/lending/loans.py"
         p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
         self.ok("green", "3")
-        out = self.ok("wave")
-        self.assertIn("options: property, e2e, both, none", out)
-        self.ok("optional", "e2e", "--quote", "only the end-to-end tests")
         out = self.ok("wave")
         self.assertIn("TASK 4 kind=e2e EXTRACT", out)
         self.assertIn("AGENT spec-implementer", out)  # spec-e2e drives the app, and writes no test
@@ -712,8 +717,6 @@ class E2ETests(Flow):
         p = self.repo / "src/lending/loans.py"
         p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
         self.ok("green", "3")
-        self.assertIn("CHOOSE", self.ok("wave"))
-        self.ok("optional", "none", "--quote", "none")
         out = self.ok("wave")
         for part in ("TASK 4 kind=e2e SKIPPED", "GREEN 5", "ALL TASKS DONE"):
             self.assertIn(part, out)
@@ -741,8 +744,6 @@ class VerifyFlow(Flow):
         p = self.repo / "src/lending/loans.py"
         p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
         self.ok("green", "3")
-        self.assertIn("CHOOSE", self.ok("wave"))
-        self.ok("optional", "none", "--quote", "none")
         self.last_out = self.ok("wave")
 
 
@@ -776,9 +777,7 @@ class VerifyTests(VerifyFlow):
         return text
 
     def test_the_brief_names_the_skill_only_from_the_design_on(self):
-        self.put(
-            ".claude/skills/verify-release/SKILL.md", "---\nname: verify-release\n---\n"
-        )  # no feature map: another kind of skill
+        (self.repo / f"{self.SKILL}/features/README.md").unlink()  # a person can write the skill in another form
         self.intake()
         self.ok("next", "--take")
         self.assertNotIn("VERIFY", self.brief)
@@ -959,6 +958,38 @@ class VerifyTests(VerifyFlow):
         self.ok("verified", "5")
         self.assertIn("FIXED review 1", self.ok("wave"))
 
+    def test_a_skill_that_comes_later_needs_its_flows_before_the_review(self):
+        late = ".claude/skills/verify-web/SKILL.md"
+        self.to_verify()
+        self.put(late, "x\n")
+        self.report()
+        self.ok("allow", "5", late, "the user made it")
+        self.ok("verified", "5")
+        out = self.ok("wave")
+        self.assertIn(f"NEW SKILL {late} came after the design", out)
+        self.assertEqual(self.state["phase"], "execute")
+        self.change("design", "### App Verification\n", "### App Verification\n\nverify-web: no page changes.\n")
+        self.ok("sync", "--take")
+        self.ok("next")
+        self.assertIn(late, self.brief)
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.assertEqual(spec.late_skills(spec.Store(self.repo, self.name), self.state), [])
+
+    def test_only_the_words_of_the_user_skip_the_app(self):
+        self.to_verify()
+        self.report(V1="blocked")
+        self.stops(5, "verified", "5")
+        self.stops(2, "skip-app", "--quote", " ")
+        self.ok("skip-app", "--quote", "no, do not run the app")
+        self.assertIn("ALL TASKS DONE", self.ok("wave"))
+        self.assertIn("NOT_VERIFIED", (self.work / "brief-review-spec.md").read_text())
+        self.review(1)
+        self.assertIn("Not verified in the app. Report:", self.ok("gate"))
+        text = (self.dir / "reviews/review-1.md").read_text()
+        self.assertIn('Not verified in the app. The user said: "no, do not run the app"', text)
+        self.assertIn("- [ ] 5.1", (self.dir / "tasks.md").read_text())
+
     def test_sync_of_a_complete_spec_finds_the_skill_again(self):
         self.to_verify()
         self.report()
@@ -973,7 +1004,7 @@ class VerifyTests(VerifyFlow):
             ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], cwd=self.repo, check=True
         )
         self.change("tasks", "the due date is 14 days later.", "the due date is 14 days after the old one.")
-        self.assertIn("NEXT tasks", self.ok("sync"))
+        self.assertIn("STALE tasks\nNEXT sync", self.ok("sync"))
         self.assertEqual(self.state["verify_skills"], [f"{self.SKILL}/SKILL.md"])
         self.assertEqual(self.state["test_commands"], [SUITE])
         self.ok("next")
@@ -1035,13 +1066,10 @@ class ExecuteTests(Flow):
         out = self.ok("sync")
         self.assertIn("STALE requirements design tasks", out)
         self.assertEqual(self.state["test_commands"], [SUITE])
+        self.assertEqual(self.state["optional"], {"property": False, "e2e": False, "quote": "the committed spec"})
         self.ok("next")
-        self.ok("gate")
+        self.assertIn("UNCHANGED design, tasks", self.ok("gate"))
         self.ok("approve", "--quote", "yes")
-        self.ok("next")
-        self.assertIn("NO CHANGE design", self.ok("gate"))
-        self.ok("next")
-        self.assertIn("NO CHANGE tasks", self.ok("gate"))
         self.assertEqual(
             {t: v["status"] for t, v in self.state["tasks"].items()},
             {"1": "pending", "2": "done", "3": "done", "4": "pending"},
@@ -1089,10 +1117,15 @@ class ExecuteTests(Flow):
             self.phase(kind)
         self.ok("next")
         self.artifact("tasks")
-        self.assertIn("OPTIONAL 1.3 Write property tests (P1)", self.ok("gate"))
+        out = self.ok("gate")
+        self.assertIn("Optional steps: 1.3 Write property tests (P1)", out)
+        self.assertIn("OPTIONAL no answer yet. Ask the user to choose: property, none.", out)
+        self.assertIn("optional tests have no answer", self.stops(2, "approve", "--quote", "approved"))
+        self.assertIn("these choices: property, none", self.stops(2, "optional", "e2e", "--quote", "x"))
+        self.assertIn("OPTIONAL property", self.ok("optional", "property", "--quote", "yes, the property tests"))
+        self.assertIn("OPTIONAL property. Ask", self.ok("gate"))
         self.ok("approve", "--quote", "approved")
         self.ok("next")
-        self.assertIn("no choice is open", self.stops(2, "optional", "none", "--quote", "x"))
         self.first_wave()
         self.ok("wave")
         self.put("tests/test_renew.py", TEST_RENEW + TEST_LIMIT)
@@ -1100,11 +1133,6 @@ class ExecuteTests(Flow):
         p = self.repo / "src/lending/loans.py"
         p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
         self.ok("green", "3")
-        out = self.ok("wave")
-        self.assertIn("Property tests: 1.3 Write property tests (P1)", out)
-        self.assertNotIn("e2e", out.split("Ask the user")[1].split("\n")[0])
-        out = self.ok("optional", "property", "--quote", "yes, the property tests")
-        self.assertIn("CHOSEN property", out)
         self.assertIn("TASK 1 kind=behavior", self.ok("wave"))
         text = (self.work / "extracts/task-1.md").read_text()
         self.assertIn("Property 1", text)
@@ -1124,13 +1152,40 @@ class ExecuteTests(Flow):
         self.assertIn("no red result", self.stops(2, "green", "1"))
         self.assertIn("passes before the change", self.stops(1, "red", "1"))
 
-    def test_red_needs_a_test_that_ran(self):
+    def test_red_needs_its_test_file_and_a_command_that_runs(self):
         self.to_execute()
         self.ok("wave")
         self.assertIn("None of the declared test files", self.stops(1, "red", "1"))
-        self.put("tests/test_renew.py", "import unittest\n")
-        self.assertIn("ran no test", self.stops(1, "red", "1"))
         self.assertIn("needs no red", self.stops(2, "red", "2"))
+        self.put("tests/test_renew.py", TEST_RENEW)
+        with mock.patch.object(spec, "run_command", lambda *_: (127, self.work / "request.md")):
+            self.assertIn("did not run (exit 127)", self.stops(1, "red", "1"))
+
+    def test_a_timeout_is_not_an_attempt(self):
+        self.to_execute()
+        self.stops(2, "set", "time_limit", "0")
+        self.ok("set", "time_limit", "40")
+        self.assertEqual(self.state["time_limit"], 40)
+        self.first_wave()
+        self.ok("wave")
+        state = self.state | {"time_limit": 0.0001}
+        (self.work / "state.json").write_text(json.dumps(state))
+        out = self.stops(1, "green", "2")
+        for part in ("TIMEOUT", "does not count", "time_limit <minutes>"):
+            self.assertIn(part, out)
+        self.assertEqual(self.state["tasks"]["2"]["attempts"], 0)
+
+    def test_the_reviewer_gets_each_test_that_changed_after_red(self):
+        self.to_execute()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW)
+        self.put("tests/test_fee_guard.py", TEST_GUARD)
+        self.ok("red", "1")
+        self.put("tests/test_renew.py", TEST_RENEW + "\n")
+        self.code(RENEW)
+        self.assertIn("\nOK\n", self.ok("green", "1"))  # the last lines have the number of tests
+        self.assertEqual(self.state["tasks"]["1"]["tests_after_red"], ["tests/test_renew.py"])
+        self.assertEqual(spec.changed_tests(self.state), [("1", "tests/test_renew.py")])
 
     def test_task_of_a_later_wave_cannot_run(self):
         self.to_execute()
@@ -1191,8 +1246,6 @@ class ExecuteTests(Flow):
         good = p.read_text()
         self.ok("allow", "3", "src/lending/report.py", "test")
         p.write_text(good.replace("l.returned == day", "False"))
-        self.assertIn("CHOOSE", self.ok("wave"))
-        self.ok("optional", "none", "--quote", "none")
         self.assertIn("NOT GREEN 4", self.stops(1, "wave"))
         p.write_text(good)
         self.assertIn("ALL TASKS DONE", self.ok("wave"))
@@ -1212,8 +1265,7 @@ class ExecuteTests(Flow):
         self.ok("wave")
         self.put("tests/test_renew.py", TEST_RENEW + "    def test_noise(self):\n        print('noise\\n' * 500)\n")
         out = self.ok("red", "1")
-        self.assertNotIn("noise", out)
-        self.assertLess(len(out.splitlines()), 23)
+        self.assertLess(len(out.splitlines()), 26)
 
 
 class ChainTests(Flow):
@@ -1329,7 +1381,9 @@ class SerialTests(Flow):
             self.phase(kind)
         self.ok("next")
         self.artifact("tasks")
-        return self.ok("gate")
+        out = self.ok("gate")
+        self.no_optional()
+        return out
 
     def test_the_tasks_gate_asks_for_the_mode_and_parallel_is_the_default(self):
         out = self.to_tasks_gate()
@@ -1371,9 +1425,6 @@ class SerialTests(Flow):
         self.assertIn("CHAIN DONE", self.ok("green", "3"))
         out = self.ok("wave")
         self.assertIn("WAVE 0-1 OK", out)
-        self.assertIn("CHOOSE", out)
-        self.ok("optional", "none", "--quote", "none")
-        out = self.ok("wave")
         for part in ("GREEN 4", "ALL TASKS DONE"):
             self.assertIn(part, out)
 
@@ -1398,7 +1449,7 @@ class BatchTests(unittest.TestCase):
 class Checks(Flow):
     """The missing tools of an existing project, and the lint, format and type commands of the final task."""
 
-    QA = "Q: Ruff for Python?\nA: lint only"
+    QA = "Q: Ruff for Python?\nA: format only"
     LINT = "python3 tools/lint.py"
     extra = ""
 
@@ -1407,37 +1458,91 @@ class Checks(Flow):
 
     def setUp(self):
         super().setUp()
-        (self.repo / ".specs/checks.json").unlink()
+        (self.repo / ".specs/offers.json").unlink()
 
-    def design(self):
-        self.intake()
+    def test_the_user_answers_each_offer_one_time(self):
+        self.ok("new", "--workflow", "requirements-first", "--request", "x")
+        self.ok("explore", "behavior")
+        brief = (self.work / "briefs/explore-behavior.md").read_text()
+        self.assertIn("FIND the lint, format and type commands\n", brief)
+        self.note(TESTS + "**Tools:** lint `make lint`\n**Missing:** `Python format`, `Python types`\n")
+        out = self.ok("offer")
+        for part in ("OFFER standards: spec-steering", "OFFER verify: spec-setup", "OFFER Python types has no tool"):
+            self.assertIn(part, out)
+        out = self.stops(2, "agree", INTENT, "--quote", "yes")
+        self.assertIn("no answer for: standards, verify, Python format, Python types", out)
+        self.assertTrue(Path(re.findall(r"READ (\S+)", out)[0]).is_file())
+        self.stops(2, "offer", "yes", "--yes", "standards")  # the question is absent
+        self.assertIn("two answers", self.stops(2, "offer", self.QA, "--yes", "verify", "--no", "verify"))
+        self.assertIn("is not an offer", self.stops(2, "offer", self.QA, "--no", "Rust lint"))
+        self.assertIn("'<language> lint=<tool>'", self.stops(2, "offer", self.QA, "--add", "Python format"))
+        self.ok(
+            "offer",
+            self.QA,
+            "--add",
+            "Python format=Ruff",
+            "--no",
+            "Python types",
+            "--no",
+            "verify",
+            "--yes",
+            "standards",
+        )
+        self.assertEqual(self.ok("offer").strip(), "NO OFFER")
+        self.assertEqual(self.state["checks"], {"want": ["lint", "format"], "add": ["Python format=Ruff"]})
+        self.assertIn("A: format only", (self.work / "interview.md").read_text())
+        self.agree()  # the interview goes on, and only the design waits
         self.phase("requirements")
-        return self.ok("next", "--take")
-
-    def test_each_gap_gets_one_answer(self):
-        self.intake()
-        self.phase("requirements")
-        out = self.ok("next", "--take")
-        self.assertIn("phases/checks.md", out)
-        self.assertTrue(Path(re.findall(r"(?m)^READ (.+)$", out)[0]).is_file())
-        self.assertIn("CHECKS Python lint=none format=none types=none", out)
-        self.assertIn("MISSING Python types", out)
+        self.ok("next", "--take")
+        out = self.ok("approach", "--none", "one way")
+        self.assertIn("phases/companions.md", out)
+        self.assertIn("COMMAND /sdd:spec-steering new\n", out)
         self.assertNotIn("BRIEF", out)
-        self.artifact("design")
-        self.assertIn("have no answer", self.stops(2, "gate"))
-        self.stops(2, "checks", "yes", "--add", "Python lint=Ruff")
-        self.assertIn("Python format has no answer", self.stops(2, "checks", self.QA, "--add", "Python lint=Ruff"))
-        no = ("--no", "Python format", "--no", "Python types")
-        self.assertIn("names no tool", self.stops(2, "checks", self.QA, "--add", "Python lint", *no))
-        self.assertIn("not on a MISSING", self.stops(2, "checks", self.QA, "--add", "Rust lint=Clippy", *no))
-        self.assertIn("BRIEF", self.ok("checks", self.QA, "--add", "Python lint=Ruff", *no))
-        self.assertIn("CHECKS_ADD Python lint=Ruff\nCHECKS_GUIDE ", self.brief)
+        self.put(".claude/skills/coding-standards/SKILL.md", "x\n")
+        self.assertIn("phases/write.md", self.ok("next"))
+        self.assertIn("CHECKS lint `make lint`\nCHECKS_ADD Python format=Ruff\nCHECKS_GUIDE ", self.brief)
         self.assertTrue(Path(re.findall(r"(?m)^CHECKS_GUIDE (.+)$", self.brief)[0]).is_file())
-        refused = json.loads((self.repo / ".specs/checks.json").read_text())["no"]
-        self.assertEqual(list(refused), ["Python format", "Python types"])
-        self.assertEqual(refused["Python types"]["quote"], "lint only")
-        self.assertEqual(self.state["checks"], {"want": ["lint"], "add": ["Python lint=Ruff"]})
-        self.assertIn("A: lint only", (self.work / "interview.md").read_text())
+        # the next spec asks nothing again
+        shutil.rmtree(self.dir)
+        self.ok("new", "--workflow", "requirements-first", "--request", "x")
+        self.ok("explore", "behavior")
+        self.assertIn("NO python types\n", (self.work / "briefs/explore-behavior.md").read_text())
+        self.note(TESTS + "**Tools:** none\n**Missing:** `Python Types`, `Python types`\n")
+        self.assertEqual(self.ok("offer").strip(), "NO OFFER")
+
+    def test_a_gap_that_a_later_explorer_finds_gets_its_offer(self):
+        self.put(".specs/offers.json", json.dumps({n: {"answer": "no"} for n in ("standards", "verify")}))
+        self.ok("new", "--workflow", "design-first", "--request", "x", "--design-level", "low")
+        self.agree()
+        self.note(TESTS + "**Tools:** none\n**Missing:** `Go lint`\n", "architecture")
+        self.assertIn("no answer for: Go lint", self.stops(2, "approach", "--none", "one way"))
+        self.assertIn(
+            "NEED Go lint", [self.ok("research", "Go lint"), (self.work / "briefs/options.md").read_text()][1]
+        )
+        self.ok("offer", self.QA, "--no", "Go lint")
+        self.ok("approach", "--none", "one way")
+
+    def test_the_record_of_the_design_approach_is_offered_one_time(self):
+        self.put(".specs/offers.json", json.dumps({n: {"answer": "no"} for n in ("standards", "verify")}))
+        self.intake()
+        self.phase("requirements")
+        self.ok("next")
+        self.artifact("design")
+        self.ok("gate")
+        self.assertIn("OFFER design-approach", self.ok("approve", "--quote", "yes"))
+        self.ok("offer", self.QA, "--no", "design-approach")
+        self.change("design", "counts the renewal", "marks the renewal")
+        self.ok("sync", "--take")
+        self.ok("next")
+        self.ok("gate")
+        out = self.ok("approve", "--quote", "yes")
+        self.assertIn("ADR Ask", out)
+        self.assertNotIn("OFFER", out)
+
+    def test_nobody_looked_for_the_tools(self):
+        self.put(".specs/offers.json", json.dumps({n: {"answer": "no"} for n in ("standards", "verify")}))
+        self.intake()
+        self.assertIn("TOOLS nobody recorded them", self.phase("requirements"))
 
     def to_final(self, old="", loans=""):
         """A plan that has a lint command. The command reports each line with the word BAD."""
@@ -1452,16 +1557,19 @@ class Checks(Flow):
         git = ("git", "-c", "user.name=t", "-c", "user.email=t@example.com")
         for args in (("add", "-A"), ("commit", "-q", "-m", "tools")):
             subprocess.run([*git, *args], cwd=self.repo, check=True, capture_output=True)
-        self.design()
-        self.ok("checks", self.QA, "--add", "Python lint=Ruff", "--no", "Python format", "--no", "Python types")
-        self.artifact("design")
-        self.ok("gate")
-        self.ok("approve", "--quote", "yes")
+        self.ok("new", "--workflow", "requirements-first", "--request", "x")
+        self.note(TESTS + "**Tools:** none\n**Missing:** `Python lint`\n")
+        self.ok("offer", self.QA, "--add", "Python lint=Ruff", "--no", "standards", "--no", "verify")
+        self.agree()
+        self.ok("approach", "--none", "one way")
+        self.phase("requirements")
+        self.phase("design")
         self.ok("next")
         self.artifact("tasks")
         self.assertIn("no lint command", self.stops(1, "gate"))
         self.change("tasks", '"kind": "final",', f'"kind": "final",\n      "checks": {{"lint": ["{self.LINT}"]}},')
         self.ok("gate")
+        self.no_optional()
         self.ok("approve", "--quote", "yes")
         self.extra = loans
 
@@ -1480,13 +1588,6 @@ class Checks(Flow):
         self.assertIn("finds src/lending/loans.py", text)
         self.assertRegex(text, r"src/lending/loans.py:\d+: BAD")
         self.assertNotIn("report.py:", text.split("finds")[1])
-
-    def test_a_present_tool_needs_no_question(self):
-        self.put("pyproject.toml", "[tool.ruff]\n[tool.mypy]\n")
-        out = self.design()
-        self.assertIn("BRIEF", out)
-        self.assertEqual(self.state["checks"], {"want": ["lint", "format", "types"], "add": []})
-        self.assertIn("CHECKS Python lint=ruff format=ruff types=mypy", self.brief)
 
 
 class ReviewFlow(Flow):
@@ -1868,11 +1969,8 @@ class ReviewSyncTests(ReviewFlow):
         self.edit()
         self.ok("sync", "--take")
         self.ok("next")
-        self.ok("gate")
+        self.assertIn("UNCHANGED design, tasks", self.ok("gate"))
         self.ok("approve", "--quote", "yes")
-        for kind in ("design", "tasks"):
-            self.ok("next")
-            self.assertIn(f"NO CHANGE {kind}", self.ok("gate"))
 
     def run_open_tasks(self):
         out = self.ok("wave")
@@ -1947,15 +2045,21 @@ class SyncTests(Flow):
         out = self.ok("sync", "--take")
         self.assertIn("STALE requirements design tasks", out)
         self.ok("next")
-        self.ok("gate")
+        self.assertIn("UNCHANGED design, tasks", self.ok("gate"))
         self.ok("approve", "--quote", "yes")
-        self.assertIn("sync.md", self.ok("next"))
-        self.assertIn("+1. WHEN a member renews one active", (self.work / "reports/change.diff").read_text())
-        self.assertIn("NO CHANGE design", self.ok("gate"))
-        self.ok("next")
-        self.assertIn("NO CHANGE tasks", self.ok("gate"))
         status = {t: v["status"] for t, v in self.state["tasks"].items()}
         self.assertEqual(status, {"1": "pending", "2": "done", "3": "pending", "4": "pending"})
+
+    def test_a_sync_before_the_plan_goes_back_to_the_open_phase(self):
+        self.intake()
+        self.phase("requirements")
+        old, new = "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on"
+        self.change("requirements", old, new)
+        self.assertIn("STALE requirements\n", self.ok("sync"))
+        self.ok("next")
+        self.change("requirements", new, old)  # nothing is left to approve
+        self.assertIn("NO CHANGE requirements", self.ok("gate"))
+        self.assertEqual(self.state["phase"], "design")
 
     def test_checkbox_edit_is_not_a_change(self):
         self.to_execute()
@@ -2138,11 +2242,14 @@ class NewProject(Flow):
         for args in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "start")):
             subprocess.run([*git, *args], cwd=self.repo, check=True, capture_output=True)
 
+    def ok(self, command, *args):
+        return super().ok(command, *args, *["--new-project"] * (command == "new"))
+
     def to_folders(self):
         self.intake(approach=False)
         self.phase("requirements")
         self.ok("next", "--take")
-        return self.ok("approach", self.LIST)
+        return self.ok("approach", self.LIST, "--add", "lint=Ruff", "--add", "format=Ruff")
 
     def standards(self):
         """The good skill of the tests. Its globs name files that do not exist here."""
@@ -2157,12 +2264,9 @@ class NewProject(Flow):
         self.assertIn("phases/approach.md", out)
         self.assertRegex(out, r"NEW PROJECT .* READ \S+/phases/project\.md\n")
         self.assertIn("library list", self.stops(2, "approach", "--none", "one way"))
-        self.assertIn("| Need | Choice | Why |", self.stops(2, "approach", "Q: FastAPI?\nA: yes"))
-        self.assertIn("Database", self.stops(2, "approach", self.LIST.replace("more than one writer", "")))
-        no_lint = self.LIST.replace("| Lint, Python | Ruff | the default |\n", "")
-        self.assertIn("no row Lint", self.stops(2, "approach", no_lint))
+        self.assertIn("--add lint", self.stops(2, "approach", self.LIST, "--add", "lint"))
         self.assertIn("approach has no answer", self.stops(2, "project", self.TREE))
-        out = self.ok("approach", self.LIST)
+        out = self.ok("approach", self.LIST, "--add", "lint=Ruff", "--add", "Python format=Ruff")
         self.assertIn("phases/project.md", out)
         self.assertNotIn("NEW PROJECT", out)  # that line is for the library list
         self.assertIn("ASK approach standards verify\n", out)
@@ -2175,7 +2279,7 @@ class NewProject(Flow):
         self.assertIn("phases/write.md", out)
         self.assertIn("DESIGN_APPROACH App=Layered\nFOLDERS src/ tests/", self.brief)
         self.assertNotIn("MOVE", self.brief)
-        self.assertIn("CHECKS_ADD lint=Ruff\nCHECKS_ADD format=Ruff\nCHECKS_GUIDE ", self.brief)
+        self.assertIn("CHECKS_ADD lint=Ruff\nCHECKS_ADD Python format=Ruff\nCHECKS_GUIDE ", self.brief)
         self.assertNotIn("VERIFY", self.brief)
         self.assertIn("A: by layer", (self.work / "interview.md").read_text())
         self.assertIn("DESIGN_APPROACH", self.stops(1, "gate"))
@@ -2215,7 +2319,6 @@ class NewProject(Flow):
         for text in ("yes", "Q: x\nA: y", self.TREE.replace("A: by layer", "A:"), self.TREE.replace("/", "")):
             with self.subTest(text=text):
                 self.stops(2, "project", text, *answers)
-        self.stops(2, "project", *answers)
         self.assertIn("--verify", self.stops(2, "project", self.TREE, *self.DESIGN, "--standards", "no"))
         self.assertIn("--standards", self.stops(2, "project", self.TREE, *self.DESIGN, "--verify", "no"))
         self.assertIn(
@@ -2231,14 +2334,14 @@ class NewProject(Flow):
         out = self.ok(
             "project", self.TREE, *self.DESIGN, "--standards", "yes", "--verify", self.SKILL, "--tool", "the shell"
         )
-        self.assertIn("phases/project.md", out)
-        self.assertIn("WAIT no coding-standards skill", out)
+        self.assertIn("phases/companions.md", out)
+        self.assertIn("WAIT standards: ", out)
         self.assertIn("COMMAND /sdd:spec-steering new spec loan-renewal", out)
         self.assertIn("CONTINUE /sdd:spec continue loan-renewal", out)
         prompt = re.findall(r"(?m)^PROMPT Read (.+) and do: new spec loan-renewal$", out)[0]
         self.assertIn("new spec <name>", Path(prompt).read_text())
         self.artifact("design")
-        self.assertIn("waits for the coding-standards", self.stops(2, "gate"))
+        self.assertIn("waits for a skill", self.stops(2, "gate"))
         # a skill that a person wrote in another form also counts
         self.put(".claude/skills/coding-standards/SKILL.md", "---\nname: coding-standards\n---\n")
         self.assertIn("phases/write.md", self.ok("next"))
@@ -2263,7 +2366,7 @@ class NewProject(Flow):
         self.change(
             "tasks", '"kind": "final",', '"kind": "final",\n      "checks": {"lint": ["true"], "format": ["true"]},'
         )
-        self.change("tasks", '"tests/test_fee_guard.py"', '"tests/test_fee_guard.py", "lefthook.yml"')
+        self.change("tasks", '"tests/test_fee_guard.py"', '"tests/test_fee_guard.py", ".agents/hooks/check_file.py"')
         self.change("tasks", '"kind": "guard"', '"kind": "setup"')
         self.stops(1, "gate")  # a setup task has no test case, but the extract needs only its kind and its files
         path = self.work / "state.json"
@@ -2280,8 +2383,8 @@ class NewProject(Flow):
         self.to_folders()
         self.ok("project", self.TREE, *self.DESIGN, "--standards", "yes", "--verify", "no")
         self.assertIsNone(self.state["lease"])
-        self.assertIn("phases/write.md", self.ok("project", "--standards", "no"))
-        self.assertEqual(self.state["project"]["folders"], ["src", "tests"])
+        self.assertIn("phases/write.md", self.ok("offer", "Q: wait?\nA: no, go on", "--no", "standards"))
+        self.assertEqual(spec.answers(spec.Store(self.repo, self.name))["standards"]["quote"], "no, go on")
 
     def test_no_question_for_a_skill_that_exists(self):
         self.standards()
@@ -2292,14 +2395,12 @@ class NewProject(Flow):
         self.assertIn(f"VERIFY {self.SKILL}/SKILL.md", self.brief)
         self.assertNotIn("VERIFY_SKILL", self.brief)
 
-    def test_which_repository_is_new(self):
-        for path, new in (("db/x.sql", False), ("src/app.py", False), ("docs/x.py", True), (".github/x.js", True)):
-            with self.subTest(path=path):
-                self.put(path, "x\n")
-                self.assertEqual("NEW PROJECT" in self.ok("new", "--workflow", "quick", "--request", "x"), new)
-                shutil.rmtree(self.dir)
-                (self.repo / path).unlink()
-        self.assertNotIn("NEW PROJECT", self.ok("new", "--workflow", "bugfix", "--request", "x"))
+    def test_the_agent_says_that_the_repository_is_new(self):
+        self.assertNotIn("NEW PROJECT", super().ok("new", "--workflow", "quick", "--request", "x"))
+        shutil.rmtree(self.dir)
+        self.assertIn("NEW PROJECT", self.ok("new", "--workflow", "quick", "--request", "x"))
+        shutil.rmtree(self.dir)
+        self.stops(2, "new", "--workflow", "bugfix", "--request", "x", "--new-project")
 
     def test_the_other_workflows_have_the_step(self):
         for args in (("quick",), ("design-first", "--design-level", "low")):
@@ -2315,7 +2416,14 @@ class NoOtherSkill(Flow):
 
     def test_the_spec_continues_with_research(self):
         absent = {word: Path("/absent/SKILL.md") for word in spec.ROUTES}
-        with mock.patch.dict(spec.ROUTES, absent):
+        companions = {name: Path("/absent/SKILL.md") for name in spec.COMPANIONS}
+        (self.repo / ".specs/offers.json").unlink()
+        with mock.patch.dict(spec.ROUTES, absent), mock.patch.dict(spec.COMPANIONS, companions):
+            new = ("new", "--workflow", "quick", "--request", "x")
+            self.assertEqual(self.ok(*new).count("RECOMMEND spec-"), 2)
+            shutil.rmtree(self.dir)
+            self.assertNotIn("RECOMMEND", self.ok(*new))  # one time in a repository
+            shutil.rmtree(self.dir)
             self.intake(approach=False)
             self.ok("restructure", "use layers")
             self.phase("requirements")
@@ -2343,8 +2451,6 @@ class Restructure(Flow):
         self.assertIn("phases/approach.md", out)
         self.assertIn("RESTRUCTURE use layers in this project\n", out)
         out = self.ok("approach", "--none", "only the structure changes")
-        if "phases/checks.md" in out:
-            self.fail("the fixture has its tools")
         self.assertIn("phases/design-approach.md", out)
         self.assertIn("design-approaches/SKILL.md\n", out)
         for path in re.findall(r"^(?:READ|STACK|APPROACHES) (.+)$", out, re.MULTILINE):
@@ -2444,7 +2550,7 @@ class Explore(Flow):
         self.assertEqual(len(set(outs)), 3)
         self.note(TESTS)
         self.ok("explore", "behavior")
-        self.assertNotIn("FIND", self.text("explore-behavior"))
+        self.assertNotIn("FIND the test commands", self.text("explore-behavior"))
 
     def test_the_limits(self):
         self.ok("new", "--workflow", "requirements-first", "--request", "x")
@@ -2636,34 +2742,46 @@ class Quick(Flow):
         self.artifact("design")
         self.artifact("tasks")
         out = self.ok("gate")
+        self.no_optional()
         for part in ("requirements.md", "design.md", "tasks.md", "Flow Renew a loan: ", "Seam `Library`", "Wave 0"):
             self.assertIn(part, out)
         self.assertIn("ADR Ask the user", self.ok("approve", "--quote", "yes"))
         self.assertEqual(self.state["phase"], "execute")
         self.change("design", "counts the renewal", "marks the renewal")
-        self.assertIn("NEXT design", self.ok("sync"))
+        self.assertIn("STALE design tasks\nNEXT sync", self.ok("sync"))
 
-    def test_sync_gives_each_artifact_its_own_gate(self):
+    def test_sync_has_one_gate_that_shows_the_difference(self):
         self.intake()
         self.ok("next", "--take")
         for kind in ("requirements", "design", "tasks"):
             self.artifact(kind)
         self.ok("gate")
-        self.ok("approve", "--quote", "yes")
+        self.no_optional()
+        self.ok("approve", "--quote", "the first yes")
         self.change(
             "requirements", "1. WHEN a member renews an active loan on", "1. WHEN a member renews one active loan on"
         )
-        self.assertIn("NEXT requirements", self.ok("sync"))
-        self.ok("next")
-        self.assertNotIn("design.md", self.ok("gate"))
-        self.ok("approve", "--quote", "yes")
-        self.assertEqual(self.state["phase"], "design")
-        self.ok("next")
-        self.assertIn("CHANGE ", self.brief)
-        self.assertIn("NO CHANGE design", self.ok("gate"))
-        self.ok("next")
-        self.ok("gate")
+        self.assertIn("NEXT sync", self.ok("sync"))
+        self.assertIn("phases/sync.md", self.ok("next"))
+        self.assertIn("CHANGE .specs/loan-renewal/.flow/reports/change.diff", self.brief)
+        self.assertIn("templates/requirements.md", self.brief)
+        self.change("design", "counts the renewal", "marks the renewal")
+        out = self.ok("gate")
+        for part in (
+            "requirements.md",
+            "UNCHANGED tasks",
+            "+1. WHEN a member renews one active",
+            "+++ design.md",
+            "OPTIONAL none.",
+        ):
+            self.assertIn(part, out)
+        self.ok("approve", "--quote", "the second yes")
         self.assertEqual(self.state["phase"], "execute")
+        quotes = {k: a["approved"]["quote"] for k, a in self.state["artifacts"].items()}
+        self.assertEqual(
+            quotes, {"requirements": "the second yes", "design": "the second yes", "tasks": "the first yes"}
+        )
+        self.assertNotIn("sync", self.state)
 
 
 class Bugfix(Flow):
@@ -2688,17 +2806,17 @@ class Bugfix(Flow):
         self.assertIn("kind=guard", self.ok("wave"))
 
     def test_sync_keeps_the_diagnosis(self):
-        """After the fix, no command can be red again. Each changed document gets its own gate."""
+        """After the fix, no command can be red again."""
         self.intake()
         self.diagnose()
         self.plan()
         self.change("bugfix", "## Introduction\n\n", "## Introduction\n\nA short note. ")
-        self.assertIn("NEXT bugfix", self.ok("sync"))
+        self.assertIn("STALE bugfix design tasks", self.ok("sync"))
         self.ok("next")
         self.assertIn("diagnosis.md", self.brief)
         self.ok("gate")
         self.ok("approve", "--quote", "yes")
-        self.assertEqual(self.state["phase"], "design")
+        self.assertEqual(self.state["phase"], "execute")
 
 
 class DiagnoseDirtyTree(Flow):
@@ -2810,6 +2928,23 @@ class Diagnose(Flow):
             with self.subTest(old=old, new=new):
                 self.diagnosis(old, new)
                 self.assertIn(message, self.stops(1, "diagnosed"))
+
+    def test_the_user_continues_with_only_a_log(self):
+        log = ".specs/late-fee/.flow/repro/desk.log"
+        text = re.sub(r"(?m)^\*\*(Red command|Red output|Test):.*\n", "", DIAGNOSIS).replace(
+            "| confirmed |", "| not tested |"
+        )
+        (self.work / "diagnosis.md").write_text(text)
+        words = ("--not-reproduced", "continue with the log")
+        self.assertIn('"**Log:**"', self.stops(1, "diagnosed", *words))
+        (self.work / "diagnosis.md").write_text(text.replace("**Cause:", f"**Log:** `{log}`\n**Cause:"))
+        self.assertIn("path of a file", self.stops(1, "diagnosed", *words))
+        self.put(log, "fee 0.25\n")
+        self.assertIn("Red command", self.stops(1, "diagnosed"))  # the normal way still needs a proof
+        self.assertIn(
+            f'NOT REPRODUCED The user said: "continue with the log". The log is {log}', self.ok("diagnosed", *words)
+        )
+        self.assertIn("NOT REPRODUCED The user said", self.plan())
 
     def test_only_the_app_shows_the_bug(self):
         self.verify_skill()

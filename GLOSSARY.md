@@ -78,6 +78,10 @@ _Avoid_: Technical debt, note
 A skill that makes something that stays in the repository of the user: the coding standards, the skill that drives the app, or a decision record. `spec` asks the user before it uses one.
 _Avoid_: Helper, dependency
 
+**Offer**:
+One question about a **Companion Skill** or a missing tool. A no holds for the repository, so no later spec asks again.
+_Avoid_: Suggestion, prompt
+
 **Advisor Skill**:
 A skill that helps with one choice: a library, a design approach, a pattern or a database rule. It gives examples of a method and never limits what is permitted.
 _Avoid_: Catalog, router

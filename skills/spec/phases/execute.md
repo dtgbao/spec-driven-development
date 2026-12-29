@@ -18,7 +18,8 @@ If `TOOL wave` prints a problem, correct it and run it again:
 - `UNDECLARED` for a `verify-app` task: the app changed files of the repository. Restore them. Then run `TOOL wave <name>`: it records the report.
 - `NOT GREEN` for the task of a `MAIN` line: correct the skill, and run its command again. It costs no attempt.
 - `NOT VERIFIED`: the report is not complete. Start `spec-e2e` again with its `TASK` line, and give it the problem lines.
-- `CHOOSE`: all required tasks passed. Ask the user the one question that the lines give, with its options and your recommendation. Stop. After the answer, run `TOOL optional <name> <choice> --quote "<exact words>"`, then `TOOL wave <name>`.
-- `BLOCKED`: show the user the task, the failure lines and the log path. For a `verify-app` task, say what the user must do, for example start a simulator or log in. Never offer to skip the check of the app. Give two options and a recommendation. Stop. After the answer, run `TOOL unblock <name> <task> --note "<exact words>"`.
+- `TIMEOUT`: a command reached its time limit. It is not an attempt. If the command is only slow, run `TOOL set <name> time_limit <minutes>`. Else start the agent of that task again, with the log path.
+- `NEW SKILL`: a `verify-<app>` skill came after the design, so its app needs a check. Read the skill. Add its flows to the design and to a `verify-app` task, as the line says. Then read `sync.md`: the user approves the change.
+- `BLOCKED`: show the user the task, the failure lines and the log path. For a `verify-app` task, say what the user must do, for example start a simulator or log in. Never offer to skip the check of the app. Only if the user asks for it in their own words, run `TOOL skip-app <name> --quote "<exact words>"`: the report then says "not verified in the app". Give two options and a recommendation. Stop. After the answer, run `TOOL unblock <name> <task> --note "<exact words>"`.
 
-After `ALL TASKS DONE`, read the file on the `READ` line. Do not stop for the user between the waves, except at `CHOOSE` and `BLOCKED`.
+After `ALL TASKS DONE`, read the file on the `READ` line. Do not stop for the user between the waves, except at `NEW SKILL` and `BLOCKED`.

@@ -6,6 +6,8 @@ One task adds the tools, their settings and the two hooks. The final task runs t
 
 Each check command exits with a code that is not 0 when it finds something. Run it from the root of the repository, for example `cd web && npx oxlint --deny-warnings`.
 
+The table has examples. For a tool that it does not have, find the two commands in the official docs.
+
 | Tool | Check command | Command for one file in a hook |
 |---|---|---|
 | Oxlint | `npx oxlint --deny-warnings` | `npx oxlint --deny-warnings` |

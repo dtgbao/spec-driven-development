@@ -28,16 +28,18 @@ You and the user own the spec. You interview the user until both of you understa
    - `design-first`: the user brings a technical design. Ask for the level: `high` (systems) or `low` (code).
    - `quick`: a well-understood change of any size. You ask about the requirements, then about the approach. One gate comes after all three documents.
    - `requirements-first`: all other features.
+   - If the repository has no source code yet, say so in this question. The user corrects you if it is wrong. On a yes, add `--new-project` to the command below. A bugfix never has it.
    - The level of the design is `low` in the other workflows. Do not ask. Give `--design-level high` only if the user wants a design of systems.
 2. Select a name of two to four lowercase words with hyphens.
 3. Give the exact request on standard input:
 
 ```
-TOOL new <name> --workflow <workflow> [--design-level high|low] --request - <<'REQUEST'
+TOOL new <name> --workflow <workflow> [--design-level high|low] [--new-project] --request - <<'REQUEST'
 <exact words of the user>
 REQUEST
 ```
 
+   A `RECOMMEND` line names a companion skill that is not installed. Tell the user one time, and continue.
 4. If the request asks for options, such as "any approaches for this feature?" or "check for alternative options and recommend one", read `phases/options.md`.
 5. If the request asks for another structure of a repository with code, run `TOOL restructure <name> "<exact words that ask for it>"`. Examples are "refactor this project", "change the folders" and "move to vertical slices". The question about the design approach then comes before the design. A clean-up inside one module is not such a request.
 
@@ -75,6 +77,7 @@ The tables of `tech-stack`, `design-approaches`, `design-patterns` and `database
 - `next` prints the phase. Read only the file on its `READ` line, and do what it says.
 - The user can ask for options in any reply: "any approaches", "any better options", "check the alternatives", or the same in other words. Read `phases/options.md`, and do not answer from memory.
 - The user can ask for another structure before the design is approved. If a gate is open, run `TOOL reject` first. Then run `TOOL restructure` and `TOOL next`. After the approval of the design, it is another spec.
+- `TIMEOUT` says that a command reached its time limit, 15 minutes by default. It is not a failed attempt. If the command is only slow, run `TOOL set <name> time_limit <minutes>`, and run the command again.
 - Do not edit `state.json` or the checkboxes. `TOOL` writes them.
 - `.specs/<name>/` holds only the artifacts and the review reports in `reviews/`. The working files are in `.specs/<name>/.flow/`. `TOOL` deletes that folder after the user approves the review.
 - The next session has only the files. So each answer, rule and choice goes into `interview.md` or a document.

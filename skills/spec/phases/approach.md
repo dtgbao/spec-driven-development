@@ -34,6 +34,8 @@ TOOL research <name> "<need, with its platform>" "<need>"
 
 The `STACK` file has the rules and the index of the tables. Read only the tables of the platform. With no `STACK` line, no table exists: use `research` for each need. Do not search the web yourself.
 
+If an explorer wrote a `**Missing:**` line whose gaps have no answer, read `companions.md`. `approach` needs an answer for each offer.
+
 ## 4. Interview
 
 Ask one round about the limits that decide between the approaches. Ask only what the files do not answer:
@@ -69,8 +71,6 @@ If only one real approach exists, say so and why. If it also adds no library or 
 ## 6. Ask and record
 
 Ask: "Which approach do you want?" Each option is one approach with its new parts. Add the option "Dig deeper" if the tool has space for it: it starts `spec-analyst`, see `analyze.md`. If a part stays open, ask it in a second round.
-
-In a repository with code, `next` can give the step for missing lint, format or type tools. Read the file on its `READ` line.
 
 Then record the table and the answer, and do what the command prints:
 
