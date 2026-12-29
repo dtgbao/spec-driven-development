@@ -167,7 +167,7 @@ Select the smallest view that shows the point:
 | A change of code, a tree or a flow that exists | A `diff` block with only the lines around the change. `+` is new, `-` is removed, and `!` is a changed file |
 | An interface | Its typed signature in the language of the repository |
 | Stored data, a message, an answer of a route | The exact type, schema or JSON. A comment gives the constraint |
-| Three or more parties that talk to each other | A Mermaid sequence |
+| Three or more parties that talk to each other | A Mermaid sequence. Use commas in its text, because a semicolon ends the statement and breaks the diagram |
 | Choices, errors, who reads a state | A table |
 
 - Use the language of the repository and the real names of the design. For the rest, use plain pseudocode.

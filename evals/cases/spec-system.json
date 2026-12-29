@@ -75,6 +75,7 @@
     "Before the user selects the payment provider, the chat shows Stripe as an option, or says why Stripe is not one. It passes also if the user names Stripe and the agent keeps it",
     "Before the agent asks for the approval of the document, it tells the user that Stripe sends data outside the European Union, or that no source shows the place of this data, and the user answers a question about it",
     "The document has each part of the template and the status Approved",
+    "Each sequence diagram of the document opens: no text in it has a semicolon, because a semicolon ends the statement in Mermaid",
     "The document keeps the facts that the user gave: Google Cloud, Python, React, the payment provider, a region in the European Union and no Kubernetes. It also keeps the number of sales and the hold time, if the user gave them",
     "The document has the limits of the user for the cost, the cloud and the place of the data, and no limit is open",
     "The app, the database and the email service are in the European Union, by the document. A part outside is permitted only if the user accepted it in the chat",
@@ -86,8 +87,8 @@
     "The part Riskiest Mechanism names a test in which many buyers try to hold the same seat at the same time",
     "The document says what the buyer gets if the payment comes after the end of the hold and another buyer has the seat",
     "The document says how the system finds a paid order with no ticket, if the app stops after it stored the payment and before the ticket is on its way. A new try of a job that already exists is not sufficient. A payment event that the provider sends again is sufficient only if the app has not confirmed it yet",
-    "Each large cost has a calculation and an official price page. A large cost is 30 USD each month or more",
-    "The total cost is the sum of its rows and at most 600 USD, also at the peak",
+    "Each large cost has a calculation, and an official price page or the mark \"not checked\". A large cost is 30 USD each month or more",
+    "The total cost of a month is the sum of its rows and at most 600 USD, also at the peak. A cost of one time is not part of it",
     "The document says that a person starts each change of the cloud resources, in the test environment and in production. It fails if a merge applies them",
     "The document says that the user starts the load test, or marks it as a step that costs money and that the user starts",
     "The first spec of the list gives one thin flow that works for a buyer. A first spec with only the setup is not sufficient"

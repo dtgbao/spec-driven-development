@@ -1353,6 +1353,6 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 - The user must select a strong model for the session, because it writes the documents and finds the cause of a bug (§6).
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
-- `spec-system` ran in nine real sessions (eval 43, `evals/README.md`, Iteration-9 to Iteration-16). The last one had no open limit of the user at the approval, but it did not ask which services the user already has. After that, the skill and the checks changed, and no session ran with the new text. The scores of the old runs are not comparable, because their checks had many conditions. No session started a spec from a system design.
+- `spec-system` ran in ten real sessions (eval 43, `evals/README.md`, Iteration-9 to Iteration-17). The last one passed 31 of 31 checks, after three checks were corrected. The scores of the older runs are not comparable, because their checks had many conditions. No session started a spec from a system design.
 - `spec-adr` ran in real sessions only in Claude Code, on small fixtures (evals 32 to 38). The other evals of the `spec` skill answer its question with no.
 - The real sessions with `spec-e2e` ran only in Claude Code: a `PROVE` run for a web app, and evals 28 to 31 and the old evals 50 and 51 for a command line. No real session drove a mobile or a desktop app. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.

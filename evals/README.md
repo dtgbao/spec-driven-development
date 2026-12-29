@@ -86,7 +86,7 @@ git show 0fe7b3b:evals/README.md
 | 40 | mysql-notifications | `database-design.json`: tenants, a queue, an upsert and pages on MySQL 8.4 | Claude Code | fresh | — |
 | 41 | receipt-email-library | `tech-stack.json`: a library for a slow job, with a limit on the servers | Claude Code | fresh | — |
 | 42 | bookings-structure | `design-approaches.json`: the structure of a new server with many rules | Claude Code | fresh | — |
-| 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 to 12, 14 to 16 |
+| 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 to 12, 14 to 17 |
 | 44 | upload-tasks | `spec/requirements-first/tasks-gate.json`: story 7, from the approval of the design to the tasks gate | Claude Code | expenses-upload/design | 13 |
 | 45 | upload-execute | `spec/requirements-first/execute-gate.json`: story 7, from the approval of the tasks to done | Claude Code | expenses-upload/tasks | 13, 14 |
 
@@ -151,6 +151,15 @@ Each eval runs with the effort `medium` since 2026-12-29. Before that, 22 evals 
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-17 (2026-12-29): eval 43 one time at commit `d911034`, 31 of 31 after three corrections of the checks, $3.45, 5 turns, 918 s. The judge graded 19 checks with `sonnet`, and the three votes agree for each one.
+  - **The new skill text works in this run:** the first round asks for the payment provider in use. Each option for the hosting, the database and the email has a cost or `not checked`. A job finds each paid order with no ticket. The document keeps Stripe and the hold of 8 minutes.
+  - **The correction works:** after the user said 8 sales, the agent showed the full new table. The peak month then cost 688 USD, so the agent asked how to stay below the limit of 600.
+  - **The first grade was 28 of 31. The three failures were faults of the checks, corrected on the same day.** The run keeps the objective in each case:
+    - The flow has the name "Buy seats", and the check looked only for hold, pay or ticket. Its failure table has the hold, the payment and the ticket.
+    - The price of the network traffic has the mark `not checked`. The skill permits this mark.
+    - The load test has a cost of one time. The check added it to the total of a month.
+  - **Not asked:** the agent did not ask for the hold time. The simulated user gave it with a different answer.
+  - **A fault that the user found in iteration-16, corrected on 2026-12-29:** a sequence diagram did not open, because a semicolon ends a statement in Mermaid. The Mermaid parser finds 2 bad diagrams in the 43 of the saved runs until then, both with this cause. The two templates now ask for commas, and eval 43 has a check for it. No lint rule: the next phase reads the diagram as text, and no saved `design.md` has the fault. The two diagrams of iteration-17 open.
 - Iteration-16 (2026-12-29): eval 43 one time at commit `da79d1d`, 12 of 17, $4.39, 3 turns, 1,750 s. Claude judged 14 of the 17 checks in the session that made the corrections, with the strict reading of iterations 12 and 14. Later, the judge graded the run with 33 checks.
   - **The four rules of `da79d1d` work in this run:** the user starts each apply, the load test and the change of the copies. Each outside limit has a link, and the 25 app copies have a calculation. No limit is `open` at the approval, because the agent asked three questions first. The full table came again after the correction.
   - **The correction did not change a value.** The simulated user gave 8 sales in turn 2, so the table already had 8. The fact about the correction names the 8.

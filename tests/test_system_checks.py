@@ -55,7 +55,7 @@ class SystemChecks(unittest.TestCase):
         pro = "[CloudFront](https://aws.amazon.com/cloudfront/pricing/)"
         for check, old, new, want in (
             (cost, "| Flat, 125 million requests |", "| The free amount |", "CDN, Business plan (no calculation)"),
-            (cost, pro, "CloudFront", "CDN, Business plan (no price page)"),
+            (cost, pro, "CloudFront", "CDN, Business plan (no price page or mark)"),
             (total, "| 3.20 |", "| 9.20 |", "the rows give 682.34, the total says 676.34"),
             (
                 s.flows_fail,
@@ -73,15 +73,39 @@ class SystemChecks(unittest.TestCase):
                 self.assertIn(want, evidence)
         self.assertFalse(s.cost_total(600)(self.run_of(GOOD))[0])
 
+    def test_a_mark_and_a_cost_of_one_time_are_correct(self):
+        marked = GOOD.replace("[CloudFront](https://aws.amazon.com/cloudfront/pricing/)", "not checked")
+        self.assertTrue(s.cost_rows(800)(self.run_of(marked))[0])
+        row = "| **Total** | Limit: 800"
+        self.assertEqual(GOOD.count(row), 1)
+        for cost, good in (("18 one time", True), ("18", False)):
+            with self.subTest(cost=cost):
+                doc = GOOD.replace(row, f"| Test | 2 × 9 | {cost} | | not checked |\n{row}")
+                self.assertEqual(s.cost_total(800)(self.run_of(doc))[0], good)
+
     def test_a_small_cost_row_needs_no_price_page(self):
         small = GOOD.replace("[SES](https://aws.amazon.com/ses/pricing/)", "SES").replace("32,000 × 0.0001 |", "free |")
         self.assertNotEqual(small, GOOD)
         self.assertTrue(s.cost_rows(800)(self.run_of(small))[0])
 
     def test_an_empty_document_fails_each_check(self):
-        for check in (s.cost_rows(600), s.cost_total(600), s.limits_kept, s.flows_fail, s.facts_of_the_user):
+        for check in (
+            s.cost_rows(600),
+            s.cost_total(600),
+            s.limits_kept,
+            s.sequences_open,
+            s.flows_fail,
+            s.facts_of_the_user,
+        ):
             with self.subTest(check=check.__name__):
                 self.assertFalse(check(self.run_of())[0])
+
+    def test_a_semicolon_breaks_a_sequence(self):
+        form = "```mermaid\nsequenceDiagram\n  A->>B: {}\n```\n"
+        for text, good in (("store, then pay", True), ("store#59; pay", True), ("store; pay", False)):
+            with self.subTest(text=text):
+                self.assertEqual(s.sequences_open(self.run_of(form.format(text)))[0], good)
+        self.assertTrue(s.sequences_open(self.run_of(GOOD))[0])
 
     def test_a_limit_is_in_the_document_and_is_not_open(self):
         doc = "## Load and Limits\n\n" + LOAD.format(8)

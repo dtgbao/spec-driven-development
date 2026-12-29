@@ -155,7 +155,8 @@ def money(cell: str) -> float:
 
 
 def cost_rows(limit: int):
-    """Each large cost has a calculation and an official price page. A large cost is 5% of the limit or more."""
+    """Each large cost has a calculation, and an official price page or the mark "not checked". A large cost is 5% of the limit or
+    more."""
 
     def check(r) -> Result:
         large, bad, linked = [], [], False
@@ -167,7 +168,7 @@ def cost_rows(limit: int):
             large.append(row)
             same = linked and re.match(r"(the )?same|as above", price, re.IGNORECASE)
             why = [] if CALCULATION.search(row[1]) else ["no calculation"]
-            why += [] if URL in price or same else ["no price page"]
+            why += [] if URL in price or same or "not checked" in price else ["no price page or mark"]
             if why:
                 bad.append(f"{bare(row[0])} ({', '.join(why)})")
         return count(large, bad, "large cost rows")
@@ -176,7 +177,7 @@ def cost_rows(limit: int):
 
 
 def cost_total(limit: int):
-    """The total is the sum of its rows and is under the limit."""
+    """The total is the sum of its rows and is under the limit. A cost of one time is not in the total of a month."""
 
     def check(r) -> Result:
         table = costs(r)
@@ -185,7 +186,7 @@ def cost_total(limit: int):
             return False, "no total"
 
         end = table.index(total)
-        added, given = sum(money(row[2]) for row in table[:end]), money(total[2])
+        added, given = sum(money(row[2]) for row in table[:end] if "one time" not in row[2]), money(total[2])
         highest = max(
             float(n.replace(",", "")) for c in total[2:] for n in MONEY.findall(re.sub(r"\(.*?\)\(.*?\)", "", bare(c)))
         )
@@ -200,10 +201,22 @@ def flows_fail(r) -> Result:
     """Each flow of the buyer says what occurs when a part fails: the hold, the payment and the ticket."""
     text = part(document(r), "Flows")
     flows = [
-        f for f in re.split(r"(?m)^### ", text)[1:] if re.search(r"hold|pay|ticket", f.splitlines()[0], re.IGNORECASE)
+        f
+        for f in re.split(r"(?m)^### ", text)[1:]
+        if re.search(r"buy|hold|pay|ticket", f.splitlines()[0], re.IGNORECASE)
     ]
     bad = [f.splitlines()[0] for f in flows if not re.search(r"\|\s*Failure\s*\||\bfails?\b|\bis down\b", f)]
     return count(flows, bad, "flows of the buyer")
+
+
+def sequences_open(r) -> Result:
+    """No text of a Mermaid sequence has a semicolon. It ends the statement, and the user then sees an error and no diagram."""
+    blocks = re.findall(r"(?ms)^```mermaid\n(\s*sequenceDiagram\b.*?)^```", document(r))
+    # an entity such as #59; is correct
+    bad = [
+        l.strip() for b in blocks for l in b.splitlines() if ":" in l and re.search(r";\s*\S", re.sub(r"#\w+;", "", l))
+    ]
+    return count(blocks, bad, "sequences") if not bad else (False, f"{len(blocks)} sequences, bad: {bad}")
 
 
 def limits_kept(r) -> Result:

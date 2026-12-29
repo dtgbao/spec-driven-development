@@ -1533,6 +1533,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         judge(),
         judge(),
         system_design,
+        system_checks.sequences_open,
         system_checks.facts_of_the_user,
         system_checks.limits_kept,
         judge("system/*.md"),
