@@ -126,6 +126,7 @@ spec-driven-development/
 │   ├── spec/
 │   │   ├── SKILL.md               # router, and the rules to ask the user. Short, because each session reads it
 │   │   ├── phases/                # steps of the main agent, one file for each phase
+│   │   │   ├── new.md             # before the first phase: the size, the workflow and the request
 │   │   │   ├── requirements.md
 │   │   │   ├── companions.md
 │   │   │   ├── approach.md
@@ -1300,7 +1301,7 @@ each framework ─────────→ skills --standards ──→ SKILL
 
 | Rule | Limit |
 |---|---|
-| Router and one phase file | 3,000 tokens for each phase |
+| Router and one phase file | 3,500 tokens for each phase (characters divided by 4) |
 | Subagent report | 150 tokens |
 | `next` output | 200 tokens |
 | Task extract | 1,500 tokens, read only by the implementer |

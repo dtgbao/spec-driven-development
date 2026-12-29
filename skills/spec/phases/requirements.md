@@ -8,7 +8,7 @@ Goal: you and the user agree on what the change must do for people, and why. How
 TOOL park <name> "<exact words of the wish>"
 ```
 
-A wish for another structure of the code, such as "use DDD", is not parked in a repository with code. Record it with `TOOL restructure`, see `SKILL.md`.
+A wish for another structure of the code, such as "use DDD", is not parked in a repository with code. Record it with `TOOL restructure <name> "<exact words of the wish>"`.
 
 If a wish hides a need, ask for the need. "Use a queue" can mean "the user must not wait".
 
