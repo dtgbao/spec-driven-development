@@ -70,50 +70,145 @@ Reason: the chosen shape has one owner for the state and one way to continue. Th
 
 ## 2. Files
 
-```
+```text
 spec-driven-development/
-  plugin.json                  Agent Plugins manifest (agent-plugins.org, schema 1.0.0)
-  .claude-plugin/  .agents/plugins/    Claude Code manifest, and the local marketplaces
-  agents/                      5 agents, Claude Code format. Source for the other formats
-  skills/spec/SKILL.md         router, and the rules to ask the user. short, because each session reads it
-  skills/spec/phases/          requirements, companions, approach, project, design-approach, write, options, analyze, diagnose, sync, execute, review
-  skills/spec/templates/       one template for each artifact, design-bugfix.md, design-first.md and design-high.md (each changes design.md), user-interface.md (a part of design.md), rules.md, smells.md
-  skills/spec/principles/      backend, modules, contracts, retries, frontend, mobile, desktop: design principles, applied only on a signal
-  skills/spec/checks/          guide.md (the settings and the hooks), check_file.py (the hook of the agent, copied to the repository of the user)
-  skills/spec/scripts/         spec.py, spec_lint.py
-  skills/spec-setup/           SKILL.md, verify.md (creates verify-<app>), templates/, scripts/spec_setup.py, scripts/verify_lint.py
-  skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
-  skills/spec-adr/             SKILL.md, templates/adr.md, scripts/adr.py (find, lint)
-  skills/tech-stack/           SKILL.md, references/ (one table of libraries for each platform)
-  skills/design-approaches/    SKILL.md, references/backend/ and references/frontend/<framework>/ (one file for each design approach, and an overview.md)
-  skills/design-patterns/      SKILL.md, patterns/ (one file for each of the 22 GoF patterns)
-  skills/database-design/      SKILL.md, references/<engine>/ (one file for each rule), LICENSE of the Postgres copy
-  tests/                       unit tests, good specs in tests/specs/, a good coding standard in tests/standards/, a good verify skill in tests/verify/, good ADRs in tests/adr/
-  evals/                       cases/ (spec/: one file for each workflow gate), run, grade and benchmark scripts, fixtures, runs in iteration-N/ (not in Git)
-  GLOSSARY.md  docs/adr/       the words of the domain, and the decision records
-  .claude/rules/spec-goal.md   the goal check. It loads when an agent opens a file of skills/ or agents/
-  .claude/CLAUDE.md            commands, and the steps for a change of the format. At the root, `claude plugin validate --strict` fails
+├── plugin.json                    # Agent Plugins manifest (agent-plugins.org, schema 1.0.0)
+├── .claude-plugin/                # Claude Code manifest and its local marketplace
+├── .agents/
+│   └── plugins/                   # local marketplace of the other harnesses
+├── .claude/
+│   ├── CLAUDE.md                  # commands and format steps. At the root, `claude plugin validate --strict` fails
+│   └── rules/
+│       └── spec-goal.md           # goal check. It loads when an agent opens a file of skills/ or agents/
+├── agents/                        # 5 agents, Claude Code format. Source for the other formats
+├── skills/
+│   ├── spec/
+│   │   ├── SKILL.md               # router, and the rules to ask the user. Short, because each session reads it
+│   │   ├── phases/                # steps of the main agent, one file for each phase
+│   │   │   ├── requirements.md
+│   │   │   ├── companions.md
+│   │   │   ├── approach.md
+│   │   │   ├── project.md
+│   │   │   ├── design-approach.md
+│   │   │   ├── write.md
+│   │   │   ├── options.md
+│   │   │   ├── analyze.md
+│   │   │   ├── diagnose.md
+│   │   │   ├── sync.md
+│   │   │   ├── execute.md
+│   │   │   └── review.md
+│   │   ├── templates/             # one template for each artifact
+│   │   │   ├── requirements.md
+│   │   │   ├── bugfix.md
+│   │   │   ├── design.md
+│   │   │   ├── design-bugfix.md   # changes design.md for a bugfix
+│   │   │   ├── design-first.md    # changes design.md for the design-first workflow
+│   │   │   ├── design-high.md     # changes design.md for level high
+│   │   │   ├── user-interface.md  # a part of design.md
+│   │   │   ├── tasks.md
+│   │   │   ├── diagnosis.md
+│   │   │   ├── rules.md           # writing rules
+│   │   │   └── smells.md          # code smells for the reviewer
+│   │   ├── principles/            # design principles, applied only on a signal
+│   │   │   ├── backend.md
+│   │   │   ├── modules.md
+│   │   │   ├── contracts.md
+│   │   │   ├── retries.md
+│   │   │   ├── frontend.md
+│   │   │   ├── mobile.md
+│   │   │   └── desktop.md
+│   │   ├── checks/
+│   │   │   ├── guide.md           # settings and hooks
+│   │   │   └── check_file.py      # hook of the agent, copied to the repository of the user
+│   │   └── scripts/
+│   │       ├── spec.py
+│   │       └── spec_lint.py
+│   ├── spec-setup/
+│   │   ├── SKILL.md
+│   │   ├── verify.md              # creates verify-<app>
+│   │   ├── templates/
+│   │   └── scripts/
+│   │       ├── spec_setup.py
+│   │       └── verify_lint.py
+│   ├── spec-steering/
+│   │   ├── SKILL.md
+│   │   ├── topics.md
+│   │   ├── sources.md
+│   │   ├── templates/
+│   │   └── scripts/
+│   │       └── steering.py
+│   ├── spec-adr/
+│   │   ├── SKILL.md
+│   │   ├── templates/
+│   │   │   └── adr.md
+│   │   └── scripts/
+│   │       └── adr.py             # find, lint
+│   ├── tech-stack/
+│   │   ├── SKILL.md
+│   │   └── references/            # one table of libraries for each platform
+│   ├── design-approaches/
+│   │   ├── SKILL.md
+│   │   └── references/            # one file for each design approach, and an overview.md for each side
+│   │       ├── backend/
+│   │       └── frontend/
+│   │           └── <framework>/
+│   ├── design-patterns/
+│   │   ├── SKILL.md
+│   │   └── patterns/              # one file for each of the 22 GoF patterns
+│   └── database-design/
+│       ├── SKILL.md
+│       ├── LICENSE                # for the Postgres copy
+│       └── references/
+│           └── <engine>/          # one file for each rule
+├── tests/                         # unit tests
+│   ├── specs/                     # good specs
+│   ├── standards/                 # a good coding standard
+│   ├── verify/                    # a good verify skill
+│   ├── adr/                       # good ADRs
+│   ├── readme/                    # a good project overview
+│   └── sql/                       # tables for the SQL examples
+├── evals/                         # run, grade and benchmark scripts
+│   ├── cases/
+│   │   └── spec/                  # one file for each workflow gate
+│   ├── fixtures/
+│   └── iteration-<n>/             # runs, not in Git
+├── docs/
+│   └── adr/                       # decision records
+└── GLOSSARY.md                    # words of the domain
 ```
 
 The scripts are inside the skill folders. Only the skill base folder is known in all four harnesses.
 
 In the repository of the user:
 
-```
-.specs/offers.json              the answer to each offer, for all specs
-.specs/<name>/
-  requirements.md | bugfix.md   design.md   tasks.md     the artifacts
-  reviews/review-<n>.md         the review reports. They stay after the run
-  .flow/                        an open run only. Git ignores it
-    state.json  request.md  brief.md
-    interview.md                the answers, the agreed understanding, the approach and the parked wishes
-    exploration/<focus>.md      one file for each spec-explorer
-    options.md  diagnosis.md
-    briefs/                     the briefs of the explorers and the analyst
-    approved/<artifact>.md      the approved version, for the drift check and the sync diff
-    reports/<run>.json          result of each run
-    extracts/<task>.md  logs/
-    evidence/task-<id>-run-<n>/ what spec-e2e saw in the running app
+```text
+.specs/
+├── offers.json                     # answer to each offer, for all specs
+└── <name>/
+    ├── requirements.md             # artifact. In a bugfix: bugfix.md
+    ├── design.md                   # artifact
+    ├── tasks.md                    # artifact
+    ├── reviews/
+    │   └── review-<n>.md           # review report. It stays after the run
+    └── .flow/                      # an open run only. Git ignores it
+        ├── state.json
+        ├── request.md
+        ├── brief.md
+        ├── interview.md            # answers, agreed understanding, approach and parked wishes
+        ├── options.md
+        ├── diagnosis.md
+        ├── exploration/
+        │   └── <focus>.md          # one file for each spec-explorer
+        ├── briefs/                 # briefs of the explorers and the analyst
+        ├── approved/
+        │   └── <artifact>.md       # approved version, for the drift check and the sync diff
+        ├── reports/
+        │   └── <run>.json          # result of each run
+        ├── extracts/
+        │   └── <task>.md
+        ├── logs/
+        └── evidence/
+            └── task-<id>-run-<n>/  # what spec-e2e saw in the running app
 ```
 
 The approval of the review gate deletes `.flow/` with its screenshots. Then only the artifacts and the reports stay, as in Kiro.
