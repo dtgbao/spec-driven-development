@@ -448,6 +448,9 @@ def cmd_new(store: Store, a) -> None:
     request = words(a.request)
     if not request:
         raise Stop("--request must hold the exact request of the user.", 2)
+    system = (store.root / a.system).resolve() if a.system else None
+    if system and not (system.is_file() and system.is_relative_to(store.root)):
+        raise Stop(f"--system must name a file of this repository. There is no {a.system}", 2)
     for d in ("reports", "extracts", "logs", "exploration", "briefs"):
         (store.work / d).mkdir(parents=True, exist_ok=True)
     (store.dir.parent / ".gitignore").write_text(f"*/{WORK}/\n", encoding="utf-8")
@@ -479,6 +482,8 @@ def cmd_new(store: Store, a) -> None:
         "approach": None,  # the approach and the stack that the user selected
         "parked": [],  # technical wishes from the interview about the requirements
     }
+    if system:
+        state["system"] = store.rel(system)  # the system design that this spec builds a part of
     if a.new_project:
         state["project"] = None  # the design approach and the verify skill that the user selects
         state["no_suite"], state["tools"] = True, {}
@@ -548,10 +553,21 @@ def route(word: str) -> list[str]:
     return [f"{word} {ROUTES[word]}"] if ROUTES[word].is_file() else []
 
 
+def system_design(state: dict) -> list[str]:
+    """The line with the document that the user approved for several specs."""
+    return [f"SYSTEM {state['system']}"] if state.get("system") else []
+
+
+def shared(state: dict) -> list[str]:
+    """The decisions that exist before this spec: the system design and the decision records."""
+    return system_design(state) + ([f"ADRS {' '.join(state['adrs'])}"] if state.get("adrs") else [])
+
+
 def print_interview(store: Store, state: dict) -> None:
     """The input of an interview. The brief of the document comes after the answer of the user."""
     before = [store.artifact(k) for k in inputs(state, state["phase"])]
     print(f"IN {' '.join(store.rel(f) for f in known(store, *before))}")
+    print("".join(f"{l}\n" for l in system_design(state)), end="")
     for asked in state.get("asked", []):
         print(f"ASKED {asked}")
     if "project" not in state and (names := open_offers(store, state)):
@@ -814,6 +830,7 @@ def cmd_explore(store: Store, a) -> None:
                 f"FOCUS {kind}" + (f": {text}" if text else ""),
                 f"IN {' '.join(store.rel(f) for f in known(store, *before) if f != out)}",
                 f"OUT {store.rel(out)}",
+                *system_design(state),
                 *(find_commands(store, state) if kind == finder else []),
                 *([f"ADR {x}" for x in find_adrs(store)] if kind in ("history", "architecture") else []),
                 *(route("STACK") if kind == "stack" else []),
@@ -838,7 +855,7 @@ def cmd_analyze(store: Store, a) -> None:
         ]
         if job == "approaches":
             lines += [*route("STACK"), f"PRINCIPLES {SKILL.parent}", *(f"PARKED {w}" for w in state.get("parked", []))]
-            lines += [f"ADRS {' '.join(state['adrs'])}"] if state.get("adrs") else []
+        lines += shared(state) if job == "approaches" else system_design(state)
     print(write_lines(store, "analyst", lines))
 
 
@@ -864,7 +881,7 @@ def cmd_research(store: Store, a) -> None:
             f"IN {' '.join(store.rel(f) for f in known(store, *before) if f != options)}",
             f"OUT {store.rel(options)}",
             *([f"STANDARDS {' '.join(state['standards'])}"] if state.get("standards") else []),
-            *([f"ADRS {' '.join(state['adrs'])}"] if state.get("adrs") else []),
+            *shared(state),
         ]
     print(write_lines(store, "options", lines))
 
@@ -1064,8 +1081,8 @@ def write_brief(store: Store, state: dict) -> Path:
         lines.append(f"STANDARDS {' '.join(state['standards'])}")
     if (store.dir / PROPOSALS).is_file() and plans:
         lines.append(f"PROPOSALS {store.rel(store.dir / PROPOSALS)}")
-    if state.get("adrs") and phase not in ("diagnose", "tasks"):  # the design already obeys them
-        lines.append(f"ADRS {' '.join(state['adrs'])}")
+    if phase not in ("diagnose", "tasks"):  # the design already obeys them
+        lines += shared(state)
     feedback = sorted((store.work / "reports").glob(f"feedback-{phase}-*.md"), key=lambda p: p.stat().st_mtime)
     if feedback:
         lines.append(f"FEEDBACK {store.rel(feedback[-1])}")
@@ -3171,7 +3188,7 @@ def write_review_briefs(store: Store, state: dict) -> list[Path]:
             lines.append(f"SOURCES {' '.join(standards_sources(store)) or 'none'}")
             folder, rules = standard_rules(store, state, changed_files(store, state))
             lines += [f"RULES {folder}"] * bool(folder) + [f"RULE {r}" for r in rules]
-            lines += [f"ADRS {' '.join(state['adrs'])}"] if state.get("adrs") else []
+            lines += shared(state)
             lines.append(f"SMELLS {SKILL / 'templates' / 'smells.md'}")
         if n > 1 and review_path(store, n - 1).is_file():
             lines.append(f"PREVIOUS {store.rel(review_path(store, n - 1))}")
@@ -3740,6 +3757,7 @@ def parser() -> argparse.ArgumentParser:
         (["--workflow"], {"required": True, "choices": list(FLOWS)}),
         (["--request"], {"required": True, "help": "the exact request of the user"}),
         (["--new-project"], {"action": "store_true", "help": "the repository has no source code yet"}),
+        (["--system"], {"metavar": "PATH", "help": "the system design that this spec builds a part of"}),
     )
     add("next", cmd_next, (["--run"], {}), (["--take"], {"action": "store_true"}))
     s = sub.add_parser("status")

@@ -66,7 +66,7 @@ Show them in the chat before you ask, as "Show the options" of `SKILL.md` says: 
 - An approach that breaks a limit of the user has no row. Name it and the limit in one line below the table.
 - Recommend one, with a fact of the user as the reason.
 
-If only one real approach exists, say so and why. If it also adds no library or server, run `TOOL approach <name> --none "<reason>"`. Do not ask.
+If the `SYSTEM` file already decides how to build this part, the reason is `system design: <the decision>`. If only one real approach exists, say so and why. If it also adds no library or server, run `TOOL approach <name> --none "<reason>"`. Do not ask.
 
 ## 6. Ask and record
 

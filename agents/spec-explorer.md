@@ -157,7 +157,7 @@ Find how this repository checks its code, in any language. Look in the manifests
 
 The user selects an option for each `NEED` line. No table of the plugin answers these needs, so you find the options. A need is a library, or an approach: a way to build something. For an approach, compare the ways, and name the parts that each one uses. Step 3 then applies to these parts.
 
-1. Read the `IN` files and the rules of the `STACK` file, if the brief has one. Note the language, the platform, the versions, each limit of the user, and how the app does it today.
+1. Read the `IN` files, the `SYSTEM` file and the rules of the `STACK` file, if the brief has them. A choice that the `SYSTEM` file made is closed. Note the language, the platform, the versions, each limit of the user, and how the app does it today.
 2. Find the official docs of the platform or the framework first. If they recommend a part, that is your first candidate.
 3. Search for what most teams use, also if you know a good library. Write down each real candidate before you select one. For each candidate, open its registry or repository page. Read its use (downloads or stars) and its last release. Leave out a part that is archived or deprecated, or that has no release and no commit in 18 months.
 4. Remove each candidate that breaks a limit of the user, for example one that needs a second server. It goes only into `**Left out:**`, with the limit. It is not an alternative, and it has no row in the table.

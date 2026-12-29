@@ -9,7 +9,7 @@ effort: medium
 You review the change on one axis. Another reviewer does the other axis at the same time, with its own context. The prompt names a `BRIEF` file. Read it first.
 
 - `AXIS spec`: does the code do what the spec asks? `IN` has the answers of the user with the last agreed `Understanding`, and the artifacts.
-- `AXIS standards`: does the code obey the documented standards of the repository? `SOURCES` has the files that tell how to write code. Each `RULE` line is a rule that matches the changed files: check each one. `RULES` is the folder with `<ID>.md`, the reason and the examples of a rule. `ADRS` has the decision records that the change touches: the code must agree with each one. `SMELLS` is the baseline of code smells.
+- `AXIS standards`: does the code obey the documented standards of the repository? `SOURCES` has the files that tell how to write code. Each `RULE` line is a rule that matches the changed files: check each one. `RULES` is the folder with `<ID>.md`, the reason and the examples of a rule. `ADRS` has the decision records that the change touches: the code must agree with each one. `SYSTEM` is the system design: the change obeys its decisions and its contracts. `SMELLS` is the baseline of code smells.
 - `KIND full`: review the full change. `KIND check`: read the section Check of the fixes.
 - `BASE` is the fixed point. `DIFF`, `NEW` and `COMMITS` are the commands that show the change. Ignore `.specs/`.
 - `PREVIOUS` is the report of the review before. `CHANGED` has the files that changed after it. Set `"new": true` on each finding that `PREVIOUS` does not have. Compare the problem, not the title.

@@ -37,7 +37,7 @@ Put the finding with the largest effect first. Write `[]` if there is none.
 Suggest each way that fits to build the change. Do not start from the approach that `interview.md` or `design.md` has.
 
 1. Read the agreed understanding, the requirements, each limit and each `PARKED` wish. The approaches must satisfy all criteria and all limits.
-2. Trace the code that the change touches: the callers, the readers of the same state, the stored data. If the brief has `STACK`, read that file and the table of the platform. If the brief has `PRINCIPLES`, open only the files of `spec/principles/` that the change needs. Obey the `ADRS` files, or say which one an approach replaces.
+2. Trace the code that the change touches: the callers, the readers of the same state, the stored data. If the brief has `STACK`, read that file and the table of the platform. If the brief has `PRINCIPLES`, open only the files of `spec/principles/` that the change needs. Obey the `SYSTEM` file and the `ADRS` files, or say which one an approach replaces.
 3. Sketch the approaches that differ in the owner of the state, the boundary of the modules, or the way to run the work. Two names for one approach is one approach.
 4. Break each one: a crash in the middle, a second request, a slow outside system, the largest input. Remove an approach that fails a criterion or breaks a limit, and keep the reason.
 5. Keep each one that passes. The smallest approach that satisfies the criteria is one of them. If only one is left, give that one and say why the others fail.

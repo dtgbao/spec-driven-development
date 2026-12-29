@@ -38,7 +38,7 @@ You can stop at each gate and continue later with `/sdd:spec continue <name>`. T
 
 | Command | Result |
 |---|---|
-| `/sdd:spec new <request>` | Starts a spec. Name a workflow, or let the agent recommend one |
+| `/sdd:spec new <request>` | Starts a spec. Name a workflow, or let the agent recommend one. Name a file of `docs/system/` to build a part of that system |
 | `/sdd:spec continue <name>` | Continues from the files, in any session |
 | `/sdd:spec analyze <name>` | Digs deeper: conflicts, gaps and edge cases of the requirements, or other approaches for the design |
 | `/sdd:spec sync <name>` | Updates the later artifacts after an edit. Only the affected tasks run again |
@@ -177,6 +177,8 @@ One service needs no system design: `spec` asks which approach to use. Use `/spe
 3. **Technologies:** each option that fits, with its cost for each month from the official price page.
 
 Then you approve one document, `docs/system/<name>.md`. It has the flows, the riskiest mechanism with its test, the resources, the setup, the deployment and the list of specs. [An example](tests/system/ticket-sales.md) is a ticket shop with 40,000 buyers in 10 minutes. The skill creates nothing in a cloud. You start each step that costs money.
+
+Then start each spec of the list, for example `/sdd:spec new hold-one-seat, from docs/system/ticket-sales.md`. Its decisions are firm: the spec does not ask them again. If a spec must break one, the agent stops and asks you, and it changes the system design first.
 
 ## Architecture decisions
 

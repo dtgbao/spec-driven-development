@@ -40,16 +40,16 @@ The user agreed on this design on 2026-12-29. The work has four parts, on a bran
 | The review report | The fields that `spec.py` reads, and a reason for each blocker | The length of a text, the number of locations |
 | Coding standards of a new project | The skill exists, if the user asked for it | Its own form. `spec-steering` lints it |
 
-### The next change: one design, and the system design
+### One design, and the system design
 
-The user agreed on this on 2026-12-29 (questions Q47 to Q66). The other sections of this file show the present code until each part is done.
+The user agreed on this on 2026-12-29 (questions Q47 to Q66). The other sections of this file show the present code.
 
 | Part | State | Change |
 |---|---|---|
 | 5. One design with no levels | Done | Removed `design-high.md`, `--design-level`, `design_level`, the `LEVEL` line, the lint form `design-high` and their examples. The saved designs of the fixtures `shop-core` and `expenses-upload` have one part for each flow. Architecture gets an optional `### Messages`, and Data Models an optional state diagram |
 | 6. Infrastructure in `tech-stack` | Done | `references/infrastructure.md` with four needs, and its registry checks |
 | 7. The skill `spec-system` | Done | `SKILL.md`, `templates/system.md` and the good example `tests/system/ticket-sales.md`. No script (§11, System design) |
-| 8. `spec` uses a system design | Not started | `spec` recommends the skill for a request that is too large for one spec. `new --system <path>` puts the document in the brief of each phase |
+| 8. `spec` uses a system design | Done | `spec` offers the skill for a request that is too large for one spec. `new --system <path>` puts the document in the output of `next` and in the briefs (`SYSTEM`) |
 
 **Why no levels.** A design always goes from the systems down to the pseudocode of each flow. A design of systems alone leaves the function bodies open, so each implementer must invent them. No eval measured the effect. Kiro has the two levels only as a choice at the start of Design-First. Its page has no step from high to low (NOTES.md §2).
 
@@ -282,7 +282,7 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 
 | Command | Work |
 |---|---|
-| `new` | Makes `.flow/` with the workflow and the exact request. `--new-project` records that no source code exists |
+| `new` | Makes `.flow/` with the workflow and the exact request. `--new-project` records that no source code exists. `--system` names the system design that the spec builds a part of |
 | `offer` | Prints the companion skills and the missing tools with no answer, or records the answers (§4) |
 | `next` | Claims the next phase. Prints the `READ` line and writes the briefs |
 | `status` | Prints the phase and status of one spec or of all specs |
@@ -339,9 +339,11 @@ The agent waits for the user at each gate (◆). After a yes, it starts the next
 
 | When | Question | A no |
 |---|---|---|
+| Before `new`, if the request needs two or more specs, or if its hosting, load or cost is open | A system design with `spec-system` first, or only the first part as one spec | Not recorded. It is about this request |
 | At the start. In a new project, after the stack | Coding standards with `spec-steering`, and a `verify-<app>` skill with `spec-setup verify` | Recorded for the repository. No later spec asks again |
 | After the approval of the design | Record the decisions with `spec-adr` | Recorded for this design |
 
+- If `spec-system` is not installed, `spec` shows how to split the request into specs. No script takes part in this, because only the agent can judge the size of a request.
 - `spec.py new` names a skill that is not installed one time (`RECOMMEND`), and the work continues.
 - `agree` and `approach` stop while an offer has no answer. In a new project, `project` does this.
 - After a yes, the interview continues. Only the design waits: the step `companions` prints how to start the other session.
@@ -668,6 +670,7 @@ OPEN: <decisions for the user, or none>
 - `diagnosis`: in a bugfix, the cause, the red command with its exit code and log (or the evidence of the app), and the paths of the red tests. With no proof, it has `not_reproduced` (the words of the user) and `log`.
 - `lease`: stops two runs on the same spec.
 - `understanding`, `approach`: the confirmation of the user, and the selected approach. `null` stops the brief of the document. A finished spec that a sync opened has no key.
+- `system`: only with `--system`. The path of the system design, for example `docs/system/ticket-sales.md`. The `SYSTEM` line has it: in the output of `next`, and in the briefs of the explorers, the analyst, the documents and the review. The brief of the tasks does not have it, because the design already obeys it.
 - `project`: only in a new project. `null` until the round, then `{"approaches": {"server": "Layered"}, "folders": ["server", "web"], "tree": ["server", "server/app"], "verify": ".claude/skills/verify-app", "tool": "agent-browser"}`.
 - `restructure`: only in a repository with code whose user wants another structure. `{"request": "…"}` until the answer. Then it also has `approaches`, `folders`, `tree` and `move` (`all`, `modules` or `none`).
 - `tools`, `missing`: what an explorer or the diagnosis found. `null` in `tools` means that nobody looked, and the first gate says so.

@@ -33,7 +33,7 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | A new or changed table, key, index, query or access rule in an SQL database | `database-design/SKILL.md` | Data Models, Migration and Compatibility, Key Decisions |
 | Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
-- When two sources disagree, the first in this list wins: the agreed understanding and the criteria, the design approach that the user selected, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
+- When two sources disagree, the first in this list wins: the agreed understanding and the criteria, the design approach that the user selected, the `SYSTEM` file, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
 - A principle changes how you build the change. It never adds a feature, a field or a limit that the criteria do not ask for.
 - If a principle shows a gap that the criteria do not answer, it is a decision of the user.
 - Write the decision, not the name of the principle.
@@ -144,7 +144,7 @@ The brief names one more template for a bugfix and for design-first. It changes 
 | Alternatives Considered | A code block with the typed signatures of each shape |
 | Data Models | Optional. Only stored data that changes, and types that two or more flows use. The exact type or schema: fields, types, defaults, constraints. A Mermaid state diagram, if a stored item has states, with what deletes the item |
 | A part for each flow | The parts of the table in Flows above |
-| Leave out | Hosting, deployment, and code that a signature makes clear |
+| Leave out | Code that a signature makes clear. Hosting and deployment, unless a criterion or the `SYSTEM` file asks for their files. These files are in Project Files |
 
 `### Messages` comes after Flows. It has one row for each event, job and call to an outside system. A route is a flow, so it has no row here. `From` and `To` name the parts of the diagram. `On failure` says what occurs after the last attempt:
 

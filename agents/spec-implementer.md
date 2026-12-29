@@ -34,7 +34,7 @@ Other implementers work in this repository at the same time. Change only the fil
 - Do not weaken, delete, skip or disable a test to make it pass. `GREEN` proves only the exit code. The reviewer reads each test file that changed after `RED`, and a new skip is a finding.
 - After `GREEN` passes, you can refactor the files of the task. Then run `GREEN` again. Run a command again only after a change.
 - Use the real code at the seam. Then a fake, then a stub. Use a mock only for a slow or uncontrolled boundary.
-- Install no package outside the project. A setup task is the only task that installs the dependencies of the project. Do not change the configuration of the machine. Do not commit.
+- Install no package outside the project. A setup task is the only task that installs the dependencies of the project. Do not change the configuration of the machine. Create nothing in a cloud, and do not deploy. Do not commit.
 - Test behavior through the seam. Do not test private names, and do not mock the code of this repository.
 - Add no code that the test cases of this task do not need. A later task adds it.
 - A code block of the design shows names, order and failures. It is not tested code: write the test first. If the block and a test case disagree, report `blocked` and name both.

@@ -23,6 +23,13 @@ You and the user own the spec. You interview the user until both of you understa
 
 ## Start a new spec
 
+Check the size first:
+
+- **The request needs two or more specs, or its hosting, its load or its cost is open.** If `<folder of this file>/../spec-system/SKILL.md` exists, ask the user: a system design first (Recommended), or only the first part as one spec. On a yes, read that file and do it. If it does not exist, show how you would split the request into specs, the first one with one thin main flow, and ask which one to start. In each case, one spec has one part.
+- **A file in `docs/system/` lists this work under Specs.** Add `--system <path>` to the command below. The request is the row of the list and the words of the user. If the status of the file is not `Approved`, ask the user first.
+
+Then:
+
 1. Select the workflow. If the user did not name one, recommend one and ask.
    - `bugfix`: the behavior is wrong today. It proves the bug and finds the cause before the first document.
    - `design-first`: the user brings a technical design, or wants to select the design before the requirements.
@@ -33,7 +40,7 @@ You and the user own the spec. You interview the user until both of you understa
 3. Give the exact request on standard input:
 
 ```
-TOOL new <name> --workflow <workflow> [--new-project] --request - <<'REQUEST'
+TOOL new <name> --workflow <workflow> [--new-project] [--system <path>] --request - <<'REQUEST'
 <exact words of the user>
 REQUEST
 ```
@@ -74,6 +81,7 @@ The tables of `tech-stack`, `design-approaches`, `design-patterns` and `database
 ## Rules for each phase
 
 - `next` prints the phase. Read only the file on its `READ` line, and do what it says.
+- A `SYSTEM` line names the system design. Read it before you ask. Each decision in it is a firm limit of the user, and it closes the question: do not ask it again, and give no other option. If this spec must break one, stop. Show the conflict, the options and your recommendation. After a yes, change that document first, then continue here.
 - The user can ask for options in any reply: "any approaches", "any better options", "check the alternatives", or the same in other words. Read `phases/options.md`, and do not answer from memory.
 - The user can ask for another structure before the design is approved. If a gate is open, run `TOOL reject` first. Then run `TOOL restructure` and `TOOL next`. After the approval of the design, it is another spec.
 - `TIMEOUT` says that a command reached its time limit, 15 minutes by default. It is not a failed attempt. If the command is only slow, run `TOOL set <name> time_limit <minutes>`, and run the command again.

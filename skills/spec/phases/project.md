@@ -23,7 +23,7 @@ No code uses a library yet, so the user sees the full list. Show it below the ap
 - Go through each row of the tables of the platforms. With no table for a platform, use the needs of another table as a checklist, and `TOOL research` for the options. Give one row for each need that the requirements have: languages, frameworks, database, servers, components, tests. A need with no use stays out.
 - Give the rows `Lint`, `Format` and `Types` for each language. A language with a compiler needs no row `Types`. If the user wants no tool, the choice is `None`.
 - `Why` has a fact of the user, and the other options by their use. Never write a choice as a fact, for example "the dashboard will be React".
-- A library that a manifest or `CLAUDE.md` names is a decision of the user. Its `Why` names the file, and you ask no question about it.
+- A library that a manifest, `CLAUDE.md` or the `SYSTEM` file names is a decision of the user. Its `Why` names the file, and you ask no question about it.
 - Check each version in the package registry. Your memory is old.
 
 Ask two rounds:

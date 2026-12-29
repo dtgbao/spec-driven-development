@@ -568,6 +568,29 @@ class SuiteTests(Flow):
                 self.no_optional()
             self.ok("approve", "--quote", "yes")
 
+    def test_the_system_design_reaches_each_brief(self):
+        path = "docs/system/lending.md"
+        new = ("new", "--workflow", "requirements-first", "--request", "x", "--system")
+        self.assertIn("no docs/system/lending.md", self.stops(2, *new, path))
+        self.put(path, "# System Design: Lending\n")
+        self.assertIn("a file of this repository", self.stops(2, *new, "../outside.md"))
+        line = f"\nSYSTEM {path}\n"
+        self.assertIn(line, self.ok(*new, path))
+        self.ok("explore", "behavior")
+        self.assertIn(line, (self.work / "briefs/explore-behavior.md").read_text())
+        self.note(TESTS)
+        self.agree()
+        self.ok("next", "--take")
+        self.assertIn(line, self.brief)
+        self.artifact("requirements")
+        self.ok("gate")
+        self.ok("approve", "--quote", "yes")
+        self.assertIn(line, self.ok("next"))  # the interview about the approach
+        self.ok("research", "a queue")
+        self.assertIn(line, (self.work / "briefs/options.md").read_text())
+        self.ok("analyze")
+        self.assertIn(line, (self.work / "briefs/analyst.md").read_text())
+
     def test_adrs_none_passes(self):
         shutil.copytree(ROOT / "tests/adr", self.repo / "docs/adr")
         self.explore(TESTS + "**ADRs:** none\n")

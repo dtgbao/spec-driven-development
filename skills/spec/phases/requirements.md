@@ -54,7 +54,7 @@ Leave out a topic that the request does not touch. Name the topics that you left
 
 Rules:
 
-- If the code already gives a rule for a case, use it and do not ask. List it in step 3.
+- If the code already gives a rule for a case, use it and do not ask. List it in step 3. Do the same for each number and limit of the `SYSTEM` file.
 - If an answer conflicts with the code or an earlier answer, show both values and ask.
 - What you infer from an answer is a guess. Ask it if another choice changes what a person gets.
 - A rule of the code that states only a part of a topic does not close it. Neither does a fact that your question did not ask about.
