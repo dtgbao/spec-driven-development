@@ -1,0 +1,92 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+# The commands of the maintainers. The plugin itself does not need Task.
+# Install: https://taskfile.dev/docs/installation
+version: '3'
+
+includes:
+  test: tests/Taskfile.yml
+  eval: evals/Taskfile.yml
+
+vars:
+  # .claude/hooks/check_python.py has the same versions. tests/test_taskfile.py compares them.
+  RUFF: ruff@0.17.8
+  TY: ty@1.5.0
+  # -B: no __pycache__ folder stays
+  PY: python3 -B
+
+tasks:
+  default:
+    desc: List the tasks
+    cmd: task --list
+    silent: true
+
+  check:
+    desc: Run lint, format:check, types and validate
+    cmds:
+      - task: lint
+      - task: format:check
+      - task: types
+      - task: validate
+
+  lint:
+    desc: Lint the Python files
+    cmds:
+      - uvx {{.RUFF}} check --no-cache .
+
+  lint:spec:
+    desc: 'Lint a spec: task lint:spec -- tests/specs/good-feature'
+    summary: |
+      Check the form and the links of the documents of one spec. It prints one finding on each line.
+
+      - --only <document>: requirements, bugfix, design or tasks
+      - --json: print the findings as JSON
+
+      Examples:
+      ```
+      task lint:spec -- tests/specs/good-feature
+      task lint:spec -- tests/specs/good-feature --only design
+      task lint:spec -- .specs/<name> --json
+      ```
+    cmds:
+      - '{{.PY}} skills/spec/scripts/spec_lint.py {{.CLI_ARGS}}'
+
+  format:
+    desc: Format the Python files
+    cmds:
+      - uvx {{.RUFF}} format --no-cache .
+
+  format:check:
+    desc: Find the Python files that are not formatted
+    cmds:
+      - uvx {{.RUFF}} format --no-cache --check .
+
+  types:
+    desc: Check the types of the Python files
+    cmds:
+      - uvx {{.TY}} check
+
+  validate:
+    desc: Validate the plugin with Claude Code
+    cmds:
+      - claude plugin validate --strict .
+
+  version:
+    desc: Show the facts that decide if a push to main needs a new version
+    summary: |
+      Show the facts that decide if a push to main needs a new version:
+
+      - Fetch origin
+      - List the changes of skills/ and agents/ that are not on origin/main
+      - List the commits not on origin/main that changed the version
+
+      No change of skills/ or agents/: keep the version.
+      A commit in the last list: keep that version, because one push gets one bump.
+      Else: bump the version in plugin.json and .claude-plugin/plugin.json.
+
+      Note:
+      This task changes no file.
+    cmds:
+      - git fetch origin
+      - git --no-pager diff --stat origin/main...HEAD -- skills agents
+      - git --no-pager log --oneline -G '"version"' origin/main..HEAD -- plugin.json .claude-plugin/plugin.json

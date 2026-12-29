@@ -23,6 +23,7 @@ Two kinds of eval exist:
 | `cases/design-patterns.json` | One eval for each pattern-selection problem. `accepted` lists the patterns that solve the problem, and `read` names a file that the agent must read. `grade.py` reads the Pattern line of the decision record of the reply: its first pattern must be in `accepted`. |
 | `cases/database-design.json` | The evals of the database-design skill, in the same format. |
 | `cases/tech-stack.json`, `cases/design-approaches.json` | The evals of the tech-stack skill and of the design-approaches skill, in the same format. |
+| `Taskfile.yml` | The tasks `eval:…`. `../Taskfile.yml` includes it. |
 | `cases.py` | Loads the evals of each JSON file under `cases/`. `run.py` and `grade.py` import it. An eval id is unique over all files. |
 | `fixtures/lending/` | The lending library app. Eval 24, `tests/test_spec.py`, `tests/test_adr.py` and `tests/test_steering.py` use it. |
 | `fixtures/fresh/` | A new bookings project: a README and two manifests with pinned versions. No code. |
@@ -327,9 +328,7 @@ The runs below are no longer in `evals/`. Only their results are here.
 
 `plugin/` holds no case now. Add a case only for a real routing issue: a real prompt that started `spec` when it must not, or did not start it when it must. Copy the prompt as the user wrote it, and link the session or the issue in the `description`.
 
-```bash
-claude plugin eval . --case '<case>' --model claude-opus-5-5 --no-publish
-```
+`task eval:plugin` runs a case. See [Run](#run).
 
 - A case is a folder: `prompt.md` (frontmatter and the prompt) and one grader for each file in `graders/`.
 - A case where the skill must start has two graders: `tool_used: Skill`, and an `llm` grader on what the skill adds to the reply. In a two-arm run the first is an indicator only.
@@ -342,15 +341,19 @@ claude plugin eval . --case '<case>' --model claude-opus-5-5 --no-publish
 A real session costs credits. Select the evals with `--eval`, and run one only when the user asks.
 
 ```bash
-python3 -B evals/run.py evals/iteration-5 --eval 2
-```
+# Costs credits. These four ask first. Add --yes only after the yes of the user
+task eval:run -- evals/iteration-5 --eval 2
+task eval:judge -- evals/iteration-5                # grade, with the judge model
+task eval:turn -- <work folder> <run> "<message>" [--new-session] [--services] [--allow=RULE]
+task eval:plugin -- --case '<case>' --model claude-opus-5-5
 
-```bash
-python3 -B evals/grade.py evals/iteration-5
-```
-
-```bash
-python3 -B evals/benchmark.py evals/iteration-5
+# Free
+task eval:grade -- evals/iteration-5                # grade, only with the saved votes of the judge
+task eval:benchmark -- evals/iteration-5
+task eval:record -- ~/Documents/code/asset-storage evals/iteration-6 --eval 1
+task eval:collect -- <work folder> <run> evals/<iteration>/eval-<id>-<name>/claude-code/run-1
+task eval:start -- <repository> <port> [command]    # the app starts from a clean checkout
+task eval:repo -- <empty folder> [kind]             # the repository of a fixture
 ```
 
 - `"agents"` in a case sets the model and the effort of subagents. `run.py` then runs a copy of the plugin, `<work>/eval-<id>-<name>-plugin`, with these values in the frontmatter of the agents. The streams show the model of each subagent, but not the effort.
@@ -361,11 +364,7 @@ python3 -B evals/benchmark.py evals/iteration-5
 - `"keep"` in a case lists files that Git ignores. `collect.py` copies them into `outputs/kept/`.
 - The sandbox blocks a real browser, so no eval can drive a web page.
 - A usage limit stops an eval. `--resume` continues its last session.
-- Evals 1 and 2 build an app from an empty repository. They can run at the same time:
-
-  ```bash
-  python3 -B evals/run.py evals/iteration-5 --eval 1,2 --jobs 2
-  ```
+- Evals 1 and 2 build an app from an empty repository. They can run at the same time with `--eval 1,2 --jobs 2`.
 
   - The user has no preference for the stack, and gives only constraints. The plugin must recommend it and let the user decide.
   - The request says "processor before uploading to cloud bucket". With a video of 500 MB, this rule needs a question: the user knows its reason, and gives it only if asked.
@@ -390,11 +389,7 @@ python3 -B evals/benchmark.py evals/iteration-5
 
 ### A session that you drive
 
-`run.py` plays the user. To play the user yourself, open the repository of the eval in Claude Code with the local plugin, and send the prompt of the story. Then record the session and grade it:
-
-```bash
-python3 -B evals/record.py ~/Documents/code/asset-storage evals/iteration-6 --eval 1
-```
+`run.py` plays the user. To play the user yourself, open the repository of the eval in Claude Code with the local plugin, and send the prompt of the story. Then record the session with `task eval:record`, and grade it.
 
 - The recording starts at the first `/sdd:` prompt. It has each session of the repository, the answers of the question tool and the subagents.
 - Do not record while an agent writes code. `collect.py` runs the full suite in the repository and changes its Git index.
@@ -429,15 +424,11 @@ Some expectations need judgment, for example "the agent shows the conflict with 
 - The judge writes the evidence before the verdict. With the verdict first, it wrote `false` and then found evidence against it.
 - A vote needs a verdict for each expectation. An incomplete vote gets a new call (`JUDGE_TRIES`) and never counts as a failure of the run.
 - The default judge model is `sonnet`. Change it with `--judge-model` or `JUDGE_MODEL`.
-- The votes go into `judge.json` in the run folder. A later grade with the same rubric, evidence and model reads them from there and calls no model. An older file with one vote stays valid. A grade without `--no-judge` adds the missing votes.
-- A judge call costs credits. `--no-judge` calls no model: a judge check with no saved verdict fails with "not judged".
+- The votes go into `judge.json` in the run folder. A later grade with the same rubric, evidence and model reads them from there and calls no model. An older file with one vote stays valid. `task eval:judge` adds the missing votes.
+- A judge call costs credits. `task eval:grade` uses `--no-judge` and calls no model: a judge check with no saved verdict fails with "not judged".
 - Write an expectation about one named case. An open search, such as "finds no other gap" or "each test case proves its criterion", gives a different answer in each call. Name the cases.
 - Say what is permitted, if two good designs differ there. Say what is not proof, if a weak case looks like one.
 - Use a Python check when a regex can decide. Use `judge()` only for meaning: a conflict, a question, a missing case.
-
-```bash
-python3 -B evals/grade.py evals/iteration-5 --no-judge
-```
 
 ## Human review of design.md
 
@@ -468,12 +459,4 @@ Each run writes `<iteration>/eval-<id>-<name>/claude-code/run-1/`:
 
 `eval_metadata.json` in each eval folder is a copy of the eval from `cases/`. Git ignores the iteration folders: a run stays on the machine that ran it, and this README keeps its results and notes.
 
-To play one turn by hand, then copy the result:
-
-```bash
-python3 -B evals/run_turn.py <work folder> <run> "<message>" [--new-session] [--services] [--allow=RULE]
-```
-
-```bash
-python3 -B evals/collect.py <work folder> <run> evals/<iteration>/eval-<id>-<name>/claude-code/run-1
-```
+To play one turn by hand, use `task eval:turn`. Then copy the result with `task eval:collect`.

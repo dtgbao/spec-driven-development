@@ -1,0 +1,208 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+# Included by ../Taskfile.yml as `eval`. That file sets PY.
+# Run each task from the root of the repository.
+version: '3'
+
+tasks:
+  repo:
+    desc: 'Make the repository of a fixture: task eval:repo -- <empty folder> [kind]'
+    summary: |
+      Make a Git repository of a fixture app in an empty folder.
+
+      The kind is optional. The default is lending. Some kinds:
+
+      - lending: a lending library with a history
+      - assets-app: the base app of evals 3 to 23
+      - expenses-upload/design: a saved spec at an open gate
+
+      Examples:
+      ```
+      task eval:repo -- /tmp/lending
+      task eval:repo -- /tmp/assets assets-app
+      task eval:repo -- /tmp/expenses expenses-upload/design
+      ```
+
+      Note:
+      The docstring of evals/fixtures/make_repo.py has all kinds.
+    cmds:
+      - '{{.PY}} evals/fixtures/make_repo.py {{.CLI_ARGS}}'
+
+  run:
+    desc: 'Run evals in real sessions (costs credits): task eval:run -- evals/iteration-5 --eval 2'
+    summary: |
+      Run evals in real Claude Code sessions. A script or a model plays the user:
+
+      - --eval <ids>: only these evals. Without it, every eval runs
+      - --jobs <number>: this number of evals at the same time
+      - --run <number>: another run folder for the same eval
+      - --model, --effort: replace the values of the eval
+      - --resume: continue after a session error, such as a usage limit. It needs --eval
+
+      The repositories stay in <temp>/spec-evals/<iteration>. The results go to the iteration folder.
+      Then run eval:grade or eval:judge, and eval:benchmark.
+
+      Examples:
+      ```
+      task eval:run -- evals/iteration-5 --eval 2
+      task eval:run -- evals/iteration-5 --eval 1,2 --jobs 2
+      task eval:run -- evals/iteration-5 --eval 2 --run 2 --model sonnet --effort high
+      task eval:run -- evals/iteration-5 --eval 2 --resume
+      ```
+
+      Note:
+      It costs credits, so the task asks first. Some evals need Docker.
+    prompt: This starts real sessions that cost credits. Without --eval, every eval runs. Continue?
+    cmds:
+      - '{{.PY}} evals/run.py {{.CLI_ARGS}}'
+
+  turn:
+    desc: 'Play one user turn in a real session (costs credits): task eval:turn -- <work folder> <run> "<message>"'
+    summary: |
+      Send one user message to a real Claude Code session of an eval, and print the reply:
+
+      - --new-session: start a new session, not the last one
+      - --services: let the sandbox reach the package registries, Docker and localhost
+      - --web: let the sandbox reach skills.sh, and allow WebFetch
+      - --ask: turn on the question tool. The script selects the recommended option
+      - --allow=RULE: add one permission rule
+      - --model=X, --effort=Y: set the main agent
+
+      Examples:
+      ```
+      task eval:turn -- /tmp/work demo "/sdd:spec new Add a due date" --new-session
+      task eval:turn -- /tmp/work demo "I approve design.md." --ask
+      task eval:turn -- /tmp/work demo "Continue" --services --model=opus --effort=high
+      task eval:turn -- /tmp/work demo "Continue" --allow="Write(.claude/skills/**)"
+      ```
+
+      Note:
+      It costs credits, so the task asks first. Keep the work folder outside this repository.
+    prompt: This starts a real session that costs credits. Continue?
+    cmds:
+      - '{{.PY}} evals/run_turn.py {{.CLI_ARGS}}'
+
+  collect:
+    desc: 'Copy the result of a run: task eval:collect -- <work folder> <run> <run folder>'
+    summary: |
+      Copy one finished run from its work folder to its run folder:
+
+      - outputs/: the transcript, the summary, the specs, the code change and the streams
+      - timing.json: the time, the tokens and the cost
+
+      The run folder is evals/<iteration>/eval-<id>-<name>/claude-code/run-<n>.
+
+      Examples:
+      ```
+      task eval:collect -- /tmp/work demo evals/iteration-5/eval-2-asset-storage-intake/claude-code/run-1
+      ```
+
+      Note:
+      eval:run and eval:record do this step. Use this task only after eval:turn.
+      It runs the full test suite in the repository of the run, and changes its Git index.
+    cmds:
+      - '{{.PY}} evals/collect.py {{.CLI_ARGS}}'
+
+  record:
+    desc: 'Record a session that a person drove: task eval:record -- <repository> evals/iteration-6 --eval 1'
+    summary: |
+      Record a session that you drove by hand, so that eval:grade can read it like a run of eval:run:
+
+      - Read the saved sessions of the repository, from the first /sdd: prompt on
+      - Write the streams, the transcript and the timing into the iteration folder
+
+      It replaces the last recording. To keep that one, add --run 2.
+
+      Examples:
+      ```
+      task eval:record -- ~/Documents/code/asset-storage evals/iteration-6 --eval 1
+      task eval:record -- ~/Documents/code/asset-storage evals/iteration-6 --eval 1 --run 2
+      ```
+
+      Note:
+      Do not record while an agent writes code. Claude Code deletes a saved session after 30 days.
+    cmds:
+      - '{{.PY}} evals/record.py {{.CLI_ARGS}}'
+
+  start:
+    desc: 'Start the app of a repository from a clean checkout: task eval:start -- <repository> <port> [command]'
+    summary: |
+      Prove that the app of a repository starts from a clean checkout:
+
+      - Copy the files that Git does not ignore into a new folder
+      - Run the start command. The default is ./start.sh
+      - Check that http://127.0.0.1:<port>/ and its scripts and stylesheets give 200
+      - Stop the app and remove its containers
+
+      Examples:
+      ```
+      task eval:start -- ~/Documents/code/asset-storage 8000
+      task eval:start -- ~/Documents/code/asset-storage 8000 "npm start"
+      ```
+
+      Note:
+      It waits at most 300 seconds for the start.
+    cmds:
+      - '{{.PY}} evals/start.py {{.CLI_ARGS}}'
+
+  grade:
+    desc: 'Grade an iteration with no model: task eval:grade -- evals/iteration-5'
+    summary: |
+      Check each run of an iteration against the expectations of its eval, and write grading.json.
+
+      It calls no model. A judge check uses the saved votes of judge.json.
+      With no saved vote, it fails with "not judged".
+
+      Note:
+      To get the missing votes, run eval:judge.
+    cmds:
+      - '{{.PY}} evals/grade.py --no-judge {{.CLI_ARGS}}'
+
+  judge:
+    desc: 'Grade an iteration with the judge model (costs credits): task eval:judge -- evals/iteration-5'
+    summary: |
+      Grade an iteration as eval:grade does, and also call the judge model:
+
+      - Three calls vote on the judge checks of a run, and the majority decides
+      - The votes go into judge.json, so a later grade of the same run calls no model
+      - --judge-model: another model. The default is sonnet
+
+      Examples:
+      ```
+      task eval:judge -- evals/iteration-5
+      task eval:judge -- evals/iteration-5 --judge-model opus
+      ```
+
+      Note:
+      It costs credits, so the task asks first.
+    prompt: This calls the judge model, which costs credits. Continue?
+    cmds:
+      - '{{.PY}} evals/grade.py {{.CLI_ARGS}}'
+
+  benchmark:
+    desc: 'Combine the grades of an iteration: task eval:benchmark -- evals/iteration-5'
+    cmds:
+      - '{{.PY}} evals/benchmark.py {{.CLI_ARGS}}'
+
+  plugin:
+    desc: "Run a case of evals/plugin/ with and without the plugin (costs credits): task eval:plugin -- --case '<case>'"
+    summary: |
+      Check that Claude Code starts the skill `spec` on the right prompts:
+
+      - Run each case of evals/plugin/ two times: with the plugin and without it
+      - --case '<case>': only the cases with this name. Without it, every case runs
+      - --model: always give it, so that you can compare the results of two runs
+
+      The reports go to evals/plugin/results/. Git ignores them.
+
+      Examples:
+      ```
+      task eval:plugin -- --case '<case>' --model claude-opus-5-5
+      task eval:plugin -- --case 'spec-*' --model claude-opus-5-5
+      ```
+
+      Note:
+      It costs credits, so the task asks first. evals/plugin/ has no case now.
+    prompt: This starts real sessions that cost credits. Without --case, every case runs. Continue?
+    cmds:
+      - claude plugin eval . --no-publish {{.CLI_ARGS}}

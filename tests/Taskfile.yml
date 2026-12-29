@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+# Included by ../Taskfile.yml as `test`. That file sets PY.
+# Run each task from the root of the repository.
+version: '3'
+
+tasks:
+  default:
+    desc: 'Run selected unit tests: task test -- tests.test_spec -k extract'
+    summary: |
+      Run the selected unit tests in parallel:
+
+      - The name of a module, a class or a test
+      - -k <word>: only the tests whose name has the word
+      - -j <number>: this number of tests at the same time
+
+      Examples:
+      ```
+      task test -- tests.test_spec_lint
+      task test -- tests.test_manifest tests.test_system
+      task test -- tests.test_spec -k extract -k checkbox
+      task test -- tests.test_spec -j 4
+      ```
+
+      Note:
+      With no argument, the task stops. The full suite is "task test:all".
+    preconditions:
+      - sh: '{{gt (len .CLI_ARGS_LIST) 0}}'
+        msg: 'Give the tests after "--". The full suite is "task test:all".'
+    cmds:
+      - '{{.PY}} tests/run.py {{.CLI_ARGS}}'
+
+  all:
+    desc: Run the full suite, in about 45 seconds
+    cmds:
+      - '{{.PY}} tests/run.py'
+
+  sql:
+    desc: 'Run the SQL of database-design in Docker, on all engines or: task test:sql -- mysql'
+    summary: |
+      Run the SQL examples and the claims of skills/database-design/ on the real engines:
+
+      - The engines: postgres, mysql, sqlserver, oracle. With no name, all four run in about 3 minutes
+      - FAIL: an example does not run, or a claim is not true. Correct the rule file
+      - ERROR: the engine did not start. Give Docker more memory, or run it again
+
+      Examples:
+      ```
+      task test:sql
+      task test:sql -- mysql
+      task test:sql -- postgres oracle
+      ```
+
+      Note:
+      It needs Docker and about 5 GB of images. It removes only the containers that it starts.
+    cmds:
+      - '{{.PY}} tests/sql_check.py {{.CLI_ARGS}}'
+
+  stack:
+    desc: Compare the tables of tech-stack with the package registries and GitHub
+    summary: |
+      Check each library of skills/tech-stack/references/ on its registry:
+
+      - STOP: the library has no maintainer. Remove it
+      - ORDER: a later option of the row has more use than an earlier one. Sort the row again
+      - ERROR: the registry gave no answer. Run it again
+
+      With no name, it checks all tables.
+
+      Examples:
+      ```
+      task test:stack
+      task test:stack -- python
+      task test:stack -- react flutter
+      ```
+
+      Note:
+      It needs the network and gh. Set the "Checked:" date of each table after the run.
+    cmds:
+      - '{{.PY}} tests/stack_check.py {{.CLI_ARGS}}'

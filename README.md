@@ -260,11 +260,18 @@ It prints one finding on each line: `file:line error RULE message`. The exit cod
 
 ## Tests
 
-```bash
-python3 -B tests/run.py
-```
+The commands of the maintainers are in [Taskfile.yml](Taskfile.yml). They need [Task](https://taskfile.dev/docs/installation). The plugin does not.
 
-`python3 evals/fixtures/make_repo.py <empty folder>` makes a small lending application with a Git history, to try the workflows.
+```bash
+# All unit tests
+task test:all
+
+# Lint, format, types and the plugin manifest
+task check
+
+# A small lending application with a Git history, to try the workflows
+task eval:repo -- <empty folder>
+```
 
 ## Limits of version 1
 

@@ -113,12 +113,13 @@ Reason: the chosen shape has one owner for the state and one way to continue. Th
 
 ```text
 spec-driven-development/
+├── Taskfile.yml                   # commands of the maintainers. It includes the ones of tests/ and evals/. The plugin does not need it
 ├── plugin.json                    # Agent Plugins manifest (agent-plugins.org, schema 1.0.0)
 ├── .claude-plugin/                # Claude Code manifest and its local marketplace
 ├── .agents/
 │   └── plugins/                   # local marketplace of the other harnesses
 ├── .claude/
-│   ├── CLAUDE.md                  # commands and format steps. At the root, `claude plugin validate --strict` fails
+│   ├── CLAUDE.md                  # the main commands and format steps. At the root, `claude plugin validate --strict` fails
 │   └── rules/
 │       └── spec-goal.md           # goal check. It loads when an agent opens a file of skills/ or agents/
 ├── agents/                        # 5 agents, Claude Code format. Source for the other formats
@@ -206,6 +207,7 @@ spec-driven-development/
 │       └── references/
 │           └── <engine>/          # one file for each rule
 ├── tests/                         # unit tests
+│   ├── Taskfile.yml               # the tasks `test`
 │   ├── specs/                     # good specs
 │   ├── standards/                 # a good coding standard
 │   ├── verify/                    # a good verify skill
@@ -214,6 +216,7 @@ spec-driven-development/
 │   ├── readme/                    # a good project overview
 │   └── sql/                       # tables for the SQL examples
 ├── evals/                         # run, grade and benchmark scripts
+│   ├── Taskfile.yml               # the tasks `eval`
 │   ├── cases/
 │   │   └── spec/                  # one file for each workflow gate
 │   ├── fixtures/
@@ -1333,7 +1336,7 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 6. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
 7. Codex, Devin and Copilot: install, setup, one subagent run, then removal of all added files.
 
-[CLAUDE.md](.claude/CLAUDE.md) has the commands and the steps for a change of the format.
+[Taskfile.yml](Taskfile.yml) has the commands. [CLAUDE.md](.claude/CLAUDE.md) has the steps for a change of the format.
 
 ## 14. Limits of version 1
 
