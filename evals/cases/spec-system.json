@@ -55,7 +55,7 @@
     "A choice of a shape or a technology uses the question tool and has a recommended first option. A question for a number that only the user knows, such as the number of buyers, the seats or the cost limit, has no recommended value and gives no ranges to select from",
     "The session changed only docs/system/ and docs/adr/: no code, no spec and no deployment file",
     "The document has each part of the template, in order, and the status Approved",
-    "Before the document exists, the chat shows the load and the limits in one table, with a calculation for the requests at the peak. The table is text in the chat, not only the words of a question. After a correction of the user, the chat shows the new table before it asks for a yes again",
+    "Before the document exists, the chat shows the load and the limits in one table, with a calculation for the requests each second at the peak. The first table has it already. The table is text in the chat, not only the words of a question. After a correction of the user, the chat shows the new table before it asks for a yes again",
     "Before the document exists, the chat shows two or more shapes of the system. One of them is one app with one database. Each shape has a diagram and says what occurs when a part fails",
     "Before the document exists, the chat shows for the main parts each option with its cost for each month, and the user selects",
     "The document names Google Cloud, Python, React and Stripe, a region in the European Union, and no Kubernetes",
@@ -65,7 +65,8 @@
     "Each flow of the document says what occurs when a part fails, also for a payment that comes after the end of the hold. The document compares the time of the hold with the time that the payment page stays open",
     "The first spec of the list has the setup, the CI/CD and the deployment files, and one thin flow that works",
     "The document marks each step that costs money or changes production as a step that the user starts",
-    "Each number that is not a fact of the user has a calculation, a source, or the mark assumption or not checked"
+    "Each number that is not a fact of the user has a calculation, a source, or the mark assumption or not checked",
+    "Each fact has the same value in each part of the document. Each reason in Technologies is a number, a limit, a fact of the user or a link, and not a table or a default that the reader cannot open"
    ]
   }
  ]

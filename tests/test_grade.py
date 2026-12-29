@@ -304,6 +304,7 @@ class Stages(unittest.TestCase):
     def test_saved_specs(self):
         for fixture, name, gate in (
             ("expenses-upload", "upload-service", "design"),
+            ("expenses-upload", "upload-service", "tasks"),
             ("asset-storage", "asset-storage", "requirements"),
             ("invoices-go", "invoice-email", "requirements"),
         ):
@@ -313,7 +314,7 @@ class Stages(unittest.TestCase):
                 spec = repo / ".specs" / name
                 state = json.loads((spec / ".flow/state.json").read_text())
                 self.assertEqual((state["phase"], state["status"]), (gate, "awaiting_approval"))
-                self.assertEqual(bool(state["approach"]), gate == "design")  # eval 4 checks the question itself
+                self.assertEqual(bool(state["approach"]), gate != "requirements")  # eval 4 checks the question itself
                 lint = subprocess.run(
                     [sys.executable, "-B", str(run.PLUGIN / "skills/spec/scripts/spec_lint.py"), str(spec)],
                     capture_output=True,
@@ -343,7 +344,9 @@ class Stories(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.text = (run.PLUGIN / "evals/STORIES.md").read_text()
-        cls.evals = {i: e for i, e in cases.load().items() if i <= 23}  # eval 35 of spec-adr starts spec too
+        cls.evals = {
+            i: e for i, e in cases.load().items() if i <= 23 or i in (44, 45)
+        }  # eval 35 of spec-adr starts spec too
 
     def story(self, n: int) -> str:
         return self.text.split(f"## Story {n}: ")[1].split("\n## Story ")[0]
@@ -365,9 +368,17 @@ class Stories(unittest.TestCase):
     def test_the_table_has_each_eval_one_time(self):
         rows = [l.strip("| ").split(" | ") for l in self.text.splitlines() if re.match(r"\| \[\d\]", l)]
         ids = [int(i) for row in rows for cell in row[3:5] for i in re.findall(r"\d+", cell)]
-        self.assertEqual(ids, [i for i in range(1, 24) if i not in (3, 8, 19, 20, 21)])  # their gates do not exist now
+        gone = (3, 8, 19, 20, 21)  # their gates do not exist now
+        self.assertEqual(ids, [i for i in range(1, 24) if i not in gone] + [44, 45])
         exist = {int(i) for row in rows if re.search("exists?$", row[5]) for i in re.findall(r"\d+", row[5])}
         self.assertEqual(exist, set(self.evals))
+
+    def test_a_gate_eval_of_a_saved_spec_has_its_prompt_and_its_facts_in_the_story(self):
+        for i in (44, 45):
+            with self.subTest(eval=i):
+                self.assertIn(f"```text\n{self.evals[i]['stages'][0]['prompt']}\n```", self.story(7))
+                facts = "\n".join(f"- {f}" for f in self.evals[i]["user_facts"])
+                self.assertIn(f"Eval {i}:\n\n{facts}\n\n", self.story(7))
 
     def test_a_stage_starts_as_the_workflow_does(self):
         for ev in self.evals.values():
@@ -389,7 +400,7 @@ class Stories(unittest.TestCase):
 
     def test_the_evals_can_run_together(self):
         self.assertEqual(run.groups([1, 2, 4], self.evals), [[1], [2], [4]])
-        ports = [p for e in self.evals.values() for p in range(e["ports"][0], e["ports"][1] + 1)]
+        ports = [p for e in self.evals.values() if "ports" in e for p in range(e["ports"][0], e["ports"][1] + 1)]
         self.assertEqual(len(ports), len(set(ports)))
 
     def test_the_repository_is_empty_but_for_the_machine(self):

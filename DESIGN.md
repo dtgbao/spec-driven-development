@@ -312,7 +312,7 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 | `green` | Runs the verify command and needs a pass |
 | `verified` | Checks the report and the evidence of `spec-e2e`. A failed case opens the task of its criterion |
 | `wave` | Checks the wave that ended, then prints the next wave. Runs the final task |
-| `wave-check` | Runs each done verify command again, and compares the changed files with the declared files |
+| `wave-check` | Runs each done verify command again, except one that passed on the same code. Compares the changed files with the declared files |
 | `allow` | Records a file that the plan did not declare. The last gate shows it |
 | `unblock` | Queues a blocked task again, with an optional note |
 | `decide` | Records a decision for each blocker. The other findings go to later work |
@@ -485,7 +485,7 @@ For each wave:
 2. In parallel mode, one `spec-implementer` runs for each task. Two tasks in one wave share no file.
 3. `spec.py red` runs the verify command and needs a failure. `green` runs it again and needs a pass. The proof is the exit code, because the output of a test runner is different in each language. The script runs the command, so an agent cannot only claim a result.
 4. In a bugfix, the extract names the red test of the diagnosis, and not `diagnosis.md`, which has the cause. The fix part of the design is in a separate file that `red` names. The implementer writes the reproduction test before it sees the fix.
-5. `wave` runs `wave-check` on the wave that ended. A failed command gives `REGRESSION` for the task that owns the command. `SUSPECT` lines name the likely cause. First choice: a task of this wave whose changed file is in the log. Else each task of the wave that changed a file. The main agent restarts the suspects, not the victim. A restart of the victim cannot repair a fault of another task.
+5. `wave` runs `wave-check` on the wave that ended. A command does not run again if it already passed on exactly the same code. A failed command gives `REGRESSION` for the task that owns the command. `SUSPECT` lines name the likely cause. First choice: a task of this wave whose changed file is in the log. Else each task of the wave that changed a file. The main agent restarts the suspects, not the victim. A restart of the victim cannot repair a fault of another task.
 6. A task that fails three times stops the run with status `blocked`.
 7. Each command has a time limit. The spec records it, and the default is 15 minutes. A timeout is not an attempt.
 
@@ -681,6 +681,7 @@ OPEN: <decisions for the user, or none>
 - `offers`: what the user accepted in this spec. `wait` has each companion skill that the design waits for. A no goes to `.specs/offers.json`, because it holds for the repository.
 - `time_limit`: the minutes of each command. `app_skipped`: the words of a user who wants no run of the app.
 - `sync`: only while a sync is open. `{"kinds": ["design", "tasks"], "resume": "execute"}` has the documents of its gate and the phase after it.
+- `passed`: `{"code": "<hash>", "commands": ["…"]}`. The verify commands that passed on the code with this hash. The hash covers each file that Git does not ignore, except `.specs/`. A change of the code removes the list. So the final task runs the full suite one time on the finished code, not two times.
 - `checks`: `{"want": ["lint", "types"], "add": ["Python lint=Ruff"]}`. `want` has the kinds that need a command in the final task. `first` has the old files with a finding, from the first wave.
 - `schema`: the version of this file. `spec.py` refuses another version. It does not convert an old state.
 - `mode`: `parallel`, `serial` or `single`, with the exact words in `mode_choice`. A missing value means `parallel`.
@@ -1347,6 +1348,6 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 - The user must select a strong model for the session, because it writes the documents and finds the cause of a bug (§6).
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
-- `spec-system` ran in two real sessions (eval 43, `evals/README.md`, Iteration-9 and Iteration-10). The second one showed three new faults and one half correction. They are corrected, and no session ran after that. No session started a spec from a system design.
+- `spec-system` ran in three real sessions (eval 43, `evals/README.md`, Iteration-9 to Iteration-11). The third one proved the corrections of the first two, and showed four small faults. Three of them are corrected, and no session ran after that. No session started a spec from a system design.
 - `spec-adr` ran in real sessions only in Claude Code, on small fixtures (evals 32 to 38). The other evals of the `spec` skill answer its question with no.
 - The real sessions with `spec-e2e` ran only in Claude Code: a `PROVE` run for a web app, and evals 28 to 31 and the old evals 50 and 51 for a command line. No real session drove a mobile or a desktop app. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.

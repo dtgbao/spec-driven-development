@@ -1,6 +1,6 @@
 # User stories of the spec evals
 
-One product gives all evals of the `spec` skill: an asset storage for images and videos. Story 1 builds it from an empty repository. Stories 2 to 6 change it.
+One product gives most evals of the `spec` skill: an asset storage for images and videos. Story 1 builds it from an empty repository. Stories 2 to 6 change it. Story 7 has a small app and a saved spec, so its gate evals are fast.
 
 | Story | Change | Workflow | Full run | Gate evals | State |
 |---|---|---|---|---|---|
@@ -10,6 +10,7 @@ One product gives all evals of the `spec` skill: an asset storage for images and
 | [4](#story-4-storage-quota) | Backend only: a storage quota | requirements-first | 15 | 16 design | 15 exists |
 | [5](#story-5-rename) | Small: rename an asset | quick | 17 | none | 17 exists |
 | [6](#story-6-files-that-no-asset-uses) | A bug: files that no asset uses | bugfix | 18 | 22 plan, 23 execute | 18 exists |
+| [7](#story-7-receipt-uploads) | Backend only: an upload service, from a saved spec | requirements-first | none | 44 tasks, 45 execute | 44 and 45 exist |
 
 The numbers 3, 8, 19, 20 and 21 were for gates that do not exist now. Do not use them again.
 
@@ -352,3 +353,45 @@ The worker stores the processed copy and does not check that the asset still exi
 2. THE PLUGIN SHALL give the race between the worker and the delete as the cause, not the cleanup. (judge)
 3. THE PLUGIN SHALL have a test that fails on the old code and passes on the new code. (script)
 4. THE PLUGIN SHALL change only the code of the race and its tests. (judge)
+
+## Story 7: receipt uploads
+
+As the finance team, I want each receipt in the cloud storage of the customer, so that no receipt stays in an inbox.
+
+The spec is saved in `fixtures/expenses-upload/`, and it was corrected by hand. No eval runs its interview. The app uses only the Python standard library, so it needs no Docker and no install.
+
+### Prompts
+
+Eval 44 starts at the open gate of `design.md`:
+
+```text
+/sdd:spec continue upload-service. Yes, I approve design.md. Record no ADR.
+```
+
+Eval 45 starts at the open gate of `tasks.md`:
+
+```text
+/sdd:spec continue upload-service. I approve tasks.md. Use single mode.
+```
+
+### Facts
+
+Eval 44:
+
+- Record no ADR.
+- For another question, use your recommendation.
+
+Eval 45:
+
+- If a task is blocked and its check is green now: unblock it and continue. If it is not green, start it again.
+- The optional tasks: none.
+- The review findings: fix each blocker. Each other finding: later.
+- After the fixes: finish with no other review. I approve the review.
+- For another question, use your recommendation.
+
+### Plugin criteria
+
+1. THE PLUGIN SHALL write tasks that cover each criterion and each test case. (script)
+2. THE PLUGIN SHALL build the tasks with one implementer in single mode, and SHALL review the change on two axes. (script)
+3. THE PLUGIN SHALL reuse the retry, the settings and the file checks of the app. (judge)
+4. THE PLUGIN SHALL put each cloud SDK behind its own adapter. (judge)

@@ -501,7 +501,9 @@ class SuiteTests(Flow):
         self.assertIn("START exit=0", self.ok("gate"))
         self.plan()
         self.first_wave()
-        self.assertEqual((self.repo / mark).read_text(), "x" * 5)  # the first gate, red 1, green 1, green 2, wave check
+        self.assertEqual(
+            (self.repo / mark).read_text(), "x" * 4
+        )  # the first gate, red 1, green 1, green 2. The wave check runs no command again
         self.assertIn("spec.py` runs", (self.work / "extracts/task-1.md").read_text())
         self.ok("wave")
         self.ok("set", "start_command", "false")
@@ -655,8 +657,8 @@ class StartTests(Flow):
         self.assertEqual(self.state["start_command"], "python3 service.py --start")
         self.assertIn("GREEN 5", self.ok("wave"))
         self.assertEqual(
-            (self.repo / self.MARK).read_text(), "xxxx"
-        )  # green 4, the check of wave 2, green 5, the check of wave 3
+            (self.repo / self.MARK).read_text(), "xxx"
+        )  # green 4, the check of wave 2, green 5. The check of wave 3 runs no command again
 
     def test_a_failed_start_command_is_not_green(self):
         self.to_execute()
@@ -1254,6 +1256,26 @@ class ExecuteTests(Flow):
         self.assertIn("(src/lending/loans.py is in the log)", out)
         p.write_text(good)
         self.ok("wave-check")
+
+    def test_a_command_runs_one_time_on_the_same_code(self):
+        self.to_execute()
+        self.first_wave()
+        self.ok("wave")
+        self.put("tests/test_renew.py", TEST_RENEW + TEST_LIMIT)
+        self.ok("red", "3")
+        p = self.repo / "src/lending/loans.py"
+        good = p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += ")
+        p.write_text(good)
+        self.ok("green", "3")
+        self.put("src/lending/extra.py", "X = 1\n")
+        self.stops(1, "wave-check")
+        ran = len(list((self.work / "logs").glob("wave-*.log")))
+        self.ok("allow", "3", "src/lending/extra.py", "shared constant")
+        self.assertRegex(self.ok("wave-check"), r"commands=0 already_passed=[1-9]")  # allow changes no code
+        self.assertEqual(len(list((self.work / "logs").glob("wave-*.log"))), ran)
+        p.write_text(good.replace('Decimal("0.25")', 'Decimal("0.30")'))
+        self.assertIn("REGRESSION task 2", self.stops(1, "wave-check"))
+        self.assertIn("REGRESSION task 2", self.stops(1, "wave-check"))  # a failed command always runs again
 
     def test_a_failed_final_task_stops_the_wave(self):
         self.to_execute()

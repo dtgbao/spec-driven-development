@@ -10,7 +10,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "empty",
    "services": true,
    "ports": [
@@ -145,7 +145,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "assets-app",
    "services": true,
    "ports": [
@@ -207,7 +207,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "assets-app",
    "services": true,
    "ports": [

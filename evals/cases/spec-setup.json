@@ -9,7 +9,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "desk/cli",
    "keep": [
     "desk-data.json"
@@ -55,7 +55,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "desk/web",
    "services": true,
    "stages": [
@@ -90,7 +90,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "desk/playwright",
    "services": true,
    "stages": [
@@ -125,7 +125,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "desk/broken",
    "keep": [
     "desk-data.json"

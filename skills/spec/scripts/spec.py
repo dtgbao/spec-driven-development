@@ -1929,6 +1929,20 @@ def snapshot(store: Store) -> dict[str, str]:
     return {n: hashlib.sha256((store.root / n).read_bytes()).hexdigest() for n in repo_files(store)}
 
 
+def code_hash(files: dict[str, str]) -> str:
+    return hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+
+
+def passed_on(state: dict, code: str) -> set[str]:
+    """The commands that already passed on exactly this code. A second run of them proves nothing new."""
+    last = state.get("passed") or {}
+    return set(last["commands"]) if last.get("code") == code else set()
+
+
+def keep_passed(state: dict, code: str, commands: set[str]) -> None:
+    state["passed"] = {"code": code, "commands": sorted(passed_on(state, code) | commands)}
+
+
 def need_execute(state: dict) -> None:
     if state["phase"] != "execute":
         raise Stop(f"the phase is {state['phase']}, not execute. The tasks need an approved plan first.", 2)
@@ -2600,8 +2614,10 @@ def cmd_green(store: Store, a) -> None:
         return green_skill(store, task)
     absent = [f for f in task.files if not (store.root / f).exists()]
     start_services(store, state)
+    tree = code_hash(snapshot(store))
     code, log = run_command(store, task.verify, f"task-{a.task}-green")
     ok = code == 0 and not absent
+    same = ok and code_hash(snapshot(store)) == tree  # another implementer can change a file during the run
     findings, check_notes = run_checks(store, state) if ok and info["kind"] == "final" else ("", [])
     ok = ok and not findings
     started = None
@@ -2624,6 +2640,8 @@ def cmd_green(store: Store, a) -> None:
             before = (info.get("red") or {}).get("tests")
             changed = [t for t, h in test_hash(store, task).items() if before and before.get(t) != h]
             info.update(status="done", green={"exit": code, "log": store.rel(log)}, tests_after_red=changed)
+            if same:
+                keep_passed(state, tree, {task.verify})
             if task.start:
                 state["start_command"] = task.start
             info.pop("rework", None)
@@ -2872,13 +2890,22 @@ def cmd_wave_check(store: Store, a) -> None:
         f for t in wave["tasks"] for f in by_id[t].files
     }:
         commands = {}  # the full suite passed just before, and the code is the same
+    tree, known = code_hash(after), len(commands)
+    commands = {c: ids for c, ids in commands.items() if c not in passed_on(state, tree)}
+    known -= len(commands)
     if commands:
         start_services(store, state)
+    good = set()
     for command, ids in commands.items():
         code, log = run_command(store, command, f"wave-{wave['id']}")
-        if code:
+        if not code:
+            good.add(command)
+        else:
             problems.append(f"REGRESSION task {', '.join(ids)} exit={code} LOG {store.rel(log)}\n{tail(log)}")
             problems += suspects(store, state, by_id, wave["tasks"], changed, ids, log)
+    if good and code_hash(snapshot(store)) == tree:
+        with store.edit() as state:
+            keep_passed(state, tree, good)
     declared = {f for t in wave["tasks"] for f in by_id[t].files} | {d["file"] for d in state["deviations"]}
     for f in sorted(changed - declared):
         problems.append(f"UNDECLARED {f} changed, but no task of wave {wave['id']} declares it.")
@@ -2892,7 +2919,7 @@ def cmd_wave_check(store: Store, a) -> None:
     with store.edit() as state:
         state["wave"]["checked"] = True
         record(store, state, "wave", wave=wave["id"], tasks=wave["tasks"])
-    print(f"WAVE {wave['id']} OK files={len(changed)} commands={len(commands)}")
+    print(f"WAVE {wave['id']} OK files={len(changed)} commands={len(commands)} already_passed={known}")
 
 
 def cmd_allow(store: Store, a) -> None:

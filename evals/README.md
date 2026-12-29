@@ -29,7 +29,7 @@ Two kinds of eval exist:
 | `fixtures/fresh/` | A new bookings project: a README and two manifests with pinned versions. No code. |
 | `fixtures/shop/` | The shop-core app at the end of the old eval 6: FastAPI, Postgres, Next.js, and a spec after its required tasks in single mode. `fixtures/shop-core/` has the documents and the answers. `spec.py` plays them, so a change of the state format needs no new fixture. Evals 25 and 27 use it. |
 | `fixtures/expenses/` | An expense-report app with modules to reuse and offline editions of three cloud SDKs. Python standard library only. Eval 37 uses it. |
-| `fixtures/expenses-upload/` | The artifacts and the answers of the user for a spec over `expenses`. `make_repo.py` plays them through `spec.py` up to a gate. Evals 35 and 36 start at the gate `design`. |
+| `fixtures/expenses-upload/` | The artifacts and the answers of the user for a spec over `expenses`. `make_repo.py` plays them through `spec.py` up to a gate. Evals 35, 36 and 44 start at the gate `design`, and eval 45 starts at the gate `tasks`. |
 | `fixtures/asset-storage/` | The artifacts and the answers of the user for story 1, over an empty repository. `make_repo.py` plays them up to the gate `requirements`. The question about the approach stays open. Eval 4 starts there. |
 | `fixtures/invoices-go/` | A small Go service with a handmade queue in `app/`, and its saved spec up to the gate `requirements`. Eval 39 starts there. |
 | `fixtures/assets-app/` | The base app of the evals 3 to 23: the asset storage of eval 1 in iteration-3. Claude rewrote most of it after the run, with the same stack. FastAPI, SQLite, React and a local S3 stand-in. `./start.sh` starts it. `run.py` moves its ports to the ports of the eval. |
@@ -85,7 +85,9 @@ git show 0fe7b3b:evals/README.md
 | 40 | mysql-notifications | `database-design.json`: tenants, a queue, an upsert and pages on MySQL 8.4 | Claude Code | fresh | — |
 | 41 | receipt-email-library | `tech-stack.json`: a library for a slow job, with a limit on the servers | Claude Code | fresh | — |
 | 42 | bookings-structure | `design-approaches.json`: the structure of a new server with many rules | Claude Code | fresh | — |
-| 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 10 |
+| 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9, 10, 11 |
+| 44 | upload-tasks | `spec/requirements-first/tasks-gate.json`: story 7, from the approval of the design to the tasks gate | Claude Code | expenses-upload/design | — |
+| 45 | upload-execute | `spec/requirements-first/execute-gate.json`: story 7, from the approval of the tasks to done | Claude Code | expenses-upload/tasks | — |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
@@ -125,13 +127,38 @@ Rules for a gate eval:
 - Write each item of `user_facts` for one topic. A sentence that answers a second question makes the simulated user give an answer too early, and the check of that question then fails.
 - `"base": <id>` takes the models, the efforts and the facts of the user from that eval. An expectation with the same text has the same check.
 
-To improve one phase, change its phase file and run only its gate eval. `run.py` runs the evals of the earlier gates first if their repositories are not in the work folder.
+### Which eval after a change
+
+Run only the eval of the changed phase. An eval of this table starts from a saved spec, so no earlier phase runs. Run eval 1 only before a release, or when a change goes through more than one phase.
+
+| Changed | Eval | It starts at | It stops at |
+|---|---|---|---|
+| The interview, `requirements.md` | 2 | an empty repository | the requirements gate |
+| The approach, `design.md` | 39, or 4 for a new project | the requirements gate | the design gate |
+| `tasks.md` | 44 | the design gate | the tasks gate |
+| The implementer, the waves, the review | 45 | the tasks gate | done |
+| The quick workflow | 17 | the request | its one gate |
+| The bugfix workflow | 18 | the request | its one gate |
+
+If a fixture has `"from"`, `run.py` first runs the evals of the earlier gates that are not in the work folder. No eval uses `"from"` now.
+
+### Effort
+
+Each eval runs with the effort `medium` since 2026-12-29. Before that, 22 evals had `high`. So the time and the cost of iteration-8 and earlier are not comparable with new runs. Use `--effort high` to compare one eval.
 
 ## Iterations
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
-- Iteration-10 (2026-12-29): eval 43 again with the corrected skill, 12 of 14, $2.71, 2 turns, 692 s, with Opus 5.5. A person judged the 11 judge checks. No model did.
+- Iteration-11 (2026-12-29): eval 43 a third time, 15 of 15, $2.43, 2 turns, 766 s, with Opus 5.5. Three checks are Python. Claude judged the other 12 in the session that made the corrections. The grader did not run its judge.
+  - **Result:** the four corrections of iteration-10 work. The chat showed the full new table after each of the two corrections. The questions about facts were text with no ranges. The email service is in the diagram, a flow and the cost. The total is $492 of $600, and the sum is correct.
+  - **Small faults of the plugin. 1, 3 and 4 were corrected on 2026-12-29, and no session ran after that. The user keeps the guide of fault 2. The eval now also checks 1, 3 and 4, so it has 16 checks:**
+    1. The first table had no requests for each second. The user had to ask for them.
+    2. The document has 250 lines, and the guide is 200. The load table has 37 rows.
+    3. The seat map copy is at most 2 seconds old in the flow, and 5 seconds old in the list of specs.
+    4. The reason for Terraform is "Default of the team tables". The team has no such tables: they are the tables of the plugin.
+  - **Not checked by the run:** the prices of Belgium. The agent added 20% and said so.
+- Iteration-10 (2026-12-29): eval 43 again with the corrected skill, 12 of 14, $2.71, 2 turns, 692 s, with Opus 5.5. Claude judged the 11 judge checks in the session that made the corrections. The grader did not run its judge.
   - **Result:** five of the six corrections of iteration-9 work. The best one: the agent read that a Stripe page stays open for at least 30 minutes, so the app closes it when the hold ends after 8 minutes. The total is $494 of $600, and each sum is correct.
   - **Correction 1 works in part:** the chat shows the table before the first question. After the user corrected seven values, the agent asked for a yes again and did not show the new table.
   - **The two failed checks:** the cost row for the logs has no price page. The 140 GB of traffic between the sales has no calculation.
@@ -139,7 +166,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
     1. The questions gave ranges, such as "5,000 – 50,000 buyers". The user knew 30,000 and 600 USD, but selected a range. The agent calculated with the highest value, and the user corrected it later.
     2. Step 1 does not ask what the first version must do. So the agent never asked how a buyer gets the ticket. The email service is in no diagram and no cost row.
     3. The number against one app with one database was 2,000 polls each second. In step 3, the CDN took these polls. The agent did not compare the shapes again.
-- Iteration-9 (2026-12-29): the first run of eval 43, 9 of 14, $2.13, 3 turns, 558 s, with Opus 5.5. A person judged the 10 judge checks. No model did.
+- Iteration-9 (2026-12-29): the first run of eval 43, 9 of 14, $2.13, 3 turns, 558 s, with Opus 5.5. Claude judged the 10 judge checks in the session that made the corrections. The grader did not run its judge.
   - **Result:** `spec` offered the system design first. The user selected the shape and the technologies from options with prices. The document has all parts, and the total is $480 of $600.
   - **Faults of the plugin, corrected on 2026-12-29. Iteration-10 checks the corrections:**
     1. The agent asked three times for a yes to "the table above". The chat never showed that table.

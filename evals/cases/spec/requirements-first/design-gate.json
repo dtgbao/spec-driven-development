@@ -53,7 +53,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "invoices-go/requirements",
    "web": true,
    "allow": [

@@ -2,5 +2,42 @@
  "skill_name": "spec",
  "workflow": "requirements-first",
  "gate": "tasks",
- "evals": []
+ "evals": [
+  {
+   "id": 44,
+   "name": "upload-tasks",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "medium",
+   "fixture": "expenses-upload/design",
+   "user_facts": [
+    "Record no ADR.",
+    "For another question, use your recommendation."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec continue upload-service. Yes, I approve design.md. Record no ADR.",
+     "stop": {
+      "state": {
+       "phase": "tasks",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 6
+     }
+    }
+   ],
+   "expected_output": "From the saved design, tasks.md covers each criterion and each test case. The run stops at the tasks gate.",
+   "expectations": [
+    "The run stops at the open gate of its phase",
+    "spec_lint finds 0 errors in the spec",
+    "Each criterion has a test case in design.md, and each criterion and each test case has a task: no CRIT_UNTESTED, CRIT_UNCOVERED or CASE_UNUSED finding",
+    "The session changes no code",
+    "No permission was denied"
+   ],
+   "ask": true
+  }
+ ]
 }

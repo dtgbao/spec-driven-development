@@ -9,7 +9,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "done/upload-service",
    "user_facts": [
     "You accept the recommendation of the agent on which decisions to record.",
@@ -47,7 +47,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "done/remove-expense",
    "user_facts": [
     "You accept the recommendation of the agent on which decisions to record.",
@@ -77,7 +77,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "done/rate-lookup-fix",
    "user_facts": [
     "Record the decision that the settings module owns the default of the base currency. You want this record also if the agent recommends no, because two teams change these modules.",
@@ -113,7 +113,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "expenses-upload/design",
    "user_facts": [
     "You accept the recommendation of the agent on which decisions to record.",
@@ -155,7 +155,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "expenses-upload/design",
    "user_facts": [
     "You have no more information."
@@ -183,7 +183,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "expenses",
    "user_facts": [
     "You do not know which other options the team looked at. Nobody of that time is in the team.",
@@ -217,7 +217,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "id": 38,
    "name": "adr-replace-old",
    "fixture": "done/upload-service/adr",

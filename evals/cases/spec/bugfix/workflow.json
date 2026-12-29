@@ -10,7 +10,7 @@
     "claude-code"
    ],
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "fixture": "assets-app/orphans",
    "services": true,
    "ports": [

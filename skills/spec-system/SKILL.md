@@ -50,6 +50,8 @@ Ask for what the user and the repository did not say:
 
 If the user does not know a number, calculate one from a fact of the user. Show the calculation, and mark the number as an assumption.
 
+The first table has the requests each second at the peak: one row for each kind of request, and the total. Calculate them from the number of users, also if the user gave only that number.
+
 Then write the numbers down, before you ask for a yes:
 
 1. Read `templates/system.md`. Write `docs/system/<name>.md` with the status `Draft` and only the part Load and Limits. The name has small letters and hyphens.
@@ -85,6 +87,7 @@ Then write the numbers down, before you ask for a yes:
    - A decision that the user did not make
    - A number with no source, no calculation and no mark
    - A wrong calculation. Do each one again from its inputs, and check the unit: 6,000 seats are not 6,000 buyers
+   - One fact with two values. Compare each number of the flows, the contracts and the list of specs with Load and Limits. Give two similar facts two names: how often the browser asks is not how old a copy can be
    - A part of the diagram that no flow uses, or a flow with a part that the diagram does not have
    - A flow that does not say what occurs when a part fails
    - A job that runs at a time, such as a cleanup, with no part that starts it. That part is in the diagram, the technologies and the cost
@@ -92,6 +95,7 @@ Then write the numbers down, before you ask for a yes:
    - A price with no link or no date
    - A function of the first version that no flow shows, or that needs an outside service with no part and no cost. For example, a ticket by email needs an email service
    - A reason for the shape that is no longer true
+   - A reason that the reader cannot check. A reason is a number, a limit, a fact of the team or a link. Never name a table or a default of this plugin
    - A part of the system that no spec of the list builds
 3. Give the link and a summary: the shape, the technologies, the total cost, the riskiest mechanism and the list of specs. Ask for the approval. This is the only gate.
 4. For a change, edit the document and ask again. After the yes, write `Approved` and the date into the status line.

@@ -13,6 +13,8 @@ A website sells numbered seats for concerts. Most buyers come in the first minut
 | Sales | 4 each month, 8,000 seats each | The user |
 | Buyers in a sale | 40,000 in 10 minutes | The user |
 | Seat holds at the peak | 1,000 each second | 40,000 buyers × 3 tries / 600 s = 200, × 5 for the first minute (assumption) |
+| Views of the seat map at the peak | 8,000 each second | 40,000 buyers × 1 view / 5 s, if all buyers wait at the same time (assumption) |
+| All requests at the peak | 9,000 each second | 1,000 + 8,000, without the page files and the payments |
 | Views of the seat map | 19.2 million each month | 40,000 buyers × 120 views (one each 5 s) × 4 sales |
 | Response time of a hold | 500 ms for 95% of the requests | The user |
 | Time to pay | 10 minutes after the hold | Assumption. A Stripe page stays open for [30 minutes or more](https://docs.stripe.com/payments/checkout/managing-limited-inventory), so the worker closes it |

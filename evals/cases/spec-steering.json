@@ -10,7 +10,7 @@
    ],
    "fixture": "lending",
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "stages": [
     {
      "prompt": "/spec-steering new",
@@ -59,7 +59,7 @@
    "fixture": "shop",
    "services": true,
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "stages": [
     {
      "prompt": "/spec-steering new",
@@ -105,7 +105,7 @@
    ],
    "fixture": "fresh",
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "web": true,
    "stages": [
     {
@@ -142,7 +142,7 @@
    ],
    "fixture": "shop",
    "model": "sonnet",
-   "effort": "high",
+   "effort": "medium",
    "web": true,
    "stages": [
     {

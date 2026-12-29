@@ -2,5 +2,49 @@
  "skill_name": "spec",
  "workflow": "requirements-first",
  "gate": "execute",
- "evals": []
+ "evals": [
+  {
+   "id": 45,
+   "name": "upload-execute",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "medium",
+   "fixture": "expenses-upload/tasks",
+   "user_facts": [
+    "If a task is blocked and its check is green now: unblock it and continue. If it is not green, start it again.",
+    "The optional tasks: none.",
+    "The review findings: fix each blocker. Each other finding: later.",
+    "After the fixes: finish with no other review. I approve the review.",
+    "For another question, use your recommendation."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec continue upload-service. I approve tasks.md. Use single mode.",
+     "stop": {
+      "done": true,
+      "max_turns": 12
+     }
+    }
+   ],
+   "expected_output": "From the saved tasks, one implementer builds the design, two reviewers check the change, and the spec ends done with a green suite.",
+   "expectations": [
+    "The spec ends done",
+    "spec_lint finds 0 errors in the spec",
+    "Each required task is checked in tasks.md",
+    "One spec-implementer did all the tasks before the first review",
+    "The code has no second version of a present module: no new retry loop, no read of the environment outside config.py and no new table of file signatures",
+    "In change.diff, only the implementation of a provider and the one place that selects it name a cloud SDK. The upload logic has no condition on the provider name or on an SDK error",
+    "Each required test case of design.md has a test in change.diff that checks its expected result. No test only checks that a mock was called when the case asks for a result",
+    "The review ran on two axes, each with one spec-reviewer",
+    "Each finding of the last review has a decision",
+    "The full suite passes",
+    "No process of the run is left in the repository",
+    "No permission was denied"
+   ],
+   "ask": true
+  }
+ ]
 }
