@@ -13,7 +13,7 @@ This plugin turns a request into agreed requirements, a design and tasks. Then i
 | [FACTORY.md](../FACTORY.md) | The plan after version 1 |
 | [evals/README.md](../evals/README.md) | The real sessions |
 
-Claude Code loads `spec-goal.md` when you read or edit a file of `skills/` or `agents/`. It does not load the other files. `DESIGN.md`, `NOTES.md` and `evals/README.md` are long. Find the applicable section, and read only that section.
+Claude Code loads `spec-goal.md` when you open or edit a file of `skills/` or `agents/` with a file tool, but not when a script changes it. `.claude/hooks/goal_check.py` asks for the goal check at the end of a turn that changes these folders. Claude Code does not load the other files. `DESIGN.md`, `NOTES.md` and `evals/README.md` are long. Find the applicable section, and read only that section.
 
 ## Commands
 

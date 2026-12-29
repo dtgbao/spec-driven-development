@@ -73,7 +73,7 @@ flowchart LR
 | No code detail, with two exceptions: the contracts between the parts, and the riskiest mechanism with the test that proves it | The other specs depend on them |
 | Each price has the official page, the date and the calculation, for the expected load and the peak | The user can change the load and see the new cost |
 | It describes the deployment. A spec writes its files. The user starts each step that creates paid resources or changes production | These steps cost money or touch real users |
-| The first spec has the setup, the CI/CD, the deployment files and one thin main flow | A scaffold alone does not prove that the parts connect |
+| The first spec has one thin main flow. It also has the setup, the CI/CD and the deployment files that do not exist yet | A scaffold alone does not prove that the parts connect |
 | Its decisions are firm for each spec of its list. If a spec must break one, the agent stops and asks. After a yes, it changes the document first | One place has each decision |
 | No lint | The user reads and approves it. No script reads it |
 | After the approval, it offers `spec-adr` one time | The document shows the present state. An ADR keeps the reason and the rejected options |
@@ -120,6 +120,10 @@ spec-driven-development/
 │   └── plugins/                   # local marketplace of the other harnesses
 ├── .claude/
 │   ├── CLAUDE.md                  # the main commands and format steps. At the root, `claude plugin validate --strict` fails
+│   ├── settings.json              # starts the hooks
+│   ├── hooks/
+│   │   ├── check_python.py        # after an edit: ruff and ty
+│   │   └── goal_check.py          # at the end of a turn: asks for the goal check if skills/ or agents/ changed
 │   └── rules/
 │       └── spec-goal.md           # goal check. It loads when an agent opens a file of skills/ or agents/
 ├── agents/                        # 5 agents, Claude Code format. Source for the other formats
@@ -343,11 +347,11 @@ The agent waits for the user at each gate (◆). After a yes, it starts the next
 
 | When | Question | A no |
 |---|---|---|
-| Before `new`, if the request needs two or more specs, or if its hosting, load or cost is open | A system design with `spec-system` first, or only the first part as one spec | Not recorded. It is about this request |
+| Before `new`, if the request needs two or more specs, or if its hosting, load or cost is open | A system design with `spec-system` first, only the first part as one spec, or the whole request as one spec if it fits one | Not recorded. It is about this request |
 | At the start. In a new project, after the stack | Coding standards with `spec-steering`, and a `verify-<app>` skill with `spec-setup verify` | Recorded for the repository. No later spec asks again |
 | After the approval of the design | Record the decisions with `spec-adr` | Recorded for this design |
 
-- If `spec-system` is not installed, `spec` shows how to split the request into specs. No script takes part in this, because only the agent can judge the size of a request.
+- If `spec-system` is not installed and the request needs two or more specs, `spec` shows how to split it. No script takes part in this, because only the agent can judge the size of a request.
 - `spec.py new` names a skill that is not installed one time (`RECOMMEND`), and the work continues.
 - `agree` and `approach` stop while an offer has no answer. In a new project, `project` does this.
 - After a yes, the interview continues. Only the design waits: the step `companions` prints how to start the other session.
@@ -1348,6 +1352,6 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 - The user must select a strong model for the session, because it writes the documents and finds the cause of a bug (§6).
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
-- `spec-system` ran in eight real sessions (eval 43, `evals/README.md`, Iteration-9 to Iteration-15). The last three passed 14 of 16, 13 of 17 and 15 of 17 checks. Two of them asked for the approval while a limit of the user was still open. The template now has a table of the limits for this, and no session ran after that. No session started a spec from a system design.
+- `spec-system` ran in nine real sessions (eval 43, `evals/README.md`, Iteration-9 to Iteration-16). The last one had no open limit of the user at the approval, but it did not ask which services the user already has. After that, the skill and the checks changed, and no session ran with the new text. The scores of the old runs are not comparable, because their checks had many conditions. No session started a spec from a system design.
 - `spec-adr` ran in real sessions only in Claude Code, on small fixtures (evals 32 to 38). The other evals of the `spec` skill answer its question with no.
 - The real sessions with `spec-e2e` ran only in Claude Code: a `PROVE` run for a web app, and evals 28 to 31 and the old evals 50 and 51 for a command line. No real session drove a mobile or a desktop app. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.

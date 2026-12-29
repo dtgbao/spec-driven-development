@@ -4,7 +4,12 @@ Goal: the request is recorded, with its workflow, before the first question abou
 
 ## 1. Check the size
 
-- **The request needs two or more specs, or its hosting, its load or its cost is open.** If `<folder of this file>/../../spec-system/SKILL.md` exists, ask the user: a system design first (Recommended), or only the first part as one spec. On a yes, read that file and do it. If it does not exist, show how you would split the request into specs, the first one with one thin main flow, and ask which one to start. In each case, one spec has one part.
+- **The request needs two or more specs, or its hosting, its load or its cost is open.** If `<folder of this file>/../../spec-system/SKILL.md` exists, ask the user which way to take:
+  - A system design first (Recommended). Read that file and do it.
+  - Only the first part as one spec.
+  - The whole request as one spec. Offer it only if the request fits one spec. The interview then asks about the open hosting, load or cost.
+
+  If that file does not exist and the request needs two or more specs, show how you would split it. The first spec has one thin main flow. Ask which one to start. Each spec then has one part.
 - **A file in `docs/system/` lists this work under Specs.** Add `--system <path>` to the command below. The request is the row of the list and the words of the user. If the status of the file is not `Approved`, ask the user first.
 
 ## 2. Start it

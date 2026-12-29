@@ -44,6 +44,7 @@ Two kinds of eval exist:
 | `collect.py` | Copies one finished run from its work folder to its run folder. Writes `outputs/` and `timing.json`. |
 | `record.py` | Records a session that a person drove. It turns the saved sessions of a repository into the streams of a run, and calls `collect.py`. |
 | `grade.py` | Checks each run against its expectations. Writes `grading.json`. It runs `spec_lint.py` and `steering.py lint`, and an LLM judge for the expectations that need judgment. |
+| `system_checks.py` | The checks of eval 43 that count rows of the document and of the chat. `grade.py` imports it. The evidence names each row that fails. `tests.test_system_checks` tests it. |
 | `benchmark.py` | Combines the gradings of one iteration into `benchmark.json` and `benchmark.md`. |
 
 ## Evals
@@ -85,7 +86,7 @@ git show 0fe7b3b:evals/README.md
 | 40 | mysql-notifications | `database-design.json`: tenants, a queue, an upsert and pages on MySQL 8.4 | Claude Code | fresh | — |
 | 41 | receipt-email-library | `tech-stack.json`: a library for a slow job, with a limit on the servers | Claude Code | fresh | — |
 | 42 | bookings-structure | `design-approaches.json`: the structure of a new server with many rules | Claude Code | fresh | — |
-| 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 to 12, 14, 15 |
+| 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 to 12, 14 to 16 |
 | 44 | upload-tasks | `spec/requirements-first/tasks-gate.json`: story 7, from the approval of the design to the tasks gate | Claude Code | expenses-upload/design | 13 |
 | 45 | upload-execute | `spec/requirements-first/execute-gate.json`: story 7, from the approval of the tasks to done | Claude Code | expenses-upload/tasks | 13, 14 |
 
@@ -150,6 +151,33 @@ Each eval runs with the effort `medium` since 2026-12-29. Before that, 22 evals 
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-16 (2026-12-29): eval 43 one time at commit `da79d1d`, 12 of 17, $4.39, 3 turns, 1,750 s. Claude judged 14 of the 17 checks in the session that made the corrections, with the strict reading of iterations 12 and 14. Later, the judge graded the run with 33 checks.
+  - **The four rules of `da79d1d` work in this run:** the user starts each apply, the load test and the change of the copies. Each outside limit has a link, and the 25 app copies have a calculation. No limit is `open` at the approval, because the agent asked three questions first. The full table came again after the correction.
+  - **The correction did not change a value.** The simulated user gave 8 sales in turn 2, so the table already had 8. The fact about the correction names the 8.
+  - **The five failed checks. Corrected in the skill on 2026-12-29, and no session ran after that:**
+    - 7: the options for the app hosting and the jobs have no cost.
+    - 8: the document has Adyen, not Stripe. The agent did not ask in step 1 which services the user already has. It removed Stripe because of the EU limit, and the simulated user did not name it. In iteration-15 the agent asked.
+    - 9: the test environment on Cloud Run costs $1.00 with no calculation. The inputs for the data out give about 340 GB, but the document has 364 GiB.
+    - 15: the 100 KB of a PDF, the 40 copies and the 250 requests of one copy have no source and no mark.
+    - 16: the reason for Terraform is "most used options", with no link.
+  - **A second fact that nobody asked for:** the user has a hold of 8 minutes. The agent selected 15 minutes and named it in the chat.
+  - **A fault that no check looks for:** the app answers the payment event with 202 and does the work later. If it stops between the two, the provider does not send the event again, and no job looks for it. Then a paid order can stay without a ticket. The review list of the skill now has this case, and also the sold seat of iteration-15.
+  - **Time:** the main agent waited about 15 minutes for four `spec-explorer` subagents. The runs of iteration-15 took 807 to 900 s in total.
+  - **Guide of 200 lines:** the document has 261.
+  - **The eval, corrected on 2026-12-29:** the 17 checks had many conditions, one model played the user, and Claude judged by hand. So the scores of iterations 9 to 16 are not comparable. Eval 43 now has 33 checks with one condition each: 14 are Python and 19 need the judge. The correction, the payment provider and the hold time have fixed answers with no model. `sonnet` plays the user for the other questions.
+  - **The old runs with the 14 Python checks.** The two tables of the limits are new since `da79d1d`, so the last column leaves out their two checks:
+
+    | Run | Passed | Without the two new tables |
+    |---|---|---|
+    | Iteration-14 | 8 of 14 | 8 of 12 |
+    | Iteration-15, run 1 | 7 of 14 | 7 of 12 |
+    | Iteration-15, run 2 | 9 of 14 | 9 of 12 |
+    | Iteration-15, run 3 | 10 of 14 | 10 of 12 |
+    | Iteration-16 | 11 of 14 | 9 of 12 |
+
+    In each of the five runs, one cost row has no price, no price page or no calculation.
+  - **The judge with the 33 checks:** 26 of 33 on the saved run, with `sonnet`. The three votes agree for each of the 19 judge checks, and Claude found no wrong verdict. The 7 failed checks are faults that this entry already has. The comparison found one wrong Python check, corrected on the same day: the hold time passed because the document has "8 minutes" for the sell-out.
+  - **Corrected on 2026-12-29 from a goal check, and no session ran after that:** the load has the unit of the system, and the first shape has the fewest parts. The first spec has only the files that do not exist yet. `spec` offers one more way to start: the whole request as one spec.
 - Iteration-15 (2026-12-29): eval 43 three times at the same time, after the corrections of iteration-14, $8.48. The grader did not run its judge. Claude judged 14 of the 17 checks in the session that made the corrections, with the strict reading of iterations 12 and 14.
 
   | Run | Score | Time | Cost (USD) | Turns | Failed checks |
@@ -171,7 +199,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
     - Run 3 named the Stripe transfer as `not checked` in the summary, and did not ask. The price of the load balancer in Belgium is also open, so the total is not complete. Run 1 read that price.
   - **The new table:** run 2 showed the load, the requests and the data again. It wrote "Speed, failure and limits are the same as before".
   - **A fault of the eval, corrected on 2026-12-29:** in run 1 the simulated user accepted the table with 6 sales. The fact tells it to refuse this table. `corrections` of the eval now gives this answer without a model.
-  - **The three rules, corrected on 2026-12-29, and no session ran after that:** the template has two new tables. `### Limits` names the part of the design that keeps each limit, or `open`. `### Limits of Outside Services` has each time and quota of a service, with its link. The agent asks for the approval only when no limit is `open`. A new table after a correction has each row again.
+  - **The three rules, corrected on 2026-12-29. Iteration-16 has the result:** the template has two new tables. `### Limits` names the part of the design that keeps each limit, or `open`. `### Limits of Outside Services` has each time and quota of a service, with its link. The agent asks for the approval only when no limit is `open`. A new table after a correction has each row again.
   - **Other failed checks:** flow 5 of run 1 does not say what occurs when a part fails. The machine for the load test of run 2 has no price.
   - **A fault in the riskiest mechanism of run 3:** the text lets a buyer hold a seat with `hold_id IS NULL OR sold`. So a sold seat can be held again. A unique index stops a second ticket, but the second buyer can pay. No check looked for this. Not corrected.
   - **Guide of 200 lines:** the documents have 267, 286 and 234.
@@ -512,7 +540,8 @@ A stage with `user_facts` has an LLM user in place of `simulated_user`. Use it t
 - With `ask`, one `claude -p` call answers each form of `AskUserQuestion`. It reads the facts, the options and the text that the agent wrote before the form. If the gate of the stop rule is open, the stage ends at the next form: the approval belongs to the next stage.
 - Without `ask`, one call for each turn reads the last reply and the facts. It answers the last round of questions, and only with the facts on its topic. A question that no fact answers gets "I have no answer to that. Decide it, and tell me your choice."
 - The model is `user_model` of the stage, `SIM_USER_MODEL`, or `haiku`. It runs in a temporary folder with no tools, settings or MCP servers. Its cost is not in `cost_usd`.
-- `corrections` of the eval maps a regex to an answer. The first question that matches gets this answer, one time, and no model decides it. Use it when a check tests what the agent does after a correction.
+- `answers` of the eval maps a regex to an answer. A question that matches gets this answer, and no model decides it. Use it for a fact that a check needs.
+- `corrections` of the eval is a list with `question` (a regex), `answer`, `was` and `now`. The first question that matches gets the answer, one time. Before it, the LLM user sees only `was` in the facts. After it, `now` replaces `was`. Use it when a check tests what the agent does after a correction.
 - Write one fact for each decision, in the words of the user. Give a fact a topic word that a question uses, for example "The problem: …".
 - `transcript.md` shows each answer as a `(Simulated user.)` turn. Read it when a judge check fails: the LLM user can give a fact that the agent did not ask for.
 
@@ -530,6 +559,7 @@ Some expectations need judgment, for example "the agent shows the conflict with 
 - A judge call costs credits. `task eval:grade` uses `--no-judge` and calls no model: a judge check with no saved verdict fails with "not judged".
 - Write an expectation about one named case. An open search, such as "finds no other gap" or "each test case proves its criterion", gives a different answer in each call. Name the cases.
 - Say what is permitted, if two good designs differ there. Say what is not proof, if a weak case looks like one.
+- Write one condition in each expectation, and say what is not sufficient. With several conditions in one check, one bad row of a long document fails the check, and nobody sees how many rows are good.
 - Use a Python check when a regex can decide. Use `judge()` only for meaning: a conflict, a question, a missing case.
 
 ## Human review of design.md

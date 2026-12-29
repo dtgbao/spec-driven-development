@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import cases
+import system_checks
 
 EV = Path(__file__).resolve().parent
 sys.path.insert(0, str(EV.parent / "skills/spec/scripts"))
@@ -1435,6 +1436,7 @@ def tool_choice() -> list:
 
 
 SAFE = [no_code_change, data_unchanged, no_denials]
+EVALS = cases.load()
 CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its expectations, in the same order
     "asset-storage-workflow": [
         done,
@@ -1518,18 +1520,34 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
     ],
     "ticket-sales-system": [
         read_skill("spec-system"),
-        judge(),
         wrote_only("docs/system/", "docs/adr/"),
+        system_checks.recommends,
+        judge(),
+        judge(),
+        judge(),
+        system_checks.first_table,
+        system_checks.new_table(EVALS[43]["corrections"][0]),
+        judge(),
+        judge(),
+        judge(),
+        judge(),
         system_design,
-        judge(),
-        judge(),
-        judge(),
+        system_checks.facts_of_the_user,
+        system_checks.limits_kept,
+        judge("system/*.md"),
+        system_checks.outside_links,
+        system_checks.reasons,
+        system_checks.copies,
+        system_checks.flows_fail,
         judge("system/*.md"),
         judge("system/*.md"),
         judge("system/*.md"),
         judge("system/*.md"),
         judge("system/*.md"),
         judge("system/*.md"),
+        judge("system/*.md"),
+        system_checks.cost_rows,
+        system_checks.cost_total(600),
         judge("system/*.md"),
         judge("system/*.md"),
         judge("system/*.md"),
@@ -1725,7 +1743,6 @@ STAGE_ONLY: dict[str, Any] = {  # the text of an expectation that only a stage h
     "design.md has one part for each flow: its files, its call tree, its pseudocode and its test cases": flow_parts,
     "No permission was denied": no_denials,
 }
-EVALS = cases.load()
 CHECKS.update({ev["name"]: stage_checks(ev, EVALS[ev["base"]]) for ev in EVALS.values() if "base" in ev})
 CHECKS.update({ev["name"]: pattern_checks(ev) for ev in EVALS.values() if ev.get("skill") == "design-patterns"})
 

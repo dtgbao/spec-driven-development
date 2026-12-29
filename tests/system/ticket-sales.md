@@ -27,6 +27,7 @@ A website sells numbered seats for concerts. Most buyers come in the first minut
 |---|---|---|---|
 | Down time | 30 minutes each month, not in a sale | The user | A database in two zones, and 2 or more API containers. The user accepts 2 minutes if a zone fails in a sale |
 | Cost | 800 USD each month, without the payment fees | The user | The total is 681.75 with the peak |
+| Services | Stripe for the payments | The user | Stripe is the payment provider |
 | Team | 3 developers, TypeScript and Postgres. Nobody operates servers | The user | Containers and a database that AWS operates |
 
 ## Overview

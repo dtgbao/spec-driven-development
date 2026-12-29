@@ -19,8 +19,11 @@ and the facts, and answers only the questions of the reply, only from the facts.
 "I have no answer to that. Decide it, and tell me your choice." So the agent does not see a fact before it asks for
 it. The model is "user_model" of the stage, or SIM_USER_MODEL, or haiku.
 
-"corrections" maps a regex to an answer for the LLM user. The first question that matches gets this answer, one time, and no model
-decides it. Use it when an eval must test what the agent does after a correction.
+No model decides these two. Use them for a fact that a check needs, because the LLM user can miss it:
+"answers" of an eval with "user_facts" also comes before the LLM user. A question in the text of a reply counts too: its answer goes
+below the reply of the LLM user, if that reply does not have it.
+"corrections" is a list of {"question": regex, "answer": text, "was": text, "now": text}. The first question that matches gets the
+answer, one time. Before it, the LLM user sees only "was" in the facts. After it, "now" replaces "was".
 "user_facts" of the eval hold for each stage that has no "simulated_user" and no facts of its own.
 "ports": [first, last] gives an eval with "services" its own host ports, so it can run next to other evals. run.py writes
 the ports and the limits of the machine into CLAUDE.md of the repository and commits it: each session and subagent reads it.
@@ -46,6 +49,7 @@ A real session costs credits: select the evals with --eval.
 """
 
 import argparse
+import copy
 import json
 import os
 import re
@@ -171,20 +175,40 @@ Facts:
 Write only a JSON list of {len(questions)} strings: one answer for each question, in the same order."""
 
 
-def correction(left: dict[str, str], question: str) -> str:
+def matches(pattern: str, question: str) -> bool:
+    return bool(re.search(pattern, question, re.IGNORECASE | re.DOTALL))
+
+
+def correct(facts: list[str], done: dict[str, str]) -> None:
+    """Change FACTS in place, so that the LLM user knows the correction only after the agent got it."""
+    facts[:] = [f.replace(done["was"], done["now"]) for f in facts]
+
+
+def correction(left: list[dict[str, str]], question: str, facts: list[str]) -> str:
     """The answer of the first correction in LEFT that matches QUESTION, or "". It goes out of LEFT, so it is given one time."""
-    found = next((k for k in left if re.search(k, question, re.IGNORECASE | re.DOTALL)), None)
-    return left.pop(found) if found else ""
+    found = next((c for c in left if matches(c["question"], question)), None)
+    if not found:
+        return ""
+    left.remove(found)
+    correct(facts, found)
+    return found["answer"]
+
+
+def fixed_answer(fixed: dict[str, str], question: str) -> str:
+    return next((text for k, text in fixed.items() if matches(k, question)), "")
 
 
 def tool_user(
-    facts: list[str], model: str, left: dict[str, str] | None = None
+    facts: list[str],
+    model: str,
+    left: list[dict[str, str]] | None = None,
+    fixed: dict[str, str] | None = None,
 ) -> Callable[[list, str], dict[str, str]]:
     """The answers of the LLM user to AskUserQuestion. After two calls with no list, each answer is NO_ANSWER."""
 
     def ask(questions: list, said: str) -> dict[str, str]:
         given = facts_answer(questions, said)
-        return {q: correction(left or {}, q) or a for q, a in given.items()}
+        return {q: correction(left or [], q, facts) or fixed_answer(fixed or {}, q) or a for q, a in given.items()}
 
     def facts_answer(questions: list, said: str) -> dict[str, str]:
         for _ in range(2):
@@ -204,13 +228,20 @@ def user_model(stage: dict) -> str:
     return stage.get("user_model") or os.environ.get("SIM_USER_MODEL", "haiku")
 
 
-def answer(stage: dict, reply: str, left: dict[str, str] | None = None) -> str:
+def answer(
+    stage: dict, reply: str, left: list[dict[str, str]] | None = None, fixed: dict[str, str] | None = None
+) -> str:
     """The next simulated-user turn of a stage."""
     if not stage.get("user_facts"):
         return REPLY.format(script=stage["simulated_user"])
-    asked = "\n".join(l for l in reply[-1500:].splitlines() if "?" in l)
-    given = correction(left or {}, asked)
-    return "(Simulated user.) " + (given or llm_user(stage["user_facts"], reply, user_model(stage)))
+    # one line at a time: two questions of a round can have the words of a pattern together
+    asked = [l for l in reply[-6000:].splitlines() if "?" in l]
+    for question in asked[-5:]:
+        if given := correction(left or [], question, stage["user_facts"]):
+            return f"(Simulated user.) {given}"
+    given = llm_user(stage["user_facts"], reply, user_model(stage))
+    more = [text for k, text in (fixed or {}).items() if any(matches(k, q) for q in asked)]
+    return "(Simulated user.) " + "\n\n".join([given, *(m for m in more if m.split(". ")[0] not in given)])
 
 
 def state(repo: Path) -> dict | None:
@@ -316,6 +347,7 @@ def played(turns: list[dict]) -> list[dict]:
 
 
 def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
+    ev = copy.deepcopy(ev)  # a correction changes the facts of the user
     resume = getattr(opts, "resume", False)
     repo = work / name(ev) if resume else build(ev, evals, work, iteration, opts)
     run_dir = iteration / name(ev) / "claude-code" / f"run-{opts.run}"
@@ -341,11 +373,15 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
             continue
         if ev.get("user_facts") and "simulated_user" not in stage:
             stage = {"user_facts": ev["user_facts"], **stage}
-        left = {} if k < len(ran) else dict(ev.get("corrections", {}))  # a resumed stage can have them already
+        left, fixed = list(ev.get("corrections", [])), ev.get("answers", {}) if stage.get("user_facts") else {}
+        if k < len(ran):  # a resumed stage can have them already
+            for done in left:
+                correct(stage.get("user_facts", []), done)
+            left = []
         if kw["ask"]:
             kw["until"] = lambda stop=stage["stop"]: at_stop(stop, repo)
             if stage.get("user_facts"):
-                kw["answers"] = tool_user(stage["user_facts"], user_model(stage), left)
+                kw["answers"] = tool_user(stage["user_facts"], user_model(stage), left, fixed)
         again = k < len(ran)  # the stage that the error stopped
         for cmd in [] if again else stage.get("setup", []):
             subprocess.run(cmd, shell=True, cwd=repo, check=True)
@@ -362,7 +398,7 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
             and not stopped(stage["stop"], repo, turn["reply"])
             and n - first < stage["stop"].get("max_turns", 10)
         ):
-            turn = play(work, name(ev), answer(stage, turn["reply"], left), **kw)
+            turn = play(work, name(ev), answer(stage, turn["reply"], left, fixed), **kw)
             n += 1
         ran.append({"prompt": prompt[:200], "first_turn": first + 1, "turns": n - first})
         if error := turn["error"]:

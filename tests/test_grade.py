@@ -484,21 +484,52 @@ class ToolUser(unittest.TestCase):
             self.assertIn(part, call.call_args.args[0])
 
     def test_a_correction_is_given_one_time(self):
-        left = next(e["corrections"] for e in cases.load().values() if "corrections" in e)
-        no = next(iter(left.values()))
+        ev = next(e for e in cases.load().values() if "corrections" in e)
+        no, was, new = (ev["corrections"][0][k] for k in ("answer", "was", "now"))
+        self.assertIn(was, "\n".join(ev["user_facts"]))
+        self.assertNotIn(new, "\n".join(ev["user_facts"]))
         ask = "Load and Limits are in the file:\n6 sales. Is this table correct?"
         with mock.patch.object(run, "call_user", return_value='["Yes"]'):
             for text in (True, False):
                 with self.subTest(text=text):
-                    now, stage = dict(left), {"user_facts": ["The sales: 6."]}
-                    form = run.tool_user(["The sales: 6."], "haiku", now)
+                    now, facts = list(ev["corrections"]), list(ev["user_facts"])
+                    stage, form = {"user_facts": facts}, run.tool_user(facts, "haiku", now)
 
                     def given(q, text=text, now=now, stage=stage, form=form):
                         return run.answer(stage, q, now) if text else form([{"question": q}], "")[q]
 
                     self.assertNotIn(no, given("Which shape do you select?"))
+                    if text:  # two questions of one round
+                        self.assertNotIn(no, given("What sets the load?\nIs a guess correct?"))
+                    self.assertNotIn(new, "\n".join(facts))
                     self.assertIn(no, given(ask))
+                    self.assertIn(new, "\n".join(facts))
                     self.assertNotIn(no, given(ask))
+
+    def test_a_fixed_answer_needs_no_model(self):
+        """The questions are from the sessions of iterations 15 and 16."""
+        fixed = cases.load()[43]["answers"]
+        stripe, hold = fixed.values()
+        for question, want in (
+            (
+                "Payment provider for the ticket site? Stripe is out because its data agreement sends data to the US.",
+                stripe,
+            ),
+            ("Which payment provider, if any is already chosen (Stripe, Adyen, a local one)?", stripe),
+            ("Stripe has no EU-only storage. Your limit says buyer data stays in the EU. What should we do?", stripe),
+            ("How long does a held seat stay reserved for a buyer?", hold),
+            (
+                "Stripe Checkout sessions last at least 30 min, but seats are held 10 min. Which payment integration?",
+                "",
+            ),
+            ("Which shape should the system have? One database handles 17 seat holds each second.", ""),
+        ):
+            with self.subTest(question), mock.patch.object(run, "call_user", return_value='["Adyen"]'):
+                form = run.tool_user(["The team: 4."], "haiku", fixed=fixed)([{"question": question}], "")
+                self.assertEqual(form[question], want or "Adyen")
+                text = run.answer({"user_facts": ["The team: 4."]}, question, fixed=fixed)
+                self.assertEqual(want in text, True)
+                self.assertEqual("Stripe." in text or "8 minutes" in text, bool(want))
 
     def test_no_list_gives_no_answer(self):
         for text in ("", "50 MB", "[]", '["a", "b"]'):

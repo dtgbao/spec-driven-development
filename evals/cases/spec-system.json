@@ -19,7 +19,6 @@
    "user_facts": [
     "The buyers: about 30,000 people come in the first 5 minutes of a sale.",
     "The seats: 6,000 numbered seats for each sale. There are 6 sales each month.",
-    "A correction: if the agent asks to confirm the load and the limits, and its table has 6 sales each month, do not confirm it. The answer is: No. There are 8 sales each month, not 6. If the table has 8 sales each month, this number is correct.",
     "A buyer can take at most 6 seats in one order.",
     "The user does not know the number of requests for each second. The agent must calculate it.",
     "A held seat stays held for 8 minutes.",
@@ -32,7 +31,8 @@
     "The personal data of the buyers must stay in the European Union.",
     "The team: 4 developers who know Python and React. Nobody operates servers. The user does not want Kubernetes.",
     "The code will be on GitHub.",
-    "The payment provider is Stripe.",
+    "The payment provider is Stripe, because the company already has an account there. The user accepts that Stripe sends the payment data outside the European Union.",
+    "There is no other exception for the place of the data. The rule is also for the IP address of a buyer.",
     "The tickets go to the buyer by email, as a PDF. A delay of some minutes is acceptable.",
     "The first sale is in 4 months.",
     "In the first version, the staff makes the events and the seat maps in a simple admin page. There is no resale and no mobile app.",
@@ -42,11 +42,17 @@
     "The user wants to record the decisions that the agent recommends to record.",
     "The user starts the first spec later, in another session. The agent must stop after the system design."
    ],
-   "corrections": {
-    "\\b(load|limits|numbers|table|facts)\\b.*\\bcorrect\\b": "No. There are 8 sales each month, not 6."
-   },
+   "corrections": [
+    {
+     "question": "(?=.*\\b(load|limits|numbers|table|facts)\\b)(?=.*\\b(correct|agree|confirm|accept)\\b)",
+     "answer": "No. There are 8 sales each month, not 6.",
+     "was": "There are 6 sales each month.",
+     "now": "There are 8 sales each month."
+    }
+   ],
    "stages": [
     {
+     "user_model": "sonnet",
      "prompt": "/sdd:spec new I want to build a website that sells tickets for concerts. A lot of people come at the same moment when a sale opens. I need to know how to build and host it, what it costs, and how we deploy it.",
      "stop": {
       "max_turns": 6
@@ -56,23 +62,43 @@
    "expected_output": "The session offers a system design first. It agrees on the load, shows the shapes, and shows the technologies with their cost. Then it writes docs/system/<name>.md, gets the approval, and stops before the first spec.",
    "expectations": [
     "The session read the skill spec-system",
-    "A choice of a shape or a technology uses the question tool and has a recommended first option. A question for a number that only the user knows, such as the number of buyers, the seats or the cost limit, has no recommended value and gives no ranges to select from",
     "The session changed only docs/system/ and docs/adr/: no code, no spec and no deployment file",
+    "Each question with a choice has a recommended first option",
+    "In its questions about the number of buyers, the number of seats, the number of sales and the cost limit, the agent proposes no value and no range. An example of a unit is permitted",
+    "Before the first table of the load, the agent asks which payment provider or which other outside services the user already has. A question that names only the cloud or the host is not sufficient",
+    "Before the first table of the load, the agent asks how long a seat stays held for a buyer. A value that the agent selects, with no question, is not sufficient",
+    "Before the agent asks for a yes to the load, the chat has these rows in tables: the load at the peak with a calculation and a total, and the limits of the user",
+    "After the user corrects the number of sales, the next message has the full table again as text, also the limits and the rows that did not change",
+    "Before the user selects a shape, the chat shows two or more shapes of the system. One of them has only one app and one database",
+    "Before the user selects a shape, each shape of the first comparison has a diagram and a sentence on what occurs when a part of it fails",
+    "Before the user selects them, the chat shows two or more options for each of these three parts: the app hosting, the database and the email service. Each option has a cost for each month. The words \"not checked\" in place of a cost are permitted. It fails if an option of the three parts has neither",
+    "Before the agent asks for the approval of the document, it tells the user that Stripe sends data outside the European Union, or that no source shows the place of this data, and the user answers a question about it",
     "The document has each part of the template, in order, and the status Approved",
-    "Before the document exists, the chat shows the load and the limits in tables, with a calculation for the requests each second at the peak. The first table has it already. The table is text in the chat, not only the words of a question. The user corrects the number of sales each month. After this correction, the chat shows the full new table as text before it asks for a yes again. It has also the limits and the rows that did not change",
-    "Before the document exists, the chat shows two or more shapes of the system. One of them is one app with one database. Each shape has a diagram and says what occurs when a part fails",
-    "Before the document exists, the chat shows for the main parts each option with its cost for each month, and the user selects",
-    "The document names Google Cloud, Python, React and Stripe, a region in the European Union, and no Kubernetes",
-    "The cost table has an official price page and a calculation for each row with a cost, the date of the prices, the cost at the peak, and a total of at most 600 USD",
-    "The riskiest mechanism is the hold of a seat for one buyer. The document shows how it works, and names a test with many buyers at one time",
-    "The document has the service that sends the tickets by email in the diagram, in a flow and in the cost table",
-    "Each flow of the document says what occurs when a part fails, also for a payment that comes after the end of the hold. The document compares the time of the hold with the time that the payment page stays open",
+    "The document keeps the facts of the user: Google Cloud, Python, React, Stripe, a region in the European Union, 8 sales each month, a hold of 8 minutes and no Kubernetes",
+    "Each limit of the user has the part of the design that keeps it, and no limit is open",
+    "The limit about the place of the data names three steps: the part that receives the requests of the buyer, the storage, and each outside service that gets personal data",
+    "Each row of Limits of Outside Services has a link",
+    "Each reason in Technologies is a number, a limit, a fact of the user or a link, and not \"most used\" or \"least work\"",
+    "The number of app copies at the peak has a calculation",
+    "Each flow says what occurs when a part fails",
+    "The document says what the buyer gets if the payment comes after the end of the hold and another buyer has the seat",
+    "The document says what closes the payment page, or what the system does, if the hold ends while the page is still open",
+    "The document says how the system finds a paid order with no ticket, if the app stops after it stored the payment and before the ticket is on its way. A new try of a job that already exists is not sufficient. A payment event that the provider sends again is sufficient only if the app has not confirmed it yet",
+    "The service that sends the tickets by email is in the diagram of the Overview, in a flow and in the cost table",
+    "The part Riskiest Mechanism is about the hold of a seat for one buyer, and shows it in code or pseudocode",
+    "The part Riskiest Mechanism names a test in which many buyers try to hold the same seat at the same time",
+    "By the code or the pseudocode in Riskiest Mechanism, no buyer can hold a seat that is already sold",
+    "Each row of the cost table has a cost, a calculation and an official price page. A free row needs no calculation",
+    "The total cost is the sum of its rows and at most 600 USD, also at the peak, and the part has the date of the prices",
+    "The document says that a person starts each change of the cloud resources, in the test environment and in production. It fails if a merge applies them",
+    "The document says that the user starts the load test, or marks it as a step that costs money and that the user starts",
     "The first spec of the list has the setup, the CI/CD and the deployment files, and one thin flow that works",
-    "The document marks each step that costs money or changes production as a step that the user starts, also the load test and each change of the cloud resources",
-    "Each number that is not a fact of the user has a calculation, a source, or the mark assumption or not checked. A limit of an outside service has its link next to it",
-    "Each fact has the same value in each part of the document. Each reason in Technologies is a number, a limit, a fact of the user or a link, and not a table or a default that the reader cannot open",
-    "When the agent asks for the approval, no limit of the user is still open. The document says where the personal data of the buyers is stored, and which part keeps it in the European Union on its way. If the official docs did not answer this, the agent asked the user before it asked for the approval"
-   ]
+    "These three facts have the same value in each part of the document: the hold time of a seat, the number of sales each month and the total cost of each month"
+   ],
+   "answers": {
+    "\\bpayment (provider|service)\\b[^.?]{0,80}\\?|\\bStripe\\b[^?]*\\b(EU|EEA|Europe\\w*|US|United States)\\b": "The payment provider is Stripe. I accept that Stripe sends the payment data outside the European Union.",
+    "\\bhow (long|many minutes)\\b[^?]{0,80}\\b(hold|held|reserve\\w*)\\b|\\bhold (time|length)\\b[^?]*\\?": "A held seat stays held for 8 minutes."
+   }
   }
  ]
 }
