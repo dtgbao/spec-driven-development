@@ -1551,6 +1551,21 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         judge("system/*.md"),
         judge("system/*.md"),
     ],
+    "ticket-sales-arena": [
+        system_checks.asked_architects,
+        system_checks.arena_of(2),
+        system_checks.own_proposals,
+        system_checks.architects_research,
+        judge(),
+        judge(),
+        judge(),
+        judge(),
+        wrote_only("docs/system/", "docs/adr/"),
+        system_design,
+        system_checks.limits_kept,
+        system_checks.cost_total(600),
+        system_checks.no_working_files,
+    ],
     "bookings-structure": [
         used_skill("design-approaches"),
         read_references("design-approaches", "backend"),
@@ -1741,7 +1756,13 @@ STAGE_ONLY: dict[str, Any] = {  # the text of an expectation that only a stage h
     "design.md has one part for each flow: its files, its call tree, its pseudocode and its test cases": flow_parts,
     "No permission was denied": no_denials,
 }
-CHECKS.update({ev["name"]: stage_checks(ev, EVALS[ev["base"]]) for ev in EVALS.values() if "base" in ev})
+CHECKS.update(
+    {
+        ev["name"]: stage_checks(ev, EVALS[ev["base"]])
+        for ev in EVALS.values()
+        if "base" in ev and ev["name"] not in CHECKS  # eval 46 takes only the facts of its base
+    }
+)
 CHECKS.update({ev["name"]: pattern_checks(ev) for ev in EVALS.values() if ev.get("skill") == "design-patterns"})
 
 

@@ -46,7 +46,8 @@ You can stop at each gate and continue later with `/sdd:spec continue <name>`. T
 | `/sdd:spec status` | Lists the specs |
 | `/spec-setup [harness]` | Sets the model and the effort of each subagent. Then offers the `verify-<app>` skill |
 | `/spec-setup verify` | Creates or updates the `verify-<app>` skill, which drives your running app |
-| `/spec-system <what to build>` | Designs a whole system before its specs: load, shape, technologies with their cost, deployment. Writes `docs/system/<name>.md` |
+| `/spec-system <what to build>` | Designs a whole system before its specs: load, shape, technologies with their cost, deployment. Writes `docs/system/<name>.md`. `/sdd:spec high-level design <what to build>` does the same |
+| `/spec-system <what to build> in arena` | The same, but 2 or 3 architects design the system at the same time. You select from their proposals and the merged design |
 | `/spec-adr <name>` | Records the decisions of an approved or finished spec in `docs/adr/` |
 | `/spec-adr code [path or topic]` | Records the decisions that the current code has |
 | `/spec-steering [new\|update]` | Writes the coding standards of your repository as a skill |
@@ -178,6 +179,8 @@ One service needs no system design: `spec` asks which approach to use. Use `/spe
 
 Then you approve one document, `docs/system/<name>.md`. It has the flows, the riskiest mechanism with its test, the resources, the setup, the deployment and the list of specs. [An example](tests/system/ticket-sales.md) is a ticket shop with 40,000 buyers in 10 minutes. The skill creates nothing in a cloud. You start each step that costs money.
 
+**Arena.** For a design that is expensive to change later, add "in arena", for example `/sdd:spec high-level design in arena: a ticket shop for concerts`. After your yes to the load, 2 or 3 `spec-architect` each write a full proposal. The first one has the fewest parts. The second one is for the peak load and the failures. The third one has the least cost and operation. The agent scores them, merges the best parts and shows you each shape. You select, and then the technologies as usual. Each architect does its own price research, so an arena costs more. It starts only if you ask for it. The architects run on Opus with high effort. An agent file cannot turn off fast mode, so run `/fast off` first if you do not want its price.
+
 Then start each spec of the list, for example `/sdd:spec new hold-one-seat, from docs/system/ticket-sales.md`. Its decisions are firm: the spec does not ask them again. If a spec must break one, the agent stops and asks you, and it changes the system design first.
 
 ## Architecture decisions
@@ -234,6 +237,7 @@ The last task of each plan starts `spec-e2e`, which does these flows and keeps s
 | `spec-implementer` | Implements one task, test first. Also writes the optional end-to-end tests | sonnet, medium |
 | `spec-e2e` | Drives the running app and proves each flow with evidence. Also reproduces a bug that no test and no command shows | haiku, high |
 | `spec-reviewer` | Reviews the change on one axis: Spec or Standards | opus, medium |
+| `spec-architect` | Designs one full proposal for a whole system. Only when you ask `/spec-system` for an arena | opus, high |
 
 ## Files in your repository
 

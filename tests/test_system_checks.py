@@ -168,5 +168,57 @@ class SystemChecks(unittest.TestCase):
         )
 
 
+class Arena(unittest.TestCase):
+    """The checks of eval 46. Each one passes a good arena and fails its bad case."""
+
+    WORK = "docs/system/.work/tickets"
+
+    def run_of(self, number=2, same=False, main_web=1, asked="How many architects design the system?", extra=()):
+        outs = [f"{self.WORK}/proposal-{x}.json" for x in "abc"[:number]]
+        prompts = [
+            f"BRIEF {self.WORK}/brief.md\nPRIORITY {'The fewest parts' if same else o[-6]}\nOUT {o}" for o in outs
+        ]
+        return SimpleNamespace(
+            messages=[
+                [("AskUserQuestion", {"questions": [{"question": asked}]})],
+                [("WebFetch", {})] * main_web,
+            ],
+            agents=lambda kind: [0, number],
+            prompts={"spec-architect": prompts},
+            calls={
+                "spec-architect": [("WebFetch", {})] * 5
+                + [("Write", {"file_path": f"/repo/{f}"}) for f in (*outs, *extra)]
+            },
+        )
+
+    def test_a_good_arena_passes(self):
+        for check in (s.asked_architects, s.arena_of(2), s.own_proposals, s.architects_research):
+            passed, evidence = check(self.run_of())
+            self.assertTrue(passed, evidence)
+
+    def test_a_bad_arena_fails(self):
+        for check, r in (
+            (s.asked_architects, self.run_of(asked="Which shape do you want?")),
+            (s.arena_of(2), self.run_of(number=3)),
+            (s.own_proposals, self.run_of(number=1)),
+            (s.own_proposals, self.run_of(same=True)),
+            (s.own_proposals, self.run_of(extra=["docs/system/tickets.md"])),
+            (s.architects_research, self.run_of(main_web=9)),
+        ):
+            passed, evidence = check(r)
+            self.assertFalse(passed, evidence)
+
+    def test_a_working_file_that_stays_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "system").mkdir()
+            (out / "system/tickets.md").write_text(GOOD)
+            r = SimpleNamespace(out=out)
+            self.assertTrue(s.no_working_files(r)[0])
+            (out / "system/.work/tickets").mkdir(parents=True)
+            (out / "system/.work/tickets/proposal-a.json").write_text("{}")
+            self.assertFalse(s.no_working_files(r)[0])
+
+
 if __name__ == "__main__":
     unittest.main()

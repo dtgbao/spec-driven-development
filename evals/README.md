@@ -44,7 +44,7 @@ Two kinds of eval exist:
 | `collect.py` | Copies one finished run from its work folder to its run folder. Writes `outputs/` and `timing.json`. |
 | `record.py` | Records a session that a person drove. It turns the saved sessions of a repository into the streams of a run, and calls `collect.py`. |
 | `grade.py` | Checks each run against its expectations. Writes `grading.json`. It runs `spec_lint.py` and `steering.py lint`, and an LLM judge for the expectations that need judgment. |
-| `system_checks.py` | The checks of eval 43 that count rows of the document and of the chat. `grade.py` imports it. The evidence names each row that fails. `tests.test_system_checks` tests it. |
+| `system_checks.py` | The checks of evals 43 and 46 that count rows of the document and of the chat, and the work of the architects. `grade.py` imports it. The evidence names each row that fails. `tests.test_system_checks` tests it. |
 | `benchmark.py` | Combines the gradings of one iteration into `benchmark.json` and `benchmark.md`. |
 
 ## Evals
@@ -87,6 +87,7 @@ git show 0fe7b3b:evals/README.md
 | 41 | receipt-email-library | `tech-stack.json`: a library for a slow job, with a limit on the servers | Claude Code | fresh | — |
 | 42 | bookings-structure | `design-approaches.json`: the structure of a new server with many rules | Claude Code | fresh | — |
 | 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 to 12, 14 to 17 |
+| 46 | ticket-sales-arena | `spec-system.json`: the system of eval 43 in an arena with 2 architects | Claude Code | empty | — |
 | 44 | upload-tasks | `spec/requirements-first/tasks-gate.json`: story 7, from the approval of the design to the tasks gate | Claude Code | expenses-upload/design | 13 |
 | 45 | upload-execute | `spec/requirements-first/execute-gate.json`: story 7, from the approval of the tasks to done | Claude Code | expenses-upload/tasks | 13, 14 |
 

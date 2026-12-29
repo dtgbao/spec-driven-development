@@ -1,7 +1,7 @@
 ---
 name: spec-system
-description: Design a whole system before its specs. Agree on the load and the limits, compare the shapes of the system, select the technologies with their cost, and write docs/system/<name>.md with the flows, the resources, the setup, the deployment and the list of specs. Use when the work needs two or more specs, when the hosting, the load or the cost is open, or when a running system is too slow, too expensive or not stable. Not for one feature or one service, because the spec skill asks how to build that.
-argument-hint: "[<what to build, or the problem of the system of today> | <name of a system design>]"
+description: Design a whole system before its specs. Agree on the load and the limits, compare the shapes of the system, select the technologies with their cost, and write docs/system/<name>.md with the flows, the resources, the setup, the deployment and the list of specs. Use when the work needs two or more specs, when the hosting, the load or the cost is open, or when a running system is too slow, too expensive or not stable. Use also when the user asks for a high-level design, or for an arena, where 2 or 3 architects design the system at the same time. Not for one feature or one service, because the spec skill asks how to build that, unless the user names a high-level design.
+argument-hint: "[<what to build, or the problem of the system of today> [in arena] | <name of a system design>]"
 ---
 
 # spec-system
@@ -19,10 +19,13 @@ You and the user design a system. The result is one document, `docs/system/<name
 
 | The work | Do |
 |---|---|
-| Two or more specs, or the hosting, the load or the cost is open | Section 2 |
-| One feature or one service, on the hosting of today | Say so. Recommend the `spec` skill if it is installed, and stop |
+| Two or more specs, or the hosting, the load or the cost is open. A complex feature that needs two or more specs is such a system | Section 2 |
+| The user asked for a high-level design, a system design or an arena in these words | Section 2, also for one feature. If one spec is sufficient, say so in one line and continue. The list then has one spec |
+| Else: one feature or one service, on the hosting of today | Say so. Recommend the `spec` skill if it is installed, and stop |
 | A `Draft` in `docs/system/` that is not complete | Continue at the first step that has no answer |
 | A document in `docs/system/` that the user wants to change | Section 7 |
+
+**Arena.** This mode is only for a user who asks for an arena of designs, before they select a shape. Do sections 2 and 3, then read `arena.md` in this folder in place of sections 4 and 5. An arena in the product, such as a sports arena that sells tickets, is not such a request. Never offer an arena, and never start one for another reason.
 
 ## 2. Find the facts
 

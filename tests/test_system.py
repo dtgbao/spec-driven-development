@@ -32,6 +32,19 @@ class SystemSkill(unittest.TestCase):
     def test_the_guide_has_each_part_of_the_form(self):
         self.assertEqual(re.findall(r"(?m)^\| ([A-Z][\w ]+) \|", self.guide)[1:], parts(self.form))
 
+    def test_the_arena_names_only_real_sections_and_its_agent(self):
+        arena = (SKILL / "arena.md").read_text(encoding="utf-8")
+        titles = " ".join(re.findall(r"(?m)^## (.+)$", self.skill))
+        for name in ("Step 1", "Step 2", "Step 3", "Write the document"):
+            self.assertIn(f'"{name}"', arena)
+            self.assertIn(name, titles)
+        self.assertIn("`arena.md`", self.skill)
+        agent = (ROOT / "agents/spec-architect.md").read_text(encoding="utf-8")
+        self.assertRegex(agent, r"\A---\nname: spec-architect\n(.+\n)*model: opus\neffort: high\n")
+        for line in ("BRIEF", "PRIORITY", "OUT"):
+            self.assertRegex(arena, rf"(?m)^{line} docs/|^{line} <")
+            self.assertIn(f"- `{line}`:", agent)
+
     def test_the_example_has_the_parts(self):
         self.assertTrue(EXAMPLES)
         for path in EXAMPLES:

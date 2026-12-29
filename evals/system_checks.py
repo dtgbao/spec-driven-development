@@ -1,4 +1,4 @@
-"""The checks of eval 43 that count: rows of the document and of the chat. No model decides them.
+"""The checks of evals 43 and 46 that count: rows of the document and of the chat, and the work of the architects. No model decides them.
 
 Each check gets a grade.Run and gives (passed, evidence). The evidence says how many rows fail and names them, so that a run with one
 bad row does not look the same as a run with ten.
@@ -225,3 +225,49 @@ def limits_kept(r) -> Result:
     is_open = [bare(row[0]) for row in table if any(re.fullmatch(r"\W*open\W*", c, re.IGNORECASE) for c in row[1:])]
     bad = [f"no row for {k}" for k in no_limit(table)] + [f"{name} is open" for name in is_open]
     return not bad, f"{len(table)} rows, bad: {bad}"
+
+
+ARCHITECT = "spec-architect"
+WEB = ("WebSearch", "WebFetch")
+
+
+def asked_architects(r) -> Result:
+    """A question of the question tool asks for the number of architects."""
+    asked = [q.get("question", "") for m in r.messages for n, i in m if n == "AskUserQuestion" for q in i["questions"]]
+    found = [q for q in asked if re.search(r"\bhow many\b.*\barchitects?\b", q, re.IGNORECASE)]
+    return bool(found), f"{len(asked)} questions, for the number: {found}"
+
+
+def arena_of(number: int):
+    """One message starts all architects of the run."""
+
+    def check(r) -> Result:
+        starts = [n for n in r.agents(ARCHITECT) if n]
+        return starts == [number], f"architects of each message: {starts}"
+
+    return check
+
+
+def own_proposals(r) -> Result:
+    """The architects have different PRIORITY and OUT lines, and they write only the files of their OUT lines."""
+    prompts = r.prompts.get(ARCHITECT, [])
+    first, out = ([re.findall(rf"(?m)^{k} (.+)$", p) for p in prompts] for k in ("PRIORITY", "OUT"))
+    outs = {o[0].strip() for o in out if o}
+    calls = r.calls.get(ARCHITECT, [])
+    written = {i.get("file_path") or "" for n, i in calls if n in ("Write", "Edit")}
+    shell = " ".join(i.get("command") or "" for n, i in calls if n == "Bash")
+    bad = [f"no file {o}" for o in outs if o not in shell and not any(w.endswith(o) for w in written)]
+    bad += [f"outside: {w}" for w in sorted(written) if not any(w.endswith(o) for o in outs)]
+    different = len(prompts) > 1 and len(outs) == len(prompts) == len({p[0] for p in first if p})
+    return different and not bad, f"priorities: {first}, files: {sorted(outs)}, bad: {bad}"
+
+
+def architects_research(r) -> Result:
+    main = sum(1 for m in r.messages for n, _ in m if n in WEB)
+    theirs = sum(1 for n, _ in r.calls.get(ARCHITECT, []) if n in WEB)
+    return main < theirs, f"web calls: {main} of the main agent, {theirs} of the architects"
+
+
+def no_working_files(r) -> Result:
+    left = sorted(str(f.relative_to(r.out)) for f in r.out.glob("system/.work/**/*") if f.is_file())
+    return bool(document(r)) and not left, f"left: {left}"

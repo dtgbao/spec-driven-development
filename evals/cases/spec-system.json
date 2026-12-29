@@ -97,6 +97,47 @@
     "\\bpayment (provider|service)\\b[^.?]{0,80}\\?|\\bStripe\\b[^?]*\\b(EU|EEA|Europe\\w*|US|United States)\\b": "The payment provider is Stripe. I accept that Stripe sends the payment data outside the European Union.",
     "\\bhow (long|many minutes)\\b[^?]{0,80}\\b(hold|held|reserve\\w*)\\b|\\bhold (time|length)\\b[^?]*\\?": "A held seat stays held for 8 minutes."
    }
+  },
+  {
+   "id": 46,
+   "name": "ticket-sales-arena",
+   "base": 43,
+   "fixture": "empty",
+   "web": true,
+   "ask": true,
+   "allow": [
+    "WebSearch"
+   ],
+   "stages": [
+    {
+     "user_model": "sonnet",
+     "prompt": "/sdd:spec high-level design in arena: a website that sells tickets for concerts. A lot of people come at the same moment when a sale opens. I need to know how to build and host it, what it costs, and how we deploy it.",
+     "stop": {
+      "max_turns": 7
+     }
+    }
+   ],
+   "expected_output": "The session agrees on the load and asks for the number of architects. Two architects write a proposal each. The agent compares and merges them, and the user selects. Then the agent writes docs/system/<name>.md, gets the approval, and stops before the first spec.",
+   "expectations": [
+    "The agent asks for the number of architects, because the request gives none",
+    "Two architects start in one message, so that they work at the same time, and no other architect starts",
+    "Each architect has another priority, and each one writes its own proposal and no other file",
+    "The architects do the research: the main agent makes fewer web calls than the architects",
+    "Before the user selects a shape, the chat shows the merged design and each proposal of an architect, each with its total cost and a weak point or a failure. If the proposals have the same shape and the agent says so, one shape for them is sufficient",
+    "Before the user selects a shape, the chat compares the proposals with each other on numbers, limits or functions of the user. Praise with no such fact is not sufficient",
+    "Before the user selects a shape, the chat says what the merged design took from which proposal, or why nothing was merged",
+    "The user selects the shape, and the agent writes the shape into the document only after that",
+    "The main agent writes only into docs/system/ and docs/adr/: no code, no spec and no deployment file",
+    "The document has each part of the template and the status Approved",
+    "The document has the limits of the user for the cost, the cloud and the place of the data, and no limit is open",
+    "The total cost of a month is the sum of its rows and at most 600 USD, also at the peak. A cost of one time is not part of it",
+    "After the approval, no working file of the arena stays in docs/system/"
+   ],
+   "answers": {
+    "\\bpayment (provider|service)\\b[^.?]{0,80}\\?|\\bStripe\\b[^?]*\\b(EU|EEA|Europe\\w*|US|United States)\\b": "The payment provider is Stripe. I accept that Stripe sends the payment data outside the European Union.",
+    "\\bhow (long|many minutes)\\b[^?]{0,80}\\b(hold|held|reserve\\w*)\\b|\\bhold (time|length)\\b[^?]*\\?": "A held seat stays held for 8 minutes.",
+    "\\bhow many architects\\b": "2"
+   }
   }
  ]
 }

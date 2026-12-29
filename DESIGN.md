@@ -127,7 +127,7 @@ spec-driven-development/
 │   └── rules/
 │       ├── evals.md               # rules for an eval and a failed check. It loads when an agent opens a case or a saved run
 │       └── spec-goal.md           # goal check. It loads when an agent opens a file of skills/ or agents/
-├── agents/                        # 5 agents, Claude Code format. Source for the other formats
+├── agents/                        # 6 agents, Claude Code format. Source for the other formats
 ├── skills/
 │   ├── spec/
 │   │   ├── SKILL.md               # router, and the rules to ask the user. Short, because each session reads it
@@ -186,6 +186,7 @@ spec-driven-development/
 │   │       └── steering.py
 │   ├── spec-system/
 │   │   ├── SKILL.md
+│   │   ├── arena.md               # 2 or 3 architects, only when the user asks
 │   │   └── templates/
 │   │       └── system.md          # the parts of docs/system/<name>.md
 │   ├── spec-adr/
@@ -278,7 +279,7 @@ The later findings go to a place that the team can read, because Git can ignore 
 | `spec` | `new <name>`, `continue <name>`, `analyze <name>`, `sync <name>`, `run <name>`, `status` | Model and user |
 | `spec-setup` | `<harness>`, `verify` | User only |
 | `spec-steering` | `new`, `update`, `readme` | User only |
-| `spec-system` | `<what to build>`, `<name>` | Model and user |
+| `spec-system` | `<what to build> [in arena]`, `<name>` | Model and user |
 | `spec-adr` | `<spec name>`, `code [<path or topic>]` | Model and user |
 | `tech-stack` | None. The `spec` skill also reads it by its path | Model and user |
 | `design-approaches` | None. The `spec` skill also reads it by its path | Model and user |
@@ -620,8 +621,9 @@ flowchart TD
 | `spec-implementer` | One task, one chain or one batch, test first. Also the end-to-end tests of the e2e task | code, tests | sonnet, medium |
 | `spec-e2e` | The verify-app task: it drives the running app. Also reproduces a bug that no test and no command shows. It writes no test | evidence, `report.json`, feature files of the skill | haiku, high |
 | `spec-reviewer` | One review axis, with proof | `reports/review-N-<axis>.json` | opus, medium |
+| `spec-architect` | One full proposal for a whole system. Only in an arena of `spec-system` (§11, System design) | `docs/system/.work/<name>/proposal-<a, b or c>.json` | opus, high |
 
-`spec.py` writes the prompt of each subagent to a file and prints its path. The main agent passes the `BRIEF`, `TASK` or `CHAIN` line, and adds only the text that the phase file gives. The main agent uses the agent name exactly as its list shows it. In Claude Code, a plugin agent has the prefix `spec-driven-development:`, and a call without it fails.
+`spec.py` writes the prompt of each subagent to a file and prints its path. `spec-architect` is the exception: `spec-system` has no script, so the main agent writes its brief. The main agent passes the `BRIEF`, `TASK` or `CHAIN` line, and adds only the text that the phase file gives. The main agent uses the agent name exactly as its list shows it. In Claude Code, a plugin agent has the prefix `spec-driven-development:`, and a call without it fails.
 
 `spec-e2e` has no `tools` list. In Claude Code, such a list hides each MCP tool, and the simulator control of the harness is one. It decides if a result is correct, and a light model can report a false pass. So it has high effort, and `spec.py verified` checks its evidence files. No eval has compared the models.
 
@@ -1291,7 +1293,30 @@ each framework ─────────→ skills --standards ──→ SKILL
 - If the numbers show one slow query or one missing index, the skill recommends one spec and stops.
 - It reads the table of `tech-stack` only if that skill is installed. If not, it reads the official docs.
 - `templates/system.md` has the parts. No script checks the document: the user reads and approves it.
+- The words "high-level design" always start the skill, also for work that fits one spec. The list then has one spec.
 - In the example, a real run proved the riskiest mechanism: 200 clients at one time on Postgres 18, and one got the seat. Its prices are from the AWS price list of 2026-12-29.
+
+**The arena.** The user agreed on this on 2026-12-29 (`docs/adr/0002-the-architects-propose-and-the-main-agent-writes.md`). `arena.md` has the steps, so the normal mode does not read them.
+
+```mermaid
+flowchart LR
+  L[Load and Limits: yes] -->|the user said arena| N{2 or 3?}
+  N --> A[architect a<br/>fewest parts] & B[architect b<br/>peak load, failures] & C[architect c<br/>least operation and cost]
+  A & B & C --> M[main agent:<br/>results, base, merge] --> S{the user selects<br/>the shape} --> T{the user selects<br/>the technologies} --> D[main agent writes<br/>the document]
+```
+
+| Decision | Reason |
+|---|---|
+| Only the user starts an arena. The skill never offers it | It costs more, and the normal mode has test results |
+| 2 or 3 architects, and 2 is the recommendation | One gives nothing to compare. Each one repeats the research |
+| The same brief, with another priority for each | All of them have the same model, so the same prompt can give the same shape |
+| A full proposal with technologies and prices | A price can change the best shape, and the price pages stay out of the main context |
+| The criteria exist before the proposals, and the brief does not name them | The main agent cannot fit the criteria to its favorite |
+| No judge | Most harnesses cannot start a model of another vendor. The user is the last judge |
+| The proposals are JSON in `docs/system/.work/<name>/`, which Git ignores | Claude Code refuses a Markdown report from a subagent. A later session can continue from the files. The skill deletes them after the approval |
+| With no `spec-architect` in the harness, the skill asks | The user asked for an arena, so a silent change of the mode is wrong |
+
+The method comes from the skill `arena` of `cursor/plugins` (NOTES.md §3).
 
 ### Architecture decision records
 

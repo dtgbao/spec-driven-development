@@ -1,7 +1,7 @@
 ---
 name: spec
 description: Run a spec workflow from a request to tested code, with a gate after each artifact. Covers requirements-first, design-first, bugfix and quick specs in .specs/<name>/. Use when the user asks for a spec, or wants to plan a feature, a bug fix or a refactor of the project before code. Use also to continue, analyze, sync or run a spec.
-argument-hint: new|continue|analyze|sync|run <name> | status
+argument-hint: new|continue|analyze|sync|run <name> | status | high-level design <what to build>
 ---
 
 # spec
@@ -20,6 +20,7 @@ You and the user own the spec. You interview the user until both of you understa
 | `analyze <name>`, or "dig deeper" | Read `phases/analyze.md` |
 | `sync <name>`, or an artifact changed | Read `phases/sync.md` |
 | `status` | `TOOL status` |
+| To make a high-level design or a system design, or to design "in arena" | Read `../spec-system/SKILL.md` and do it, with the exact words of the user. A spec that builds a part of a file in `docs/system/` is a new spec. If that file does not exist, say so and read `phases/new.md` |
 
 ## Ask the user
 

@@ -58,6 +58,14 @@ _Avoid_: Architecture, approach
 How the parts of a whole system work together, where they run and what they cost. It also gives the order in which several changes build them. It has no code detail, except the contracts between the parts and the riskiest mechanism.
 _Avoid_: High-level design, architecture
 
+**Arena**:
+A comparison in which 2 or 3 architects design the same system at the same time, each with another priority. The best parts are merged, and the user selects. Only the user starts one.
+_Avoid_: Tournament, contest
+
+**Proposal**:
+The full design that one architect of an **Arena** gives: the shape, the technologies, the cost and the failures.
+_Avoid_: Candidate, approach
+
 ### Work
 
 **Task**:
