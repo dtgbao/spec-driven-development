@@ -186,7 +186,8 @@ spec-driven-development/
 │   │       └── steering.py
 │   ├── spec-system/
 │   │   ├── SKILL.md
-│   │   ├── arena.md               # 2 or 3 architects, only when the user asks
+│   │   ├── references/
+│   │   │   └── arena.md           # 2 or 3 architects, only when the user asks
 │   │   └── templates/
 │   │       └── system.md          # the parts of docs/system/<name>.md
 │   ├── spec-adr/
@@ -1296,7 +1297,7 @@ each framework ─────────→ skills --standards ──→ SKILL
 - The words "high-level design" always start the skill, also for work that fits one spec. The list then has one spec.
 - In the example, a real run proved the riskiest mechanism: 200 clients at one time on Postgres 18, and one got the seat. Its prices are from the AWS price list of 2026-12-29.
 
-**The arena.** The user agreed on this on 2026-12-29 (`docs/adr/0002-the-architects-propose-and-the-main-agent-writes.md`). `arena.md` has the steps, so the normal mode does not read them.
+**The arena.** The user agreed on this on 2026-12-29 (`docs/adr/0002-the-architects-propose-and-the-main-agent-writes.md`). `references/arena.md` has the steps, so the normal mode does not read them.
 
 ```mermaid
 flowchart LR

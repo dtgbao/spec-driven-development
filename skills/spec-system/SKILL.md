@@ -25,7 +25,7 @@ You and the user design a system. The result is one document, `docs/system/<name
 | A `Draft` in `docs/system/` that is not complete | Continue at the first step that has no answer |
 | A document in `docs/system/` that the user wants to change | Section 7 |
 
-**Arena.** This mode is only for a user who asks for an arena of designs, before they select a shape. Do sections 2 and 3, then read `arena.md` in this folder in place of sections 4 and 5. An arena in the product, such as a sports arena that sells tickets, is not such a request. Never offer an arena, and never start one for another reason.
+**Arena.** This mode is only for a user who asks for an arena of designs, before they select a shape. Do sections 2 and 3, then read `references/arena.md` in place of sections 4 and 5. An arena in the product, such as a sports arena that sells tickets, is not such a request. Never offer an arena, and never start one for another reason.
 
 ## 2. Find the facts
 
