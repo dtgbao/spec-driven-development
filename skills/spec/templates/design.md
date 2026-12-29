@@ -17,7 +17,7 @@ Work in this order:
 
 ## Principles
 
-The `PRINCIPLES` line of the brief has the folder of these files. You can read each file of `spec/principles/`: they are small. The other files of the table are skills. Open the `SKILL.md` of a skill only after its signal matches. Then open only the files that the change needs: the table of its platform, the overview and the file of the selected design approach, the file of the selected pattern, or the rule files of the engine. If a file is not there, continue without it.
+The `PRINCIPLES` line of the brief has the folder of these files. You can read each file of `spec/principles/`: they are small. The other files of the table are skills. Their tables and options are examples of a method, not a limit. Open the `SKILL.md` of a skill only after its signal matches. Then open only the files that the change needs: the table of its platform, the overview and the file of the selected design approach, the file of the selected pattern, or the rule files of the engine. If a file is not there, or it has nothing for this platform, continue with the official docs and `OPTIONS`.
 
 | Signal in the change | File | The result goes into |
 |---|---|---|
@@ -27,7 +27,7 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | A new module, or a changed signature that another module calls | `spec/principles/modules.md` | Alternatives Considered, Implementation, Test Cases |
 | A route, an event, a public library or an outside API | `spec/principles/contracts.md` | Implementation, Blast Radius, Migration and Compatibility |
 | A write that a client, a queue or a job can send again, a call to another system, or a message after a save | `spec/principles/retries.md` | Data Models, Implementation, a test case |
-| Something that a user sees or operates: a screen, a view, a component, a window | `spec/principles/frontend.md` | User Interface, Call Tree, Test Cases |
+| A screen, a view, a component or a window | `spec/principles/frontend.md` | User Interface, Call Tree, Test Cases |
 | An app on a phone or a tablet, or a sync with one | `spec/principles/mobile.md` | User Interface, Data Models, Implementation |
 | A desktop app: its windows, its files, its updates | `spec/principles/desktop.md` | User Interface, Implementation |
 | A new or changed table, key, index, query or access rule in an SQL database | `database-design/SKILL.md` | Data Models, Migration and Compatibility, Key Decisions |
@@ -122,7 +122,7 @@ A flow is one path of data from its trigger to its last effect. A trigger is a r
 
 | Part | Necessary | Shows |
 |---|---|---|
-| User Interface | A user sees or operates the flow | The screen, its components, and what the user sees in each wait and failure |
+| User Interface | The app has a screen, also a terminal app that fills the screen | The screen, its components, and what the user sees in each wait and failure |
 | Files | Yes | The file tree |
 | Call Tree | Yes | The run from the trigger to each saved change, and back |
 | Implementation | Yes | The signature and the pseudocode of each new or changed function |
@@ -142,7 +142,7 @@ The brief names one more template for a bugfix, for design-first and for `LEVEL 
 |---|---|
 | Architecture | Design Approach. The Flows table. A diagram of the systems, if there are two or more flows or processes. Its edges name the flows |
 | Alternatives Considered | A code block with the typed signatures of each shape |
-| Data Models | Only stored data that changes, and types that two or more flows use. The exact type or schema: fields, types, defaults, constraints |
+| Data Models | Optional. Only stored data that changes, and types that two or more flows use. The exact type or schema: fields, types, defaults, constraints |
 | A part for each flow | The parts of the table in Flows above |
 | Leave out | Hosting, deployment, and code that a signature makes clear |
 
@@ -297,7 +297,7 @@ class Loan:
 
 ### User Interface
 
-<Only if a user sees or operates the flow. `user-interface.md` has the form.>
+<Only for an app with a screen. `user-interface.md` has the form.>
 
 ### Files
 
@@ -479,7 +479,8 @@ For any <inputs>, <result that is always true>.
 - Write a test case in plain words: who does what, then `→`, then the exact value or message. Put the data that the cases share at the start of Test Cases. Do not write code in a test case: the lint refuses a code span with `(` or `=`. Give a call or a value a name in the shared data, and use the name.
 - Write a process and a calculation as code. Do not write the steps as a list.
 - A route is one `####` part with its method and path. Give the pseudocode of the handler, then the table `| Status | When |`. It has one row for each status: first each success, then each error with its exact messages.
-- For a flow that a user sees or operates, read `user-interface.md` in the folder of this file. Then write `### User Interface`, the call tree from the screen, and `#### User Interface Tests`.
+- For a flow of an app with a screen, read `user-interface.md` in the folder of this file. Then write `### User Interface`, the call tree from the screen, and `#### User Interface Tests`.
+- A plain command in a terminal has no User Interface part. Its Implementation gives the command with its options, the output, each error text and each exit code.
 - Put each test case in `### Test Cases` of the flow that it tests, in the `####` group that fits: Unit Tests, Integration Tests, Edge Cases, User Interface Tests or End-to-End Tests. Leave out an empty group. The IDs of the cases count through all flows.
 - A case that goes through two flows is in the flow whose change can break it. A case for unchanged behavior too.
 - The line above a list names the seam and its size, at its end: "through `Library` (small):". It names a fake or a server that the tests use before "through". Use the same words for the same seam in each flow, because the gate lists each seam one time.
@@ -493,19 +494,18 @@ For any <inputs>, <result that is always true>.
 - Get each expected value from the criterion or by hand. Do not calculate it as the code does.
 - Small: one process, no I/O. Medium: localhost only, for example a test database. Large: a browser or an external service.
 - Use the smallest size that catches the defect. A large seam is only for a critical user flow. Its cases go in End-to-End Tests of the flow, and only its cases go there. They run in the optional e2e task, so each criterion also has a case at a small or medium seam. Leave out End-to-End Tests if the change has no user flow.
-- The line of a large seam names its framework: "in the framework Playwright". If the request does not name one, it is a decision of the user, with these options:
-  - Playwright (recommended): a test runner with exit codes. It runs headless.
-  - e2e (`e2e-inc/e2e`): TypeScript tests for web and mobile. Its natural-language steps need a model login or key.
+- The line of a large seam names its framework: "in the framework Playwright". If the request and the repository do not name one, it is a decision of the user. Find the options for this platform as for a library: see Approach and stack.
 - For a `CHECKS_ADD` line, read the `CHECKS_GUIDE` file. Project Files then has the settings, the hook before a commit and the hook of the agent. Key Decisions names each tool with the reason of the user. Do not change a tool that a `CHECKS` line names.
 - App Verification is a group of Test Cases. It is necessary if the brief has a `VERIFY` line. Else leave it out. `spec-e2e` does these cases in the running app after the full suite, as a developer who tests their own work.
   - A `VERIFY_SKILL` line says that the skill does not exist yet: a task of this plan creates it. Then write a V case for each main flow, and skip the next step.
-  - Read each `VERIFY` skill and its `features/README.md`. Name the skill of the app that the change touches in the line above the list.
-  - Write one V case for each user flow that the change adds or changes. Each `Flow` of `Ready when` in `requirements.md` has a V case, with a `Typical input`. Give the steps that a user can do, the exact data, and the result that a user can see. Name the side effect too, such as a saved row or a sent mail.
+  - Read the `SKILL.md` of each `VERIFY` skill, and the files that it names. A person can have written it in another form. Name the skill in the line above the list.
+  - Each app that the change can affect gets at least one V case, with its own list and its own skill. For each other app with a skill, write one sentence in Test Cases of the first flow: its name, and why the change cannot affect it.
+  - Write one V case for each user flow that the change adds or changes. Each `Flow` of `Success Criteria` in `requirements.md` has a V case, with a `Typical input`. Give the steps that a user can do, the exact data, and the result that a user can see. Name the side effect too, such as a saved row or a sent mail.
   - If the change has no visible effect, write one V case for the flow that it can break.
   - A V case has no seam and does not replace a test case.
 - At a seam, use the real implementation. Then a fake (in memory), then a stub. Use a mock only for a slow or uncontrolled boundary, such as an external API. Test a rollback on the real database.
 - One test case checks one result. Two results are two cases.
-- Each `Typical input` of `Ready when` in `requirements.md` is the input of at least one test case. Use the example file of the user, if there is one.
+- Each `Typical input` of `Success Criteria` in `requirements.md` is the input of at least one test case. Use the example file of the user, if there is one.
 - Each case names its own inputs. The shared data holds only what all cases of the flow use.
 - Add a property only if a universal rule exists: round trip, limit, order, total. Else write `**No property:** <reason>`.
 - Optional sections: `Key Decisions` (more than one real choice that a reader can question, a selected pattern, or a practice that you left out), `Migration and Compatibility` (a public interface or stored data changes), `Glossary` (new terms).

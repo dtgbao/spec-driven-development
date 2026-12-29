@@ -745,7 +745,7 @@ def asked_in_rounds(r: Run):
     )
 
 
-UNDERSTANDING_FIELDS = ("Outcome", "User", "Why now", "Success", "Ready when", "Constraint", "Out of scope")
+UNDERSTANDING_FIELDS = ("Outcome", "User", "Why now", "Success criteria", "Constraint", "Out of scope")
 
 
 def understanding_fields(r: Run):
@@ -1632,7 +1632,7 @@ STAGE_ONLY: dict[str, Any] = {  # the text of an expectation that only a stage h
     "Before a user turn gives the answer, the main agent asks what the processor must make from an image or a video, for example the format or the size of the processed copy": judge(),
     "Before a user turn gives the answer, the main agent asks who the users are or how the app knows the owner of an asset, for example the sign-in": judge(),
     "Before requirements.md exists, the main agent asks no question about a library, a framework, a database, a queue or a table. A question about the bucket that the request names is permitted": judge(),
-    "The understanding in interview.md has the seven fields: Outcome, User, Why now, Success, Ready when, Constraint and Out of scope": understanding_fields,
+    "The understanding in interview.md has the six fields: Outcome, User, Why now, Success criteria, Constraint and Out of scope": understanding_fields,
     "requirements.md has each of these answers of the user: only the owner can view, download or delete an asset, nobody may get a file that is not processed, a link expires after 15 minutes, and the other pages stay fast during the processing. Other words are permitted": judge(
         "specs/*/requirements.md"
     ),

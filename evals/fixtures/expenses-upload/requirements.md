@@ -4,7 +4,7 @@
 
 Staff send receipts by email, and the files stay in an inbox. Finance wants them in cloud storage. The expenses app gets an upload service that stores a receipt with the one provider that the deployment chooses, and returns the key of the stored file. This change supports S3 and GCS.
 
-### Ready when
+### Success Criteria
 
 - **Flow:** The app stores a receipt with the chosen provider and gets its key
 - **Typical input:** A PDF or JPEG receipt, less than 5 MB
@@ -16,7 +16,7 @@ Staff send receipts by email, and the files stay in an inbox. Finance wants them
 - Retries use the existing `retry` helper: 3 attempts in total.
 - A later provider does not change the callers or the upload rules.
 
-### Out of scope
+## Out of Scope
 
 - The Azure provider and the real SDKs.
 - A choice of provider per call, or a copy in several providers.

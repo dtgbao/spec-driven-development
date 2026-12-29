@@ -24,6 +24,7 @@ Show the gate to the user:
 - The links of the `LINK` line, copied with no change. Do not copy a part of a document into the chat.
 - The summary lines, with the `Design approach` lines first. Show each `App V` line in full: the flow and its result. The user approves these flows.
 - Each `BASELINE` line that is not `exit=0`, and each `PARKED` line.
+- `No data changes`, if the gate prints it.
 - Each `Not now` line: the practice that the design leaves out, and what would make it necessary.
 - Each warning with its reason. Each `INFO` line as one short item.
 - What a yes means (see the table), and the `OPTIONAL` line, if the gate has one.
@@ -62,6 +63,10 @@ After the answer:
 Each `DECISION` line of `approve` is a candidate for an architecture decision record (ADR).
 
 1. Select the significant ones: a real alternative existed, and a later change of the choice is expensive. Examples are the design approach, a dependency, a data model, a public interface, the owner of a state, or the owner of the commit.
-2. Ask one question: "Do you want to record these decisions in `docs/adr/`?" List each candidate in one line: record or skip, and the reason. If none is significant, recommend no. If the user already answered, do not ask.
+2. Ask one question: "Do you want to record these decisions in `docs/adr/`?" List each candidate in one line: record or skip, and the reason.
+   - A design approach that the user selected is the first item, and you recommend to record it. The next spec then follows the same structure.
+   - If a repository with code has no record of its design approach, offer that record. Use the name that the design gives.
+   - If no candidate is significant, recommend no.
+   If the user already answered, do not ask.
 3. On a yes, read the file on the `ADR` line and do its steps for the decisions that the user selected.
 4. Then give a link to each new file, for example `[0004-keep-sessions.md](docs/adr/0004-keep-sessions.md)`, and go on in the same turn. The user reads the files later. `/spec-adr <name>` records the decisions later.

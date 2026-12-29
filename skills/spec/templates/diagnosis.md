@@ -45,6 +45,6 @@
 - A script that is not a test goes into `.flow/repro/`. `Test` is then `none`.
 - If only the app shows the bug, `Red command` is `none`. Leave out `Red output`, and add a line `**App evidence:**` with the `EVIDENCE` folder in backticks.
 - `Steps` has the smallest scenario that still fails.
-- `Hypotheses` has 3 to 5 rows, the most probable first. `Result` is `confirmed`, `false` or `not tested`.
+- `Hypotheses` has each cause that you considered, the most probable first. `Result` is `confirmed`, `false` or `not tested`.
 - `Attempts` is necessary only if the first test did not show the bug.
 - Write `<REDACTED>` in place of each password, key or token.

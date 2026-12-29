@@ -22,19 +22,35 @@ This file states the agreed design and the reason for each choice. [GLOSSARY.md]
 
 ### What the code does not have yet
 
-The user agreed on this design on 2026-12-29. The scripts, the templates and the phase files still have the design before that date. The work has four parts, on a branch of its own:
+The user agreed on this design on 2026-12-29. The work has four parts, on a branch of its own:
 
-| Part | Change |
-|---|---|
-| 1. Templates and phase files | Success Criteria and Out of Scope, every option by popularity, the questions about the companion skills, the later findings |
-| 2. `spec_lint.py` | 74 rules become 34 (§9). `spec.py reason` goes |
-| 3. `spec.py` and `checks.py` | No language lists, no reader of test output, no old state. New records: test files of a task, the time limit, the tools of the repository |
-| 4. The other skills, the agents and the eval fixtures | They follow parts 1 to 3 |
+| Part | State | Change |
+|---|---|---|
+| 1. Templates and phase files | Done | Success Criteria and Out of Scope, every option by popularity, a design approach as the first ADR, the place of the later findings, less form in the working files |
+| 2. `spec_lint.py` | Open | 74 rules become 34 (§9). `spec.py reason` goes. Some text of the templates still names the old rules |
+| 3. `spec.py` and `checks.py` | Open | No language lists, no reader of test output, no old state. New records: test files of a task, the time limit, the tools of the repository |
+| 4. The other skills, the agents and the eval fixtures | Open | They follow parts 2 and 3 |
 
-Not decided yet:
+These texts wait for a command of part 3:
 
-- How much form `spec.py` checks in `options.md`, `diagnosis.md`, the review report and the standards of a new project. The text below describes the present checks.
-- The checked parts of a design of level high. §9 has a proposal.
+- the questions about the companion skills at the start, with a no for the repository
+- a no to the record of the design approach, so that no later spec offers it again
+- the optional tests at the gate of the tasks
+- the one gate of `sync` with a diff
+- a skip of the app verification, in the words of the user
+- a bug that the agent cannot reproduce, also in the words of the user
+- the criteria that only the app proves, and the folders outside the selected tree, at the gate
+
+**Form of the working files.** A script checks only what it must read:
+
+| File | Checked | Guidance |
+|---|---|---|
+| `options.md` | A part for each need | The number of options, the cells of the table, the practices |
+| `diagnosis.md` | The bug command fails two times, no debug code stays, one hypothesis is confirmed | The number of hypotheses |
+| The review report | The fields that `spec.py` reads, and a reason for each blocker | The length of a text, the number of locations |
+| Coding standards of a new project | The skill exists, if the user asked for it | Its own form. `spec-steering` lints it |
+
+Not decided yet: the checked parts of a design of level high. §9 has a proposal.
 
 ## 1. Shape
 
@@ -434,7 +450,7 @@ flowchart TD
 - `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point and writes the briefs again.
 - Each finding has a severity P0 to P4 and a proof level 1 to 5.
 - Each reviewer writes JSON. `spec.py` numbers the findings, writes `reviews/review-<n>.md` with the proofs, the notes of each axis, the run of the app and the differences from the plan.
-- The description of a finding is a list of 1 to 4 decisive locations, `<path>:<line>` or `<path>:<start>-<end>`, each with a note. A note and the impact have 20 words maximum. Each hunk of the fix has a line `// <path>:<start>-<end>`. A fix that changes no line is a `$ <command>`: 6 of 14 findings of iterations 32 to 38 had such a fix. `gate` checks this form and stops with `FORM` lines for the reviewer.
+- The description of a finding is a list of decisive locations, usually 1 to 4, `<path>:<line>` or `<path>:<start>-<end>`, each with a note. A note and the impact are short, about 20 words. Each hunk of the fix has a line `// <path>:<start>-<end>`. A fix that changes no line is a `$ <command>`: 6 of 14 findings of iterations 32 to 38 had such a fix. `gate` checks this form and stops with `FORM` lines for the reviewer.
 - The title is `## Report: <spec name>`, because the plugin makes no commit and no PR.
 - The chat gets no part of the report. The gate prints a `SAY` line: the verdict, the number of findings for each severity, and a Markdown link to the file. The agent copies it, and asks about each blocker by its ID and title.
 - When a second report follows, the `SAY` line says so before the fix starts.
@@ -726,7 +742,7 @@ In iteration-3, eval 1 put the full stack into one row of Key Decisions. The use
 - The skill `tech-stack` has the rules, the index and the signs. Its `references/` has one table for each platform: `python`, `react`, `apple`, `android`, `flutter`, `react-native`, `electron`, `tauri` and `windows`. A row has a need and its usual options. They are in the order of their use, and the default is bold.
 - The owner of the plugin maintains the tables. `tests/stack_check.py` checks each library on its registry before a release. It finds a library with no maintainer, and a row with a wrong order. Each table has a `Checked:` date.
 
-**A need with no table.** `spec.py research <name> "<need>"` writes a brief for `spec-explorer`. It searches, opens the official pages and writes `options.md`: a recommendation, an alternative, the cost, what it left out, a table that compares the options, and the practices. `approach` refuses the answer until each need is complete. The design gets the file on an `OPTIONS` line.
+**A need with no table.** `spec.py research <name> "<need>"` writes a brief for `spec-explorer`. It searches, opens the official pages and writes `options.md`: a recommendation, each alternative, the cost, what it left out, a table that compares the options, and the practices. `approach` refuses the answer until each need has its part. The design gets the file on an `OPTIONS` line.
 
 - The table has the use, the last release and the page of each option. In iteration-4, the agent opened only pages of the library that it knew first. A script cannot see which pages an agent opened, so eval 39 compares them.
 - An option that breaks a limit of the user is only in `Left out`, with no row. In iteration-4, the user saw a fourth option with the note "Not an option".
@@ -796,7 +812,7 @@ In the first full run of eval 1, no question asked for the frontend, the databas
 ```mermaid
 flowchart LR
   R[requirements.md] --> A["approach and<br/>full library list"] --> P["one round: design approach,<br/>standards, verify skill"]
-  P -->|standards: yes| S["another session:<br/>spec-steering new spec"] --> L{lint} -->|no error| D[design.md]
+  P -->|standards: yes| S["another session:<br/>spec-steering new spec"] --> L{the skill exists} --> D[design.md]
   P -->|standards: no| D
   D --> T["tasks.md: final →<br/>verify-skill → verify-app"]
 ```
@@ -805,7 +821,7 @@ flowchart LR
 - **New** is a statement of the agent: "this repository has no source code yet". The user corrects it. A script cannot know this, because it does not know each language. A bugfix is never a new project.
 - **Library list:** the script checks only that the answer of the user is recorded. The agent goes through each need of the project, with the rows of the tables as examples.
 - **Folders:** they come with the design approach. See The design approach above. `spec-explorer` researches only a platform with no file. `design.md` adds the files to the selected tree.
-- **Standards:** they come from another session, because their docs and skills fill a context. The design waits, and the run gives its lease back. `next` lints the skill, so a skill that is half written does not count. `project --standards no` ends the wait.
+- **Standards:** they come from another session, because their docs and skills fill a context. The design waits, and the run gives its lease back. `next` continues when the skill exists, also if a person wrote it. `project --standards no` ends the wait.
 - **Verify skill:** the design gets its V cases before the skill exists. The kind `verify-skill` is the task between `final` and `verify-app`. The main agent does it, because the skill needs the running app and the answers of the user. `green` runs `verify_lint.py`, and a finding costs no attempt.
 - A skill that exists gets no question. A no is in the state, so the question does not come again.
 

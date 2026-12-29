@@ -4,7 +4,7 @@
 
 Staff sometimes add a wrong expense to a report. Today they must make a new report and type each expense again. `Report.remove` takes one expense out of a report that is not submitted, so staff can correct the report.
 
-### Ready when
+### Success Criteria
 
 - **Flow:** Staff remove a wrong expense from an open report, and the total is correct
 - **Typical input:** A report with 1 to 20 expenses
@@ -14,7 +14,7 @@ Staff sometimes add a wrong expense to a report. Today they must make a new repo
 - The stored receipt file of a removed expense stays, because finance keeps each file for the audit. `Report` holds only the receipt key and does not touch files.
 - Standard library only.
 
-### Out of scope
+## Out of Scope
 
 - Deleting stored receipt files.
 - Removing from a submitted report, and un-submitting a report.

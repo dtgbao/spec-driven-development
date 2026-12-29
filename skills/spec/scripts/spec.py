@@ -59,7 +59,7 @@ UNDERSTAND = {  # the phase file that has the first interview of each workflow
     "bugfix": "diagnose",
     "quick": "requirements",
 }
-FIELDS = ("Outcome", "User", "Why now", "Success", "Ready when", "Constraint", "Out of scope")  # what the user confirms
+FIELDS = ("Outcome", "User", "Why now", "Success criteria", "Constraint", "Out of scope")  # what the user confirms
 BUG_FIELDS = ("Wrong result", "Correct result", "Where", "Since")
 FOCUS = {  # what one spec-explorer looks for. True: it is technical, so it waits until the requirements are clear
     "behavior": False,
@@ -74,7 +74,6 @@ ROUTES = {  # the skills next to this one. A user can install spec alone, so rou
     "APPROACHES": SKILL.parent / "design-approaches" / "SKILL.md",
 }
 MOVES = ("all", "modules", "none")  # a new design approach moves all code now, one module at a time, or nothing
-OPTION_FIELDS = ("Recommendation", "Alternative", "Cost", "Left out")
 LEASE = timedelta(minutes=30)
 MAX_ATTEMPTS = 3
 AUTO_REWORK = 1  # automatic rework rounds for proven blockers
@@ -286,7 +285,7 @@ def need_decisions(store: Store, state: dict, quote: str) -> None:
         return
     if open_ := [f["id"] for f in rv["findings"] if is_blocker(f) and not f.get("decision")]:
         raise Stop(f"decide each blocker first ({', '.join(open_)}): spec.py decide {store.name} …", 2)
-    settle_later(store, state, quote)
+    settle_later(store, state)
 
 
 def advance(state: dict) -> None:
@@ -589,19 +588,10 @@ def open_offers(store: Store) -> list[str]:
 
 
 def settle_standards(store: Store, state: dict) -> list[str]:
-    """Take the coding-standards skill if it is complete. Return what is open."""
+    """Take the coding-standards skill if it exists, also one that a person wrote. Return what is open."""
     skill = next((s for s in standards_skills(store) if (s / "SKILL.md").is_file()), None)
     if not skill:
         return ["no coding-standards skill exists"]
-    script = STEERING_SKILL.parent / "scripts" / "steering.py"
-    r = subprocess.run(
-        [sys.executable, "-B", str(script), "lint", str(skill), "--root", str(store.root)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if r.returncode:
-        return [l for l in (r.stdout + r.stderr).splitlines() if " error " in l][:10] or [r.stderr.strip()]
     state["project"]["standards"] = "done"
     state["standards"] = [store.rel(skill / "SKILL.md")]
     return []
@@ -784,33 +774,11 @@ def cmd_research(store: Store, a) -> None:
 
 
 def option_gaps(store: Store, needs: list[str]) -> list[str]:
-    """What options.md does not have: a part for each need, its fields, and a compared page for each option."""
+    """The needs with no part in options.md. The agent and the user judge what a part says."""
     file = store.artifact("options")
     text = file.read_text(encoding="utf-8") if file.is_file() else ""
-    parts = {m[1].strip(): m[2] for m in re.finditer(r"(?ms)^## (.+?)$(.*?)(?=^## |\Z)", text)}
-    gaps = []
-    for need in needs:
-        if need not in parts:
-            gaps.append(f'no part "## {need}"')
-            continue
-        found = {m[1]: m[2] for m in re.finditer(r"(?m)^\*\*([\w ]+):\*\* *(\S.*)$", parts[need])}
-        gaps += [f'"{need}" has no {f}' for f in OPTION_FIELDS if f not in found]
-        rows = [
-            [c.strip() for c in l.strip("| ").split("|")] for l in re.findall(r"(?m)^\|.*\|[ \t]*$", parts[need])[2:]
-        ]
-        if len(rows) < 2:
-            gaps.append(f'"{need}" compares fewer than two options in its table')
-        for row in rows:
-            if len(row) != 4 or not all(row):
-                gaps.append(f'the row "{row[0]}" of "{need}" has not the four cells Option, Use, Last release and Page')
-            elif not re.search(r"https?://|not checked|`[^`]+:\d+`", row[3]):
-                gaps.append(f'the row "{row[0]}" of "{need}" has no page and does not say "not checked"')
-        for name in re.findall(r"(?:^|;)\s*([^:;]+):", found.get("Left out", "")):
-            if any(r[0].lower().startswith(name.strip().lower()) for r in rows):
-                gaps.append(f'"{name.strip()}" of "{need}" is left out, so it can have no row')
-        if not re.search(r"(?m)^- \S", parts[need]):
-            gaps.append(f'"{need}" has no practice')
-    return gaps
+    parts = {m[1].strip() for m in re.finditer(r"(?m)^## (.+)$", text)}
+    return [f'no part "## {need}"' for need in needs if need not in parts]
 
 
 def cmd_approach(store: Store, a) -> None:
@@ -1200,7 +1168,7 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
         if not doc:
             continue
         if kind in ("requirements", "bugfix"):
-            out += [f"  Ready when {item}" for item in spec_lint.ready_when(doc)]
+            out += [f"  Success criteria {item}" for item in spec_lint.success_criteria(doc)]
             titles = [
                 s.title
                 for s in doc.sections
@@ -1233,6 +1201,8 @@ def summary(store: Store, kinds: list[str]) -> list[str]:
             for seam, n in spec.seams.items():
                 line = doc.lines[n - 1].strip().lstrip("-*| ").replace("**", "")
                 out.append(f"  Seam {seam} ({spec.seam_sizes[seam]})" if table else f"  Seam {line}")
+            if table and not doc.find(r"data models"):
+                out.append("  No data changes")
             out.append(f"  {len(spec.cases)} test cases, {len(spec.properties)} properties")
             out += [
                 f"  App {c} ({skill}): {flow} → {expected}"
@@ -1517,8 +1487,6 @@ def read_diagnosis(store: Store) -> tuple[dict, list[str]]:
         if re.match(r"\s*\|\s*\d+\s*\|", l)
     ]
     results = [r[-1].lower() for r in rows]
-    if len(rows) < 3:
-        problems.append(f'"## Hypotheses" has {len(rows)} rows. Rank at least 3 hypotheses before the first probe')
     problems += [
         f'the result "{r}" is not one of: {", ".join(PROBED)}' for r in dict.fromkeys(results) if r not in PROBED
     ]
@@ -1660,6 +1628,9 @@ def cmd_approve(store: Store, a) -> None:
         )
         if ask_adr:  # one question for each version of the design
             state["adr"] = store.digest("design")
+    later = [
+        f for f in (state.get("review") or {}).get("findings", []) if f.get("decision", "").startswith("fix later")
+    ]
     if new == "done":  # only the artifacts stay
         shutil.rmtree(store.work)
     print(f"APPROVED {phase}")
@@ -1674,6 +1645,11 @@ def cmd_approve(store: Store, a) -> None:
         )
     if new == "done":
         print(f"DONE {store.name}. The plugin made no commit. The changes are in the working tree.")
+        if later:
+            print(
+                f"LATER {len(later)} findings in the last report: {', '.join(f['id'] for f in later)}. "
+                f"Ask the user where they go: section 6 of {PHASE_DIR / 'review.md'}"
+            )
         return
     print(f"NEXT {new}. Run: spec.py next {store.name}")
     unless = ", unless the user selected a new session" if new == "execute" else ""
@@ -3027,15 +3003,13 @@ def finish_or_review(store: Store) -> str:
     )
 
 
-def settle_later(store: Store, state: dict, quote: str) -> None:
-    """The findings with no decision become later work: a note in tasks.md. The next review does not report them again."""
+def settle_later(store: Store, state: dict) -> None:
+    """The findings with no decision become later work. The next review does not report them again."""
     rv = state["review"]
     rest = [f for f in rv["findings"] if not f.get("decision")]
+    for f in rest:
+        f["decision"] = LATER
     if rest:
-        add_fix_steps(store, [], rest, rv["round"])
-        approve_tasks_file(store, state, quote)
-        for f in rest:
-            f["decision"] = LATER
         write_report(store, state)
     remember(state)
     rv["stage"] = "decided"
@@ -3216,7 +3190,6 @@ def print_review_briefs(store: Store, state: dict) -> None:
 
 
 PLACE = r"(?![/~]|\.\.?/)[^\s:][^:\n]*:\d+(?:-\d+)?"  # <path>:<line> or <path>:<start>-<end>, from the repository root
-NOTE_WORDS = 20  # the limit for each note and for the impact
 BLOCKER = re.compile(r"(flow|data|security|build): \S.*")  # the reason that stops the merge, and where it shows
 LATER = "fix later: below the quality bar"
 
@@ -3229,22 +3202,19 @@ def is_command(fix: str) -> bool:
 def form_errors(f: dict) -> list[str]:
     """The rules of the report template that a script can check in one finding."""
     out = []
-    if not 1 <= len(f["description"]) <= 4:
-        out.append(f"description has {len(f['description'])} locations. Use 1 to 4")
+    if not f["description"]:
+        out.append("description has no location")
     for d in f["description"]:
         if not re.fullmatch(PLACE, d["where"]):
             out.append(f'"{d["where"]}" is not <path>:<line> or <path>:<start>-<end> from the repository root')
         if not d["note"].strip() or "\n" in d["note"].strip():
             out.append(f"the note of {d['where']} must be one line of text")
-    for name, text in [(f"the note of {d['where']}", d["note"]) for d in f["description"]] + [("impact", f["impact"])]:
-        if len(text.split()) > NOTE_WORDS:
-            out.append(f"{name} has {len(text.split())} words. The limit is {NOTE_WORDS}")
     if not (is_command(f["fix"]) or re.search(rf"^// {PLACE}\s*$", f["fix"], re.MULTILINE)):
         out.append("fix has no line // <path>:<start>-<end> above its hunk, and it is not a $ <command>")
     reason = str(f.get("blocker") or "")
     if is_blocker(f) and not BLOCKER.fullmatch(reason):
         out.append(
-            'blocker must be "flow: <the item of Ready when>", "data: <what>", "security: <what>" or "build: <what>". '
+            'blocker must be "flow: <the item of Success Criteria>", "data: <what>", "security: <what>" or "build: <what>". '
             "With no such reason, the severity is P2 or lower"
         )
     if reason and not is_blocker(f):
@@ -3467,8 +3437,8 @@ def owner_task(store: Store, state: dict, f: dict, given: str | None) -> str:
     return owner
 
 
-def add_fix_steps(store: Store, fixes: list[tuple[dict, str]], later: list[dict], n: int) -> None:
-    """Write each fix as an open step of its task, and each later item into the notes of tasks.md."""
+def add_fix_steps(store: Store, fixes: list[tuple[dict, str]], n: int) -> None:
+    """Write each fix as an open step of its task."""
     p = store.artifact("tasks")
     lines = p.read_text(encoding="utf-8").splitlines()
     for f, task in fixes:
@@ -3477,16 +3447,6 @@ def add_fix_steps(store: Store, fixes: list[tuple[dict, str]], later: list[dict]
             raise Stop(f"task {task} has no step in tasks.md.", 2)
         last = max(int(re.findall(rf"{re.escape(task)}\.(\d+)", lines[i])[0]) for i in steps)
         lines.insert(steps[-1] + 1, f"- [ ] {task}.{last + 1} Fix [R{n} {f['id']}] {f['title']}")
-    if later:
-        notes = next((i for i, line in enumerate(lines) if line.strip() == "## Notes"), None)
-        items = [f"- Later: [R{n} {f['id']}] {f['title']}. See reviews/review-{n}.md." for f in later]
-        if notes is None:
-            lines += ["", "## Notes", ""] + items
-        else:
-            end = next((i for i in range(notes + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
-            while end > notes + 1 and not lines[end - 1].strip():
-                end -= 1
-            lines[end:end] = items
     old = p.read_text(encoding="utf-8")
     p.write_text("\n".join(lines) + "\n", encoding="utf-8")
     errors = [f for f in spec_lint.lint(store.dir, "tasks") if f.severity == "error"]
@@ -3512,10 +3472,10 @@ def general_rule(f: dict) -> list[str]:
     ]
 
 
-def apply_fixes(store: Store, state: dict, fixes: list[tuple[dict, str]], later: list[dict], quote: str) -> list[str]:
+def apply_fixes(store: Store, state: dict, fixes: list[tuple[dict, str]], quote: str) -> list[str]:
     """Record the fixes in tasks.md, approve that version, and open each task that has a fix."""
     n = state["review"]["round"]
-    add_fix_steps(store, fixes, later, n)
+    add_fix_steps(store, fixes, n)
     approve_tasks_file(store, state, quote)
     load_tasks(store, state)
     notes: dict[str, list[str]] = {}
@@ -3584,9 +3544,7 @@ def review_gate(store: Store, state: dict) -> None:
                 f["decision"] = "fix (automatic: proven at level 4 or 5)"
             else:
                 f["decision"] = f"open: review {n + 1} checks it again" if is_blocker(f) else LATER
-        apply_fixes(
-            store, state, pairs, [f for f in found if not is_blocker(f)], "automatic rework of the proven blockers"
-        )
+        apply_fixes(store, state, pairs, "automatic rework of the proven blockers")
         rv.update(stage="auto", next="check")
         write_report(store, state)
         remember(state)
@@ -3682,13 +3640,10 @@ def cmd_decide(store: Store, a) -> None:
         for i, reason in wont.items():
             found[i]["decision"] = f"won't fix: {reason.strip()}"
         for f in later:
-            f["decision"] = "fix later: a note in tasks.md" if f["id"] in a.later else LATER
+            f["decision"] = "fix later: the user said so" if f["id"] in a.later else LATER
         rv["decided"] = {"at": stamp(now()), "quote": a.quote}
         if pairs:
-            tasks = apply_fixes(store, state, pairs, later, a.quote)
-        elif later:  # only notes: tasks.md changes, but no task opens
-            add_fix_steps(store, [], later, rv["round"])
-            approve_tasks_file(store, state, a.quote)
+            tasks = apply_fixes(store, state, pairs, a.quote)
         write_report(store, state)  # after tasks.md, so that a refused decision writes no file
         remember(state)
         # one check follows the fix of a blocker. After that check, the user decides if another review runs

@@ -83,7 +83,7 @@ The quality bar decides: only a blocker stops the merge. P0 and P1 are blockers.
 
 | `blocker` | Use it when |
 |---|---|
-| `flow: <the flow and the input>` | A `Flow` of `Ready when` in `requirements.md` fails for a `Typical input` of that list |
+| `flow: <the flow and the input>` | A `Flow` of `Success Criteria` in `requirements.md` fails for a `Typical input` of that list, or a `Result` of it is not reached |
 | `data: <what>` | In normal use, a user loses data, gets wrong saved data, or sees the data of another user |
 | `security: <what>` | A person can do or read what the spec does not permit |
 | `build: <what>` | The app does not build or start, a test fails, or a public API breaks with no migration |
@@ -96,9 +96,11 @@ The quality bar decides: only a blocker stops the merge. P0 and P1 are blockers.
 | `P3` | Scope creep, dead code, dependency hygiene, changed behavior with no test |
 | `P4` | Style, names, typing errors in text |
 
-- Before you use P0 or P1, ask how often this input occurs. An input that is not in `Ready when` and that few people use is P2, also when you proved the defect.
+- Before you use P0 or P1, ask how often this input occurs. An input that is not in `Success Criteria` and that few people use is P2, also when you proved the defect.
 - A loss of data for a rare input is P2. A security hole is a blocker for each input, because an attacker selects the input.
-- If `requirements.md` has no `Ready when`, use its user stories and the inputs of its criteria. In a bugfix, the flow is the reported symptom.
+- In a bugfix, the flow is the reported symptom.
+- An item of `## Out of Scope` that the code does not have is not a finding. A blocker stays a blocker, also for an item of that list.
+- A result that nobody can measure yet is P2 or lower. So is a problem that the code had before the change. Say so in its note.
 - A workaround does not make a blocker less severe.
 
 ## Write the report file
@@ -113,7 +115,7 @@ The quality bar decides: only a blocker stops the merge. P0 and P1 are blockers.
    "description": [
     {"where": "src/x.py:41", "note": "trigger: second renewal of one loan"},
     {"where": "src/x.py:52-55", "note": "adds 14 days with no check; breaks criterion 2.3"}],
-   "impact": "<one sentence, 20 words maximum: the result for the user or the business>",
+   "impact": "<one short sentence: the result for the user or the business>",
    "level": 4, "ran": "<the command that you ran, or what you read>", "proof": "<its output>",
    "fix": "// src/x.py:52-55\n-<current line>\n+<fixed line>", "new": true}
  ],
@@ -125,12 +127,12 @@ The quality bar decides: only a blocker stops the merge. P0 and P1 are blockers.
 - `title` is short, because it becomes a step of `tasks.md`.
 - `where` of the finding is the main location. `spec.py` uses it to find the same bug in the other axis.
 - `blocker` is only for P0 and P1. `same_as` is only for a defect with the cause of an earlier finding.
-- `description` has 1 to 4 decisive locations. Each `where` is `<path>:<line>` or `<path>:<start>-<end>`, with the path from the repository root.
-  - Each note has 20 words maximum. Use short noun phrases, not full sentences. Use no filler and no hedging words.
+- `description` has the decisive locations, usually 1 to 4. Each `where` is `<path>:<line>` or `<path>:<start>-<end>`, with the path from the repository root.
+  - Keep each note at about 20 words. Use short noun phrases, not full sentences. Use no filler and no hedging words.
   - A location can hold more than one issue. Separate them with `; ` in one note.
   - Together, the notes give what goes wrong, its trigger, and the rule or criterion that it breaks.
 - `fix` is a diff. Put a line `// <path>:<start>-<end>` above each hunk, then the `-` and `+` lines. If the fix changes no line of a file, give the command: `$ git add -f <file>`.
-- `spec.py gate` checks these limits. If you get its `FORM` lines, correct only the form of your report file.
+- `spec.py gate` checks the fields, each location and the reason of each blocker. If you get its `FORM` lines, correct only the form of your report file.
 - No finding is a good result.
 
 ## Report

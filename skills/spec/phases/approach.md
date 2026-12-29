@@ -47,30 +47,28 @@ Record it with `TOOL log`. Do not open the requirements again. If an answer chan
 
 ## 5. Show the approaches
 
-Sketch 2 or 3 approaches that are really different: another owner of the state, another boundary of the modules, or another way to run the work. Two names for one approach is one approach. Layered or Vertical slice is a design approach, and it has its own question.
+Sketch each approach that fits and is really different: another owner of the state, another boundary of the modules, or another way to run the work. Two names for one approach is one approach. Layered or Vertical slice is a design approach, and it has its own question.
 
-Show them in the chat before you ask: one small diagram or call tree for each approach, then one table.
+Show them in the chat before you ask, as "Show the options" of `SKILL.md` says: one small diagram or call tree for each approach, then one table.
 
-| | A: Job queue (recommended) | B: In the request |
-|---|---|---|
-| How | The route saves a job. A worker sends it | The route sends it |
-| New parts | Celery with Redis | None |
-| Better when | The request must not wait | Few jobs |
-| Cost | One more server to run | A slow answer, and no retry |
+| Approach | How | New parts | Better when | Cost | Use |
+|---|---|---|---|---|---|
+| A: Job queue (recommended) | The route saves a job. A worker sends it | Celery with Redis | The request must not wait | One more server to run | <number, its source> |
+| B: In the request | The route sends it | None | Few jobs | A slow answer, and no retry | The way of today, `src/mail.py:12` |
 
 - The way of today is one approach, if it is possible. So is each solution that the request or a `PARKED` wish names.
 - A new part comes from the table of the platform, or from `options.md`. If a source is `not checked`, say so.
 - For an `ASKED` line, one approach must answer it.
 - Name each server, broker and event log that somebody must run.
 - For a part with signs, give its `file:line` and the callers. The choices are: keep it, use the new part only for this feature, or move everything now. If the change touches each caller, recommend to move everything. Else recommend the second one, and name the caller that stays.
-- An approach that breaks a limit of the user has no column. Name it and the limit in one line below the table.
+- An approach that breaks a limit of the user has no row. Name it and the limit in one line below the table.
 - Recommend one, with a fact of the user as the reason.
 
 If only one real approach exists, say so and why. If it also adds no library or server, run `TOOL approach <name> --none "<reason>"`. Do not ask.
 
 ## 6. Ask and record
 
-Ask: "Which approach do you want?" Each option is one approach with its new parts. Add the option "Dig deeper" if fewer than 4 options exist: it starts `spec-analyst`, see `analyze.md`. If a part stays open, ask it in a second round.
+Ask: "Which approach do you want?" Each option is one approach with its new parts. Add the option "Dig deeper" if the tool has space for it: it starts `spec-analyst`, see `analyze.md`. If a part stays open, ask it in a second round.
 
 In a repository with code, `next` can give the step for missing lint, format or type tools. Read the file on its `READ` line.
 

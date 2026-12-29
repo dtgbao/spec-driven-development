@@ -81,7 +81,8 @@ BAD = [
         "### Requirement 3: Keep",
         "Requirement 2",
     ),
-    ("REQ_READY", "error", F, "requirements.md", "### Ready when", "### Later", 'no "- **Flow:**'),
+    ("REQ_READY", "error", F, "requirements.md", "### Success Criteria", "### Later", 'no "- **Flow:**'),
+    ("REQ_READY", "error", F, "requirements.md", "## Out of Scope", "## Later", 'no "## Out of Scope"'),
     ("REQ_READY", "error", F, "requirements.md", "- **Flow:** A", "- A", 'no "- **Flow:**'),
     ("REQ_READY", "error", F, "requirements.md", "- **Typical input:** One", "- One", 'no "- **Typical input:**'),
     (

@@ -4,11 +4,17 @@
 
 A deploy last week lost 14 emails of invoices, and nobody saw it. This feature sends each email also after a restart or a failure of the mail server. It also sends one reminder for an invoice that is not paid.
 
-### Ready when
+### Success Criteria
 
 - **Flow:** An invoice email reaches the customer after a restart of the app
 - **Flow:** A customer with an open invoice gets one reminder
 - **Typical input:** One invoice with one customer address
+
+## Out of Scope
+
+- The payment itself.
+- A change of the email text.
+- A page that shows the emails.
 
 ## Glossary
 

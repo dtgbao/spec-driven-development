@@ -20,15 +20,15 @@ No code uses a library yet, so the user sees the full list. Show it below the ap
 | Format, Python | Ruff | … |
 | Types, Python | ty | … |
 
-- Go through each row of the tables of the platforms. Give one row for each need that the requirements have: languages, frameworks, database, servers, components, tests. A need with no use stays out.
+- Go through each row of the tables of the platforms. With no table for a platform, use the needs of another table as a checklist, and `TOOL research` for the options. Give one row for each need that the requirements have: languages, frameworks, database, servers, components, tests. A need with no use stays out.
 - Give the rows `Lint`, `Format` and `Types` for each language. A language with a compiler needs no row `Types`. If the user wants no tool, the choice is `None`. `approach` refuses a list with no row `Lint` or `Format`.
-- `Why` has a fact of the user, and the next option of the table. Never write a choice as a fact, for example "the dashboard will be React".
+- `Why` has a fact of the user, and the other options by their use. Never write a choice as a fact, for example "the dashboard will be React".
 - A library that a manifest or `CLAUDE.md` names is a decision of the user. Its `Why` names the file, and you ask no question about it.
 - Check each version in the package registry. Your memory is old.
 
 Ask two rounds:
 
-1. The approach, and one question for each main part with a real alternative: the language and framework of the server, the frontend, the database. Give 2 or 3 options, with your choice first.
+1. The approach, and one question for each main part with a real alternative: the language and framework of the server, the frontend, the database. Show every option that fits in the chat first, as "Show the options" of `SKILL.md` says.
 2. The rest of the list, after you changed it for the answers of round 1: "Do you want these libraries?" Name each one in the question. In the same round, ask one question for each language about its lint, format and type tools. If the project has accounts, payments or private data, also offer Semgrep.
 
 Then write the final list into the `Q:` text, as the table `| Need | Choice | Why |`. `approach` refuses a new project with no such table, and it refuses `--none`. After it, `next` gives the step for the design approach: section 2.
@@ -82,11 +82,11 @@ ANSWER
 
 ## 4. Wait for the coding standards
 
-`WAIT` says what is not complete. The skill `coding-standards` comes from another session, because its work would fill this one. Write no design before it.
+`WAIT` says that the skill does not exist yet. The skill `coding-standards` comes from another session, because its work would fill this one. Write no design before it.
 
 - **If you have a tool that starts a new session:** start one in this same folder, with no worktree, and use the `PROMPT` line as its prompt. Then tell the user which session to open, because it asks them questions.
 - **Else:** give the user the `COMMAND` line for a new session.
 
 In each case, give the `CONTINUE` line for later, and stop. Do not read or change the files of the other session.
 
-When the user or the other session says that the standards are ready, run `TOOL next <name>`. It lints the skill, and then gives the brief. If the user no longer wants to wait, run `TOOL project <name> --standards no`.
+When the user or the other session says that the standards are ready, run `TOOL next <name>`. It gives the brief when the skill exists. If the user no longer wants to wait, run `TOOL project <name> --standards no`.

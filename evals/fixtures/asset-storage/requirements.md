@@ -4,7 +4,7 @@
 
 About 200 media team members keep images and videos on their laptops, and lose them when a laptop breaks. The new app lets a member upload a file in a dashboard. A background processor converts it and stores only the processed copy in an S3 bucket. Only the owner can view, download or delete the asset, through links that work for 15 minutes.
 
-### Ready when
+### Success Criteria
 
 - **Flow:** A member uploads a file in the dashboard and sees its processed copy
 - **Flow:** A member views, downloads and deletes an own asset
@@ -23,7 +23,7 @@ About 200 media team members keep images and videos on their laptops, and lose t
 - The cookie format is this app's choice. Confirm it with the team of the other project before release.
 - The cookie format is in one place in the code, so a change is cheap.
 
-### Out of scope
+## Out of Scope
 
 - A public link, or sharing with another person.
 - An admin role.

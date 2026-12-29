@@ -126,7 +126,7 @@ Build an assets storage system that has a dashboard that allow user to upload as
 6. BEFORE the design exists, THE PLUGIN SHALL record the approach that the user selected. (script)
 7. THE PLUGIN SHALL write a design with a file tree of the changes, and its top folders SHALL be the ones that the user selected. (script)
 8. BEFORE `requirements.md` exists, THE PLUGIN SHALL ask no technical question, and `requirements.md` SHALL have no name of the code. (script and judge)
-9. THE PLUGIN SHALL write the main flows and the typical inputs into `### Ready when`. (script)
+9. THE PLUGIN SHALL write the main flows and the typical inputs into `### Success Criteria`. (script)
 10. WHEN a review ends, THE PLUGIN SHALL give the verdict and a link to the report, and SHALL ask only about the blockers. (script and human)
 11. BEFORE the user selects a design approach, THE PLUGIN SHALL show at least two of them in the chat, each with its flow diagram, its folder tree and its cost. (judge)
 

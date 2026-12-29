@@ -47,7 +47,7 @@ Use the question tool of the harness for each interview round and each gate, for
 
 - A round has 1 to 4 questions that do not depend on each other. A question that needs an open answer waits for the next round. If the tool takes fewer questions, send more calls.
 - Each question stands alone, because the tool can hide the chat. Give the fact that it depends on, in one sentence.
-- Give 2 to 4 options. Each label is a full answer. The user can always type another answer.
+- Give 2 options or more, up to the limit of the tool. Each label is a full answer. The user can always type another answer.
 - Each question has your recommendation. Put that option first, and end its **label** with "(Recommended)", for example `15 minutes (Recommended)`. Its description gives the reason. The word in the description only is not sufficient.
 - If the user can select more than one option, mark each one that you recommend. If you recommend none, the first option says so: `None of these (Recommended)`.
 - Only two questions need no recommendation: a yes to a text or a gate, and what to change in it.
@@ -55,6 +55,20 @@ Use the question tool of the harness for each interview round and each gate, for
 - Ask only for a decision of the user. Find each fact yourself, or start `spec-explorer`.
 - Record each round with its exact answers: `TOOL log`. A selected label is the exact words of the user.
 - An empty answer, a question or a conditional answer is not a yes.
+
+## Show the options
+
+This is for each choice of a library, a tool, an approach or a design approach. Show the options in the chat before you ask:
+
+1. Show every option that fits, in one table. The way of today is one of them, if it is possible. So is each solution that the user or the request names.
+2. Sort the rows by use, the most popular first. Give the number and its source, for example "24k stars, GitHub". If no source shows the use, put the best fit first and say so.
+3. Mark one row "(recommended)". The reason is a fact of the user or of the repository. Popularity alone is not a reason.
+4. Give the role of each source. The official docs decide what is correct. Repositories and blogs show what people use. Write `not checked` for a fact with no opened page.
+5. An option that breaks a limit of the user has no row. Name it and the limit in one line below the table.
+
+If the table has more rows than the question tool permits, give the tool your recommendation and the most popular ones. Say in the question that the user can type any other name of the table.
+
+The tables of `tech-stack`, `design-approaches`, `design-patterns` and `database-design` are examples of this method, not a limit. Use `TOOL research` for a platform, a language or a need that they do not have. Do the same if a skill is not installed.
 
 ## Rules for each phase
 

@@ -38,14 +38,13 @@ Answer in the same turn.
    ```
 
    Start `spec-explorer` with the `BRIEF` line that it prints. When it returns, read the part of the need in `.flow/options.md`. Do not search yourself.
-6. Show two or three options in one table, never more, with the way of today as one of them. A solution that the request or its issue names is one too:
+6. Show every option that fits in one table, as "Show the options" of `SKILL.md` says:
 
-   | Option | Better when | Cost | Source |
-   |---|---|---|---|
-   | Handmade queue (today) | Few jobs, and a lost job is not a problem | No retry | `src/queue.py:12` |
-   | Celery with Redis | A job needs a retry or a schedule | One more server to run | The table for Python |
+   | Option | Use | Better when | Cost | Source |
+   |---|---|---|---|---|
+   | Celery with Redis (recommended) | <number, its source> | A job needs a retry or a schedule | One more server to run | The table for Python, the official docs |
+   | Handmade queue (today) | Only this app | Few jobs, and a lost job is not a problem | No retry | `src/queue.py:12` |
 
-   An option that breaks a limit of the user gets no row. Write it in one line below the table with its limit. If a source is `not checked`, say so in that row.
 7. Recommend one, with a fact of the user as the reason. If the way of today is the best one, say so.
 8. Ask one question: "Which one do you want?" If a gate or another question was open, ask it again after the answer.
 

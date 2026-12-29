@@ -15,8 +15,8 @@
    - The gate is open: `TOOL reject <name> --note "Apply the answers in interview.md to: <criterion IDs>"`, then `TOOL next <name>`.
    - The document is approved: change it, then read `sync.md`.
 
-## Job `approaches`: 2 or 3 ways to build the change
+## Job `approaches`: other ways to build the change
 
 1. Compare the report with the approaches that you showed. Combine two that are the same.
-2. Show at most 3 in the form of `approach.md`, step 5. Say what is new, and say if your recommendation changed and why.
+2. Show each one that fits in the form of `approach.md`, step 5. Say what is new, and say if your recommendation changed and why.
 3. Ask and record as `approach.md`, step 6, says. If the gate of the design was open and the user selects another approach, then also run `TOOL reject <name> --note "<exact words>"` and `TOOL next <name>`.

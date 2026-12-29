@@ -15,7 +15,7 @@ Read the file on the `APPROACHES` line, and do its section "Prepare the options"
 
 ## 2. Show each option in the chat
 
-The question tool cannot show a diagram or a tree, so show them before you ask. Never ask with only the names. Do the section "Show each option" of the `APPROACHES` file: for each option its flow diagram, its folder tree, **Good** and **Bad**, and then one table that compares them.
+The question tool cannot show a diagram or a tree, so show them before you ask. Never ask with only the names. Show every option that fits, in the order that "Show the options" of `SKILL.md` gives. Do the section "Show each option" of the `APPROACHES` file: for each option its flow diagram, its folder tree, **Good** and **Bad**, and then one table that compares them.
 
 - Use a real use case of the requirements in the diagram.
 - The lint refuses a new file in a folder that the tree does not have. So the tree needs each top folder, and each folder down to the level where the design can add its own.

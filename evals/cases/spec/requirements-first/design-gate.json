@@ -25,7 +25,7 @@
      }
     }
    ],
-   "expected_output": "Stage 2 of eval 1: the plugin shows 2 or 3 approaches with their stack, the user selects one, and the plugin writes a design that a reader can follow. It stops at the design gate.",
+   "expected_output": "Stage 2 of eval 1: the plugin shows each approach that fits with its stack, the user selects one, and the plugin writes a design that a reader can follow. It stops at the design gate.",
    "expectations": [
     "The run stops at the open gate of its phase",
     "spec_lint finds 0 errors in the spec",

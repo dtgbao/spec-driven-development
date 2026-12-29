@@ -13,11 +13,11 @@ Version 0.11.0. It needs Python 3.14 or later, and Git for the history and the r
 ```mermaid
 flowchart TD
   N["/sdd:spec new"] --> I["interview: what and why<br/>no technical topic"]
-  I -->|requirements-first| R[requirements] --> G1{{gate}} --> P1["2 or 3 approaches:<br/>you select"] --> D[design] --> G2{{gate}} --> T
-  I -->|quick| P2["2 or 3 approaches:<br/>you select"] --> A[requirements + design + tasks] --> G5
-  N -->|design-first| P3["2 or 3 approaches:<br/>you select"] --> D2[design] --> G3{{gate}} --> R2[requirements] --> G4{{gate}} --> T
+  I -->|requirements-first| R[requirements] --> G1{{gate}} --> P1["each approach that fits:<br/>you select"] --> D[design] --> G2{{gate}} --> T
+  I -->|quick| P2["each approach that fits:<br/>you select"] --> A[requirements + design + tasks] --> G5
+  N -->|design-first| P3["each approach that fits:<br/>you select"] --> D2[design] --> G3{{gate}} --> R2[requirements] --> G4{{gate}} --> T
   N -->|bugfix| P["diagnose: prove the bug, find the cause"] --> B[bugfix + design + tasks] --> G5
-  P -->|critical fix| P4["2 or 3 approaches:<br/>you select"] --> B
+  P -->|critical fix| P4["each approach that fits:<br/>you select"] --> B
   T[tasks] --> G5{{gate}} --> W
   W["wave: one implementer for each task<br/>red → code → green → wave check"] -->|next wave| W
   W --> E["verify the running app<br/>(with a verify-app skill)"] -->|a flow fails| W
@@ -51,8 +51,8 @@ You can stop at each gate and continue later with `/sdd:spec continue <name>`. T
 | `/spec-steering [new\|update]` | Writes the coding standards of your repository as a skill |
 | `/spec-steering new spec <name>` | Writes the coding standards of a new project from its spec, before the design |
 | `/spec-steering readme` | Writes the project overview in `README.md`, with a pointer in `AGENTS.md` |
-| `/tech-stack <need>` | Compares 2 or 3 libraries for a need, and recommends one. No spec is necessary |
-| `/design-approaches <app>` | Compares 2 or 3 structures of the code with their folder trees, and recommends one. No spec is necessary |
+| `/tech-stack <need>` | Compares the libraries that fit a need, the most used first, and recommends one. No spec is necessary |
+| `/design-approaches <app>` | Compares the structures of the code that fit, with their folder trees, and recommends one. No spec is necessary |
 
 You can also write a normal request, for example "write a spec for holds on loaned books". In Claude Code, `/spec` also works if no other skill has that name. The other skills also have a full command, for example `/sdd:spec-adr`. In another harness, use the name that its list of skills shows.
 
@@ -67,7 +67,7 @@ Select a workflow:
 
 If the project has no linter, formatter or type check, the plugin offers one before the design. It also offers a hook before each commit and a hook for the agent. It asks one time, and it never replaces a tool that you have.
 
-The design goes from high to low: the systems, a table of the flows, the shared data, then one part for each flow. A flow has all that it needs: its screen, file tree, call tree, pseudocode, errors, test cases and risks. The call tree of a full-stack flow goes from the button to the saved data, and back. Before the design, the agent shows 2 or 3 approaches with their new libraries, and you decide one time. In a repository with no code, it shows the full library list. Then it asks for the design approach, the coding standards and a skill that drives the app. A design approach is the structure of the code with its folders, for example Layered, DDD + Hexagonal or Vertical slice. The agent shows each option with its diagram, its folder tree and its trade-offs. The design records your choice, and each flow follows it. You get the same question if you ask to refactor a project or to change its folders. It has tables for Python servers, React, iOS and macOS, Android, Flutter, React Native, Electron, Tauri and Windows. For another stack, it reads the official docs. It also tells you when a part of your app no longer fits, for example a handmade task queue. You can ask "any better options for this?" at any time in a spec. The answer comes from these tables or from the official docs. To get a design of systems, ask for the level `high`.
+The design goes from high to low: the systems, a table of the flows, the shared data, then one part for each flow. A flow has all that it needs: its screen, file tree, call tree, pseudocode, errors, test cases and risks. The call tree of a full-stack flow goes from the button to the saved data, and back. Before the design, the agent shows each approach that fits with its new libraries, the most popular first. You decide one time. In a repository with no code, it shows the full library list. Then it asks for the design approach, the coding standards and a skill that drives the app. A design approach is the structure of the code with its folders, for example Layered, DDD + Hexagonal or Vertical slice. The agent shows each option with its diagram, its folder tree and its trade-offs. The design records your choice, and each flow follows it. You get the same question if you ask to refactor a project or to change its folders. It has tables for Python servers, React, iOS and macOS, Android, Flutter, React Native, Electron, Tauri and Windows. For another stack, it reads the official docs. It also tells you when a part of your app no longer fits, for example a handmade task queue. You can ask "any better options for this?" at any time in a spec. The answer comes from these tables or from the official docs. To get a design of systems, ask for the level `high`.
 
 `bugfix` proves the bug before it writes an artifact. It uses the cheapest proof and stops at the first one that shows the symptom:
 

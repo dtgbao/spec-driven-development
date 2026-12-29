@@ -4,10 +4,15 @@
 
 The desk gets 20 renewal calls each day from members who want to keep a book longer. This feature lets a member renew an active loan one time, for 14 days.
 
-### Ready when
+### Success Criteria
 
 - **Flow:** A member renews an active loan at the desk and gets the new due date
 - **Typical input:** One loan of 14 days, on or before its due date
+
+## Out of Scope
+
+- A renewal of a late loan.
+- A renewal by the member at home.
 
 ## Glossary
 

@@ -14,9 +14,9 @@ If another workflow sent you here, its steps, questions and formats win over thi
 1. Write each need in a few words, with its platform. Example: "a slow job after a request, Python".
 2. Find what the repository uses for it today, with one `file:line`. List each limit of the user: the budget, the host, the languages that the team knows.
 3. Read the table of the platform, and find the row of the need. Read no other table.
-4. If there is no table or no row, read the official docs of the platform. Then compare the registry pages of at least two candidates. Mark each fact that you could not check as `not checked`.
+4. If there is no table or no row, read the official docs of the platform. Then compare the registry pages of the candidates that most teams use. Mark each fact that you could not check as `not checked`.
 5. Remove each option that breaks a limit. Name it and its limit in one line.
-6. Show 2 or 3 options in one table. The way of today is one of them, if it is possible:
+6. Show every option that fits in one table, the most used first. The way of today is one of them, if it is possible:
 
    | Option | Better when | Cost | Source |
    |---|---|---|---|

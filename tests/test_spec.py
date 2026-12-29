@@ -31,8 +31,7 @@ SUITE = "PYTHONPATH=src python3 -m unittest discover -s tests"
 INTENT = """- **Outcome:** a member keeps a book longer.
 - **User:** a member.
 - **Why now:** 20 calls each day.
-- **Success:** the due date moves 14 days.
-- **Ready when:** a member renews one loan on its due date.
+- **Success criteria:** a member renews one loan on its due date, and the due date moves 14 days.
 - **Constraint:** standard library.
 - **Out of scope:** late loans.
 """
@@ -1567,18 +1566,15 @@ class ReviewTests(ReviewFlow):
 
     def test_gate_checks_the_form_of_each_finding(self):
         self.done()
-        place, long = "src/lending/loans.py:80", " ".join(["word"] * 21)
+        place = "src/lending/loans.py:80"
         bad = (
-            ({"description": []}, "0 locations"),
-            ({"description": [{"where": place, "note": "x"}] * 5}, "5 locations"),
+            ({"description": []}, "no location"),
             ({"description": [{"where": "src/lending/loans.py", "note": "x"}]}, "is not <path>:<line>"),
             ({"description": [{"where": "/repo/loans.py:80", "note": "x"}]}, "is not <path>:<line>"),
             ({"description": [{"where": "~/.gitignore_global:2", "note": "x"}]}, "is not <path>:<line>"),
             ({"description": [{"where": "./loans.py:80", "note": "x"}]}, "is not <path>:<line>"),
-            ({"description": [{"where": place, "note": long}]}, "has 21 words"),
             ({"description": [{"where": place, "note": "a\nb"}]}, "one line of text"),
             ({"description": [{"where": place, "note": ""}]}, "one line of text"),
-            ({"impact": long}, "impact has 21 words"),
             ({"fix": "+    check()"}, "fix has no line //"),
             ({"description": "A second renewal raises no error."}, "must be {"),
             ({"description": [{"where": place}]}, "must be {"),
@@ -1591,7 +1587,7 @@ class ReviewTests(ReviewFlow):
             with self.subTest(message=message, change=change):
                 self.review(1, spec=[self.P1 | change])
                 self.assertIn(message, self.stops(1, "gate"))
-        self.review(1, spec=[self.P1 | {"impact": long}], standards=[self.P4 | {"impact": long}])
+        self.review(1, spec=[self.P1 | {"blocker": ""}], standards=[self.P4 | {"description": []}])
         out = self.stops(1, "gate")
         self.assertIn("review-1-spec.json", out)
         self.assertIn("review-1-standards.json", out)
@@ -1650,7 +1646,7 @@ class ReviewTests(ReviewFlow):
         self.assertIn("SAY A short check of the fixes follows. It writes a second report, review-2.md.", out)
         tasks = (self.dir / "tasks.md").read_text()
         self.assertIn("- [ ] 3.3 Fix [R1 P1-1] Second renewal keeps the old due date", tasks)
-        self.assertIn("- Later: [R1 P4-1] Typo in a comment. See reviews/review-1.md.", tasks)
+        self.assertNotIn("P4-1", tasks)  # a later finding has no copy in the plan
         for part in ("**Decision:** fix, in task 3", "**Decision:** won't fix: team style", "**Decision:** fix later"):
             self.assertIn(part, self.report(1))
         self.assertEqual([t for t, v in self.state["tasks"].items() if v["status"] == "pending"], ["3", "4"])
@@ -1694,10 +1690,10 @@ class ReviewTests(ReviewFlow):
         out = self.ok("gate")
         self.assertIn("SAY **Ready to merge.** Findings: P2 1 · P4 1. 2 go to later work.", out)
         self.assertNotIn("BLOCKER", out)
-        self.assertIn("DONE", self.ok("approve", "--quote", "ship it"))
-        tasks = (self.dir / "tasks.md").read_text()
-        self.assertIn("- Later: [R1 P2-1]", tasks)
-        self.assertIn("- Later: [R1 P4-1]", tasks)
+        out = self.ok("approve", "--quote", "ship it")
+        self.assertIn("DONE", out)
+        self.assertRegex(out, r"LATER 2 findings in the last report: P2-1, P4-1\..+phases/review\.md")
+        self.assertNotIn("[R1", (self.dir / "tasks.md").read_text())
         self.assertEqual(self.report(1).count("**Decision:** fix later: below the quality bar"), 2)
 
     def test_the_user_can_fix_a_finding_below_the_bar(self):
@@ -1738,7 +1734,7 @@ class ReviewTests(ReviewFlow):
         self.assertIn("SAY **Not ready to merge: 1 blocker.**", out)
         self.assertIn("Then a short check of the fixes writes a second report, review-2.md.", out)
         self.assertIn("fix (automatic", self.report(1))
-        self.assertIn("- Later: [R1 P4-1]", (self.dir / "tasks.md").read_text())
+        self.assertNotIn("P4-1", (self.dir / "tasks.md").read_text())
         self.assertIn("TASK 3", self.ok("wave"))
         self.ok("green", "3")
         self.assertIn("REVIEW round 2 check.", self.ok("wave"))
@@ -2227,10 +2223,8 @@ class NewProject(Flow):
         self.assertIn("new spec <name>", Path(prompt).read_text())
         self.artifact("design")
         self.assertIn("waits for the coding-standards", self.stops(2, "gate"))
+        # a skill that a person wrote in another form also counts
         self.put(".claude/skills/coding-standards/SKILL.md", "---\nname: coding-standards\n---\n")
-        self.assertIn("SECTION_MISSING", self.ok("next"))  # the other session is not ready
-        shutil.rmtree(self.repo / ".claude")
-        self.standards()
         self.assertIn("phases/write.md", self.ok("next"))
         self.assertIn("STANDARDS .claude/skills/coding-standards/SKILL.md", self.brief)
         self.assertIn(f"VERIFY {self.SKILL}/SKILL.md", self.brief)
@@ -2553,21 +2547,10 @@ class Research(Flow):
         self.assertIn(f"NEED {self.NEED}", self.options_brief)
         self.stops(2, "research", " ")
 
-    def test_an_incomplete_option_stops_the_answer(self):
+    def test_the_form_of_the_options_is_guidance(self):
         self.ok("research", self.NEED)
-        for old, new, says in (
-            ("**Cost:** two new tables\n", "", "has no Cost"),
-            ("**Left out:** Machinery: it needs RabbitMQ\n", "", "has no Left out"),
-            ("https://riverqueue.com/docs |", "a blog |", "has no page"),
-            ("| Asynq | 12k stars | 0.26, 2026-11 | not checked |\n", "", "fewer than two options"),
-            ("| 12k stars |", "|  |", "has not the four cells"),
-            ("Machinery: it needs RabbitMQ", "none of the two; Asynq: it needs Redis", "is left out"),
-            ("- Insert", "Insert", "has no practice"),
-        ):
-            with self.subTest(says=says):
-                (self.work / "options.md").write_text(self.OPTIONS.replace(old, new))
-                self.assertIn(says, self.stops(2, "approach", Approach.ANSWER))
-        (self.work / "options.md").write_text(self.OPTIONS.replace("Machinery: it needs RabbitMQ", "none"))
+        self.stops(2, "approach", Approach.ANSWER)
+        (self.work / "options.md").write_text(f"## {self.NEED}\n\nOnly River fits: it needs no second server.\n")
         self.ok("approach", Approach.ANSWER)
 
 
@@ -2807,11 +2790,6 @@ class Diagnose(Flow):
             ("loans.py:32", "loans.py:9999", "file:line"),
             ("| confirmed |", "| false |", "confirmed"),
             ("| confirmed |", "| maybe |", "maybe"),
-            (
-                "| 3 | The caller adds a fee | `late_fee` alone gives 0.00 | Call `late_fee` | false |\n",
-                "",
-                "3 hypotheses",
-            ),
         ):
             with self.subTest(old=old, new=new):
                 self.diagnosis(old, new)

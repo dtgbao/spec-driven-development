@@ -38,7 +38,7 @@ If another workflow sent you here, its steps, questions and formats win over thi
 
 1. List the facts: the platform, the rules, the states, the features, the size of the team, and the libraries that are already selected.
 2. Read the overview. Then read the file of each option that you show with `sed '/^## Code$/,$d' <file>`. This prints all but its code.
-3. Take 2 or 3 options for each app: the default, and each other one whose "When to use" fits a fact. Leave out an option that needs another library than the selected one.
+3. Take every option that fits, for each app: the default, and each other one whose "When to use" fits a fact. Leave out an option that needs another library than the selected one.
 4. In a repository with code, the structure of today is always one option. Compare the folders and the imports of three modules with the files to find its name.
 5. Offer an addition, such as CQRS, only if a requirement needs it. Name the requirement. It is an option with its base: "Layered + Event-driven".
 6. For more than one app, give each app its own folder with its own manifest and tests, such as `server/`, `web/` and `e2e/`. This is the default. Apps that share code in one language can use a workspace, with `apps/<app>/` and `packages/<name>/`. Each app gets its own design approach.

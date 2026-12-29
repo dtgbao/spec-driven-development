@@ -33,7 +33,7 @@ The messages of the lint and these files state each rule. Do not read the source
 - Use only the facts in the files of the brief and in the code. A later session has only the files.
 - If the brief has a `STANDARDS` line, read that file. It has one line for each rule, below the globs of its files. The design and the tasks obey the rules that match the change. Open `rules/<ID>.md` for an example. Cite the rule ID where a decision follows a rule.
 - If the brief has a `PROPOSALS` line, read that file. It has what the coding standards leave to a tool or a test. The design names the lint settings in Project Files, and gives a test case to each item of `## Tests` that the change touches. The first task gets the lint settings from the script.
-- If the brief has an `OPTIONS` line, read that file. The design obeys the practices of each option that the user selected. The other options are only a record.
+- If the brief has an `OPTIONS` line, read that file. The official docs decide what is correct. Repositories and blogs show only what people use. The design obeys the practices of each option that the user selected. The other options are only a record.
 - If `ADRS` is in the brief, read those decision records. Obey each one, unless an answer replaces it. For a replaced one, name it in the rationale of the new decision: "Replaces ADR-0002". A conflict that no answer closes is a decision of the user.
 - Do not change an input file, the code or the tests. There is one exception: in the design-first workflow, the requirements phase fills the criterion IDs in design.md.
 - If `CHANGE` is in the brief, make the smallest edit that agrees with the changed document. Keep all IDs. If nothing must change, leave the file as it is.

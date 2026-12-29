@@ -83,7 +83,7 @@ _Requirements: 1.1, 2.1_
     "4": {
       "kind": "e2e",
       "files": ["e2e/renew.spec.ts"],
-      "verify": "npx playwright test e2e/renew.spec.ts"
+      "verify": "<the command that runs only this end-to-end test>"
     },
     "5": {
       "kind": "final",

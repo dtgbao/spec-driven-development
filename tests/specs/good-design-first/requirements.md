@@ -4,10 +4,15 @@
 
 The design holds the confirmed intent.
 
-### Ready when
+### Success Criteria
 
 - **Flow:** A member renews an active loan at the desk and gets the new due date
 - **Typical input:** One loan of 14 days, on or before its due date
+
+## Out of Scope
+
+- A renewal of a late loan.
+- A renewal by the member at home.
 
 ## Glossary
 

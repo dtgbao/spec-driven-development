@@ -34,13 +34,14 @@ Read each file in `.flow/exploration/`. Do not ask what it answers. List each de
 
 Work in rounds. A round has each question that you can ask now. The answers open the next questions.
 
-Close these topics. A topic is closed by the request, by an answer or by a rule of the code. Ask first what changes the result most.
+Close each topic below that the request touches. A topic is closed by the request, by an answer or by a rule of the code. Ask first what changes the result most.
+
+Leave out a topic that the request does not touch. Name the topics that you left out in step 3, so that the user can open one.
 
 - **Goal:** the problem behind the request, and the result that the user wants. If the request names only a solution, ask this in round 1.
 - **People and flows:** who uses it, where each flow starts, its steps and its end.
-- **Scope:** which items the first version includes. Name the possible items in the question.
-- **Success:** a result that a test can measure.
-- **Ready when:** the main flows that must work before the first use, and the typical inputs: which kinds, which sizes and from which source. Ask for example files. The review stops the merge only for a defect in this list, a loss of data, a security hole or a broken build.
+- **Scope:** which items the first version includes, and which are out of scope. Name the possible items in the question. The review moves an item that is out of scope to later work.
+- **Success criteria:** the main flows that must work before the first use, and the typical inputs. Add a result to measure if the user has one. For an input, ask which kinds, which sizes and from which source. Ask for example files. The review stops the merge only for a defect in this list, a loss of data, a security hole or a broken build.
 - **Constraints of the business:** time, law, money, privacy, who can see or do what.
 - **Who decides:** a setting, the caller or the user.
 - **Size:** the largest, the smallest and an empty input.
@@ -67,7 +68,7 @@ A: <exact words of the user>
 ANSWERS
 ```
 
-The interview is complete when each topic is closed, and you can predict the answers to your next three questions.
+The interview is complete when each touched topic is closed, and you can predict the answers to your next three questions.
 
 ## 3. Agree
 
@@ -77,14 +78,14 @@ Write your understanding in the chat, in the words of the user:
 - **Outcome:** …
 - **User:** …
 - **Why now:** …
-- **Success:** …
-- **Ready when:** <the main flows>, with <the typical inputs>
+- **Success criteria:** <the main flows>, with <the typical inputs>, and <the result to measure, if there is one>
 - **Constraint:** …
-- **Out of scope:** …
+- **Out of scope:** <what the user decided not to build, or "nothing">
 ```
 
 - A field has no guess and no "to confirm" note. If you do not know a field, go back to step 2.
 - Below the fields, list each rule that you took from the code, and each choice that the user gave to you.
+- Then name the topics that you left out, in one line.
 
 Ask one question: "Is this correct?" with the options "Yes, write it" and "Change something". On a change, correct the text and ask again. On an explicit yes, record the fields and the two lists. Then do what the command prints:
 

@@ -335,11 +335,11 @@ class Doc:
         return [c for c in self.sections if s.line < c.line <= s.end]
 
 
-def ready_when(doc: Doc) -> list[str]:
-    """The items of the quality bar: `Flow: …` and `Typical input: …`."""
-    part = doc.find(r"ready when", (3,))
-    found = re.findall(r"(?m)^\s*[-*]\s+\*\*(Flow|Typical input):?\*\*:?[ \t]*(\S.*)", doc.body(part)) if part else []
-    return [f"{kind}: {text}" for kind, text in found]
+def success_criteria(doc: Doc) -> list[str]:
+    """The items of the quality bar: `Flow: …`, `Typical input: …` and `Result: …`."""
+    part = doc.find(r"success criteria", (3,))
+    label = r"(?m)^\s*[-*]\s+\*\*(Flow|Typical input|Result):?\*\*:?[ \t]*(\S.*)"
+    return [f"{kind}: {text}" for kind, text in (re.findall(label, doc.body(part)) if part else [])]
 
 
 def parse_criteria(doc: Doc, bugfix: bool) -> list[Criterion]:
@@ -1169,7 +1169,7 @@ class Linter:
         self.ids(doc)
         self.wording(doc)
         self.technical(doc)
-        items = ready_when(doc)
+        items = success_criteria(doc)
         for label, what in (
             ("Flow", "a main flow that must work"),
             ("Typical input", "an input that people really use"),
@@ -1180,9 +1180,19 @@ class Linter:
                     1,
                     "error",
                     "REQ_READY",
-                    f'"### Ready when" has no "- **{label}:** …" item. Name {what}. The review uses this list as its quality bar.',
+                    f'"### Success Criteria" has no "- **{label}:** …" item. Name {what}. The review uses this list as its quality bar.',
                     label,
                 )
+        scope = doc.find(r"out of scope", (2,))
+        if not scope or not doc.body(scope).strip():
+            self.add(
+                doc,
+                scope.line if scope else 1,
+                "error",
+                "REQ_READY",
+                'no "## Out of Scope" section with text. List what the user decided not to build, or write "Nothing". The review uses it to select fix now or later.',
+                "Out of Scope",
+            )
         area = doc.find(r"requirements", (2,))
         heads = [s for s in doc.children(area) if s.level == 3] if area else []
         if area and not heads:

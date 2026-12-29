@@ -1,6 +1,6 @@
-# How to write a flow that a user sees or operates
+# How to write a flow with a screen
 
-This is for each app that a person operates: web, mobile, desktop or terminal. The flow has its interface in four of its parts:
+This is for each app with a screen: web, mobile, desktop, or a terminal app that fills the screen. A plain command does not need this file. The flow has its interface in four of its parts:
 
 | Part of the flow | Shows |
 |---|---|

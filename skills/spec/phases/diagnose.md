@@ -69,7 +69,7 @@ Start `spec-e2e` with the `REPRODUCE` line of that app, and nothing else. Do not
 
 ## 4. The cause
 
-1. Write 3 to 5 hypotheses into `OUT`, the most probable first, before you test one. Each one has a prediction that a probe can show to be false.
+1. Write each probable cause as a hypothesis into `OUT`, the most probable first, before you test one. One is sufficient if the proof already points at one line. Each one has a prediction that a probe can show to be false.
 2. Show the list to the user in the chat, one line for each. Do not wait for an answer.
 3. Test them in order. One probe changes one thing. Use a debugger or one print at the boundary, not many logs. Start each debug line with `[DEBUG-<4 characters>]`.
 4. For slow code, measure first. Then divide the path into parts.
