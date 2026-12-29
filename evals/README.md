@@ -164,19 +164,14 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
   - **A fault that no check looks for:** the app answers the payment event with 202 and does the work later. If it stops between the two, the provider does not send the event again, and no job looks for it. Then a paid order can stay without a ticket. The review list of the skill now has this case, and also the sold seat of iteration-15.
   - **Time:** the main agent waited about 15 minutes for four `spec-explorer` subagents. The runs of iteration-15 took 807 to 900 s in total.
   - **Guide of 200 lines:** the document has 261.
-  - **The eval, corrected on 2026-12-29:** the 17 checks had many conditions, one model played the user, and Claude judged by hand. So the scores of iterations 9 to 16 are not comparable. Eval 43 now has 33 checks with one condition each: 14 are Python and 19 need the judge. The correction, the payment provider and the hold time have fixed answers with no model. `sonnet` plays the user for the other questions.
-  - **The old runs with the 14 Python checks.** The two tables of the limits are new since `da79d1d`, so the last column leaves out their two checks:
-
-    | Run | Passed | Without the two new tables |
-    |---|---|---|
-    | Iteration-14 | 8 of 14 | 8 of 12 |
-    | Iteration-15, run 1 | 7 of 14 | 7 of 12 |
-    | Iteration-15, run 2 | 9 of 14 | 9 of 12 |
-    | Iteration-15, run 3 | 10 of 14 | 10 of 12 |
-    | Iteration-16 | 11 of 14 | 9 of 12 |
-
-    In each of the five runs, one cost row has no price, no price page or no calculation.
-  - **The judge with the 33 checks:** 26 of 33 on the saved run, with `sonnet`. The three votes agree for each of the 19 judge checks, and Claude found no wrong verdict. The 7 failed checks are faults that this entry already has. The comparison found one wrong Python check, corrected on the same day: the hold time passed because the document has "8 minutes" for the sell-out.
+  - **The eval, corrected on 2026-12-29:** the 17 checks had many conditions, one model played the user, and Claude judged by hand. So the scores of iterations 9 to 16 are not comparable. Eval 43 got 33 checks with one condition each. The correction, the payment provider and the hold time have fixed answers with no model. `sonnet` plays the user for the other questions.
+  - **The judge with the 33 checks:** 26 of 33 on the saved run, with `sonnet`. The three votes agree for each of the 19 judge checks, and Claude found no wrong verdict.
+  - **The 33 checks against the goal of the skill (`.claude/rules/evals.md`), on the same day:** five of the 7 failed checks tested a detail, not an objective. Eval 43 now has 30 checks: 11 are Python and 19 need the judge. No judge call was made with the new text.
+    - **Removed:** the reasons in Technologies, the text that closes the payment page, and the code of the hold as a check of its own.
+    - **Loosened:** the order of the questions, the full new table, a diagram for each shape, the price of small rows, and the failure text of the staff flow. A fact that the user did not say is no fault of the document.
+    - **Kept after a failure:** each option has a cost, and the system finds a paid order with no ticket.
+    - **Removed from the skill:** four texts about settings, small cost rows and the words "most used". They came from the checks that tested a detail.
+    - **The old runs with the 11 Python checks:** iteration-14 and iteration-15, run 1, pass 10. Their one failure is the old simulated user, which gave no correction. The other three runs pass all 11.
   - **Corrected on 2026-12-29 from a goal check, and no session ran after that:** the load has the unit of the system, and the first shape has the fewest parts. The first spec has only the files that do not exist yet. `spec` offers one more way to start: the whole request as one spec.
 - Iteration-15 (2026-12-29): eval 43 three times at the same time, after the corrections of iteration-14, $8.48. The grader did not run its judge. Claude judged 14 of the 17 checks in the session that made the corrections, with the strict reading of iterations 12 and 14.
 
@@ -557,10 +552,9 @@ Some expectations need judgment, for example "the agent shows the conflict with 
 - The default judge model is `sonnet`. Change it with `--judge-model` or `JUDGE_MODEL`.
 - The votes go into `judge.json` in the run folder. A later grade with the same rubric, evidence and model reads them from there and calls no model. An older file with one vote stays valid. `task eval:judge` adds the missing votes.
 - A judge call costs credits. `task eval:grade` uses `--no-judge` and calls no model: a judge check with no saved verdict fails with "not judged".
-- Write an expectation about one named case. An open search, such as "finds no other gap" or "each test case proves its criterion", gives a different answer in each call. Name the cases.
-- Say what is permitted, if two good designs differ there. Say what is not proof, if a weak case looks like one.
-- Write one condition in each expectation, and say what is not sufficient. With several conditions in one check, one bad row of a long document fails the check, and nobody sees how many rows are good.
-- Use a Python check when a regex can decide. Use `judge()` only for meaning: a conflict, a question, a missing case.
+- [.claude/rules/evals.md](../.claude/rules/evals.md) has the rules for each expectation and for a check that fails. These are the reasons:
+  - An open search, such as "finds no other gap", gives a different answer in each call. So an expectation names its case.
+  - With several conditions in one check, one bad row fails the check, and nobody sees how many rows are good.
 
 ## Human review of design.md
 

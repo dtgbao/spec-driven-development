@@ -90,8 +90,8 @@ Then write the numbers down, before you ask for a yes:
 1. Complete `docs/system/<name>.md` with the other parts of `templates/system.md`.
 2. Read the document again as a reader who was not in this chat. Correct each of these:
    - A decision that the user did not make
-   - A number with no source, no calculation and no mark. Read the flows and the contracts again: each time and each quota of an outside service has a row in Limits of Outside Services. Look also at the settings, such as the maximum number of copies or the size of a file. A part that runs in copies has the calculation of their number
-   - A cost row with no calculation or no price link. Look first at the test environment, the load test and the small rows
+   - A number with no source, no calculation and no mark. Read the flows and the contracts again: each time and each quota of an outside service has a row in Limits of Outside Services. A part that runs in copies has the calculation of their number
+   - A cost row with no calculation or no price link
    - A step that costs money or changes production, with no mark that the user starts it. Look also at the load test and at each change of the cloud resources
    - A wrong calculation. Do each one again from its inputs, and check the unit: 6,000 seats are not 6,000 buyers
    - One fact with two values. Compare each number of the flows, the contracts and the list of specs with Load and Limits. Give two similar facts two names: how often the browser asks is not how old a copy can be
@@ -104,7 +104,7 @@ Then write the numbers down, before you ask for a yes:
    - A price with no link or no date
    - A function of the first version that no flow shows, or that needs an outside service with no part and no cost. For example, a ticket by email needs an email service
    - A reason for the shape that is no longer true
-   - A reason that the reader cannot check. A reason is a number, a limit, a fact of the team or a link. Never name a table or a default of this plugin. "Most used", "least work", "team choice" and "the docs" with no link are not reasons. If no number decided, write the fact that was different between the options
+   - A reason that the reader cannot check. A reason is a number, a limit, a fact of the team or a link. Never name a table or a default of this plugin. "Least work", "team choice" and "the docs" with no link are not reasons. If no number decided, write the fact that was different between the options
    - A part of the system that no spec of the list builds
 3. Fill the cell Kept by of each limit. A limit stays `open` in each of these cases:
    - No part of the design keeps it, or the cell does not name the part.

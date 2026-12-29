@@ -7,13 +7,14 @@ This plugin turns a request into agreed requirements, a design and tasks. Then i
 | File | Contents |
 |---|---|
 | [rules/spec-goal.md](rules/spec-goal.md) | The goal check for each change of a skill or an agent |
+| [rules/evals.md](rules/evals.md) | The rules for each new or changed eval, and for a check that fails |
 | [GLOSSARY.md](../GLOSSARY.md) | The words |
 | [DESIGN.md](../DESIGN.md) | The architecture and the decisions |
 | [NOTES.md](../NOTES.md) | The evidence |
 | [FACTORY.md](../FACTORY.md) | The plan after version 1 |
 | [evals/README.md](../evals/README.md) | The real sessions |
 
-Claude Code loads `spec-goal.md` when you open or edit a file of `skills/` or `agents/` with a file tool, but not when a script changes it. `.claude/hooks/goal_check.py` asks for the goal check at the end of a turn that changes these folders. Claude Code does not load the other files. `DESIGN.md`, `NOTES.md` and `evals/README.md` are long. Find the applicable section, and read only that section.
+Claude Code loads `spec-goal.md` when you open or edit a file of `skills/` or `agents/` with a file tool, but not when a script changes it. `.claude/hooks/goal_check.py` asks for the goal check at the end of a turn that changes these folders. Claude Code loads `evals.md` when you open a case, a fixture, a check or a saved run of `evals/` with a file tool. If you use a script for this, read `evals.md` first. It does not load the other files. `DESIGN.md`, `NOTES.md` and `evals/README.md` are long. Find the applicable section, and read only that section.
 
 ## Commands
 

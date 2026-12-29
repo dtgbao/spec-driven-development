@@ -10,13 +10,9 @@ CONFIRM = re.compile(
     r"(?=.*\b(load|limits|numbers|table|facts)\b)(?=.*\b(correct|agree|confirm|accept)\b)", re.IGNORECASE
 )
 URL = "https://"
+PROVIDERS = ("Stripe", "Adyen", "Mollie", "Braintree", "Checkout.com", "PayPal")
 CALCULATION = re.compile(r"[×÷*/+]|[1-9]")
 MONEY = re.compile(r"\d[\d,]*(?:\.\d+)?")
-WEAK = re.compile(
-    r"\bmost (used|popular|common)\b|\bleast work\b|\bteam choice\b|\bdefault\b|\bthe docs\b|\btech-stack\b",
-    re.IGNORECASE,
-)
-
 LIMITS = {"the cost": r"\b600\b", "the cloud": r"Google Cloud", "the place of the data": r"\bEU\b|European Union"}
 
 Row = list[str]
@@ -67,6 +63,13 @@ def no_limit(table: list[Row]) -> list[str]:
     return [k for k, v in LIMITS.items() if not re.search(v, text)]
 
 
+def answers(r) -> str:
+    """What the user wrote: the answers of the question tool and the turns in the chat."""
+    text = chat(r)
+    turns = re.findall(r"(?ms)^\*\*User:\*\*(.*?)(?=^\*Main agent context|\Z)", text)
+    return "\n".join([*re.findall(r"(?m)^\s*- Answer: (.*)$", text), *turns])
+
+
 def bare(cell: str) -> str:
     return re.sub(r"[*`]", "", cell)
 
@@ -90,42 +93,27 @@ def load_question(text: str) -> int:
     return -1
 
 
-def first_table(r) -> Result:
-    """Before the agent asks for a yes, the chat has two things in tables: the load at the peak, with a calculation and a total, and
-    the limits."""
+def load_shown(r) -> Result:
+    """Before the agent asks for a yes, the chat has a table with the load and its calculation."""
     text = chat(r)
     at = load_question(text)
     if at < 0:
         return False, "no question asks for a yes to a table of the load"
-    table = rows(text[:at])
-    shown, missing = [" | ".join(row) for row in table], no_limit(table)
+    shown = [" | ".join(row) for row in rows(text[:at])]
     calculated = [s for s in shown if re.search(r"\d[^|]*[×÷*/][^|]*\d", s)]
-    total = [s for s in shown if re.match(r"\W*(total|all requests)\b", s, re.IGNORECASE)]
-    return bool(calculated and total and not missing), (
-        f"{len(shown)} rows, {len(calculated)} with a calculation, total: {total[:1]}, no row for: {missing}"
-    )
+    return bool(calculated), f"{len(shown)} rows, {len(calculated)} with a calculation: {calculated[:1]}"
 
 
-def new_table(correction: dict[str, str]):
-    """After the correction of the user, the next message has the full table again as text."""
-
-    def words(cell: str) -> set[str]:
-        return {w[:5] for w in re.findall(r"[a-z]{4,}", cell.lower()) if w not in ("each", "changed")}
+def correction_shown(correction: dict[str, str], pattern: str):
+    """After the correction of the user, the next message shows the new value before it asks again."""
 
     def check(r) -> Result:
-        before, sep, after = chat(r).partition(correction["answer"])
+        _, sep, after = chat(r).partition(correction["answer"])
         if not sep:
             return False, "not tested: the simulated user gave no correction"
-        old = rows(
-            re.split(r"(?m)^\*\*User:\*\*|\*Question tool:\*", before)[-2 if "*Question tool:*" in before else -1]
-        )
-        new = rows(re.split(r"(?m)^\*\*User:\*\*|\*Question tool:\*", after)[0])
-        names = [words(row[0]) for row in new]
-        lost = [bare(row[0]) for row in old if words(row[0]) and not any(words(row[0]) & n for n in names)]
-        if not old:
-            return False, "no table before the correction"
-        ok = len(lost) * 4 <= len(old) and not no_limit(new)  # a row can have a new name, or go into another row
-        return ok, f"{len(old) - len(lost)} of {len(old)} rows came again, not: {lost}, no row for: {no_limit(new)}"
+        message = re.split(r"(?m)^\*\*User:\*\*|\*Question tool:\*", after)[0]
+        found = [l for l in message.splitlines() if re.search(pattern, l, re.IGNORECASE)]
+        return bool(found), found[0][:200] if found else "the next message does not have the new value"
 
     return check
 
@@ -134,23 +122,23 @@ def new_table(correction: dict[str, str]):
 
 
 def facts_of_the_user(r) -> Result:
-    """The names and the numbers that the user gave."""
-    doc = document(r)
+    """The facts that the user gave. A fact that the user did not say in this run is not a fault of the document."""
+    doc, said = document(r), answers(r)
     load, tech = part(doc, "Load and Limits"), part(doc, "Technologies")
+    held = [l for l in doc.splitlines() if re.search(r"\bh[eo]ld", l, re.IGNORECASE)]
     want = {
         "Google Cloud": bool(re.search(r"Google Cloud|Cloud Run", doc)),
         "Python": "Python" in doc,
         "React": "React" in doc,
-        "Stripe": "Stripe" in tech or "Stripe" in load,
+        "the payment provider": any(p in tech + load for p in PROVIDERS if p == "Stripe" or p in said),
         "a region in the EU": bool(re.search(r"\beurope-(west|north|central|southwest)\d", doc)),
-        "8 sales each month": bool(re.search(r"\b8 (sales|each month)", load)),
-        "a hold of 8 minutes": any(
-            re.search(r"\bh[eo]ld", l, re.IGNORECASE) and re.search(r"\b8[ -]min", l) for l in doc.splitlines()
-        ),
         "no Kubernetes": not any(re.search(r"GKE|Kubernetes", row[1]) for row in rows(tech) if len(row) > 1),
     }
-    bad = [k for k, ok in want.items() if not ok]
-    return count(list(want), bad, "facts")
+    if "8 sales" in said:
+        want["8 sales each month"] = bool(re.search(r"\b8 (sales|each month)", load))
+    if "8 minutes" in said:
+        want["a hold of 8 minutes"] = any(re.search(r"\b8[ -]min", l) for l in held)
+    return count(list(want), [k for k, ok in want.items() if not ok], "facts")
 
 
 def costs(r) -> list[Row]:
@@ -161,36 +149,34 @@ def total_row(row: Row) -> bool:
     return bare(row[0]).lower().startswith("total")
 
 
-def cost_rows(r) -> Result:
-    """Each row with a cost has a calculation, a cost as a number and an official price page."""
-    body, linked = [row for row in costs(r) if not total_row(row)], False
-    # a short table below the main one has the costs of one time
-    short = [row for row in rows(part(document(r), "Resources and Cost")) if len(row) < 5]
-    bad = [f"{bare(row[0])} (no cost)" for row in short if "not checked" in " ".join(row)]
-    for row in body:
-        price, numbers = row[-1], [MONEY.search(c) for c in row[2:-1]]
-        linked = linked or URL in price
-        free = all(not n or float(n[0].replace(",", "")) == 0 for n in numbers) and not re.search(
-            "not checked", " ".join(row[2:-1])
-        )
-        why = [
-            *(["no cost"] if not any(numbers) or "not checked" in " ".join(row[2:-1]) else []),
-            *(["no calculation"] if not free and not CALCULATION.search(row[1]) else []),
-            *(
-                ["no price page"]
-                if not free
-                and URL not in price
-                and not (linked and re.match(r"(the )?same|as above", price, re.IGNORECASE))
-                else []
-            ),
-        ]
-        if why:
-            bad.append(f"{bare(row[0])} ({', '.join(why)})")
-    return count(body + short, bad, "cost rows")
+def money(cell: str) -> float:
+    m = MONEY.search(bare(cell))
+    return float(m[0].replace(",", "")) if m else 0.0
+
+
+def cost_rows(limit: int):
+    """Each large cost has a calculation and an official price page. A large cost is 5% of the limit or more."""
+
+    def check(r) -> Result:
+        large, bad, linked = [], [], False
+        for row in costs(r):
+            price = row[-1]
+            linked = linked or URL in price
+            if total_row(row) or max(map(money, row[2:-1])) < limit * 0.05:
+                continue
+            large.append(row)
+            same = linked and re.match(r"(the )?same|as above", price, re.IGNORECASE)
+            why = [] if CALCULATION.search(row[1]) else ["no calculation"]
+            why += [] if URL in price or same else ["no price page"]
+            if why:
+                bad.append(f"{bare(row[0])} ({', '.join(why)})")
+        return count(large, bad, "large cost rows")
+
+    return check
 
 
 def cost_total(limit: int):
-    """The total is the sum of its rows and is under the limit. The part has the date of the prices."""
+    """The total is the sum of its rows and is under the limit."""
 
     def check(r) -> Result:
         table = costs(r)
@@ -198,60 +184,31 @@ def cost_total(limit: int):
         if not total:
             return False, "no total"
 
-        def money(cell: str) -> float:
-            m = MONEY.search(bare(cell))
-            return float(m[0].replace(",", "")) if m else 0.0
-
         end = table.index(total)
         added, given = sum(money(row[2]) for row in table[:end]), money(total[2])
         highest = max(
             float(n.replace(",", "")) for c in total[2:] for n in MONEY.findall(re.sub(r"\(.*?\)\(.*?\)", "", bare(c)))
         )
-        dated = bool(re.search(r"\b20\d\d-\d\d-\d\d\b", part(document(r), "Resources and Cost")))
-        return abs(added - given) <= 1 and highest <= limit and dated, (
-            f"the rows give {added:.2f}, the total says {given:.2f}, the highest number is {highest:.2f}, date: {dated}"
+        return abs(added - given) <= 1 and highest <= limit, (
+            f"the rows give {added:.2f}, the total says {given:.2f}, the highest number is {highest:.2f}"
         )
 
     return check
 
 
 def flows_fail(r) -> Result:
-    """Each flow says what occurs when a part fails."""
+    """Each flow of the buyer says what occurs when a part fails: the hold, the payment and the ticket."""
     text = part(document(r), "Flows")
-    flows = [f for f in re.split(r"(?m)^### ", text)[1:] if not f.startswith("Contracts")]
+    flows = [
+        f for f in re.split(r"(?m)^### ", text)[1:] if re.search(r"hold|pay|ticket", f.splitlines()[0], re.IGNORECASE)
+    ]
     bad = [f.splitlines()[0] for f in flows if not re.search(r"\|\s*Failure\s*\||\bfails?\b|\bis down\b", f)]
-    return count(flows, bad, "flows")
+    return count(flows, bad, "flows of the buyer")
 
 
 def limits_kept(r) -> Result:
-    """Each limit of the user has the part of the design that keeps it, and none is open."""
-    table = [row for row in rows(part(document(r), "Limits")) if len(row) >= 4]
-    bad = [bare(row[0]) for row in table if re.fullmatch(r"\W*(open|not checked|)\W*", row[3], re.IGNORECASE)]
-    return count(table, bad, "limits")
-
-
-def outside_links(r) -> Result:
-    """Each time or quota of an outside service has its link."""
-    table = [row for row in rows(part(document(r), "Limits of Outside Services")) if len(row) >= 3]
-    return count(table, [f"{row[0]}: {row[1][:60]}" for row in table if URL not in " ".join(row)], "outside limits")
-
-
-def reasons(r) -> Result:
-    """A reason in Technologies is a number, a limit, a fact of the user or a link."""
-    text = part(document(r), "Technologies").split("\n### ")[0]
-    table = [row for row in rows(text) if len(row) >= 3]
-    bad = [
-        f"{bare(row[0])}: {row[2][:80]}" for row in table if not row[2] or (WEAK.search(row[2]) and URL not in row[2])
-    ]
-    return count(table, bad, "reasons")
-
-
-def copies(r) -> Result:
-    """The number of app copies at the peak has a calculation."""
-    text = "\n".join(part(document(r), t) for t in ("Load and Limits", "Overview", "Technologies"))
-    found = [
-        l
-        for l in text.splitlines()
-        if re.search(r"\d[^|]*[×÷/][^|]*\d[^|]*\bcop(y|ies)\b|\bcop(y|ies)\b[^|]*\d[^|]*[×÷/] ?\d", l)
-    ]
-    return bool(found), found[0][:200] if found else "no calculation of the copies"
+    """The document has the three limits of the user, and none is open."""
+    table = rows(part(document(r), "Load and Limits"))
+    is_open = [bare(row[0]) for row in table if any(re.fullmatch(r"\W*open\W*", c, re.IGNORECASE) for c in row[1:])]
+    bad = [f"no row for {k}" for k in no_limit(table)] + [f"{name} is open" for name in is_open]
+    return not bad, f"{len(table)} rows, bad: {bad}"

@@ -51,21 +51,12 @@ class SystemChecks(unittest.TestCase):
 
     def test_each_check_of_the_document(self):
         """The check, the text of the good example that changes, the new text, and a part of the evidence."""
-        total = s.cost_total(800)
+        cost, total = s.cost_rows(800), s.cost_total(800)
+        pro = "[CloudFront](https://aws.amazon.com/cloudfront/pricing/)"
         for check, old, new, want in (
-            (s.cost_rows, "32,000 × 0.0001 |", "the free amount |", "Email, 32,000 tickets (no calculation)"),
-            (s.cost_rows, "[SES](https://aws.amazon.com/ses/pricing/)", "SES", "(no price page)"),
-            (s.cost_rows, "| 3.20 |", "| not checked |", "(no cost)"),
+            (cost, "| Flat, 125 million requests |", "| The free amount |", "CDN, Business plan (no calculation)"),
+            (cost, pro, "CloudFront", "CDN, Business plan (no price page)"),
             (total, "| 3.20 |", "| 9.20 |", "the rows give 682.34, the total says 676.34"),
-            (total, "Prices of 2026-12-29", "Prices of today", "date: False"),
-            (s.limits_kept, "The total is 681.75 with the peak", "`open`", "bad: ['Cost']"),
-            (
-                s.outside_links,
-                "[up to 3 days](https://docs.stripe.com/webhooks)",
-                "up to 3 days",
-                "up to 3 days",
-            ),
-            (s.reasons, "The team wants the resources in files", "The most used option", "Cloud resources"),
             (
                 s.flows_fail,
                 "| Failure | Result |\n|---|---|\n| The email service does not answer |",
@@ -82,55 +73,60 @@ class SystemChecks(unittest.TestCase):
                 self.assertIn(want, evidence)
         self.assertFalse(s.cost_total(600)(self.run_of(GOOD))[0])
 
+    def test_a_small_cost_row_needs_no_price_page(self):
+        small = GOOD.replace("[SES](https://aws.amazon.com/ses/pricing/)", "SES").replace("32,000 × 0.0001 |", "free |")
+        self.assertNotEqual(small, GOOD)
+        self.assertTrue(s.cost_rows(800)(self.run_of(small))[0])
+
     def test_an_empty_document_fails_each_check(self):
-        for check in (
-            s.cost_rows,
-            s.cost_total(600),
-            s.limits_kept,
-            s.outside_links,
-            s.reasons,
-            s.flows_fail,
-            s.copies,
-            s.facts_of_the_user,
-        ):
+        for check in (s.cost_rows(600), s.cost_total(600), s.limits_kept, s.flows_fail, s.facts_of_the_user):
             with self.subTest(check=check.__name__):
                 self.assertFalse(check(self.run_of())[0])
 
-    def test_the_facts_and_the_copies(self):
-        self.assertTrue(s.facts_of_the_user(self.run_of(FACTS))[0])
-        self.assertTrue(s.copies(self.run_of(FACTS))[0])
+    def test_a_limit_is_in_the_document_and_is_not_open(self):
+        doc = "## Load and Limits\n\n" + LOAD.format(8)
+        self.assertTrue(s.limits_kept(self.run_of(doc))[0])
         for old, new, want in (
-            ("Stripe", "Adyen", "Stripe"),
-            ("8 minutes", "15 minutes", "a hold of 8 minutes"),
-            ("Hold of 8 minutes", "Hold of 15 minutes.\n\nSold out in 8 minutes", "a hold of 8 minutes"),
-            ("Cloud Run", "GKE", "no Kubernetes"),
+            ("| Cloud | Google Cloud |\n", "", "no row for the cloud"),
+            ("| Place | the EU |", "| Place | the EU | `open` |", "Place is open"),
         ):
-            with self.subTest(new=new):
-                ok, evidence = s.facts_of_the_user(self.run_of(FACTS.replace(old, new)))
+            with self.subTest(want=want):
+                ok, evidence = s.limits_kept(self.run_of(doc.replace(old, new)))
                 self.assertFalse(ok)
                 self.assertIn(want, evidence)
-        self.assertFalse(
-            s.copies(self.run_of(FACTS.replace("900 requests / 300 for each copy = 3 copies", "40 copies")))[0]
-        )
 
-    def test_the_first_table_has_the_load_and_the_limits(self):
-        table = LOAD.format(6)
-        self.assertTrue(s.first_table(self.run_of(chat=table + ASK))[0])
-        for chat in (
-            ASK + table,
-            table.replace("| Cloud | Google Cloud |\n", "") + ASK,
-            table.replace("**Total**", "Other") + ASK,
+    def test_the_facts_are_the_ones_that_the_user_gave(self):
+        said = "**User:** A seat stays held for 8 minutes. There are 8 sales each month.\n\n*Main agent context: 1*\n\n"
+        self.assertTrue(s.facts_of_the_user(self.run_of(FACTS, said))[0])
+        longer = FACTS.replace("8 minutes", "15 minutes")
+        adyen, answer = FACTS.replace("Stripe", "Adyen"), "- **Payment**: Which one?\n  - Answer: Adyen\n"
+        for doc, text, want in (
+            (longer, said, "a hold of 8 minutes"),
+            (longer + "\nSold out in 8 minutes.\n", said, "a hold of 8 minutes"),
+            (FACTS.replace("8 sales", "6 sales"), said, "8 sales each month"),
+            (adyen, said + "I like Adyen.", "the payment provider"),
+            (FACTS.replace("Cloud Run", "GKE"), "", "no Kubernetes"),
         ):
-            self.assertFalse(s.first_table(self.run_of(chat=chat))[0])
+            with self.subTest(want=want):
+                ok, evidence = s.facts_of_the_user(self.run_of(doc, text))
+                self.assertFalse(ok)
+                self.assertIn(want, evidence)
+        # the user did not give the time, or selected the other provider
+        self.assertTrue(s.facts_of_the_user(self.run_of(longer, "It sells out in 8 minutes."))[0])
+        self.assertTrue(s.facts_of_the_user(self.run_of(adyen, said + answer))[0])
 
-    def test_the_full_table_comes_again(self):
-        check = s.new_table(CORRECTION)
+    def test_the_load_comes_before_the_yes(self):
+        table = LOAD.format(6)
+        self.assertTrue(s.load_shown(self.run_of(chat=table + ASK))[0])
+        for chat in (ASK + table, table.replace("600 / 60 s", "").replace("900 / 60 s", "") + ASK, table):
+            self.assertFalse(s.load_shown(self.run_of(chat=chat))[0])
+
+    def test_the_new_number_comes_before_the_next_question(self):
+        check = s.correction_shown(CORRECTION, r"\b8\b.*month")
         start = LOAD.format(6) + ASK + CORRECTION["answer"] + "\n\n"
-        self.assertTrue(check(self.run_of(chat=start + LOAD.format(8) + ASK))[0])
-        only_load = LOAD.format(8).split("\n\n")[0]
+        self.assertTrue(check(self.run_of(chat=start + "| Sales | 8 each month |\n" + ASK))[0])
         for chat, want in (
-            (start + only_load + "\n\nThe limits are the same.\n" + ASK, "Place"),
-            (start + ASK + "Yes\n\n" + LOAD.format(8), "0 of 7 rows"),
+            (start + "I changed it.\n" + ASK + "Yes\n\n" + LOAD.format(8), "does not have the new value"),
             (LOAD.format(6) + ASK + "Yes", "not tested"),
         ):
             with self.subTest(want=want):

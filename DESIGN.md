@@ -125,6 +125,7 @@ spec-driven-development/
 │   │   ├── check_python.py        # after an edit: ruff and ty
 │   │   └── goal_check.py          # at the end of a turn: asks for the goal check if skills/ or agents/ changed
 │   └── rules/
+│       ├── evals.md               # rules for an eval and a failed check. It loads when an agent opens a case or a saved run
 │       └── spec-goal.md           # goal check. It loads when an agent opens a file of skills/ or agents/
 ├── agents/                        # 5 agents, Claude Code format. Source for the other formats
 ├── skills/
