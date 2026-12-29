@@ -6,7 +6,6 @@
   steering.py skills QUERY... [--standards] [--owner OWNER] [--min 1000] [--limit 5] [--json]
   steering.py index SKILL_DIR [--write]
   steering.py rules SKILL_DIR [--files PATH...] [--topics NAME...]
-  steering.py split SKILL_DIR
   steering.py lint SKILL_DIR [--root REPO] [--json]
   steering.py readme README [--root REPO] [--json]
 
@@ -17,7 +16,6 @@ OWNER: the GitHub owner or repository has the name of a query word, for example 
 index: print "## How to Use" and "## Rules" from the rule files. --write puts them at the end of SKILL.md.
 rules: print RULE <id> (<impact>) <title> for the files, which can be new files. --topics gives the topics that have a kind of
   task and no glob.
-split: change the old layout (references/<topic>.md) to one file for each rule.
 readme: lint a project overview of templates/README.md. REPO is the Git root of README by default.
 lint output: file:line severity RULE message. Exit code: 0 no error, 1 one or more errors, 2 wrong usage or no network.
 """
@@ -45,7 +43,6 @@ from typing import Any
 
 TOPICS = Path(__file__).resolve().parents[1] / "topics.md"
 NAME = "coding-standards"
-OLD_NAME = "coding-standard"  # the name of the skill before 2026-12-17
 FOLDERS = {
     "claude": ".claude/skills",
     "codex": ".agents/skills",
@@ -87,8 +84,6 @@ DEPTH = 5
 IMPACT = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
 SECTIONS = ["When to Apply", "How to Use", "Rules"]
 AREAS = {"all": "All areas", "be": "Backend", "fe": "Frontend", "mobile": "Mobile", "desktop": "Desktop"}
-TOPICS_LINE = "The order is the priority. Each area line has the globs of its files, or a kind of task."
-OLD_SECTIONS = ["Product", "Tech Stack", "Stack", "Structure"]  # the sections of SKILL.md before 2026-12-17
 WORDS = 20  # the most words in one sentence (ASD-STE100)
 HEAD_LINES = 60  # the lines of SKILL.md before its index
 RULE_LINES = 120  # the size warning for one rule file
@@ -474,7 +469,7 @@ def topics() -> dict[str, list[dict]]:
 
 def present(root: Path) -> list[str]:
     folders = dict.fromkeys(FOLDERS.values())
-    return [f"{f}/{n}" for f in folders for n in (NAME, OLD_NAME) if (root / f / n / "SKILL.md").is_file()]
+    return [f"{f}/{NAME}" for f in folders if (root / f / NAME / "SKILL.md").is_file()]
 
 
 def detect(root: Path) -> dict:
@@ -489,7 +484,7 @@ def detect(root: Path) -> dict:
     for pattern, kind in CONFIGS:
         for p in sorted(root.glob(pattern)):
             parts = p.relative_to(root).parts
-            if kind == "skill" and parts[-2] in (NAME, OLD_NAME):
+            if kind == "skill" and parts[-2] == NAME:
                 continue  # the coding-standards skill itself is the SKILL line
             if p.is_file() and not SKIP.intersection(parts[:-1]) and len(parts) <= DEPTH + 1:
                 configs.append({"kind": kind, "path": p.relative_to(root).as_posix()})
@@ -643,21 +638,6 @@ def body_lines(text: str) -> list[tuple[int, str, bool]]:
     return out
 
 
-def table_at(lines, start: int) -> list[tuple[int, list[str]]]:
-    """The rows of the first table after index start: (line, cells). The first row is the header."""
-    rows = []
-    for n, line, fenced in lines[start:]:
-        if fenced:
-            break
-        if line.startswith("|"):
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if not all(re.fullmatch(r":?-+:?", c) for c in cells):
-                rows.append((n, cells))
-        elif rows:
-            break
-    return rows
-
-
 SECRETS = [
     r"AKIA[0-9A-Z]{16}",
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
@@ -691,12 +671,6 @@ def matches(root: Path, g: str) -> bool:
     return False
 
 
-OPEN_MSG = (
-    "a skill holds rules only. Ask the user each open item, then write a rule or nothing. "
-    "Put a bug or a debt into the report, not into the skill."
-)
-
-
 # --- the layout: SKILL.md, rules/_topics.md and rules/<topic>/<area>-<rule>.md
 
 
@@ -720,11 +694,6 @@ class Rule:
 
 def rule_files(folder: Path) -> list[Path]:
     return sorted(p for p in (folder / "rules").rglob("*.md") if p.name != "_topics.md")
-
-
-def old_files(folder: Path) -> list[Path]:
-    """The references of the layout before 2026-12-26: one file for each topic."""
-    return sorted((folder / "references").rglob("*.md"))
 
 
 def frontmatter(text: str) -> tuple[dict[str, str], int]:
@@ -825,15 +794,6 @@ def lint(folder: Path, root: Path | None = None) -> list[Finding]:
         out.append(Finding(path.relative_to(folder).as_posix(), line, severity, rule, message))
 
     lint_skill(folder, skill, add)
-    if old_files(folder):
-        add(
-            skill,
-            1,
-            "OLD_LAYOUT",
-            "references/ has one file for each topic. The layout is now one file for each rule. "
-            "Run steering.py split <folder>, then check each rule with the user.",
-        )
-        return out  # the other checks read the new layout
     topics_ = lint_topics(folder, root, add)
     seen: dict[str, str] = {}
     for r in parse_rules(folder):
@@ -852,25 +812,15 @@ def lint_skill(folder: Path, skill: Path, add) -> None:
     lines = body_lines(text)
     meta, front = frontmatter(text)
     if meta.get("name") != NAME:
-        old = OLD_NAME in (meta.get("name"), folder.name)
-        more = f" Rename the folder {OLD_NAME}/ to {NAME}/ too." if old else ""
-        add(skill, 1, "FRONTMATTER", f'needs the line "name: {NAME}" in the frontmatter.{more}')
+        add(skill, 1, "FRONTMATTER", f'needs the line "name: {NAME}" in the frontmatter.')
     if not meta.get("description"):
         add(skill, 1, "FRONTMATTER", "needs a description. It tells the agent when to read the skill.")
     elif len(meta["description"]) > 1024:
         add(skill, 1, "FRONTMATTER", "has a description longer than 1,024 characters.")
     heads = {line[3:].strip(): (i, n) for i, (n, line, f) in enumerate(lines) if not f and line.startswith("## ")}
-    old_layout = bool(old_files(folder))
     for name in SECTIONS:
-        if name not in heads and not old_layout:
+        if name not in heads:
             add(skill, 1, "SECTION_MISSING", f'has no section "## {name}".')
-    for name in OLD_SECTIONS:
-        if name in heads:
-            add(
-                skill, heads[name][1], "OLD_SECTION", f'"## {name}": remove it. The sections are {", ".join(SECTIONS)}.'
-            )
-    if "Open" in heads:
-        add(skill, heads["Open"][1], "OPEN_SECTION", OPEN_MSG, "warning")
     if "When to Apply" in heads:
         i, n = heads["When to Apply"]
         part = [line for _, line, f in lines[i + 1 :] if not f]
@@ -887,7 +837,7 @@ def lint_skill(folder: Path, skill: Path, add) -> None:
     lint_sentences(skill, lines[front : index_at[0] if index_at else len(lines)], add)
     if index_at and index_at[1] > HEAD_LINES:
         add(skill, index_at[1], "SIZE", f"has more than {HEAD_LINES} lines before the index. Move a rule to rules/.")
-    if index_at and not old_layout:
+    if index_at:
         have = [x.rstrip() for x in text.splitlines()[index_at[1] - 1 :]]
         want = [x.rstrip() for x in render_index(folder).splitlines()]
         if have != want:
@@ -956,9 +906,7 @@ def lint_rule(folder: Path, r: Rule, topics_: dict[str, Topic], seen: dict[str, 
     for n, line, f in lines:
         if f or not line.startswith("#"):
             continue
-        if line.strip() == "## Open":
-            add(p, n, "OPEN_SECTION", OPEN_MSG, "warning")
-        elif line.strip() != "## Reference":
+        if line.strip() != "## Reference":
             add(p, n, "RULE_HEADING", 'the only heading is "## Reference". The frontmatter has the title.')
     ref_at = next((i for i, (_, line, f) in enumerate(lines) if not f and line.strip() == "## Reference"), None)
     listed = lint_reference_list(p, lines, ref_at, add)
@@ -967,20 +915,12 @@ def lint_rule(folder: Path, r: Rule, topics_: dict[str, Topic], seen: dict[str, 
     for n, line, f in block:
         if f:
             continue
-        if line.startswith("**Evidence:**"):
-            add(
-                p,
-                n,
-                "EVIDENCE_LINE",
-                'a rule has no Evidence line. Put each outside page into "## Reference".',
-                "warning",
-            )
         for url in urls_in(line):
             doc_source(p, n, url, add)
             if url not in listed:
                 add(p, n, "REFERENCE_MISSING", f'{url} is not in "## Reference".')
     label = next((k for k, (_, line, f) in enumerate(block) if not f and line.startswith("**Incorrect")), len(block))
-    why = [(n, line) for n, line, f in block[:label] if not f and line.strip() and not line.startswith("**Evidence:**")]
+    why = [(n, line) for n, line, f in block[:label] if not f and line.strip()]
     if not why:
         add(p, 1, "RULE_WHY", "needs bullets before the examples: what goes wrong without the rule, and the reason.")
     if para := next((n for n, line in why if not re.match(r"- \S|  |#", line)), None):
@@ -1096,113 +1036,10 @@ def write_index(folder: Path) -> None:
     skill = folder / "SKILL.md"
     if not skill.is_file():
         raise Stop(f"{folder} has no SKILL.md.")
-    if old_files(folder):
-        raise Stop(f"{folder} has the old layout with references/. Run steering.py split {folder} first.")
     text = read(skill)
-    m = re.search(r"^## (?:How to Use|Topics|Rules|Quick Reference)[ \t]*$", text, re.MULTILINE)
-    head = re.sub(r"\n*Generated by spec-steering from commit \w+\.\s*$", "\n", text[: m.start()] if m else text)
+    m = re.search(r"^## (?:How to Use|Rules)[ \t]*$", text, re.MULTILINE)
+    head = text[: m.start()] if m else text
     skill.write_text(head.rstrip("\n") + "\n\n" + render_index(folder), encoding="utf-8")
-
-
-# --- split: from references/<topic>.md, the layout before 2026-12-26, to one file for each rule
-
-ACRONYMS = {"api", "cli", "ui", "ux", "seo", "i18n", "a11y", "ipc", "ota", "ci", "cd", "sql", "orm"}
-OLD_AREAS = {"backend": "be", "frontend": "fe", "web": "fe", "mobile": "mobile", "desktop": "desktop"}
-OLD_TOPIC_HEAD = ["topic", "read when you touch", "or when you", "file"]  # the Topics table before 2026-12-17
-
-
-def topic_title(stem: str) -> str:
-    """The name of a topic from its file name: api-standards -> API standards."""
-    words = " ".join(w.upper() if w in ACRONYMS else w for w in stem.split("-"))
-    return words[:1].upper() + words[1:]
-
-
-def old_applies(text: str) -> dict[str, str]:
-    """reference path or rule ID -> its "Applies to" text, from the tables of an old SKILL.md."""
-    out: dict[str, str] = {}
-    lines = body_lines(text)
-    at = next((i for i, (_, line, f) in enumerate(lines) if not f and line.strip() == "## Topics"), None)
-    rows = table_at(lines, at) if at is not None else []
-    if rows and [c.lower() for c in rows[0][1]] == OLD_TOPIC_HEAD:
-        for _, cells in rows[1:]:
-            if len(cells) == 4:
-                out[cells[3].strip("`")] = ", or when you ".join(x for x in cells[1:3] if x)
-    current = None
-    for _, line, f in lines:
-        if not f and line.startswith("#"):
-            current = None
-        elif not f and line.startswith("Applies to:"):
-            current = line.split(":", 1)[1].strip()
-        elif not f and current and (m := re.match(r"- `([^`]+)`", line)):
-            out[m[1]] = current
-    return out
-
-
-def split(folder: Path) -> list[Path]:
-    """Write one file for each rule, and remove references/. The text of each rule stays the same."""
-    files = old_files(folder)
-    if not files:
-        raise Stop(f"{folder} has no references/. Its layout is not old.")
-    r = subprocess.run(
-        ["git", "-C", str(folder), "status", "--porcelain", "--", "."], capture_output=True, text=True, check=False
-    )
-    if r.returncode == 0 and r.stdout.strip():
-        raise Stop(f"{folder} has changes with no commit. Commit them first, because split removes references/.")
-    skill = read(folder / "SKILL.md")
-    applies, order = old_applies(skill), re.findall(r"references/(?:[\w-]+/)?([\w.-]+)\.md", skill)
-    found: dict[str, dict[str, str]] = {}
-    new: dict[Path, str] = {}
-    for p in files:
-        rel, text = p.relative_to(folder).as_posix(), read(p)
-        lines = body_lines(text)
-        area = "all" if p.parent.name == "references" else OLD_AREAS.get(p.parent.name, "all")
-        heads = [
-            (i, m)
-            for i, (_, line, f) in enumerate(lines)
-            if not f and (m := re.match(r"## `([^`]+)`:\s*(.*?)(?:\s*\(([A-Z]+)\))?\s*$", line))
-        ]
-        if not heads:
-            raise Stop(f'{rel} has no rule heading "## `<id>`: <rule>". Move its rules by hand.')
-        own = next(
-            (line.split(":", 1)[1].strip() for _, line, f in lines if not f and line.startswith("Applies to:")), ""
-        )
-        own = own or applies.get(rel) or next((applies[m[1]] for _, m in heads if m[1] in applies), "")
-        found.setdefault(p.stem, {})[area] = own or topic_title(p.stem).lower()
-        ref_at = next(
-            (i for i, (_, line, f) in enumerate(lines) if not f and line.strip() == "## Reference"), len(lines)
-        )
-        pages = [line for _, line, f in lines[ref_at + 1 :] if not f and line.startswith("- ")]
-        for (i, m), end in zip(heads, [*(i for i, _ in heads[1:]), ref_at]):
-            body = "\n".join(line for _, line, _ in lines[i + 1 : end]).strip()
-            old = re.search(r"^\*\*Impact:\*\* ([A-Z]+)\.[ \t]*(.*)$", body, re.MULTILINE)
-            if old:
-                body = body.replace(old[0], f"- {old[2]}" if old[2] else "").strip()
-            words = m[1].split("-")[1 if p.parent.name == "references" else 2 :] or [m[1]]
-            name = "-".join([area, *words] if area != "all" else words)
-            target = folder / "rules" / p.stem / f"{name}.md"
-            if target in new or target.exists():
-                raise Stop(f"two rules have the path {target.relative_to(folder)}. Rename one rule in {rel}.")
-            impact = m[3] or (old[1] if old else "MEDIUM")
-            tail = f"\n\n## Reference\n\n{chr(10).join(pages)}" if pages else ""
-            new[target] = f"---\ntitle: {m[2]}\nimpact: {impact}\n---\n\n{body}{tail}\n"
-    rank_ = {t: k for k, t in reversed(list(enumerate(order)))}
-    parts = [
-        "\n".join([f"## {t}: {topic_title(t)}", "", *(f"- {a}: {found[t][a]}" for a in AREAS if a in found[t])])
-        for t in sorted(found, key=lambda t: (rank_.get(t, len(rank_)), t))
-    ]
-    for path, text in new.items():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-    (folder / "rules/_topics.md").write_text("\n\n".join(["# Topics", TOPICS_LINE, *parts]) + "\n", encoding="utf-8")
-    for p in files:
-        p.unlink()
-    for d in sorted((d for d in (folder / "references").rglob("*") if d.is_dir()), reverse=True):
-        if not any(d.iterdir()):
-            d.rmdir()
-    if not any((folder / "references").iterdir()):
-        (folder / "references").rmdir()
-    write_index(folder)
-    return list(new)
 
 
 # --- readme: the project overview of templates/README.md
@@ -1379,8 +1216,6 @@ def main(argv: list[str] | None = None) -> int:
     rl.add_argument("skill_dir", type=Path)
     rl.add_argument("--files", nargs="*", default=[])
     rl.add_argument("--topics", nargs="*", default=[])
-    sp = sub.add_parser("split", help="change the old layout to one file for each rule")
-    sp.add_argument("skill_dir", type=Path)
     lt = sub.add_parser("lint")
     lt.add_argument("skill_dir", type=Path)
     lt.add_argument("--root", type=Path, help="the repository: check that each glob matches a file")
@@ -1440,14 +1275,10 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(render_index(a.skill_dir), end="")
         elif a.command == "rules":
-            if old_files(a.skill_dir) or not (a.skill_dir / "rules/_topics.md").is_file():
+            if not (a.skill_dir / "rules/_topics.md").is_file():
                 raise Stop(f"{a.skill_dir} does not have the layout with rules/.")
             for x in rules_for(a.skill_dir, a.files, a.topics):
                 print(f"RULE {x.id} ({x.impact}) {x.title}")
-        elif a.command == "split":
-            for x in split(a.skill_dir):
-                print(f"WROTE {x.relative_to(a.skill_dir)}")
-            print("Each rule has all the pages of its old file. Keep only the pages that the rule uses.")
         elif a.command == "folder":
             root = repo_root(Path.cwd())
             target = root / FOLDERS[a.harness] / NAME

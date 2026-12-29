@@ -18,7 +18,7 @@ Find each answer in the code, the README, the scripts and the config. Ask the us
 
 | Question | Look at |
 |---|---|
-| **Surface:** what does the user touch? | `python3 <folder of this file>/../spec-steering/scripts/steering.py detect` prints the project types. Web, mobile, desktop, CLI or TUI, API, library |
+| **Surface:** what does the user touch? | `python3 <folder of this file>/../spec-steering/scripts/steering.py detect` prints the project types. Web, mobile, desktop, CLI or TUI, API, library. If the script is not installed or prints no type, read the manifests |
 | **Run:** which command starts it, on which port, with which variables? | README, package scripts, `Makefile`, compose files |
 | **Data:** which migrations and seed data make it usable from an empty state? | Migration folder, seed scripts, fixtures |
 | **Login:** which test account does it use? | Seed data, `.env.example`. Never use a real account or a production key |
@@ -104,5 +104,5 @@ Tell the user:
 - The path of the skill, the tool and the features of the map.
 - Which feature you proved, with the path of the evidence. Each other feature is not proven yet.
 - Each step that the user must do before a run, for example start a simulator or log in.
-- From now on, each new design of the `spec` skill has cases for the running app, and each plan ends with a run of the app. A spec whose design is approved keeps its plan.
+- From now on, each new design of the `spec` skill has cases for the running app, and each plan ends with a run of the app. An open spec looks for the skill again before its review, and then adds the flows of this app to its plan. If a spec waits for this skill, give the command `/sdd:spec continue <name>`.
 - Commit the folder and review it as code. Run `git check-ignore -v <path of SKILL.md>` first. If it prints a rule, Git ignores the skill, and the team does not get it. Show the rule and the command `git add -f <folder>`. Run `/spec-setup verify` again after a change of the start command or the tool. The last task of a spec adds its feature to the map.

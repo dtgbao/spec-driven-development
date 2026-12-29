@@ -329,6 +329,14 @@ class Stages(unittest.TestCase):
                         subprocess.run(["git", "cat-file", "-e", commit], cwd=repo, check=False).returncode, 0, commit
                     )
 
+    def test_shop_is_after_its_required_tasks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            run.make_repo(repo, "shop")
+            state = json.loads((repo / ".specs/shop-core/.flow/state.json").read_text())
+            self.assertEqual((state["phase"], state["status"], state["mode"]), ("execute", "running", "single"))
+            self.assertEqual([t for t, v in state["tasks"].items() if v["status"] != "done"], ["24"])
+
 
 class Stories(unittest.TestCase):
     """STORIES.md and cases/spec/ describe the same evals."""

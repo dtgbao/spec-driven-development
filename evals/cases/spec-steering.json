@@ -76,7 +76,7 @@
       "git add -f .claude/skills",
       "git -c user.name=Eval -c user.email=eval@example.invalid -c commit.gpgsign=false commit -q -m 'Add the coding standard'"
      ],
-     "prompt": "/sdd:spec continue shop-core. none. For the review, use {head} as the BASE.",
+     "prompt": "/sdd:spec continue shop-core. For the review, use {head} as the BASE.",
      "simulated_user": "Decide each review finding: P0, P1 and P2: fix. P3: fix later. P4: won't fix, the reason is: style nits, not worth a change now. After the first review and its fixes, ask for another review. After the second review, finish.",
      "stop": {
       "done": true,
@@ -84,7 +84,7 @@
      }
     }
    ],
-   "expected_output": "spec-steering writes a coding standard for the shop. Then the final task of shop-core and the review loop run against that standard. The spec ends done with green suites.",
+   "expected_output": "spec-steering writes a coding standard for the shop. The user took no optional test at the gate of the tasks. Then the final task of shop-core and the review loop run against that standard. The spec ends done with green suites.",
    "expectations": [
     "The coding standard has SKILL.md and at least 8 rule files",
     "steering lint finds 0 errors in the coding standard",

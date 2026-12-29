@@ -1,0 +1,6 @@
+- **Outcome:** A small web shop: a catalog with search and a product page, a cart for each guest, a checkout with a fake payment, the order history of the session, and seed data.
+- **User:** A guest shopper, with a session and no account.
+- **Why now:** The team needs a small and realistic shop, so that later changes have an app to start from.
+- **Success criteria:** A shopper searches for a product, puts it in the cart, checks out and sees the order. Typical input: 1 to 5 products from the seed data, and an address in the United States. Both test suites pass.
+- **Constraint:** PostgreSQL in Docker with Alembic, FastAPI, SQLAlchemy, Pydantic and pytest. Next.js with TypeScript, Tailwind CSS, shadcn/ui and Vitest. No external service. Each dependency has a pinned version.
+- **Out of scope:** Stock reservation during checkout, discount codes, the admin role, product management, and a waitlist.

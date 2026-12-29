@@ -49,8 +49,6 @@ BAD = [
         "```python\n" + "#\n" * 120 + "def test_loan_limit",
         "120 lines",
     ),
-    ("OPEN_SECTION", "warning", S, "## When to Apply", "## Open\n\n- Local time.\n\n## When to Apply", "rules only"),
-    ("OPEN_SECTION", "warning", TEST, "**Incorrect", "## Open\n\n**Incorrect", "rules only"),
     ("SECTION_MISSING", "error", S, "## When to Apply", "## When to Use", "When to Apply"),
     ("SECTION_MISSING", "error", S, "## Rules", "## Each rule", "Rules"),
     (
@@ -126,7 +124,6 @@ BAD = [
     ("DOC_SOURCE", "error", KEY, PAGE, "https://vercel-react-kit.surge.sh/rules", "surge.sh is not evidence"),
     ("DOC_SOURCE", "error", KEY, PAGE, "http://docs.python.org/3.14/", "not https"),
     ("RULE_PARAGRAPH", "error", LOAN, "\n\n**Incorrect", "\n**Incorrect", "empty line"),
-    ("EVIDENCE_LINE", "warning", LOAN, "**Correct", "**Evidence:** `a.py:7`\n\n**Correct", "no Evidence line"),
     ("REFERENCE_MISSING", "error", LOAN, "**Correct", "See https://docs.python.org/3/.\n\n**Correct", "not in"),
     ("REFERENCE_LIST", "error", KEY, "- Mapping types, dict: https", "- https", "one URL"),
     ("REFERENCE_LIST", "error", KEY, "\n## Reference\n", "\n## Reference\n\n## More\n", "last section"),
@@ -200,9 +197,8 @@ class LintTests(unittest.TestCase):
                 )
 
     def test_table_has_each_rule_of_the_script(self):
-        """OLD_LAYOUT and OLD_SECTION are for skills of an old form. DESIGN.md §10 removes them, so they have no case."""
         rules = set(re.findall(r"add\(.*?'([A-Z][A-Z_]{2,})'", ONE_LINE))
-        self.assertEqual(rules - {"OLD_LAYOUT", "OLD_SECTION"}, {b[0] for b in BAD})
+        self.assertEqual(rules, {b[0] for b in BAD})
 
     def test_code_fences_are_not_structure(self):
         p = self.dir / LOAN

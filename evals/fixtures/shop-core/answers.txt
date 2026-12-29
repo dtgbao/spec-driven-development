@@ -1,0 +1,11 @@
+== understanding
+Q: Which decisions settle the open points: the session, the stock, the money, the address and the search?
+A: A random session ID is in a cookie from the first cart request. A paid order lowers the stock. The cart never holds more than the stock. A product with stock 0 shows "Out of stock". Amounts are US dollars with two decimals. The search finds a part of the product name in upper or lower case, and it has no pages.
+
+== requirements
+Q: Do you accept an order total with no tax and no shipping fee?
+A: Yes. The total is the sum of the line totals.
+
+== design
+Q: Do you accept pytest and Vitest only, with no end-to-end tests?
+A: I want end-to-end tests for the critical flow: search, add to cart, check out, see the order. They stay optional. Playwright is correct.

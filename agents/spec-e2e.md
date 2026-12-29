@@ -16,12 +16,12 @@ The prompt has one of these lines. The last two have no `VERIFIED` command:
 
 ## Steps
 
-1. Read the `SKILL` file. Then read `features/README.md` and each feature file that a case uses.
-2. Do `Launch`, then `Doctor`. Start the app of this checkout, not an instance that already runs.
+1. Read the `SKILL` file. If it has a folder `features/`, also read its `README.md` and each feature file that a case uses. A person can have written the skill in another form: then take the start, the actions and the cleanup from its text.
+2. Start the app as the skill says: `Launch`, then `Doctor`, if it has these parts. Start the app of this checkout, not an instance that already runs.
 3. For each case, do the flow through the real user path, with the tool that the skill names. Use the exact data of the case.
 4. Save the evidence in the `EVIDENCE` folder: the state before, the action and the result. Check the side effect too, such as a saved row or a sent mail. If an action changes a value, read the value before the action and after it.
 5. Compare the result with `Expected`. Look at the evidence before you decide. An image that you did not open proves nothing.
-6. Do `Cleanup`, also after a failure. Make sure that the evidence is still there.
+6. Do `Cleanup`, also after a failure. If the skill has no such part, stop the processes that you started. Make sure that the evidence is still there.
 7. Write `report.json` in the `EVIDENCE` folder.
 8. For a `TASK`: if its `_Files_` line names a feature file, write the flow that you did into it, in the form of the other feature files. Then run the `VERIFIED` command, for each result. After a `fail` or a `blocked` it is most important: it opens the task that must correct the app, or it stops for the user.
 

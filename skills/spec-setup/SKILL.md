@@ -33,5 +33,3 @@ Claude Code needs no setup of the subagents. The plugin supplies them with defau
 10. Look at the manifests, the settings and the CI files. Name each language that has no lint, format or type tool in one short item. If each one has its tools, say nothing. Say that the next `/sdd:spec new` offers to add it. Do not add it here.
 
 To remove the files: `SETUP remove <harness> --scope <scope>`. It deletes only files that setup wrote and that nobody changed.
-
-An older version also wrote the subagents `spec-author` and `spec-diagnoser`. The plugin does not use them now. If such a file exists, tell the user that they can delete it.

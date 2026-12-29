@@ -158,7 +158,7 @@ class FindTests(Repo):
         self.assertIn("[Accepted] Use Redis", out)
         self.assertNotIn("CONFLICT", out)
 
-    def test_the_form_before_2026_12_26_is_another_convention(self):
+    def test_a_status_heading_is_another_convention(self):
         self.put("docs/adr/0001-use-x.md", "# ADR-0001: Use X\n\n## Status\n\nAccepted\n\n## Date\n\n2026-01-01\n")
         out = self.run_adr("find")[1]
         self.assertIn("NEXT 0002 FORMAT other\n  0001-use-x.md [Accepted] ADR-0001: Use X", out)

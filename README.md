@@ -165,8 +165,6 @@ It writes a rule only if no test, linter, formatter or decision record catches a
 
 `spec.py` gives each task only the rules that match its files. The main agent, the implementer and the reviewer then obey those rules.
 
-A skill of an older version has one file for each topic. `/spec-steering update` splits it.
-
 `/spec-steering readme` writes the product, the structure, the stack and the commands into `README.md`. These are the three Kiro files `product.md`, `structure.md` and `tech.md` in one file. It keeps the sections that a person wrote. Then it adds the line `Project overview: README.md` to `AGENTS.md`. `steering.py readme` checks the sections, the tree paths, the command paths, the versions and the pointer.
 
 ## Architecture decisions

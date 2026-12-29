@@ -20,7 +20,7 @@ This file states the agreed design and the reason for each choice. [GLOSSARY.md]
 - For a choice that no table has, for example in Go or Rust, `spec-explorer` researches with the same method.
 - The plugin is not published, so no rule and no parser is for an old format.
 
-### What the code does not have yet
+### The change of 2026-12-29
 
 The user agreed on this design on 2026-12-29. The work has four parts, on a branch of its own:
 
@@ -29,7 +29,7 @@ The user agreed on this design on 2026-12-29. The work has four parts, on a bran
 | 1. Templates and phase files | Done | Success Criteria and Out of Scope, every option by popularity, a design approach as the first ADR, the place of the later findings, less form in the working files |
 | 2. `spec_lint.py` | Done | 74 rules became 34 (§9), and each finding is an error. `spec.py reason` is gone. The `tests` of a task name its test files. The gate shows what two removed rules checked |
 | 3. `spec.py` | Done | No language list, no reader of test output and no old state. `checks.py` is gone. New records: the offers, the time limit, the tools, the skip of the app and a bug with no proof. One gate for a sync |
-| 4. The other skills, the agents and the eval fixtures | Open | They follow parts 2 and 3. The saved spec of the fixture `shop` still has the old form |
+| 4. The other skills, the agents and the eval fixtures | Done | No support for an old skill form: `steering.py split` and its findings are gone. `spec-adr` records a design approach that the code already has. `spec-e2e` can use a verify skill that a person wrote. `spec.py` plays the documents of the fixture `shop` |
 
 **Form of the working files.** A script checks only what it must read:
 
@@ -1062,9 +1062,8 @@ each framework ─────────→ skills --standards ──→ SKILL
 
 `steering.py index <folder> [--write]` makes `## How to Use` and `## Rules`. `steering.py rules <folder> --files … --topics …` prints the rules for a change, also for files that do not exist yet.
 
-`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `WHEN_LIST`, `INDEX_STALE`, `TOPIC_FORM`, `GLOB`, `GLOB_NO_MATCH`, `SECRET`, `RULE_FILE`, `RULE_TITLE`, `RULE_IMPACT`, `RULE_HEADING`, `RULE_WHY`, `RULE_BULLET`, `LONG_SENTENCE`, `RULE_PARAGRAPH`, `RULE_EXAMPLE`, `DOC_SOURCE`, `REFERENCE_LIST`, `REFERENCE_MISSING`, `EVIDENCE_LINE`, `OPEN_SECTION`.
+`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `WHEN_LIST`, `INDEX_STALE`, `TOPIC_FORM`, `GLOB`, `GLOB_NO_MATCH`, `SECRET`, `RULE_FILE`, `RULE_TITLE`, `RULE_IMPACT`, `RULE_HEADING`, `RULE_WHY`, `RULE_BULLET`, `LONG_SENTENCE`, `RULE_PARAGRAPH`, `RULE_EXAMPLE`, `DOC_SOURCE`, `REFERENCE_LIST`, `REFERENCE_MISSING`.
 
-- `EVIDENCE_LINE` and `OPEN_SECTION` are warnings. `update` uses them to find an old form.
 - `DOC_SOURCE` reports a URL that is not https. It also reports a forum, a blog host, skills.sh or a link shortener.
 - `REFERENCE_MISSING` reports a URL in a rule that `## Reference` does not list.
 - With `--root`, the lint checks that each glob of `_topics.md` matches a file.
@@ -1140,6 +1139,7 @@ each framework ─────────→ skills --standards ──→ SKILL
 - If no source names a rejected option, the record says so: `**Rejected:** No alternative recorded: <reason>`. Without this line, an agent invents an option.
 - `adr.py lint` checks: `NAME`, `NUMBER`, `LABEL`, `STATUS`, `SUPERSEDE` (both records name each other), `DATE`, `REJECTED`, `CONSEQUENCE`, `LINK`, `SPEC_FILE`, `PLACEHOLDER` and `LONG` (30 lines, and 3 sentences in Context and Decision).
 - The lint cannot see if a decision is significant or if a reason is true. The user selects the decisions and reads the files.
+- A choice that keeps the present code gets no record, with two exceptions: the user refused a real alternative, or it is the design approach. Without the record, the next spec asks again.
 
 ## 12. Context plan
 

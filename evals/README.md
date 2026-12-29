@@ -26,7 +26,7 @@ Two kinds of eval exist:
 | `cases.py` | Loads the evals of each JSON file under `cases/`. `run.py` and `grade.py` import it. An eval id is unique over all files. |
 | `fixtures/lending/` | The lending library app. Eval 24, `tests/test_spec.py`, `tests/test_adr.py` and `tests/test_steering.py` use it. |
 | `fixtures/fresh/` | A new bookings project: a README and two manifests with pinned versions. No code. |
-| `fixtures/shop/` | The shop-core app at the end of the old eval 6: FastAPI, Postgres, Next.js, and `.specs/shop-core/` after its required tasks in single mode. Its state and its spec have the old form, so part 4 of DESIGN.md must renew it. Evals 25 and 27 use it. |
+| `fixtures/shop/` | The shop-core app at the end of the old eval 6: FastAPI, Postgres, Next.js, and a spec after its required tasks in single mode. `fixtures/shop-core/` has the documents and the answers. `spec.py` plays them, so a change of the state format needs no new fixture. Evals 25 and 27 use it. |
 | `fixtures/expenses/` | An expense-report app with modules to reuse and offline editions of three cloud SDKs. Python standard library only. Eval 37 uses it. |
 | `fixtures/expenses-upload/` | The artifacts and the answers of the user for a spec over `expenses`. `make_repo.py` plays them through `spec.py` up to a gate. Eval 35 starts at the gate `design`. |
 | `fixtures/assets/` | The artifacts and the answers of the user for a design-first spec over `fresh`. `make_repo.py` plays them as `assets-high/<gate>`. `design.md` has three planted defects: do not correct them. Eval 36 starts at the gate `design`. |
@@ -204,7 +204,6 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
       - A rule with no docs page can cite its skill, if the user approves it. The skill must come from the framework team or have 10,000 installs. A rule about a framework API still needs the docs page.
       - The user sees the list by topic, and can drop a topic or a rule.
     - **Use in `spec`:** `spec.py` matches the files of a task with the globs. Only the matching rule lines go into its extract. The agent opens a rule file for the example. `spec-explorer` selects a topic with no glob. The standards reviewer gets each rule line that matches the change.
-    - **Old layout:** the lint reports `OLD_LAYOUT`. `update` splits the files with a script, and then applies the filter with the user. Until then, `spec` gives only the old `SKILL.md`.
   - **The user agreed on this design for static analysis (2026-12-26). Built on 2026-12-26 (DESIGN.md §8, Static analysis), and no run has checked it yet:**
     - **Why:** the app of this run has only `tsc` in its build script after 26 tasks. It has no linter, no formatter and no type check for Python. No stack table names such a tool.
     - **Selection:** each stack table gets the rows `Lint`, `Format` and `Types`. The user selects them with the library list in the approach step, as one question for each language. `spec-steering` runs later, so it knows what the linter catches.
@@ -239,7 +238,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
       - In normal use, a user loses data or sees the data of another user.
       - A security hole.
       - The app does not build or start, or a test fails.
-    - **`### Ready when`** is a new part of `requirements.md`. The interview asks for the main flows and the typical inputs, with example files if the user has them. The reviewer, the tests and the final check use this list. The user gave such a list only at the end of this run: three files in `assets/fixtures/`.
+    - **`### Success Criteria`** is a new part of `requirements.md`. The interview asks for the main flows and the typical inputs, with example files if the user has them. The reviewer, the tests and the final check use this list. The user gave such a list only at the end of this run: three files in `assets/fixtures/`.
     - **Rounds:** one full review, then one check of the fixes. The check reads only the changed lines, and reports only blockers. Another review runs only if the user asks.
     - **The same kind again:** if a fix gives a new blocker of the same kind, the agent makes no more patches. It asks the user to select a general safe rule, a design change or later.
     - **Below the bar:** a finding goes to later with no question. The message says "Ready to merge, <n> findings for later", with the link to the report. The user can name one to fix now. The next review gets the later list, and does not report those findings again.

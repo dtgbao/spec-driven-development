@@ -6,7 +6,7 @@ Usage: make_repo.py TARGET_DIR [lending|fresh|shop|expenses|assets-app|expenses-
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
 shop:    the shop-core app at the end of the old eval 6: the code and .specs/shop-core after the required tasks of single mode.
-         No commit, as in that run. @PLUGIN@ in the spec state becomes the path of this plugin.
+         No commit, as in that run. spec.py plays the documents of shop-core/, so a change of the state format needs no new fixture.
 expenses: expense reports with modules to reuse (settings, errors, retry, file checks) and three offline cloud SDKs.
          The history gives the reason of each module.
 assets-app: the asset storage of eval 1, mostly rewritten after the run. Evals 3 to 23 change it. It has no .specs folder. One commit.
@@ -66,6 +66,20 @@ SAVED = {  # fixture folder: the spec, its workflow, the request, and for each g
         },
     ),
 }
+SAVED["shop-core"] = (
+    "shop-core",
+    "requirements-first",
+    (
+        "Build a small web shop for guests: a catalog with search, a cart for each session, a checkout with a fake payment, "
+        "the order history, and seed data with 20 products in 4 categories."
+    ),
+    {
+        "understanding": "Yes, the intent is correct.",
+        "requirements": "Yes, approved. No analysis.",
+        "design": "Yes, the design is approved.",
+        "tasks": "I approve tasks.md. Use single mode.",
+    },
+)
 ASSETS = (
     "asset-storage",
     "design-first",
@@ -210,20 +224,25 @@ def invoices_go(repo: Path) -> None:
     git(repo, "commit", "-q", "-m", "Send each invoice by email\n\nThe queue keeps the answer fast.", date="2026-09-14")
 
 
-def overlay(repo: Path, src: Path) -> None:
-    """Copy a fixture folder with a .specs folder into the repository."""
-    shutil.copytree(src, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
-    (repo / ".specs/gitignore").rename(
-        repo / ".specs/.gitignore"
-    )  # in this plugin, the file would hide .flow/ from Git
-    for p in (repo / ".specs").rglob("*"):
-        if p.is_file() and "@PLUGIN@" in (text := p.read_text(encoding="utf-8")):
-            p.write_text(text.replace("@PLUGIN@", str(PLUGIN)), encoding="utf-8")
+def shop_app(repo: Path) -> None:
+    ignored = ("__pycache__", ".venv", "node_modules", ".next", ".*_cache")  # a developer can have started the app here
+    shutil.copytree(FIXTURES / "shop", repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns(*ignored))
+    git(repo, "init", "-q", "-b", "main")
 
 
 def shop(repo: Path) -> None:
-    overlay(repo, FIXTURES / "shop")
-    git(repo, "init", "-q", "-b", "main")
+    """The spec after its required tasks. The code is there, so no test runs again: only the state gets the results."""
+    saved_spec(repo, "shop-core", "tasks")
+    run, quote = flow(repo, "shop-core"), SAVED["shop-core"][3]["tasks"]
+    run("optional", "none", "--quote", "No optional tests.")
+    run("approve", "--quote", quote)
+    run("mode", "single", "--quote", quote)
+    path = repo / ".specs/shop-core/.flow/state.json"
+    state = json.loads(path.read_text(encoding="utf-8"))
+    for task in state["tasks"].values():
+        if task["kind"] != "final":
+            task.update(status="done", **({"skipped": True} if task["kind"] == "e2e" else {}))
+    path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
 
 
 def expenses(repo: Path) -> None:
@@ -318,10 +337,12 @@ def no_offers(repo: Path, *languages: str) -> None:
 def saved_spec(repo: Path, fixture: str, gate: str) -> None:
     """Play the saved artifacts through spec.py, up to the open gate."""
     level = LEVELS.get(fixture)
-    {"assets-high": fresh, "asset-storage": empty, "invoices-go": invoices_go}.get(fixture, expenses)(repo)
+    {"assets-high": fresh, "asset-storage": empty, "invoices-go": invoices_go, "shop-core": shop_app}.get(
+        fixture, expenses
+    )(repo)
     new = fixture in ("assets-high", "asset-storage")  # no source code exists
     if not new:
-        no_offers(repo, "Go" if fixture == "invoices-go" else "Python")
+        no_offers(repo, *{"invoices-go": ["Go"], "shop-core": ["Python", "TypeScript"]}.get(fixture, ["Python"]))
     name, workflow, request, gates = SAVED[fixture]
     src, spec, run = FIXTURES / ("assets" if level else fixture), repo / ".specs" / name, flow(repo, name)
     answers = dict(part.split("\n", 1) for part in (src / "answers.txt").read_text().split("== ")[1:])
@@ -345,9 +366,9 @@ def saved_spec(repo: Path, fixture: str, gate: str) -> None:
         state = json.loads((spec / ".flow/state.json").read_text(encoding="utf-8"))
         # The saved design has the approach that the user selected.
         if phase == "design" and state["approach"] is None:
-            run(
-                "approach", f"Q: Do you want the approach and the stack of this design?\n{LIBRARIES}\nA: Yes, use them."
-            )
+            own = src / "approach.md"
+            text = f"Q: Do you want the approach and the stack of this design?\n{LIBRARIES}\nA: Yes, use them."
+            run("approach", own.read_text(encoding="utf-8") if own.is_file() else text)
             if "project" in state:  # no source code exists
                 run("project", FOLDERS, *DESIGN, "--standards", "no", "--verify", "no")
         shutil.copy(src / f"{phase}.md", spec / f"{phase}.md")
@@ -416,8 +437,8 @@ def main() -> int:
         return 0
     if kind != "lending":
         {"fresh": fresh, "shop": shop, "expenses": expenses, "assets-app": assets_app}[kind](repo)
-        if kind != "fresh":  # a new project gets the questions of its own round
-            no_offers(repo, "Python", *["TypeScript"] * (kind == "shop"))
+        if kind not in ("fresh", "shop"):  # a new project gets the questions of its own round. shop() records its own
+            no_offers(repo)
         print(repo)
         return 0
     shutil.copytree(APP, repo, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))

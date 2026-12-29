@@ -14,7 +14,13 @@ The spec-driven-development plugin needs a small, realistic web shop to explore 
 - Test commands: `cd backend && pytest` and `cd frontend && npx vitest run`.
 - The shop has these features and no others.
 
-### Out of Scope
+### Success Criteria
+
+- **Flow:** A shopper searches for a product, puts it in the cart, checks out, and sees the order ID and the total.
+- **Flow:** A shopper opens the order history and sees the orders of the session.
+- **Typical input:** A cart with 1 to 5 products from the seed data, and an address in the United States.
+
+## Out of Scope
 
 - Stock reservation during checkout.
 - Discount codes.

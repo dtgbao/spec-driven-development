@@ -11,7 +11,7 @@ You write one file for each decision. The code shows what exists. An ADR gives t
 - `ADR` is `python3 <folder of this file>/scripts/adr.py`.
 - `SPEC` is `python3 <folder of this file>/../spec/scripts/spec.py`.
 
-Run both from the repository of the user. Write each command in full. Read `templates/adr.md` before you write.
+If the `spec` skill is not installed, leave out each `SPEC` command, and read the documents of `.specs/` yourself. Run both from the repository of the user. Write each command in full. Read `templates/adr.md` before you write.
 
 ## 1. Select the source
 
@@ -36,13 +36,14 @@ Run `ADR find`. It prints each ADR folder with the next number and the format, t
 2. Each `DECISION` line is a candidate. Read these parts of `design.md`: Design Approach, Key Decisions, Alternatives Considered, Blast Radius, and Migration and Compatibility.
 3. Read the Introduction of `requirements.md` or `bugfix.md` for the context.
 4. Take the rejected options only from the design. If it names none for a decision, write `No alternative recorded` with the reason. An option that you infer is not a rejected option.
-5. For a `finished` spec, compare each decision with the code of today. The code is the source of truth. If they differ, tell the user, and use section 4 for that decision.
+5. For the design approach of a repository with code, the design gives the name. The code gives the folders and the imports, so also do section 4 for it.
+6. For a `finished` spec, compare each decision with the code of today. The code is the source of truth. If they differ, tell the user, and use section 4 for that decision.
 
 ## 4. Read the code
 
 The code is the source of truth for the decision. It does not give the reason.
 
-1. If the user gave no path or topic, look at these places: the manifests, the storage and its schema, the public interfaces, the module boundaries, the authentication, and the deployment files.
+1. If the user gave no path or topic, look at these places: the design approach (where the rules live, and what each folder can import), the manifests, the storage and its schema, the public interfaces, the module boundaries, the authentication, and the deployment files.
 2. Find the decision in the code.
 3. Find the reason. Run `git log -S '<symbol>' -- <path>` and read the commit messages. Then read the comments, the docs and the specs in `.specs/`. The commit that made the choice gives the date. The record names no commit.
 4. If a document and the code differ, record what the code does. Tell the user about the difference.
@@ -57,7 +58,7 @@ The code is the source of truth for the decision. It does not give the reason.
 
    Examples are the design approach, a framework or a large dependency, a data model, an authentication method, an API style, hosting, the owner of a state, and the owner of the commit (the service, the adapter or the request). These are not significant:
    - A name, a local function, a check order, or a bug fix of a few lines.
-   - A choice that keeps what the code already does, or that one criterion asks for.
+   - A choice that one criterion asks for, or that keeps what the code already does. Two cases are significant: the user refused a real alternative to keep it, or it is the design approach of the app. Without these records, the next spec asks again.
    - A coding rule. It goes into `coding-standards`.
 2. Show one line for each candidate: record or skip, and the reason. If none is significant, recommend to record none. Ask which ones to record. If the user already selected them, do not ask again.
 3. Write nothing before the yes. Then write one file for each decision, with the next number.
