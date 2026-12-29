@@ -36,14 +36,6 @@ BAD = [
         "FRONTMATTER",
         "error",
         S,
-        "name: coding-standards",
-        "name: coding-standard",
-        "Rename the folder coding-standard/",
-    ),
-    (
-        "FRONTMATTER",
-        "error",
-        S,
         "description: Coding standards of this repository, with the reason for each rule. Use before you write, change, review or plan code here.",
         "description:",
         "description",
@@ -61,8 +53,6 @@ BAD = [
     ("OPEN_SECTION", "warning", TEST, "**Incorrect", "## Open\n\n**Incorrect", "rules only"),
     ("SECTION_MISSING", "error", S, "## When to Apply", "## When to Use", "When to Apply"),
     ("SECTION_MISSING", "error", S, "## Rules", "## Each rule", "Rules"),
-    ("OLD_SECTION", "error", S, "## When to Apply", "## Tech Stack\n\n## When to Apply", "Tech Stack"),
-    ("OLD_SECTION", "error", S, "## When to Apply", "## Product\n\n## When to Apply", "Product"),
     (
         "WHEN_LIST",
         "error",
@@ -159,53 +149,6 @@ BAD = [
         "code block",
     ),
 ]
-OLD_FILE = """# Error handling
-
-Errors of the loans.
-
-Applies to: `src/**/*.py`, or when you add an error
-
-| ID | Impact | Rule |
-|---|---|---|
-| `err-wrap-driver` | HIGH | Hide the driver |
-| `err-one-log` | LOW | Log one time |
-
-## `err-wrap-driver`: Hide the driver (HIGH)
-
-- A caller must not know the driver.
-
-**Incorrect (x):**
-
-```python
-## not a heading
-```
-
-**Correct (y):**
-
-```python
-b
-```
-
-## `err-one-log`: Log one time (LOW)
-
-- Two logs hide the cause.
-
-**Incorrect (x):**
-
-```python
-a
-```
-
-**Correct (y):**
-
-```python
-b
-```
-
-## Reference
-
-- logging: https://docs.python.org/3.14/library/logging.html
-"""
 
 
 def run(*args):
@@ -257,8 +200,9 @@ class LintTests(unittest.TestCase):
                 )
 
     def test_table_has_each_rule_of_the_script(self):
+        """OLD_LAYOUT and OLD_SECTION are for skills of an old form. DESIGN.md §10 removes them, so they have no case."""
         rules = set(re.findall(r"add\(.*?'([A-Z][A-Z_]{2,})'", ONE_LINE))
-        self.assertEqual(rules, {b[0] for b in BAD} | {"OLD_LAYOUT"})
+        self.assertEqual(rules - {"OLD_LAYOUT", "OLD_SECTION"}, {b[0] for b in BAD})
 
     def test_code_fences_are_not_structure(self):
         p = self.dir / LOAN
@@ -321,79 +265,6 @@ class LintTests(unittest.TestCase):
         self.assertLess(text.index("report-stores-no-figure"), text.index("loan-changes-in-library"))
         self.assertEqual(steering.lint(self.dir, APP), [])
         self.assertEqual(run("index", self.dir)[1], "## How to Use" + text.split("## How to Use", 1)[1])
-
-    def old(self) -> Path:
-        """A skill of the layout before 2026-12-26, with a topic of one area."""
-        shutil.rmtree(self.dir / "rules")
-        s = self.dir / S
-        head = s.read_text(encoding="utf-8").split("## How to Use")[0]
-        s.write_text(
-            head
-            + "## Topics\n\n| 1 | [api](references/backend/api-standards.md) |\n| 2 | references/error-handling.md |\n",
-            encoding="utf-8",
-        )
-        api = (
-            OLD_FILE.replace("`err-", "`be-api-")
-            .replace("Hide the driver", "Hide the table")
-            .replace("Log one time", "Trace one time")
-            .replace("`src/**/*.py`, or when you add an error", "`src/lending/*.py`")
-        )
-        make(self.dir, {"references/error-handling.md": OLD_FILE, "references/backend/api-standards.md": api})
-        return s
-
-    def test_the_old_layout_is_one_error(self):
-        self.old()
-        self.assertEqual([f.rule for f in steering.lint(self.dir, APP)], ["OLD_LAYOUT"])
-        self.assertEqual(run("rules", self.dir)[0], 2)
-        self.assertEqual(run("index", self.dir, "--write")[0], 2)
-
-    def test_split_writes_one_file_for_each_rule(self):
-        s = self.old()
-        code, out, _ = run("split", self.dir)
-        self.assertEqual(code, 0)
-        self.assertIn("WROTE rules/api-standards/be-wrap-driver.md\n", out)
-        self.assertFalse((self.dir / "references").exists())
-        self.assertEqual(steering.lint(self.dir, APP), [])
-        rule = (self.dir / "rules/error-handling/wrap-driver.md").read_text(encoding="utf-8")
-        self.assertTrue(rule.startswith("---\ntitle: Hide the driver\nimpact: HIGH\n---\n\n- A caller must"))
-        self.assertIn("## not a heading", rule)
-        self.assertNotIn("Log one time", rule)
-        self.assertTrue(rule.endswith("- logging: https://docs.python.org/3.14/library/logging.html\n"))
-        topics = (self.dir / P).read_text(encoding="utf-8")
-        self.assertIn("## api-standards: API standards\n\n- be: `src/lending/*.py`\n", topics)
-        self.assertIn("- all: `src/**/*.py`, or when you add an error\n", topics)
-        self.assertLess(topics.index("api-standards"), topics.index("error-handling"))
-        self.assertNotIn("## Topics", s.read_text(encoding="utf-8"))
-        self.assertEqual(run("split", self.dir)[0], 2)
-
-    def test_split_takes_the_globs_of_the_first_layout(self):
-        s = self.old()
-        shutil.rmtree(self.dir / "references/backend")
-        p = self.dir / "references/error-handling.md"
-        text = p.read_text(encoding="utf-8").replace("Applies to: `src/**/*.py`, or when you add an error\n\n", "")
-        p.write_text(text.replace(" (HIGH)\n", "\n\n**Impact:** HIGH. The driver changes.\n"), encoding="utf-8")
-        s.write_text(
-            s.read_text(encoding="utf-8").split("## Topics")[0]
-            + "## Topics\n\n| Topic | Read when you touch | Or when you | File |\n|---|---|---|---|\n"
-            "| Errors | `src/**/*.py` | add an error | references/error-handling.md |\n\nGenerated by spec-steering from commit 5c4bfcd.\n",
-            encoding="utf-8",
-        )
-        self.assertEqual(run("split", self.dir)[0], 0)
-        self.assertEqual(steering.lint(self.dir, APP), [])
-        self.assertIn("- all: `src/**/*.py`, or when you add an error", (self.dir / P).read_text(encoding="utf-8"))
-        self.assertIn("- The driver changes.", (self.dir / "rules/error-handling/wrap-driver.md").read_text())
-
-    def test_split_needs_a_commit_first(self):
-        self.old()
-        git = ("git", "-C", str(self.dir), "-c", "user.name=t", "-c", "user.email=t@example.com")
-        subprocess.run([*git, "init", "-q"], check=True)
-        code, _, err = run("split", self.dir)
-        self.assertEqual(code, 2)
-        self.assertIn("Commit them first", err)
-        self.assertTrue((self.dir / "references/error-handling.md").is_file())
-        subprocess.run([*git, "add", "-A"], check=True)
-        subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
-        self.assertEqual(run("split", self.dir)[0], 0)
 
     def test_exit_codes_and_output(self):
         self.assertEqual(run("lint", GOOD)[0], 0)
@@ -561,12 +432,6 @@ class DetectTests(unittest.TestCase):
     def test_present_skill_in_any_folder(self):
         make(self.root, {".agents/skills/coding-standards/SKILL.md": "---\n"})
         self.assertEqual(steering.detect(self.root)["skills"], [".agents/skills/coding-standards"])
-
-    def test_present_skill_with_the_old_name(self):
-        make(self.root, {".claude/skills/coding-standard/SKILL.md": "---\n"})
-        r = steering.detect(self.root)
-        self.assertEqual(r["skills"], [".claude/skills/coding-standard"])
-        self.assertEqual(r["configs"], [])
 
     def test_each_topic_row_is_a_folder_name(self):
         rows = [r for kind in steering.topics().values() for r in kind]

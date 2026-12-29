@@ -321,14 +321,6 @@ class GateTests(Flow):
         self.assertIn("Use Celery", self.stops(2, "approach", "--none", "one more field"))
         self.stops(2, "park", " ")
 
-    def test_an_older_spec_is_refused(self):
-        self.intake()
-        state = self.state
-        for old in ({**state, "schema": 1}, {k: v for k, v in state.items() if k != "schema"}):
-            (self.work / "state.json").write_text(json.dumps(old))
-            self.assertIn("older version", self.stops(2, "next"))
-        self.assertIn("older version", self.run_cmd("status")[1])
-
     def test_gate_order_and_files(self):
         self.intake()
         self.assertEqual(self.state["phase"], "requirements")
@@ -662,23 +654,6 @@ class StartTests(Flow):
         p.write_text(p.read_text().replace("        loan.due += ", LIMIT + "        loan.due += "))
         self.ok("green", "3")
         return self.ok("wave")
-
-
-class SkipTests(Flow):
-    def test_green_refuses_a_new_skipped_test(self):
-        self.to_execute()
-        self.ok("wave")
-        self.put("tests/test_renew.py", TEST_RENEW)
-        self.ok("red", "1")
-        self.code(RENEW)
-        self.put(
-            "tests/test_renew.py",
-            TEST_RENEW
-            + "\n\nclass Later(unittest.TestCase):\n    @unittest.skip('later')\n    def test_later(self):\n        pass\n",
-        )
-        self.assertIn("more tests are skipped", self.stops(1, "green", "1"))
-        self.put("tests/test_renew.py", TEST_RENEW)
-        self.ok("green", "1")
 
 
 class BugfixFix(Flow):
@@ -1578,13 +1553,6 @@ class ReviewTests(ReviewFlow):
         self.assertRegex(standards, r"SOURCES .* README\.md")
         self.assertIn("templates/smells.md", standards)
         self.assertNotIn("PREVIOUS", standards)
-
-    def test_sources_take_the_old_skill_name(self):
-        self.put(".claude/skills/coding-standard/SKILL.md", "---\n")
-        self.done()
-        self.assertIn(
-            "SOURCES .claude/skills/coding-standard/SKILL.md", (self.work / "brief-review-standards.md").read_text()
-        )
 
     def test_gate_needs_both_axes_in_the_right_form(self):
         self.done()

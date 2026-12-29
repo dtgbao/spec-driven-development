@@ -213,9 +213,9 @@ Project skill folders, from the docs of each harness:
 | Copilot | `.github/skills/`, `.claude/skills/`, `.agents/skills/` | https://docs.github.com/en/copilot/concepts/agents/about-agent-skills |
 | Devin CLI | `.agents/skills/`, `.devin/skills/`, `.windsurf/skills/`, `.kiro/skills/`. It also reads `.claude/skills/` and `.github/skills/` | https://docs.devin.ai/cli/extensibility/skills/overview |
 
-Rule format: the `react-best-practices` skill of vercel-labs/agent-skills has one file for each rule, with `title`, `impact` and `tags`. The Incorrect example comes before the Correct example. `coding-standards` keeps one file for each topic, so that a repository has a small number of files. The Quick Reference form, with globs on an `Applies to` line, comes from `vercel-react-best-practices`.
+Rule format: the `react-best-practices` skill of vercel-labs/agent-skills has one file for each rule, with `title`, `impact` and `tags`. The Incorrect example comes before the Correct example. `coding-standards` also has one file for each rule. The Quick Reference form, with globs on an `Applies to` line, comes from `vercel-react-best-practices`.
 
-Source order, from source-driven-development: official docs, official blog or changelog, web standards, support tables. Stack Overflow, blogs, AI summaries and training data are not evidence.
+Source order, from source-driven-development: official docs, official blog or changelog, web standards, support tables. Stack Overflow, blogs, AI summaries and training data are not evidence for what is correct. For the choice of a library or an approach, GitHub repositories and blogs are evidence for one fact: what people use (DESIGN.md §8, The approach question).
 
 ### skills.sh search
 
@@ -268,7 +268,7 @@ The plugin keeps these differences from Kiro:
 
 ## 8. Lint on the four original samples
 
-The lint reports all the known gaps of §1.
+The lint reports the gaps of §1 that break a link between the documents. The rules for style, length and wording are guidance since 2026-12-29 (DESIGN.md §9), so their findings are not in this table.
 
 | Sample | Expected findings |
 |---|---|
@@ -279,22 +279,13 @@ The lint reports all the known gaps of §1.
 | Other finding | Samples | Explanation |
 |---|---|---|
 | No `Introduction` in the design | export | Kiro puts the Introduction in `requirements.md`, also in design-first |
-| `LONG` | export, fix-due-date-late-fee | One item each is over the limit |
-| `LAYOUT` | all 4 | These samples write `1.1` in the requirements and have no `---`. The newer Kiro run `loan-renewal` has no `LAYOUT` and no `LONG` finding |
-| `SECTION_MISSING`: File Changes (Systems Touched before 0.10), Alternatives Considered, Blast Radius | all 4 | Plugin additions |
-| `SECTION_MISSING`: Correctness Properties | catalog-search | It has no property and no reason |
-| `SEAM_NONE`, `CASE_NONE` | all 4 | Kiro lists tests in prose, with no seam and no expected value |
+| `SECTION_MISSING`: Success Criteria, Out of Scope | all 4 | Plugin additions |
+| `CASE_NONE` | all 4 | Kiro lists tests in prose, with no expected value |
 | `TASK_FIELD`, `LAST_TASK` | all 4 | Kiro tasks have no acceptance, kind, files or verify command |
-| `TEST_SLICE` for other tasks, `TEST_FIRST` | all 4, and book-holds | Code comes without a test, or before it |
-| `TASK_TITLE` | all 4 | The titles are steps, such as "Implement …" |
+| `TEST_SLICE` for other tasks | all 4 | Code comes without a test, or before it |
 | `TASK_FORMAT` optional step | book-holds | Steps 11.1 to 11.5 are optional tests with no property |
 | `REQ_ALL` | book-holds | Tasks 9 to 11 cite "All" |
 | `CASE_UNUSED` P1 to P3 | fix-due-date-late-fee | The tasks do not name the properties |
-| `STORY_ACTOR` | book-holds | Requirements 2 to 5 say "As a system" |
-| `CRIT_NONGOAL` | catalog-search | 4.2, 5.1 and 5.2 say what not to build. No task can cover 5.1 and 5.2 |
-| `BUG_OVERLAP` | fix-due-date-late-fee | 2.1 repeats 3.1, and 2.2 repeats 3.2 |
-| `PLAN_DUPLICATE` | book-holds, fix-due-date-late-fee | The design repeats the task plan |
-| `OPTIONAL` | all 4 | Information only |
 
 ## 9. Measurements
 

@@ -1,6 +1,40 @@
 # DESIGN: sdd plugin
 
-This file states the current design and the reason for each choice. [NOTES.md](NOTES.md) has the evidence. [FACTORY.md](FACTORY.md) has the plan after version 1.
+This file states the agreed design and the reason for each choice. [GLOSSARY.md](GLOSSARY.md) has the words. [NOTES.md](NOTES.md) has the evidence. [FACTORY.md](FACTORY.md) has the plan after version 1.
+
+**Purpose.** The plugin turns a request into agreed requirements, a design that follows them, and tasks that implement it. Then it proves the result. It works for any project, feature or bugfix, in any language.
+
+### What controls the work
+
+| | Who decides | What it can stop |
+|---|---|---|
+| Agreement | The user, with a yes to a short statement | The first document |
+| Gate | The user, on a finished document or the finished change | The next phase |
+| Check | A script | Only a wrong form, a broken link between documents, or a failed proof |
+| Guidance | The agent, with judgment | Nothing. It needs no recorded reason |
+
+- The scripts of `spec` name no language, framework or tool. The agent finds these facts and records them ([ADR-0001](docs/adr/0001-keep-language-knowledge-out-of-the-scripts.md)).
+- The smallest install is `skills/spec` with its five subagents. Each other skill can be absent.
+- A **companion skill** (`spec-setup`, `spec-steering`, `spec-adr`) makes something that stays in the repository. If it is installed, `spec` must ask the user about it. If not, `spec` recommends it one time and continues.
+- An **advisor skill** (`tech-stack`, `design-approaches`, `design-patterns`, `database-design`) helps with one choice. `spec` reads it with no question. Its tables are examples of the method, not a limit.
+- For a choice that no table has, for example in Go or Rust, `spec-explorer` researches with the same method.
+- The plugin is not published, so no rule and no parser is for an old format.
+
+### What the code does not have yet
+
+The user agreed on this design on 2026-12-29. The scripts, the templates and the phase files still have the design before that date. The work has four parts, on a branch of its own:
+
+| Part | Change |
+|---|---|
+| 1. Templates and phase files | Success Criteria and Out of Scope, every option by popularity, the questions about the companion skills, the later findings |
+| 2. `spec_lint.py` | 74 rules become 34 (§9). `spec.py reason` goes |
+| 3. `spec.py` and `checks.py` | No language lists, no reader of test output, no old state. New records: test files of a task, the time limit, the tools of the repository |
+| 4. The other skills, the agents and the eval fixtures | They follow parts 1 to 3 |
+
+Not decided yet:
+
+- How much form `spec.py` checks in `options.md`, `diagnosis.md`, the review report and the standards of a new project. The text below describes the present checks.
+- The checked parts of a design of level high. §9 has a proposal.
 
 ## 1. Shape
 
@@ -24,7 +58,7 @@ flowchart LR
 | Boundary | `spec.py next <name>` returns the phase, the one phase file to read and a brief for each subagent | `spec-requirements`, `spec-design`, `spec-tasks`, … Each skill finds its own state and names the next skill |
 | State owner | `spec.py` only | Each skill writes state |
 | Ways to continue | One: `/sdd:spec continue <name>` | One for each phase. The user must know the order |
-| Always-loaded text | 5 skill descriptions | 9 or more descriptions |
+| Always-loaded text | One description for each skill | 4 or more descriptions more |
 
 Reason: the chosen shape has one owner for the state and one way to continue. The caller knows only the spec name.
 
@@ -39,8 +73,8 @@ spec-driven-development/
   skills/spec/phases/          requirements, approach, checks, project, design-approach, write, options, analyze, diagnose, sync, execute, review
   skills/spec/templates/       one template for each artifact, design-bugfix.md, design-first.md and design-high.md (each changes design.md), user-interface.md (a part of design.md), rules.md, smells.md
   skills/spec/principles/      backend, modules, contracts, retries, frontend, mobile, desktop: design principles, applied only on a signal
-  skills/spec/checks/          guide.md (lint, format and type tools), check_file.py (the hook of the agent, copied to the repository of the user)
-  skills/spec/scripts/         spec.py, spec_lint.py, checks.py (finds the present and the missing tools)
+  skills/spec/checks/          guide.md (the settings and the hooks), check_file.py (the hook of the agent, copied to the repository of the user)
+  skills/spec/scripts/         spec.py, spec_lint.py, checks.py
   skills/spec-setup/           SKILL.md, verify.md (creates verify-<app>), templates/, scripts/spec_setup.py, scripts/verify_lint.py
   skills/spec-steering/        SKILL.md, topics.md, sources.md, templates/, scripts/steering.py
   skills/spec-adr/             SKILL.md, templates/adr.md, scripts/adr.py (find, lint)
@@ -50,6 +84,8 @@ spec-driven-development/
   skills/database-design/      SKILL.md, references/<engine>/ (one file for each rule), LICENSE of the Postgres copy
   tests/                       unit tests, good specs in tests/specs/, a good coding standard in tests/standards/, a good verify skill in tests/verify/, good ADRs in tests/adr/
   evals/                       cases/ (spec/: one file for each workflow gate), run, grade and benchmark scripts, fixtures, runs in iteration-N/ (not in Git)
+  GLOSSARY.md  docs/adr/       the words of the domain, and the decision records
+  .claude/rules/spec-goal.md   the goal check. It loads when an agent opens a file of skills/ or agents/
   .claude/CLAUDE.md            commands, and the steps for a change of the format. At the root, `claude plugin validate --strict` fails
 ```
 
@@ -58,7 +94,7 @@ The scripts are inside the skill folders. Only the skill base folder is known in
 In the repository of the user:
 
 ```
-.specs/checks.json              the missing tools that the user refused, for all specs
+.specs/checks.json              each offer that the user refused, for all specs
 .specs/<name>/
   requirements.md | bugfix.md   design.md   tasks.md     the artifacts
   reviews/review-<n>.md         the review reports. They stay after the run
@@ -74,7 +110,9 @@ In the repository of the user:
     evidence/task-<id>-run-<n>/ what spec-e2e saw in the running app
 ```
 
-The approval of the review gate deletes `.flow/`. Then only the artifacts and the reports stay, as in Kiro.
+The approval of the review gate deletes `.flow/` with its screenshots. Then only the artifacts and the reports stay, as in Kiro.
+
+The later findings go to a place that the team can read, because Git can ignore `.specs/`. See Review.
 
 `sync` on a finished spec builds the state again from the artifacts in `HEAD`. Each task gets the status `done` and the fingerprint of the approved `tasks.md`. The workflow is `bugfix` if `bugfix.md` exists, else `requirements-first`.
 
@@ -110,14 +148,13 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 | `research` | Writes the brief for a need that no table answers |
 | `approach` | Records the approach and the stack that the user selected, or why only one exists. Then it gives the brief of the document |
 | `checks` | Records which missing lint, format and type tools the user wants (§8, Static analysis) |
-| `gate` | Runs the lint. Opens the gate only with no error. Prints the facts to approve |
+| `gate` | Runs the lint. Opens the gate only with no finding. Prints the facts to approve |
 | `diagnosed` | Runs the red command of `diagnosis.md` two times, and finds each probe that stays. Then starts the next phase |
-| `reason` | Records the reason for one warning |
 | `approve` | Records the exact words of the user. Needs the hash that the gate showed |
 | `decisions` | Prints the selected shape and the Key Decisions of an approved or finished design, for `spec-adr` |
 | `reject` | Records the note, and opens the phase again. At the review gate, each blocker needs its decision first |
 | `mode` | Records `parallel`, `serial` or `single` with the exact words |
-| `optional` | Records `property`, `e2e`, `both` or `none`, then queues the optional steps |
+| `optional` | Records `property`, `e2e`, `both` or `none` at the tasks gate |
 | `extract` | Writes the extract of one task |
 | `red` | Runs the verify command and needs a failure |
 | `green` | Runs the verify command and needs a pass |
@@ -144,9 +181,22 @@ The agent waits for the user at each gate (◆). After a yes, it starts the next
 - Quick Spec is for a well-understood change of any size, as in Kiro. The user trusts the output and does not iterate on each document.
 - Quick Spec and Bugfix have one gate before the code, because the user must approve the test seams.
 - Design-First asks for the detail level: high (systems) or low (code). The other workflows use low, and the user can select high. §8 has the content of each level.
+- The four workflows are for each kind of repository. "New project" is not a workflow. It is a fact that the agent states, and the user corrects.
+- In Quick Spec, the one gate is the only difference. The agent asks about the approach only if a second real approach exists.
 - In Design-First, the requirements phase also checks the design against the criteria. The design came first, so no earlier step compares the two. Each defect is a question to the user. The gate of this phase covers both files. The main agent then checks its own design, so the gate recommends `Dig deeper`: `spec-analyst` has a fresh context.
 - The workflow of a spec cannot change. Kiro has the same rule.
 - One session can go up to the gate of the tasks. That gate recommends a new session for the code. The files are sufficient to continue from each point.
+
+### The questions about the companion skills
+
+| When | Question | A no |
+|---|---|---|
+| At the start. In a new project, after the stack | Coding standards with `spec-steering`, and a `verify-<app>` skill with `spec-setup verify` | Recorded for the repository. No later spec asks again |
+| After the approval of the design | Record the decisions with `spec-adr` | Recorded for this design |
+
+- After a yes, the interview continues. Only the design waits.
+- A skill that exists gets no question. The work always uses it, also if a person wrote it by hand.
+- A bugfix gets no such question. The exception is a bug that only the running app shows: then the agent asks about `verify-<app>`.
 
 ### The two interviews
 
@@ -155,7 +205,7 @@ The requirements and the approach are two different talks. The first one has no 
 ```mermaid
 flowchart LR
   X1["1 to 3 spec-explorer<br/>behavior, history, domain"] --> I1["interview: people, flows,<br/>limits, errors, edges"] --> A1["agree"] --> R[requirements.md]
-  R --> X2["1 to 3 spec-explorer<br/>architecture, stack, options"] --> I2["limits that decide"] --> A2["2 or 3 approaches:<br/>the user selects"] --> D[design.md]
+  R --> X2["1 to 3 spec-explorer<br/>architecture, stack, options"] --> I2["limits that decide"] --> A2["every approach that fits:<br/>the user selects"] --> D[design.md]
   I1 -.->|park: a technical wish| I2
 ```
 
@@ -164,12 +214,12 @@ flowchart LR
 | Chosen: the interview belongs to its document, and the document has the only gate | The user approves the text that counts, one time |
 | Rejected: an intake phase with its own gate and `intent.md` | The user approved the same content two times. Business and technical questions came in one list |
 
-- **`step`**: `spec.py` holds each phase at `understand` (no `agree` yet), `approach` (no answer yet) or `work`. A repository with a missing tool also has `checks` (§8, Static analysis). A new project also has `project` and `standards` (§8, A new project). A repository with code whose user wants another structure has `restructure` (§8, The design approach). `next` prints the phase file of the step, and the brief comes only with `work`.
+- **`step`**: `spec.py` holds each phase at `understand` (no `agree` yet), `approach` (no answer yet) or `work`. A repository with a gap in its tools also has `checks` (§8, Static analysis). A new project also has `project` and `standards` (§8, A new project). A repository with code whose user wants another structure has `restructure` (§8, The design approach). `next` prints the phase file of the step, and the brief comes only with `work`.
 - **Explorers**: each one gets one focus and writes one file, so they run at the same time. `explore` refuses `architecture` and `stack` before the requirements exist. An empty repository needs no explorer.
 - **Rounds**: a round has at most 4 questions that do not depend on each other. The agent uses the question tool of the harness, for the gates too. The chat is only for a harness with no such tool. The first version asked one question in each message, and an interview took too many turns.
 - **Recommendation**: the first option of each question has "(Recommended)" at the end of its label. In the eval of 2026-12-28, the agent wrote the word only in the description, because the rule did not say which part. The eval checks the label.
-- **What the agent asks**: it asks no question that the code answers, such as the error for an unknown id. For each decision of the history that the request conflicts with, it shows the decision and its reason, and asks which one applies.
-- **Agree**: the agent restates outcome, user, why now, success, constraint and out of scope. A field never holds an assumption. A choice that the user gave to the agent, or a rule that comes from the code, is a line below the fields. The next session reads only the files, so a rule with no line is asked again (old eval 58, old iteration-41). `spec.py agree` needs each field and the exact words of the user. "Sounds good" causes one more question.
+- **What the agent asks**: it asks only about the topics that the change touches, and it names the topics that it leaves out. It asks no question that the code answers, such as the error for an unknown id. For each decision of the history that the request conflicts with, it shows the decision and its reason, and asks which one applies.
+- **Agree**: the agent restates six fields: outcome, user, why now, success criteria, constraint and out of scope. A field never holds an assumption. A choice that the user gave to the agent, or a rule that comes from the code, is a line below the fields. The next session reads only the files, so a rule with no line is asked again (old eval 58, old iteration-41). `spec.py agree` needs each field and the exact words of the user. "Sounds good" causes one more question.
 - **Parked wishes**: "use Postgres" is not a requirement. `park` keeps it, `next` shows it before the approach, and `approach --none` is refused while one exists.
 
 These lines come from a file of an explorer, or from `diagnosis.md`:
@@ -178,6 +228,7 @@ These lines come from a file of an explorer, or from `diagnosis.md`:
 |---|---|
 | `**Test command:**` | One command for each suite, or `none` for a repository with no suite yet |
 | `**Start:**` | A command that starts a service, for example a database in Docker |
+| `**Tools:**` | The commands that check lint, format and types in this repository, in any language |
 | `**Standards:**` | The `coding-standards` references that the change touches. `spec.py` puts them on a `STANDARDS` line of each brief and in each extract |
 | `**ADRs:**` | The Accepted ADRs that the request touches. `spec.py` puts them on an `ADRS` line of the briefs for the documents |
 
@@ -190,15 +241,15 @@ A bugfix starts with the symptoms: the wrong result, the correct result and the 
 ```mermaid
 flowchart LR
   T["1. failing test"] -->|no symptom| C["2. failing command"] -->|no symptom| A["3. spec-e2e<br/>drives the app"] -->|no symptom| U([4. ask the user])
-  T & C & A -->|symptom| M[make it small] --> H["3 to 5 hypotheses,<br/>one probe each"] --> D{spec.py diagnosed}
+  T & C & A -->|symptom| M[make it small] --> H["ranked hypotheses,<br/>one probe each"] --> D{spec.py diagnosed}
   D -->|local fix| B[three documents, one gate]
-  D -->|critical fix| P["2 or 3 approaches:<br/>the user selects"] --> B
+  D -->|critical fix| P["every approach that fits:<br/>the user selects"] --> B
 ```
 
 - The steps go from the cheapest proof to the most expensive one. The first proof that shows the symptom ends the search. So a bug that a test shows never starts the app.
 - `spec-e2e` is too slow to repeat for each probe. Its evidence shows which step the test missed, so the main agent can then write a cheap command.
 - A repository with no tests starts at step 2, because a test framework is a decision of the user.
-- With no proof, the run stops. It names no cause and offers no fix, because a guess that sounds right gets a design.
+- With no proof, the run stops. It names no cause and offers no fix, because a guess that sounds right gets a design. One exception: the user tells the agent in their own words to continue, and gives a log or a recording. The gate and the report then say "not reproduced".
 - `diagnosed` runs the red command two times. Each run must fail, and the output must have the text of the symptom. So a typing error or a flaky test is not a proof.
 - `next` keeps the hash of each file. `diagnosed` refuses each other file that changed, so no probe stays. The base is the working tree of the user, not the last commit. So the agent removes a probe by hand: `git restore` deletes the work of the user.
 - The red test moves to `.flow/repro/`. The implementer starts from it, and the tree stays clean until the execute phase.
@@ -218,9 +269,9 @@ flowchart LR
 | Job | When | Output |
 |---|---|---|
 | `requirements` | Before the approach | `analysis.json`: conflicts, ambiguity, gaps, drift from the understanding and false statements about the code. Each one has possible answers |
-| `approaches` | At the approach and the design | `approaches.json`: 2 or 3 ways to build the change, with the cost of each |
+| `approaches` | At the approach and the design | `approaches.json`: the ways to build the change, with the cost of each |
 
-- The main agent suggests 2 or 3 approaches itself. The analyst has a fresh context, so it can find a way that the talk left out.
+- The main agent suggests the approaches itself. The analyst has a fresh context, so it can find a way that the talk left out.
 - The reports are JSON, because Claude Code refuses a Markdown report from a subagent. The main agent asks about the findings in rounds.
 - It also accepts `bugfix.md`. The analysis of Kiro does not (NOTES.md §2).
 
@@ -237,6 +288,8 @@ flowchart LR
   C["/spec-adr code"] --> S
 ```
 
+- The selected design approach is the first item of the question, and the recommended one. The next spec reads that ADR first, so it follows the same structure.
+- A repository with code and no such ADR gets one offer to record its design approach.
 - The question comes after the approval, not in the gate. Only an approved decision is a record.
 - In design-first, the question comes after the requirements phase, because that phase can still change the design. In a quick spec, it comes after the one gate.
 - `state.json` keeps the hash of the design that the question was about. A changed design gets the question again.
@@ -250,7 +303,7 @@ flowchart LR
 
 1. `spec.py sync` finds the first changed artifact and makes each later artifact stale.
 2. The brief gives the diff against `approved/`. The main agent changes only those parts.
-3. Each changed artifact gets a gate, also in Quick Spec and Bugfix. One gate for all artifacts can let an old design through.
+3. One gate covers all the changed documents. It shows a diff of what changed in each one, so no old part goes through unseen.
 4. A completed task stays done if its criteria did not change. An open task keeps its note to correct.
 5. The next review is a new round. The reports and the fixes from before the sync do not count, because the code changes.
 
@@ -258,7 +311,7 @@ Each gate command refuses a changed plan file: `gate`, `approve`, `decide` and `
 
 ### Execute
 
-The tasks gate shows three modes. If the approval names no mode, the main agent asks for the mode alone. If the user does not choose, the mode is parallel.
+The tasks gate shows three modes. If the approval names no mode, the main agent asks for the mode alone. If the user does not choose, the mode is parallel. The same gate asks about the optional tests: property tests, end-to-end tests, both or none. So the execution stops only for a task that failed three times, or for an app that does not start.
 
 | Mode | Implementers | Cost (shop spec) | Time (shop spec) |
 |---|---|---|---|
@@ -272,10 +325,17 @@ For each wave:
 
 1. `spec.py extract` writes the criteria, design parts, test cases, files, verify command and standards of one task. It leaves out the optional steps that the user did not select. After a rejection or a review fix, it also holds the note to correct.
 2. In parallel mode, one `spec-implementer` runs for each task. Two tasks in one wave share no file.
-3. `spec.py red` runs the verify command and needs a failure. `green` runs it again and needs a pass, with no more skipped tests than before. The script runs the command, so an agent cannot only claim a result.
+3. `spec.py red` runs the verify command and needs a failure. `green` runs it again and needs a pass. The proof is the exit code, because the output of a test runner is different in each language. The script runs the command, so an agent cannot only claim a result.
 4. In a bugfix, the extract names the red test of the diagnosis, and not `diagnosis.md`, which has the cause. The fix part of the design is in a separate file that `red` names. The implementer writes the reproduction test before it sees the fix.
 5. `wave` runs `wave-check` on the wave that ended. A failed command gives `REGRESSION` for the task that owns the command. `SUSPECT` lines name the likely cause. First choice: a task of this wave whose changed file is in the log. Else each task of the wave that changed a file. The main agent restarts the suspects, not the victim. A restart of the victim cannot repair a fault of another task.
 6. A task that fails three times stops the run with status `blocked`.
+7. Each command has a time limit. The spec records it, and the default is 15 minutes. A timeout is not an attempt.
+
+**What an exit code does not show.** A run with skipped tests, or with no test, can have exit code 0. So three other steps cover it:
+
+- The red step fails if the test does not run, because it needs a failure first.
+- The implementer reports how many tests ran and how many were skipped.
+- The reviewer gets each test file that changed after its red result. A new skip is a finding.
 
 A chain saves subagents. It has up to 3 tasks in the next waves, and each task changes files of the task before it.
 
@@ -285,11 +345,11 @@ A chain saves subagents. It has up to 3 tasks in the next waves, and each task c
 - A chain member must not share a top folder with the other tasks of these waves.
 - A stopped chain starts again at its first open task.
 
-Then only the e2e, final and verify-app tasks remain. If the spec has optional steps, `wave` prints `CHOOSE` and the run ends. The user selects property tests, end-to-end tests, both or none. `spec.py optional` records the exact words. Property steps then run as a second pass of their tasks, with no `red`, because the code exists. `spec-implementer` writes the tests of the e2e task.
+Then only the e2e, final and verify-app tasks remain. The user selected the optional steps at the tasks gate, and `spec.py optional` has the exact words. Property steps run as a second pass of their tasks, with no `red`, because the code exists. `spec-implementer` writes the tests of the e2e task.
 
 ### Verify the running app
 
-A test proves a part. It does not prove that a user can do the flow in the real app. If the repository has a `verify-<app>` skill, the last task drives the app after the full suite.
+A test proves a part. It does not prove that a user can do the flow in the real app. If the repository has a `verify-<app>` skill, the last task drives the app after the full suite. This is required in each workflow. A run that passed is a proof, as a green test is.
 
 ```mermaid
 flowchart LR
@@ -299,7 +359,9 @@ flowchart LR
   C -->|"blocked, or the third fail"| U([user])
 ```
 
-- `spec.py` finds the skills when it writes the brief of the design. A skill that comes later does not change an approved plan. Only a folder `verify-*` with a feature map counts, so a skill such as `verify-release` does not.
+- `spec.py` finds each skill with the name `verify-<app>`, also one that a person wrote by hand. `spec` reads its `SKILL.md` and does not check its form. It looks again one time before the review, because a skill can come later.
+- Each app that the change can affect gets at least one flow. The design gate names each other app, with the reason.
+- Only the user can skip this step, in their own words. The agent never offers it. The report then says "not verified in the app".
 - The task has no command and no exit code. So `spec.py verified` checks a report: one result for each V case, and evidence files with content. Each run gets its own empty evidence folder, so old evidence proves nothing.
 - A failed case opens the last behavior task that covers its criterion. The note has the expected result and what the agent saw. The full suite and the app then run again.
 - After the third failure, that task is `blocked`. The note of the user goes to the implementer together with the failure.
@@ -309,7 +371,7 @@ flowchart LR
 - Each review fix also opens the final task and the verify-app task.
 - The evidence is in `.flow/evidence/`. The review report gives its paths, and the approval deletes it.
 
-The plugin makes no commit in version 1. The last gate prints the files to commit.
+The plugin makes no commit. The last gate prints the files to commit.
 
 ## 5. Review
 
@@ -329,16 +391,33 @@ flowchart TD
   R -->|review| N
 ```
 
-**The quality bar.** The change is ready to merge when no blocker is open. A P0 or P1 finding is a blocker, and its field `blocker` gives the reason:
+**The quality bar.** The change is ready to merge when no blocker is open. The field `blocker` gives the reason:
 
 | Reason | Meaning |
 |---|---|
-| `flow` | A main flow of `### Ready when` in `requirements.md` fails for a typical input |
+| `flow` | A main flow, a typical input or a measured result of `### Success Criteria` fails |
 | `data` | In normal use, a user loses data or sees the data of another user |
 | `security` | A security hole |
 | `build` | The app does not build or start, or a test fails |
 
-- Each other finding goes to `## Notes` of `tasks.md` with no question. The user can name one to fix now.
+| Finding | Result |
+|---|---|
+| One of the four reasons, also for an item in Out of Scope | Blocker |
+| An item in `## Out of Scope` that is not there | No finding |
+| A result that nobody can measure yet, for example a use after one month | Later |
+| A problem from before the change, and each other finding | Later |
+
+**Later findings.** At the finish, `spec` asks where they go. Git can ignore `.specs/`, so they need a place that the team can read:
+
+| Place | Form |
+|---|---|
+| The issue tracker | One issue for each finding that the user selects. No issue without a yes |
+| `docs/issue-<number>/findings.md` | For a request that comes from an issue |
+| `docs/<feature-name>/findings.md` | For each other request |
+| Nowhere | The review report still has them |
+
+- `spec` warns the user before a security finding goes to a public place.
+- `tasks.md` keeps no copy. The next spec reads these files or the tracker.
 - Why: in iteration-6, reviews 3, 5, 8 and 9 had 7 High findings, all for a rare form of a picture. The old rule gave P1 to each proved miss of a requirement, so the reviews did not end.
 - One full review runs, then one `check` after the fix of a blocker. `DIFF` of the check compares two Git trees, so it shows only the lines of the fix. `spec.py` writes the trees with an own index, and makes no commit.
 - After the check, the fix of a blocker ends the review with no third one. Another review runs only if the user asks.
@@ -349,7 +428,7 @@ flowchart TD
 
 | Axis | Reads | Looks for |
 |---|---|---|
-| Spec | `interview.md`, requirements or bugfix, design, tasks | Missed or partial criteria, wrong behavior for an input that no test has, tests that prove nothing or do not give the input of the criterion, broken readers in Blast Radius, scope creep |
+| Spec | `interview.md`, requirements or bugfix, design, tasks | Missed or partial criteria, wrong behavior for an input that no test has, tests that prove nothing or do not give the input of the criterion, a new skipped test, broken readers in Blast Radius, scope creep |
 | Standards | `coding-standards` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, the Key conventions of `README.md`, other docs, `templates/smells.md` | Breaks of a documented rule or a stated rule. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
 
 - `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point and writes the briefs again.
@@ -363,8 +442,8 @@ flowchart TD
 - Two findings of different axes merge when they name the same file and their line ranges overlap. The more severe one leads, and an `Also found by` line names the other axis. Each reviewer has its own context, so both can find one bug.
 - In one severity, the Spec findings come first.
 - The verdict has two values: Ready to merge, or Not ready to merge with the number of blockers.
-- Automatic rework runs once, and only for blockers with proof at level 4 or 5. After that, the user decides.
-- `decide` needs one decision for each blocker. A fix becomes the step `Fix [R<n> <ID>] <title>` of the task that declares the file. Each file of the fix diff becomes an allowed file of that task, so that the implementer does not copy a helper to stay in its files. A later item becomes a line in `## Notes`.
+- Automatic rework runs once, and only for blockers with proof at level 4 or 5. After that, the user decides. A fix that changes the requirements or the design needs a yes first.
+- `decide` needs one decision for each blocker. A fix becomes the step `Fix [R<n> <ID>] <title>` of the task that declares the file. Each file of the fix diff becomes an allowed file of that task, so that the implementer does not copy a helper to stay in its files. A later item goes to the place that the user selects at the finish.
 - The lint reads `P4` in `[R1 P4-2]` as a finding, not as design property P4. It must pass on the new `tasks.md` before `decide` writes the report. The decision approves the new `tasks.md`.
 - One implementer fixes all the open tasks. Then the final task runs the full suite.
 - A review after the first one gets `PREVIOUS`, `CHANGED` and `KNOWN`, and marks each new finding.
@@ -405,7 +484,7 @@ Each agent returns this report and nothing else. The gate already shows the deta
 ```
 STATUS: done | blocked | failed
 PATHS: <files>
-COUNTS: errors=0 warnings=2 tests=14
+COUNTS: errors=0 tests=14 skipped=0
 OPEN: <decisions for the user, or none>
 ```
 
@@ -424,15 +503,14 @@ OPEN: <decisions for the user, or none>
   "artifacts": {
     "design": {"sha256": "…", "inputs": {"requirements": "…"}, "approved": {"at": "…", "quote": "yes, approved"}}
   },
-  "warnings": [{"rule": "CRIT_VAGUE", "where": "1.3", "reason": "…"}],
   "optional": null, "mode": "parallel",
   "tasks": {"1": {"status": "done", "attempts": 1, "red": {"exit": 1, "log": "…"}, "green": {"exit": 0, "log": "…"}}},
   "runs": [{"id": "r7", "phase": "design", "result": "reports/r7.json"}]
 }
 ```
 
-- `status`: `running`, `awaiting_approval`, `awaiting_choice`, `blocked`, `done`. `awaiting_choice` starts at `CHOOSE` and ends when the user selects the optional steps.
-- `test_commands`: one command for each suite. An empty list means that the repository has no suite yet. An older state holds one string in `test_command`.
+- `status`: `running`, `awaiting_approval`, `blocked`, `done`.
+- `test_commands`: one command for each suite. An empty list means that the repository has no suite yet.
 - `start_command`: from `**Start:**` in a file of an explorer or in `diagnosis.md`, or from `start` of the setup task after it passes. `spec.py` runs it before the baseline, `red`, `green` and the wave check. A failure stops the run, and the attempt does not count.
 - `diagnosis`: in a bugfix, the cause, the red command with its exit code and log (or the evidence of the app), and the paths of the red tests.
 - `lease`: stops two runs on the same spec.
@@ -440,10 +518,10 @@ OPEN: <decisions for the user, or none>
 - `project`: only in a new project. `null` until the round, then `{"approaches": {"server": "Layered"}, "folders": ["server", "web"], "tree": ["server", "server/app"], "standards": "wait", "verify": ".claude/skills/verify-app", "tool": "agent-browser"}`. `standards` is `wait`, `done` or `no`.
 - `restructure`: only in a repository with code whose user wants another structure. `{"request": "…"}` until the answer. Then it also has `approaches`, `folders`, `tree` and `move` (`all`, `modules` or `none`).
 - `checks`: `{"want": ["lint", "types"], "add": ["Python lint=Ruff"]}`. `null` until the user answers. `want` has the kinds that need a command in the final task. `first` has the old files with a finding, from the first wave.
-- `schema`: 2 since the main agent writes the documents. `spec.py` refuses an open spec of schema 1: its phases do not exist now. The user finishes it with the older version, or starts again. A finished spec has no state, so a sync still works.
+- `schema`: the version of this file. `spec.py` refuses another version. It does not convert an old state.
 - `mode`: `parallel`, `serial` or `single`, with the exact words in `mode_choice`. A missing value means `parallel`.
-- `optional`: the choice after the required tasks, `{"property": true, "e2e": false, "quote": "…"}`. `null` until then.
-- `verify_skills`: the `verify-<app>` skills at the time of the design. A verify-app task has its evidence folder in `evidence`.
+- `optional`: the choice at the tasks gate, `{"property": true, "e2e": false, "quote": "…"}`.
+- `verify_skills`: the `verify-<app>` skills. `spec.py` looks for them at the design and again before the review. A verify-app task has its evidence folder in `evidence`.
 - The checkboxes in `tasks.md` are a view. `spec.py` writes them, and the artifact hash ignores them.
 
 ## 8. Spec format
@@ -452,25 +530,28 @@ The templates in `skills/spec/templates/` are the source of truth. This section 
 
 The layout copies the newest Kiro specs, because their outline is shallow and easy to read. Additions of the plugin are `###` parts below the Kiro `##` parts.
 
-- **Style**: brief text. The Introduction has two or three sentences with the agreed understanding. Extra headings are optional. `LONG` limits the length of each item to the maximums of seven Kiro specs. `rules.md` lists the limits, and a test compares them with the lint. So the first draft can obey them.
+- **Style**: brief text. The Introduction has two or three sentences with the agreed understanding. Extra headings are optional. `rules.md` gives the limits of length, from the maximums of seven Kiro specs. They are guidance.
 - **Layout**: an empty line after each heading. `---` between requirements and between the `##` parts of the design. A part starts with one sentence, then a table, code or a diagram.
-- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal is its own requirement, and it states what stays unchanged. An existing rule that stays and that the change can touch, such as a limit, gets a criterion. If two refusals can apply at the same time, a criterion says which one comes first. **Nothing technical**: the document names no class, function, table, route, setting or source file. The design has these names. `REQ_TECHNICAL` reports them. A name that the users type, such as a public function of a library, stays with a reason. A goal for the code is a constraint, and its criterion gives a result that a test can see. **Ready when**: the Introduction has the main flows and the typical inputs of the user. It is the quality bar of the review (§5). Each flow has a V case, and each typical input is the input of a test case.
-- **Design**: the Kiro parts stay at the `##` level, with one exception: at level low, one part for each flow replaces Components and Interfaces, Error Handling and Testing Strategy. Architecture gets `### Flows`, an optional `### Project Files`, and `### Alternatives Considered` (two shapes with signatures, and the reason). A flow gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`). At level high and in a bugfix, it is in Testing Strategy. See Flows below.
+- **Requirements**: criteria are a numbered list (`1.`, `2.`), with `---` between two requirements. Other files cite item 1 of Requirement 2 as `2.1`. `bugfix.md` keeps `1.1`, because its headings have no number. A boundary gets a criterion for before, on and after. A refusal is its own requirement, and it states what stays unchanged. An existing rule that stays and that the change can touch, such as a limit, gets a criterion. If two refusals can apply at the same time, a criterion says which one comes first.
+- **Success Criteria**: a part of the Introduction with the main flows, the inputs that people really use and the result to measure. It is the quality bar of the review (§5). Each flow has a V case, and each typical input is the input of a test case.
+- **Out of Scope**: a section with what the user decided not to build. The reviewer reads it to decide between fix now and later.
+- **Nothing technical**: `requirements.md` names no class, function, table, route, setting or source file. The design has these names. A name that the users type, such as a public function of a library, stays. A goal for the code is a constraint, and its criterion gives a result that a test can see. This is guidance.
+- **Design**: the Kiro parts stay at the `##` level, with one exception: at level low, one part for each flow replaces Components and Interfaces, Error Handling and Testing Strategy. Architecture gets `### Flows`, an optional `### Project Files`, and `### Alternatives Considered` (two shapes with signatures, and the reason). Architecture is always there. With no Data Models, the gate says "no data changes". One flow at least gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`). At level high and in a bugfix, it is in Testing Strategy. See Flows below.
 - **Design principles**: `next` puts a `PRINCIPLES` line with the `skills/` folder in the brief of the phases `design` and `plan`. See Design principles below.
 - **Code first**: at level low, a design is signatures, types, pseudocode, trees and `diff` blocks. Prose is for what code cannot show. In old iteration-53, the process parts of old evals 77 and 79 had 73 to 160 words and no code. The Kiro low-level design of the same app had 260 words and 352 lines of code in its component, data, process and screen parts. See Code first below.
 - **Implementation**: the heading of a function is its signature, or the method and path of a route. Then its pseudocode, if it has branches or an order of work.
 - **Topic parts**: only at level high: an optional `##` part for a state that changes with time. At level low, a process has its own trigger, so it is a flow.
 - **User Interface**: a part of each flow that a user sees or operates. At level high, it is a `##` part. See User Interface below.
 - **Seams**: a seam has a size. In a flow, the line above the cases names it: "through `Library` (small):". Testing Strategy has a list, `S1` (small), with what it catches and misses. Small has no I/O, medium uses localhost, large uses a browser or an external service. A large seam names its framework.
-- **Limit on attempts**: one test case gives one failure more than the limit, and its result shows what is left or the number of calls. The last error alone also comes from code with fewer attempts. The lint looks only for a word such as "calls" or "faults" in a result.
+- **Limit on attempts**: one test case gives one failure more than the limit, and its result shows what is left or the number of calls. The last error alone also comes from code with fewer attempts.
 - **Untouched systems**: a failure that must not go to another system gets a criterion, and its test case checks that system too. A constraint alone has no test. This rule needs judgment, so the author and the Spec reviewer apply it, not the lint.
 - **Inputs of a criterion**: the interface takes each input that a criterion names, and the test case gives it. To remove such an input is a decision of the user, because the criterion can then never fail. The requirements then change first, with a sync. This rule needs judgment, so the author and the Spec reviewer apply it, not the lint.
-- **Test groups**: Unit Tests, Integration Tests, Edge Cases, User Interface Tests (cases through a rendered component) and, for a user flow, End-to-End Tests. They are `####` parts of `### Test Cases` of the flow. In Testing Strategy, they are `###` parts. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. Cases at a large seam go only in End-to-End Tests. The lint also reads the old case table.
-- **Correctness Properties**: properties, or `**No property:** <reason>`. Kiro accepts no reason, so its agent invented a property to clear the warning.
+- **Test groups**: Unit Tests, Integration Tests, Edge Cases, User Interface Tests (cases through a rendered component) and, for a user flow, End-to-End Tests. They are `####` parts of `### Test Cases` of the flow. In Testing Strategy, they are `###` parts. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. Cases at a large seam go only in End-to-End Tests.
+- **Correctness Properties**: optional. Kiro demands them, so its agent invented a property to clear the warning.
 - **Design forms**: `design.md` was 6,500 tokens, the largest rule file. The forms for a bugfix, for design-first and for level high are in files of their own, and the `TEMPLATE` line of the brief names only those that apply. The example document and its rules stay together, because each design needs both.
-- **Design levels**: `LEVEL` selects the content below the same headings. `new` sets `low`, and design-first asks the user. High has a diagram, a component table and a message table. Low has typed signatures, pseudocode and exact types. The brief of the phases `design` and `plan` has the line. The lint checks these parts (`LEVEL_PART`), and that each message goes to a component of the table (`MESSAGE_LOST`). They are warnings, because a small change can have a reason to leave a part out. `state.json` has the level, so a complete spec gets no level check.
+- **Design levels**: `LEVEL` selects the content below the same headings. `new` sets `low`, and design-first asks the user. High has a diagram, a component table and a message table. Low has typed signatures, pseudocode and exact types. The brief of the phases `design` and `plan` has the line. The content of a level is guidance.
 - **Design check**: `templates/requirements.md` has a table of defects for design-first, for example a message with no receiver or a retry whose input is gone. Two reference designs had such defects, and no step found them. This check needs judgment, so the main agent does it, not the lint.
-- **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties. It has no flows, because Fix Implementation already has the code. `FLOW_PART` reports a Flows table in a bugfix.
+- **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties. It has no flows, because Fix Implementation already has the code. It needs Architecture or Data Models only if the fix changes them.
 - **Parts that a form does not have**: the rules of `design.md` name the parts of a flow. `design-high.md` and `design-bugfix.md` say where that content goes in their forms.
 
 ### Flows
@@ -499,21 +580,20 @@ A design goes from high to low: the systems, the flows, the shared data, then on
 | Rejected: one annotated tree with files, rules and errors | The lines are wide, and a simple function gets no pseudocode |
 
 - **Names**: the user refused "Flow F1:" in the headings. So a `##` part is a flow if its name is a row of Flows. A name has no number.
-- **Criterion**: the suffix of a comment, as in a test case: `# no day is lost (1.1)`. It is on the line that decides the criterion. In the second eval of 2026-12-28, 33 of 70 criteria were in no comment of an Implementation. The author now goes through the criteria one time after writing. The lint does not check this, because many criteria have no such line. In design-first, the requirements phase adds the suffixes, because no criterion exists before it.
+- **Criterion**: the suffix of a comment, as in a test case: `# no day is lost (1.1)`. It is on the line that decides the criterion. In the second eval of 2026-12-28, 33 of 70 criteria were in no comment of an Implementation. The author now goes through the criteria one time after writing. In design-first, the requirements phase adds the suffixes, because no criterion exists before it.
 - **Width**: a line of a tree or of code has no limit. An earlier version had 58 characters, for a narrow pane. The user removed it on 2026-12-28, because it was too strict: it moved comments away from their files.
-- **File trees**: each folder has its own line, with its files below it. Each comment is on the line of its file. In the eval of 2026-12-28, the agent corrected the old width with a script. The script put each comment above its file, and a list of paths replaced the tree. `LAYOUT` now reports both. The steps of a script go in a `bash` block, which is no tree. Each step has an empty line before its comment. In the second eval of 2026-12-28, 76 entries of the trees were paths, such as `models/asset.py`. The rule now says that an entry is one name, and `user-interface.md` has a deep example. `LAYOUT` still accepts a path inside a tree, for old documents.
-- **Call trees**: a tree has no comments, because the user found the business logic hard to read between them (2026-12-28). A file tree keeps its comments, because each one is a short label. The rules and the criteria are comments in the pseudocode. A table `Step`, `Rule`, `Criteria` below the tree was tried on the same day. The user rejected it: the pseudocode already has the rules. The lint does not check this, because the user wants no more checks for old documents. An old tree with comments stays correct.
-- **Shared code**: the first flow has the code of a function. The call in a later call tree ends with `→ Renew a loan`. `FLOW_PART` reports code that is there two times, also in one flow.
+- **File trees**: each folder has its own line, with its files below it. Each comment is on the line of its file. In the eval of 2026-12-28, the agent corrected the old width with a script. The script put each comment above its file, and a list of paths replaced the tree. The steps of a script go in a `bash` block, which is no tree. Each step has an empty line before its comment. In the second eval of 2026-12-28, 76 entries of the trees were paths, such as `models/asset.py`. The rule now says that an entry is one name, and `user-interface.md` has a deep example.
+- **Call trees**: a tree has no comments, because the user found the business logic hard to read between them (2026-12-28). A file tree keeps its comments, because each one is a short label. The rules and the criteria are comments in the pseudocode. A table `Step`, `Rule`, `Criteria` below the tree was tried on the same day. The user rejected it: the pseudocode already has the rules.
+- **Shared code**: the first flow has the code of a function. The call in a later call tree ends with `→ Renew a loan`. The code of a function is there one time.
 - **Two processes**: one code block for each, with a bold label above it. `→ Server` in the block of the app is a link to the label `**Server:**`. A comment line as the name of a process was not easy to see.
 - **Shared files**: a file is in the tree of each flow that changes it. `### Project Files` has only the files of no flow, such as lint settings.
 - **Errors** are in the flow that raises them: the type and message in the pseudocode, the status in the table of the route, the text and form in User Interface. A part of its own said each error two times.
-- **Data Models** comes before the first flow, because each flow reads it. A type of one flow is in its Implementation. If a type is in the right place needs judgment, so the lint checks only the order.
+- **Data Models** comes before the first flow, because each flow reads it. A type of one flow is in its Implementation.
 - **Seams**: the name of a seam is its words, so the same words in two flows are one seam. The gate prints each one time. "Catches" and "Misses" are gone from a flow, because the size already says them.
 - **Blast Radius**: one flow at least has the safety fact with its proof. Another flow can have only its readers.
-- **Only new files**: a `+` on each line tells nothing. So a tree with only new files is a `text` block with no signs. `FILE_CHANGES` reports the other form.
+- **Only new files**: a `+` on each line tells nothing. So a tree with only new files is a `text` block with no signs.
 - **The extract**: a task that names a flow gets the part with no Test Cases, because its steps name the cases by ID. It also gets the data at the start of Test Cases. A task that names `Blast Radius` gets that part of each flow.
-- **Old designs**: a design with Components and Interfaces and no Flows gets the old checks, with Error Handling and Testing Strategy. `tests/specs/good-before-flows` keeps this form. A design of level high always has it.
-- `FLOW_MISSING` finds a flow or one of its parts that is not there. `FLOW_PART` finds an incorrect name, order, link, criterion or place. If the call tree has each save in the right order needs judgment, so the reviewer reads it.
+- `FLOW_MISSING` finds a flow, or its Files, Call Tree, Implementation or Test Cases, that is not there. The other rules of this part are guidance, and the reviewer reads them.
 
 ### Code first
 
@@ -526,12 +606,14 @@ A design goes from high to low: the systems, the flows, the shared data, then on
 - The views come from the `show-me` skill: pseudocode, call tree, component tree, file tree, Mermaid and `diff`.
 - An author runs the code of a library before a result depends on it. If not, the design has the rule as a comment.
 - The implementer still writes the test first. A block that disagrees with a test case is `blocked`, not a choice of the implementer.
-- `CODE_FIRST` finds a part with numbered steps or more than 45 words and no code, or with more than 80 words and code. It reports the four long parts of old eval 77 and the three of old eval 79. In the Kiro design, it reports only the infrastructure notes.
-- A comment has 15 words or less (`LONG`). Else the prose moves into the comments.
+- In old evals 77 and 79, seven parts had steps or long prose and no code. The gate cannot see this, so the author reads each part again.
+- A comment has 15 words or less. Else the prose moves into the comments.
 
 ### User Interface
 
 `templates/user-interface.md` has the form of a flow with a screen. The author opens it only for such a flow, so a backend design does not pay for it.
+
+The form is for an app with a screen: web, mobile, desktop, or a terminal app that fills the screen. A plain command has no User Interface part. Its design gives the output, the error text and the exit code.
 
 | Where in the flow | What |
 |---|---|
@@ -542,17 +624,15 @@ A design goes from high to low: the systems, the flows, the shared data, then on
 
 At level high, `## User Interface` has User Flow, Component Tree and State. Error Handling has `### User Interface Errors`, and Testing Strategy has `### User Interface Tests`. `### Theme` is in Architecture, because no flow owns it.
 
-- The form is for web, mobile, desktop and terminal. The code is in the language of the app, for example SwiftUI or Compose.
+- The code is in the language of the app, for example SwiftUI or Compose.
 - A small change stays small: the parts show a `diff` of what the app has.
 - The principles are in `principles/frontend.md`. They come from [frontend-ui-engineering](https://github.com/addyosmani/agent-skills/blob/main/skills/frontend-ui-engineering/SKILL.md). NOTES.md §3 lists what was not taken.
-- **Only new files or components**: a `+` on each line tells nothing. So the component tree is a plain hierarchy with no signs, as the file tree of a flow. `UI_PART` reports a tree where each line is new.
-- **The form of an error**: each failure in the table has one of seven forms and its component, for example "inline message in `<Alert>`". At level high, they are in the column `Shown as`. In iteration-5 the rows said "Notice" and "Upload row", so the implementer had to choose between a toast, a dialog and an error view. The words are fixed, so `UI_ERROR` can check them. The table of `user-interface.md` tells when to use each form. If the form fits the error needs judgment, so the reviewer reads it.
-- `UI_PART` reports a flow with no component tree, no table or no interface test. It also reports a changed view file in a file tree, for example `.tsx` or `.vue`, in a flow with no User Interface. Swift, Kotlin and Dart files do not show if they hold a view, so there the author decides.
-- **Events**: the call tree of the flow has each event of the user. An earlier form had them in a part Interactions, and the tree of the flow started at the hook. The reader had to join the two. `UI_BEHAVIOR` reports a tree that does not start with a component and an event.
-- **No design system of our own**: the component library is the design system. The old part had a `tokens` object with colors and sizes. It taught the author to build by hand what a library has. `UI_PART` reports that part. A `### Theme` has only the values that differ.
-- The Theme example has no values, because a run copied the colors of an old example and gave no reason. The row Look in Key Decisions gives the reason, and `UI_PART` reports a missing row and a value that is still open.
-- `UI_CASE` compares each quoted text of the table with the cases of the flow. Iteration-5 had 4 texts and states with no case. An event with no case needs judgment, so the reviewer finds it.
-- A bugfix gets no `UI_PART` and no `UI_CASE`: its fix is a `diff`.
+- **Only new files or components**: a `+` on each line tells nothing. So the component tree is a plain hierarchy with no signs, as the file tree of a flow.
+- **The form of an error**: each failure in the table has one of seven forms and its component, for example "inline message in `<Alert>`". At level high, they are in the column `Shown as`. In iteration-5 the rows said "Notice" and "Upload row", so the implementer had to choose between a toast, a dialog and an error view. The table of `user-interface.md` tells when to use each form. If the form fits the error needs judgment, so the reviewer reads it.
+- **Events**: the call tree of the flow has each event of the user. An earlier form had them in a part Interactions, and the tree of the flow started at the hook. The reader had to join the two.
+- **No design system of our own**: the component library is the design system. The old part had a `tokens` object with colors and sizes. It taught the author to build by hand what a library has. A `### Theme` has only the values that differ.
+- The Theme example has no values, because a run copied the colors of an old example and gave no reason. The row Look in Key Decisions gives the reason.
+- Each text that the user sees has a test case. Iteration-5 had 4 texts and states with no case. The reviewer finds such a text or event.
 
 ### Design principles
 
@@ -566,7 +646,7 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 
 - **Missing practices**: a request rarely names an outbox, a migration or a request cache. For each rule of an opened file that the repository does not have, the author adds it with a row and a test case, or writes a row "Not now" with the fact that would make it necessary. The gate prints the "Not now" rows, so the user learns about the practice and can select it. They are not candidates for an ADR.
 - The precedence is: agreed understanding and criteria, `ADRS`, `STANDARDS`, stated rules, present code, principles. A principle never adds scope. A gap is a decision of the user.
-- **Stated rules**: in old iteration-53, the design of old eval 80 quoted the README rule "separate I/O and CPU bound work", and then selected a thread for CPU work. It measured the 200 ms limit and did not compare the shape with the rule. Three places now stop this. All need judgment, so the lint has no check:
+- **Stated rules**: in old iteration-53, the design of old eval 80 quoted the README rule "separate I/O and CPU bound work", and then selected a thread for CPU work. It measured the 200 ms limit and did not compare the shape with the rule. Three places now stop this. All need judgment:
   - `templates/design.md`: a shape that breaks a stated rule is not a candidate, also if it meets the limit of a criterion. A sentence that only describes the code is not a rule.
   - `rules.md`: the writer reads each rule again before the gate. If no shape obeys the rule, it asks the user.
   - `spec-reviewer`: the Standards axis proves that the change obeys the rule when it runs.
@@ -574,7 +654,7 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 - The brief gives the folder, not the files. With a list of paths, the author opens all of them. With the folder, it leaves out `design-patterns`. It can open the small principle files, because they have only about 4,500 tokens. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
 - `database-design` is a skill for the same reason. See The database rules below. So are `tech-stack` and `design-approaches`. See Two skills for the choices below.
 - API style, such as route names and status codes, has one owner: the `coding-standards` skill.
-- The spec gets no new heading. The lint checks one thing: a pattern in Key Decisions has its cost (`PATTERN_COST`).
+- The spec gets no new heading. A pattern in Key Decisions has its cost.
 - **Stack**: the user selects the new libraries and servers before the design. See The approach question below.
 - **Smallest structure**: old iteration-31 searched for modules at run time to find two providers. Its reason was a success item that the main agent wrote after "Decide it": a new provider changes only its own code. Four rules stop this:
   - `phases/requirements.md`: what the agent infers from an answer is a guess, and it asks about it.
@@ -622,19 +702,28 @@ In iteration-3, eval 1 put the full stack into one row of Key Decisions. The use
 
 | Shape | Result |
 |---|---|
-| Chosen: 2 or 3 approaches with their new parts, before the design, and `spec.py` waits for the answer | The user decides one time, and sees the boundary and the library together |
+| Chosen: every approach that fits, with its new parts, before the design. `spec.py` waits for the answer | The user decides one time, and sees the boundary and the library together |
 | Rejected: a question only about the libraries, as in version 0.11 | The user selected Celery before they knew that a way with no queue exists |
 | Rejected: an instruction with no check | The main agent can forget it, and no gate shows that |
 | Rejected: a question after the design | A changed approach makes the agent write the design again |
 | Rejected: one skill for the best practices | One more always-loaded description, and it repeats these tables |
 
 - `next` prints `READ phases/approach.md` in place of the brief. `approach` records the answer in `interview.md` and `state.json`, and gives the brief in the same run.
+- **Every option in the chat.** The agent shows each option that fits, and the user replies with the choice. The recommended option is marked.
+
+| Choice | Order | Each row names |
+|---|---|---|
+| Library or tool | The most used first | The number, its source and the role of the source |
+| Approach or design approach | The same, if a source shows the use. Else the best fit first, and the agent says so | The same, or the reason of the fit |
+
+- **Two roles of a source.** The official docs decide what is correct. GitHub repositories and blogs show what people use.
+- An option that breaks a limit of the user gets one line below the table, with the limit.
 - `gate` refuses a design with no answer. `--none "<reason>"` is the answer for a change with only one real approach and no new part. The user sees no question.
-- The order is: what the repository has, a stated limit of the user, the default of the table. A new app gets the usual libraries. A part by hand needs a reason that the user knows.
+- The recommendation comes from what the repository has, then a stated limit of the user, then the default of the table. A new app gets the usual libraries. A part by hand needs a reason that the user knows.
 - In an app that exists, the table has a gap only if the change touches it. After a no, the design follows the present code.
 - A bugfix gets the question only for a critical fix, or if the request asks for options.
 - Two approaches differ in the owner of a state, a boundary of the modules or the way to run the work. Two libraries for one shape are one approach.
-- The skill `tech-stack` has the rules, the index and the signs. Its `references/` has one table for each platform: `python`, `react`, `apple`, `android`, `flutter`, `react-native`, `electron`, `tauri` and `windows`. A row has a need and at most three options. They are in the order of their use, and the default is bold.
+- The skill `tech-stack` has the rules, the index and the signs. Its `references/` has one table for each platform: `python`, `react`, `apple`, `android`, `flutter`, `react-native`, `electron`, `tauri` and `windows`. A row has a need and its usual options. They are in the order of their use, and the default is bold.
 - The owner of the plugin maintains the tables. `tests/stack_check.py` checks each library on its registry before a release. It finds a library with no maintainer, and a row with a wrong order. Each table has a `Checked:` date.
 
 **A need with no table.** `spec.py research <name> "<need>"` writes a brief for `spec-explorer`. It searches, opens the official pages and writes `options.md`: a recommendation, an alternative, the cost, what it left out, a table that compares the options, and the practices. `approach` refuses the answer until each need is complete. The design gets the file on an `OPTIONS` line.
@@ -652,7 +741,7 @@ In iteration-3, eval 1 put the full stack into one row of Key Decisions. The use
 **The user asks for options.** Examples: "any approaches for this feature?", "any other suggestions?", "any better options?", "`new <issue>`, check for alternative options and your recommended option". `phases/options.md` has the steps. The agent uses the tables or the research, and not its memory.
 
 - A question in the request: `spec.py asked` records the words. The approach question answers it, because the interview finds the limits first. `approach --none` is then refused, and a bugfix gets the question too.
-- A question in a later reply gets its answer in the same turn: two or three options, with the way of today as one of them. An open gate stays open.
+- A question in a later reply gets its answer in the same turn: every option that fits, with the way of today as one of them. An open gate stays open.
 - The main agent sketches the approaches. `spec-explorer` researches a way that the agent does not know, and `spec-analyst` goes deeper on a yes of the user.
 - The agent finds such a question by its meaning. Rejected: a word list in the script, because a user can ask in other words or in another language.
 - `research` writes `briefs/options.md`, so the brief of the open phase does not change.
@@ -680,13 +769,13 @@ An **approach** is the way to build one change (The approach question). A **desi
 | A bugfix | Nothing. `restructure` refuses it |
 
 - The skill `design-approaches` has the rules, the index, and how to show the options. Each design approach is one file in its `references/backend/` or `references/frontend/<framework>/`, with one form: When to use, Flow, Folder hierarchy, Can import, Good and Bad, Caution, Code. `overview.md` of each folder lists the options with the default first, and has what they share: the commit and the notes about other frameworks, or the owner of a rule on a client.
-- **Code is the last part.** It is the full code of one use case: cancel an order. The agent shows 2 or 3 options, and reads each file only up to `## Code`. It reads the code only of the selected option. The backend code commits in the service, or in the adapter for DDD + Hexagonal, and the overview also has the request-scoped commit. The second option of a client has the code of the first one in other folders. Windows has no code.
+- **Code is the last part.** It is the full code of one use case: cancel an order. The agent shows each option that fits, and reads each file only up to `## Code`. It reads the code only of the selected option. The backend code commits in the service, or in the adapter for DDD + Hexagonal, and the overview also has the request-scoped commit. The second option of a client has the code of the first one in other folders. Windows has no code.
 - **Flutter** has six options: feature folders, MVVM and DDD, each with Riverpod and with BLoC. With feature folders, the features hold the layers. MVVM is the official guide: `ui/` is by feature, and `data/` is by type. With DDD, the layers hold the features. The tests check the imports of each layer, and the one place that catches an exception. NOTES.md §12 has the sources.
 - **Other backends:** the five backend files are for each language, because the division of the code does not depend on the framework. `spec-explorer` researches only the folder names of the framework.
 - CQRS and Event-driven are additions. They go on top of one of the options, and only for a criterion that needs them.
 - `phases/design-approach.md` shows each option in full in the chat, and then asks with the question tool. The tool cannot show a diagram or a tree.
 - `project` records the answer: the name for each app, the tree, and in a repository with code how far the move goes.
-- `### Design Approach` is the first part of Architecture. Each app has the line `**Server:** Layered`, and one list item for its reason and for each rejected option. One paragraph for each app was too compact to read. The app starts with a capital letter, also in the brief. `DESIGN_APPROACH` checks its form, and `FOLDER_NEW` checks each new file of a flow. `spec-reviewer` checks the direction of the imports, because that needs judgment. The extract of each task has the section with no diagram and no tree.
+- `### Design Approach` is the first part of Architecture. Each app has the line `**Server:** Layered`, and one list item for its reason and for each rejected option. One paragraph for each app was too compact to read. The app starts with a capital letter, also in the brief. `DESIGN_APPROACH` checks one thing: the design names the selected approach. The diagram, the table and the tree are guidance. The gate shows each new folder that is outside the selected tree. `spec-reviewer` checks the direction of the imports, because that needs judgment. The extract of each task has the section with no diagram and no tree.
 - The user selected it, so it wins over `backend.md` and `modules.md`. For example, Hexagonal permits a port with one adapter.
 - **The commit:** the service commits, unless the user selected a request-scoped commit. In DDD + Hexagonal, the adapter commits in `save`, so the use case knows no session and needs no port for the transaction. That approach never has the request-scoped commit. With a request-scoped commit, a `publish()` in the service runs before the commit, so an event goes through an outbox table in the same transaction. Workers and commands have no request, so each one opens its own transaction.
 - **The DTOs:** a request and a response are Pydantic models in `schemas.py`, next to the routes. The domain, the use cases, the commands and the events do not import them. `model_validate` changes an object into a response, and a request refuses an unknown field.
@@ -713,8 +802,8 @@ flowchart LR
 ```
 
 - **One file:** `phases/project.md` has the rules of a new project. Only the design approach has its own file, because a restructure needs it too. `next` names it only for such a project. In the first full run, these rules were 1,400 of 245,000 tokens at the design gate, so the file is for one owner of the rules, not for a small context.
-- **New** means that Git has no file with code. A README, `CLAUDE.md`, a manifest and the settings of a tool do not count. `spec.py new` decides one time and writes the key `project`. A bugfix never has it.
-- **Library list:** `approach` needs a table `| Need | Choice | Why |` with no empty cell, and it refuses `--none`. The script cannot know if a need is absent, so `phases/project.md` tells the agent to go through each row of the tables.
+- **New** is a statement of the agent: "this repository has no source code yet". The user corrects it. A script cannot know this, because it does not know each language. A bugfix is never a new project.
+- **Library list:** the script checks only that the answer of the user is recorded. The agent goes through each need of the project, with the rows of the tables as examples.
 - **Folders:** they come with the design approach. See The design approach above. `spec-explorer` researches only a platform with no file. `design.md` adds the files to the selected tree.
 - **Standards:** they come from another session, because their docs and skills fill a context. The design waits, and the run gives its lease back. `next` lints the skill, so a skill that is half written does not count. `project --standards no` ends the wait.
 - **Verify skill:** the design gets its V cases before the skill exists. The kind `verify-skill` is the task between `final` and `verify-app`. The main agent does it, because the skill needs the running app and the answers of the user. `green` runs `verify_lint.py`, and a finding costs no attempt.
@@ -737,8 +826,8 @@ The app of the first full run of eval 1 had no linter, no formatter and no type 
 | Hook before a commit | format, lint, types, Gitleaks | Staged files. The type check reads the full project |
 | Final task, after the full suite | lint, format, types | The full project. Only a file that this spec changed can stop the task |
 
-- **Selection:** the tables of `tech-stack` have the rows Lint, Format and Types. A new project selects them in the library list, and `approach` refuses a list with no row Lint or Format.
-- **Existing project:** `checks.py` reads the manifests and the settings. `next` gives the step `checks` only for a gap. It never offers to replace a tool. A no goes to `.specs/checks.json`, so no later spec asks again. A bugfix gets no offer.
+- **New project:** the user selects the tools in the library list. The tables of `tech-stack` have the rows Lint, Format and Types.
+- **Existing project:** `spec-explorer` finds the commands for lint, format and types, in any language. `spec` asks one time about a gap. It never offers to replace a tool. A no goes to `.specs/checks.json`, so no later spec asks again. A bugfix gets no offer.
 - **The first task** adds the tools, the settings and the two hooks. `checks/guide.md` has the forms for Claude Code, Codex, Copilot and Devin. If a CI file exists, the task adds the same commands to it.
 - **Old findings:** `wave` runs each check one time before the change is complete, and keeps the old files with a finding. `green` of the final task reads the paths in the output. It gives the number of the other findings, and they do not stop the task. An old file with an old form stays, because a full format hides the change in the diff.
 - **A review fix** opens the final task again, so the checks also run again.
@@ -772,6 +861,7 @@ _Requirements: 2.1, 2.2_
     "2": {
       "design": ["Library.renew"],
       "files": ["src/lending/loans.py", "tests/test_renew.py"],
+      "tests": ["tests/test_renew.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_renew"
     }
   }
@@ -779,7 +869,9 @@ _Requirements: 2.1, 2.2_
 ```
 ````
 
-- `details` holds only what the scripts need: `kind`, `design`, `files`, `verify`, `start` on the setup task that makes a service, and `checks` on the final task. Inline fields would make each task longer.
+- `details` holds only what the scripts need: `kind`, `design`, `files`, `tests`, `verify`, `start` on the setup task that makes a service, and `checks` on the final task. Inline fields would make each task longer.
+- `tests` lists the test files of a task that needs a red result. No script finds a test file by its name, because each language has its own names. One file can hold the test and the code, as in Rust.
+- A changed file that the task did not declare stops the wave check.
 - The waves give the order, as in Kiro, so there is no `depends_on`.
 - The extract gets each test case and property that a step names. So `design` names only headings: a flow or a function, `Fix Implementation` in a bugfix, and a part such as Components and Interfaces at level high.
 - A task must not name all of Testing Strategy, a test group or Correctness Properties. Else its extract holds all the test cases.
@@ -795,43 +887,52 @@ _Requirements: 2.1, 2.2_
 | `verify-skill` | The main agent creates the `verify-<app>` skill of a new project. Between `final` and `verify-app`, alone in its wave. No `verify` command and no criterion. `files` names only files of the skill |
 | `verify-app` | `spec-e2e` drives the running app through the V cases. Necessary if the repository has a `verify-<app>` skill. After `final`, alone in the last wave. No `verify` command. `files` names only feature files of the skill |
 
-Optional steps: a property test is a step with `*`, such as `- [ ] 2.3* Write property tests (P1)`. Property tests are usually optional. The extract leaves them out until the user selects them at `CHOOSE`. Each criterion needs a test case, because a property can stay unrun.
+Optional steps: a property test is a step with `*`, such as `- [ ] 2.3* Write property tests (P1)`. Property tests are usually optional. The user selects them at the tasks gate. Each criterion needs a test case or an app flow, because a property can stay unrun.
 
-V cases: `#### App Verification` in Test Cases of the flow has the flows for the running app, such as `- **V1**: <flow> → <what the user sees> (1.1)`. The line above the list names the skill. They have their own ID, because they are not tests: they have no seam, and they do not cover a criterion for `CRIT_UNTESTED` or `CRIT_UNCOVERED`. There is no waiver. A change with no visible effect has a case for the flow that it can break.
+V cases: `#### App Verification` in Test Cases of the flow has the flows for the running app, such as `- **V1**: <flow> → <what the user sees> (1.1)`. The line above the list names the skill. They have their own ID, because they are not tests and have no seam. A V case can cover a criterion with no test case. The gate shows each criterion that only an app flow covers. A change with no visible effect has a case for the flow that it can break.
 
 ## 9. Lint
 
-Each template rule that a script can check has a lint rule and a test row with one bad case. A rule that needs judgment goes into the templates and the review. Example: "write a process as steps".
+The lint checks the form of a document and the links between the documents, so that the next step can read them. It knows no platform and no language. A rule that needs judgment, a style or a length goes into the templates and the review.
 
-Output: `file:line severity RULE message`. Exit code 1 if there is an error. The lint reads both criterion formats of Kiro (`1.1 WHEN` and `1. WHEN`).
+Each finding is an error, and there is no warning. A new lint rule must pass three questions:
+
+1. Does a script or the next phase need this form or this link?
+2. Is the finding correct for each project, in each language?
+3. Can the agent always correct it, with no exception?
+
+With one no, the rule is guidance.
+
+Output: `file:line error RULE message`. Exit code 1 if there is an error.
 
 ### Sections
 
 Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 designs, 4 task files.
 
-| Artifact | Mandatory (reason) | Optional (the info message says when to add it) |
+| Artifact | Checked | Guidance |
 |---|---|---|
-| requirements | Introduction (3/3, holds the understanding) with `### Ready when` (not in the reference specs, §5), Glossary (3/3, one word for one thing), Requirements (3/3) | none |
-| bugfix | Introduction with reproduction steps, Current, Expected, Unchanged Behavior (1/1 and the Kiro docs) | Glossary (the bug uses domain terms) |
-| design | Overview, Architecture (4/4). Correctness Properties or a reason (3/4). Alternatives Considered, Blast Radius. At level low, Flows with one part for each flow. At level high, Components and Interfaces, Data Models, Error Handling and Testing Strategy (4/4) | Key Decisions (2/4, more than one real choice). Migration and Compatibility (1/4, public interface or stored data changes). Glossary (1/4, new terms). User Interface (`UI_PART` reports it, not the info message). With flows, Data Models (a changed schema or a shared type) |
-| design, bugfix | Also Bug Details, Root Cause, Fix Implementation (1/1 and the Kiro docs). Not Architecture, Flows, Data Models, Error Handling: the newest Kiro bugfix has none of them | |
-| tasks | Overview, Tasks (4/4), Task Dependency Graph (3/4, waves need it) | Notes (3/4, a constraint applies to many tasks) |
+| requirements | Introduction (3/3) with `### Success Criteria`, `## Out of Scope`, Requirements (3/3) with numbered criteria in EARS form | Glossary (3/3), the user story, nothing technical |
+| bugfix | Reproduction steps, and the three numbered groups Current, Expected and Unchanged Behavior (1/1 and the Kiro docs). A test for each expected and each unchanged behavior | Glossary |
+| design, level low | Overview, Architecture (4/4), Flows, and one part for each flow with Files, Call Tree, Implementation and Test Cases. The safety fact with its proof | Data Models, two shapes, Correctness Properties (3/4), User Interface, Key Decisions (2/4), style, length |
+| design, level high | Overview, Architecture, Components and Interfaces, Testing Strategy (4/4) | Data Models, Error Handling, diagrams and tables |
+| design, bugfix | Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy (1/1 and the Kiro docs) | Architecture and Data Models, if the fix changes them |
+| tasks | Tasks (4/4), Task Dependency Graph (3/4, waves need it) | Overview, Notes (3/4) |
 
 ### Rules
 
-| Severity | Rules |
+| Artifact | Rules |
 |---|---|
-| error, all | `SECTION_MISSING`, `SECTION_EMPTY` |
-| error, requirements | `REQ_READY` (no flow or no typical input in `### Ready when`), `REQ_HEADING`, `REQ_STORY`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
-| error, bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
-| error, design | `FLOW_MISSING` (Flows has no row, or a flow has no part, no Files, no Call Tree, no Implementation or no Test Cases), `SEAM_NONE`, `CASE_NONE` (no test case), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `CRIT_UNTESTED`, `PROP_FORM`, `PROP_NONE` (no property and no reason), `ALT_SHAPE`, `BLAST_FACT`, `VERIFY_MISSING` (a verify skill exists, and the design has no V case or the plan has no verify-app task. Also a new project whose user wants the skill, and no verify-skill task), `VERIFY_CASE` (a V case with no result, an unknown criterion or an unknown skill), `DESIGN_APPROACH` (the user selected a design approach, and the section is absent, does not name it, or has no diagram, tree or table), `FOLDER_NEW` (the user selected the folders, and a new file is in another one, or a new project has another top folder. Hidden folders and `docs/` are permitted) |
-| error, tasks | `CHECKS` (a `checks` value with a wrong form, one outside the final task, or no command for a kind that the project has), `TASK_FORMAT` (also a task with no checkbox, an optional step that is not a property or end-to-end test, an end-to-end case outside the e2e task, a required step in the e2e task, or a V case outside the verify-app task), `TASK_FIELD` (also a verify-app task with a command, a test case, no V case or a file outside the feature map, a verify-skill task with a command, with a file outside its folder or with no yes of the user, an unknown key in `details`, an old `depends_on` key, a setup task that names a test case, `start` on a task that is not setup, or a second `start`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task has only tests, or code with no test), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE`, `FACT_TASK`, `LAST_TASK` (also a verify-app task that is not directly after `final` and alone in the last wave, or a verify-skill task that is not between the two and alone in its wave) |
-| warning | `LONG` (an item has too many words), `LAYOUT` (no empty line after a heading or before a bold label, no `---` between parts, a comment alone on its line in a file tree, a step of a script with no empty line before it, a list of paths in place of a file tree, no numbered criteria, a field in the task text when `details` exist, a large-seam case outside End-to-End Tests, an acceptance of more than one sentence, a case table, code in a test case, a test group with another name), `PLACEHOLDER`, `CRIT_VAGUE`, `CRIT_COMPOUND`, `CRIT_NONGOAL` (a criterion states something not to build), `REQ_TECHNICAL` (`requirements.md` has a name of the code: a class, a function, a setting, a route or a source file. An error class counts also with no backticks. A file that a person gets, such as `report.csv`, does not count), `REFUSAL_MIXED` (two refusals in one requirement), `REFUSAL_STATE` (a refusal with no criterion for what stays unchanged), `CRIT_NO_FAILURE` (no error path), `STORY_ACTOR` ("As a system"), `BUG_OVERLAP`, `CASE_VAGUE` (a result that is not exact, or a raise with no error), `CASE_ATTEMPTS` (each attempt fails, and no result shows the number of attempts), `PATTERN_COST` (a design pattern in Key Decisions with no cost), `BLAST_CITE` (a risk has no `file:line`), `PLAN_DUPLICATE` (the design repeats the task plan), `TASK_SIZE` (more than 5 files or 3 acceptance points), `TASK_TITLE` (a step, or two behaviors), `TEST_FIRST` (the first step is not a test), `TASK_WIDE` (a task names all of Testing Strategy, a test group or Correctness Properties), `VERIFY_START` (a verify command runs the start command), `SEAM_SIZE` (a seam has no size, or two sizes in two flows), `SEAM_TOOL` (a large seam names no framework), `LEVEL_PART` (a design does not have a part of its level, or a bugfix at level low has no code in its fix), `CODE_FIRST` (at level low, a part has steps or long prose and no code), `UI_PART` (User Interface does not have a necessary part, or a flow changes a view and has no User Interface, or a theme has no reason or an open value, or the design has its own design system, or a component tree has only new components and signs), `UI_ERROR` (an error of the interface has no form or no component), `UI_BEHAVIOR` (the call tree of a flow with a screen does not start with a component and an event), `FILE_CHANGES` (a file tree has no `diff` block with a changed line, or each file is new and the tree has signs), `DESIGN_APPROACH` (a design does not name the design approach of the code, or names it after Flows), `FLOW_PART` (a flow has a number in its name, an empty cell, parts in the wrong order or no row; a function is not in its call tree, or its code is there two times; a bugfix has flows; a test case is in no flow; a link names no flow and no block of its call tree; Data Models comes after the first flow; a comment starts with its criterion or cites an unknown one; Components and Interfaces, Error Handling, Testing Strategy or User Interface is there too, as a `##` part), `UI_CASE` (a text that the user sees has no test case), `MESSAGE_LOST` (at level high, a message has no receiver, or the component table does not have it), `START_MISSING` (a task makes a compose file, and no task or explorer gives the start command) |
-| info | `OPTIONAL` |
+| all | `SECTION_MISSING`, `SECTION_EMPTY`, only for the checked parts |
+| requirements | `REQ_READY` (no Success Criteria or no Out of Scope), `REQ_HEADING`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
+| bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
+| design | `FLOW_MISSING`, `DESIGN_APPROACH` (the design does not name the selected one), `CASE_NONE` and `CRIT_UNTESTED` (no test case and no app flow), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `PROP_FORM`, `BLAST_FACT`, `VERIFY_MISSING` (a verify skill exists, and an affected app has no flow), `VERIFY_CASE` |
+| tasks | `TASK_FORMAT`, `TASK_FIELD`, `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task that needs red has no `tests` list), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE` (two tasks of one wave share a file), `FACT_TASK`, `CHECKS` (a recorded command is not in the final task), `LAST_TASK` (a full test command is not in the final task) |
 
-A refusal is an `IF` criterion whose result has a word such as "raise", "reject" or "refuse". Two criteria with the same quoted message are one refusal, for example the two sides of a limit. A refusal that says in its own text what it keeps is complete. The two rules are warnings, because they read words and not the meaning.
-
-"One result in each case" is a review rule, not a lint rule. As a lint check, it reports lists of values in a good spec.
+| Shape | Result |
+|---|---|
+| Chosen: 34 rules, all errors | A finding always means that the next step cannot read the document |
+| Rejected: 74 rules, 35 of them warnings with recorded reasons | The lint judged style, length and words. The agent wrote for the lint, and not for the user |
+| Rejected: a check for each new template rule | Each correction of a document added a rule, so the lint only grew |
 
 ## 10. Steering
 
@@ -869,14 +970,14 @@ coding-standards/
 - The areas are `be`, `fe`, `mobile`, `desktop` and `all`. A topic holds the rules of all its areas, and the area is the first word of the file name. The ID of a rule is its path, for example `error-handling/be-missing-row`.
 - `spec.py` gives the files of a task to `steering.py rules`. The extract gets one line for each rule that matches, and the agent opens the file only for an example. So a backend task gets no `fe` rule, and the number of rules has no limit.
 - `spec-explorer` selects only a topic with a kind of task and no glob, for example `git-workflow`. The standards reviewer gets each rule that matches the changed files, and the decision records.
-- SKILL.md has no Product, Tech Stack or Structure section. They repeat the code and the manifests, and they go stale. `OLD_SECTION` reports them.
+- SKILL.md has no Product, Tech Stack or Structure section. They repeat the code and the manifests, and they go stale.
 - `## When to Apply` has one bullet for each task of the repository that the rules cover. A person writes it. `WHEN_LIST` reports a section with no bullet.
 - `steering.py index --write` makes How to Use and Rules from the rule files. `INDEX_STALE` reports a difference.
 
 | Shape | Result |
 |---|---|
 | Chosen: one file for each rule, in a folder for each topic | An agent reads one line for each rule, and opens few files. A person reviews one rule in one diff |
-| Rejected: one file for each topic, the layout before 2026-12-26 | An agent reads all rules and examples of a topic for one rule. `OLD_LAYOUT` reports it, and `steering.py split` changes it. `spec` gives only its SKILL.md |
+| Rejected: one file for each topic | An agent reads all rules and examples of a topic for one rule |
 | Rejected: one flat folder, as in `react-best-practices` | The topics of a repository are not visible in the tree |
 
 ### The filter
@@ -945,9 +1046,7 @@ each framework ─────────→ skills --standards ──→ SKILL
 
 `steering.py index <folder> [--write]` makes `## How to Use` and `## Rules`. `steering.py rules <folder> --files … --topics …` prints the rules for a change, also for files that do not exist yet.
 
-`steering.py split <folder>` changes the old layout. It keeps the text of each rule, and it needs a commit of the skill first, because it removes `references/`.
-
-`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `OLD_SECTION`, `OLD_LAYOUT`, `WHEN_LIST`, `INDEX_STALE`, `TOPIC_FORM`, `GLOB`, `GLOB_NO_MATCH`, `SECRET`, `RULE_FILE`, `RULE_TITLE`, `RULE_IMPACT`, `RULE_HEADING`, `RULE_WHY`, `RULE_BULLET`, `LONG_SENTENCE`, `RULE_PARAGRAPH`, `RULE_EXAMPLE`, `DOC_SOURCE`, `REFERENCE_LIST`, `REFERENCE_MISSING`, `EVIDENCE_LINE`, `OPEN_SECTION`.
+`steering.py lint` checks: `FRONTMATTER`, `SIZE`, `SECTION_MISSING`, `WHEN_LIST`, `INDEX_STALE`, `TOPIC_FORM`, `GLOB`, `GLOB_NO_MATCH`, `SECRET`, `RULE_FILE`, `RULE_TITLE`, `RULE_IMPACT`, `RULE_HEADING`, `RULE_WHY`, `RULE_BULLET`, `LONG_SENTENCE`, `RULE_PARAGRAPH`, `RULE_EXAMPLE`, `DOC_SOURCE`, `REFERENCE_LIST`, `REFERENCE_MISSING`, `EVIDENCE_LINE`, `OPEN_SECTION`.
 
 - `EVIDENCE_LINE` and `OPEN_SECTION` are warnings. `update` uses them to find an old form.
 - `DOC_SOURCE` reports a URL that is not https. It also reports a forum, a blog host, skills.sh or a link shortener.
@@ -1024,7 +1123,6 @@ each framework ─────────→ skills --standards ──→ SKILL
 - It names no file of `.specs/` and no commit. Git can ignore `.specs/`, and a reader needs the fact, not the place. `**Links:**` has only pages of the web.
 - If no source names a rejected option, the record says so: `**Rejected:** No alternative recorded: <reason>`. Without this line, an agent invents an option.
 - `adr.py lint` checks: `NAME`, `NUMBER`, `LABEL`, `STATUS`, `SUPERSEDE` (both records name each other), `DATE`, `REJECTED`, `CONSEQUENCE`, `LINK`, `SPEC_FILE`, `PLACEHOLDER` and `LONG` (30 lines, and 3 sentences in Context and Decision).
-- A repository with records of the form before 2026-12-26 keeps that form. `adr.py find` prints `FORMAT other` for it.
 - The lint cannot see if a decision is significant or if a reason is true. The user selects the decisions and reads the files.
 
 ## 12. Context plan
@@ -1046,14 +1144,14 @@ Reasons:
 4. The exact test command is in the state and in each extract. Without it, each subagent guesses the command.
 5. The gate prints the facts that the user approves: criteria count, shapes, seams, safety fact, waves. A count from the script is correct. A count from an agent can be wrong.
 
-Each gate prints the artifact path, counts, warnings with reasons, and `/sdd:spec continue <name>`. The main agent asks the open decisions before the gate.
+Each gate prints the artifact path, counts, and `/sdd:spec continue <name>`. The main agent asks the open decisions before the gate.
 
 Start a new session for the code. The gate of the tasks recommends it, because the implementers and the reviews add much context. The files hold all that the next session needs, so a new session is possible at each gate.
 
 ## 13. Tests
 
-1. Unit tests: one good and one bad case for each lint rule, plus tests for `spec.py`, `spec_setup.py`, `verify_lint.py`, `adr.py` and `steering.py`.
-2. `tests/specs/` must lint with 0 errors and 0 warnings.
+1. Unit tests: one good and one bad case for each lint rule that stays (§9), plus tests for `spec.py`, `spec_setup.py`, `verify_lint.py`, `adr.py` and `steering.py`.
+2. `tests/specs/` must lint with no finding.
 3. `tests/standards/coding-standards/` must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
 4. `tests/adr/` must lint with 0 errors over `evals/fixtures/lending` with the spec `good-feature`.
 5. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
@@ -1063,9 +1161,8 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 
 ## 14. Limits of version 1
 
-- The plugin makes no commit, and has no trigger, CI or ticket tracker.
+- The plugin makes no commit, and has no trigger and no CI. It writes to an issue tracker only after a yes (§5).
 - `red` needs one failing test. It does not show that each new test fails.
-- An open spec of version 0.11 or before cannot continue (§7).
 - The user must select a strong model for the session, because it writes the documents and finds the cause of a bug (§6).
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
