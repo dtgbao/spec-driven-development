@@ -49,7 +49,7 @@ design.md holds the agreed understanding. The Introduction here is then one sent
 2. In design.md, fill the criterion IDs:
    - Replace each `pending` at the end of a test case and a V case.
    - Add the `**Validates: Requirements X.Y**` lines.
-   - At level low, add the criterion as a suffix to each comment whose reason or error is in a criterion: `# so no day is lost (1.1)`.
+   - Add the criterion as a suffix to each comment whose reason or error is in a criterion: `# so no day is lost (1.1)`.
    - Add a test case at a present seam for each criterion that has none. This needs no question, because the gate shows both files. A new seam is a decision of the user.
 3. Check design.md against the criteria and against itself:
 

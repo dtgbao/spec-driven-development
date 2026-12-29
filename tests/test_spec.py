@@ -203,7 +203,6 @@ class Flow(unittest.TestCase):
             self.workflow,
             "--request",
             "renew a loan",
-            *(["--design-level", "low"] if self.workflow == "design-first" else []),
         )
         if self.workflow != "bugfix":  # the main agent finds the test command of a bugfix
             self.note(TESTS)
@@ -1512,7 +1511,7 @@ class Checks(Flow):
 
     def test_a_gap_that_a_later_explorer_finds_gets_its_offer(self):
         self.put(".specs/offers.json", json.dumps({n: {"answer": "no"} for n in ("standards", "verify")}))
-        self.ok("new", "--workflow", "design-first", "--request", "x", "--design-level", "low")
+        self.ok("new", "--workflow", "design-first", "--request", "x")
         self.agree()
         self.note(TESTS + "**Tools:** none\n**Missing:** `Go lint`\n", "architecture")
         self.assertIn("no answer for: Go lint", self.stops(2, "approach", "--none", "one way"))
@@ -2085,7 +2084,6 @@ class DesignFirst(Flow):
             self.put(f".claude/skills/verify-lending/{file}", "x\n")
         self.intake()
         self.ok("next", "--take")
-        self.assertIn("LEVEL low", self.brief)
         self.assertIn("PRINCIPLES ", self.brief)
         self.artifact("design")
         p = self.dir / "design.md"
@@ -2104,51 +2102,27 @@ class DesignFirst(Flow):
         self.phase("tasks")
         self.assertEqual(self.state["phase"], "execute")
 
-    def test_level_is_necessary(self):
-        self.stops(2, "new", "--workflow", "design-first", "--request", "x")
 
-
-class Level(Flow):
-    """Each other workflow gets the level low. The user can select high."""
-
-    def test_low_is_the_default(self):
-        for workflow in ("requirements-first", "bugfix", "quick"):
-            self.ok("new", "--workflow", workflow, "--request", "x")
-            self.assertEqual(self.state["design_level"], "low", workflow)
-            shutil.rmtree(self.dir)
-        self.ok("new", "--workflow", "quick", "--design-level", "high", "--request", "x")
-        self.assertEqual(self.state["design_level"], "high")
-
-    def test_the_design_brief_has_the_level(self):
-        self.intake()
-        self.phase("requirements")
-        self.assertNotIn("LEVEL", self.brief)  # requirements have no level
-        self.ok("next")
-        self.assertIn("LEVEL low", self.brief)
+class Forms(Flow):
+    """Each design goes down to the code. A bugfix and design-first change its parts."""
 
     def test_the_brief_names_only_the_forms_that_the_design_needs(self):
         import spec
 
         folder = ROOT / "skills/spec/templates"
-        self.assertEqual(
-            sorted(p.stem for p in folder.glob("design-*.md")), ["design-bugfix", "design-first", "design-high"]
-        )
-        for workflow, level, forms in (
-            ("requirements-first", "low", []),
-            ("requirements-first", "high", ["design-high"]),
-            ("bugfix", "low", ["design-bugfix"]),
-            ("design-first", "high", ["design-first", "design-high"]),
+        self.assertEqual(sorted(p.stem for p in folder.glob("design-*.md")), ["design-bugfix", "design-first"])
+        for workflow, forms in (
+            ("requirements-first", []),
+            ("quick", []),
+            ("bugfix", ["design-bugfix"]),
+            ("design-first", ["design-first"]),
         ):
-            state = {"workflow": workflow, "design_level": level}
-            with self.subTest(workflow=workflow, level=level):
-                self.assertEqual(spec.design_forms(state), forms)
+            with self.subTest(workflow=workflow):
+                self.assertEqual(spec.design_forms({"workflow": workflow}), forms)
         self.intake()
         self.phase("requirements")
         self.ok("next")
         self.assertIn(f"\nTEMPLATE {folder / 'design.md'}\n", self.brief)
-        self.ok("set", "design_level", "high")
-        self.ok("next", "--take")
-        self.assertIn(f"\nTEMPLATE {folder / 'design.md'} {folder / 'design-high.md'}\n", self.brief)
 
 
 class Approach(Flow):
@@ -2403,9 +2377,9 @@ class NewProject(Flow):
         self.stops(2, "new", "--workflow", "bugfix", "--request", "x", "--new-project")
 
     def test_the_other_workflows_have_the_step(self):
-        for args in (("quick",), ("design-first", "--design-level", "low")):
-            with self.subTest(workflow=args[0]):
-                self.ok("new", "--workflow", *args, "--request", "x")
+        for workflow in ("quick", "design-first"):
+            with self.subTest(workflow=workflow):
+                self.ok("new", "--workflow", workflow, "--request", "x")
                 self.agree()
                 self.assertIn("phases/project.md", self.ok("approach", self.LIST))
                 shutil.rmtree(self.dir)
@@ -2568,7 +2542,7 @@ class Explore(Flow):
         self.assertIn("FIND", self.text("explore-architecture"))
 
     def test_design_first_starts_with_the_technical_focus(self):
-        self.ok("new", "--workflow", "design-first", "--design-level", "low", "--request", "x")
+        self.ok("new", "--workflow", "design-first", "--request", "x")
         self.ok("explore", "architecture", "stack")
 
 
@@ -2735,7 +2709,6 @@ class Quick(Flow):
         self.assertTrue((folder / "spec/principles/modules.md").is_file())  # the folder only, not a list of files
         for skill in ("design-patterns", "database-design", "tech-stack", "design-approaches"):
             self.assertTrue((folder / skill / "SKILL.md").is_file(), skill)
-        self.assertIn("LEVEL low", self.brief)
         self.assertNotIn("REPORT", self.brief)
         self.artifact("requirements")
         self.assertIn("MISSING", self.stops(1, "gate"))

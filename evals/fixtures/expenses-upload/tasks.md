@@ -150,7 +150,7 @@ _Requirements: 10.1, 10.2, 10.3_
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_uploads.SizeTests"
     },
     "5": {
-      "design": ["upload_error(status: int | None, key: str) -> UploadError", "Data Models", "Error Handling"],
+      "design": ["upload_error(status: int | None, key: str) -> UploadError", "Data Models"],
       "files": ["src/expenses/errors.py", "src/expenses/__init__.py", "src/expenses/uploads.py", "tests/test_uploads.py"],
       "tests": ["tests/test_uploads.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_uploads.RefusedWriteTests"
@@ -162,7 +162,7 @@ _Requirements: 10.1, 10.2, 10.3_
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_uploads.TransientFaultTests"
     },
     "7": {
-      "design": ["PROVIDERS: dict[str, Provider]", "load_settings(env: Mapping[str, str]) -> Settings", "open_uploads(settings: Settings) -> Uploads", "Data Models"],
+      "design": ["Open the upload service", "Data Models"],
       "files": ["src/expenses/config.py", "src/expenses/storage/__init__.py", "src/expenses/storage/gcs.py", "src/expenses/uploads.py", "tests/test_config.py"],
       "tests": ["tests/test_config.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_config.UploadSettingsTests tests.test_config.ConfigTests"
@@ -187,4 +187,4 @@ _Requirements: 10.1, 10.2, 10.3_
 
 - The `storage` modules never import `config`, or `load_settings` gets an import cycle.
 - The tests of `Uploads` use the `faults` list of the fakes and a `sleep` that does nothing.
-- The cases of S2 go in `tests/test_config.py`.
+- The cases of `load_settings` and `open_uploads` go in `tests/test_config.py`.

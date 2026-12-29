@@ -46,12 +46,12 @@ The user agreed on this on 2026-12-29 (questions Q47 to Q66). The other sections
 
 | Part | State | Change |
 |---|---|---|
-| 5. One design with no levels | Not started | Remove `design-high.md`, `--design-level`, `design_level`, the `LEVEL` line, the lint form `design-high` and their examples. Architecture gets an optional `### Messages`, and Data Models an optional state diagram |
+| 5. One design with no levels | Done | Removed `design-high.md`, `--design-level`, `design_level`, the `LEVEL` line, the lint form `design-high` and their examples. The saved designs of the fixtures `shop-core` and `expenses-upload` have one part for each flow. Architecture gets an optional `### Messages`, and Data Models an optional state diagram |
 | 6. Infrastructure in `tech-stack` | Not started | `references/infrastructure.md` with four needs, and its registry checks |
 | 7. The skill `spec-system` | Not started | `SKILL.md`, `templates/system.md` and a good example. No script |
 | 8. `spec` uses a system design | Not started | `spec` recommends the skill for a request that is too large for one spec. `new --system <path>` puts the document in the brief of each phase |
 
-**Why no levels.** A design always goes from the systems down to the pseudocode of each flow. A design of level high leaves the function bodies open, so each implementer must invent them. No eval measured the effect. Kiro has the two levels only as a choice at the start of Design-First. Its page has no step from high to low (NOTES.md §2).
+**Why no levels.** A design always goes from the systems down to the pseudocode of each flow. A design of systems alone leaves the function bodies open, so each implementer must invent them. No eval measured the effect. Kiro has the two levels only as a choice at the start of Design-First. Its page has no step from high to low (NOTES.md §2).
 
 **A system design is another scope, not another level.** One system design leads to several specs, and each spec has its own `design.md`.
 
@@ -144,7 +144,6 @@ spec-driven-development/
 │   │   │   ├── design.md
 │   │   │   ├── design-bugfix.md   # changes design.md for a bugfix
 │   │   │   ├── design-first.md    # changes design.md for the design-first workflow
-│   │   │   ├── design-high.md     # changes design.md for level high
 │   │   │   ├── user-interface.md  # a part of design.md
 │   │   │   ├── tasks.md
 │   │   │   ├── diagnosis.md
@@ -281,7 +280,7 @@ The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The do
 | `offer` | Prints the companion skills and the missing tools with no answer, or records the answers (§4) |
 | `next` | Claims the next phase. Prints the `READ` line and writes the briefs |
 | `status` | Prints the phase and status of one spec or of all specs |
-| `set` | Sets `test_command`, `start_command`, `time_limit`, `design_level` or `base_commit` |
+| `set` | Sets `test_command`, `start_command`, `time_limit` or `base_commit` |
 | `log` | Appends the questions of one round and their exact answers to `interview.md` |
 | `agree` | Records the understanding that the user confirmed. No document can start before it |
 | `park` | Keeps a technical wish for the design |
@@ -323,7 +322,7 @@ The agent waits for the user at each gate (◆). After a yes, it starts the next
 
 - Quick Spec is for a well-understood change of any size, as in Kiro. The user trusts the output and does not iterate on each document.
 - Quick Spec and Bugfix have one gate before the code, because the user must approve the test seams.
-- Design-First asks for the detail level: high (systems) or low (code). The other workflows use low, and the user can select high. §8 has the content of each level.
+- Design-First is for a user who brings a technical design. Its decisions are firm limits, and it is the first approach. Only the order of the documents changes.
 - The four workflows are for each kind of repository. "New project" is not a workflow. It is a fact that the agent states, and the user corrects.
 - In Quick Spec, the one gate is the only difference. The agent asks about the approach only if a second real approach exists.
 - In Design-First, the requirements phase also checks the design against the criteria. The design came first, so no earlier step compares the two. Each defect is a question to the user. The gate of this phase covers both files. The main agent then checks its own design, so the gate recommends `Dig deeper`: `spec-analyst` has a fresh context.
@@ -641,7 +640,7 @@ OPEN: <decisions for the user, or none>
 
 ```json
 {
-  "schema": 3, "name": "book-holds", "workflow": "requirements-first", "design_level": null,
+  "schema": 3, "name": "book-holds", "workflow": "requirements-first",
   "base_commit": "3f2a…", "test_commands": ["cd backend && pytest", "cd frontend && npx vitest run"],
   "start_command": "docker compose up -d --wait db",
   "phase": "design", "status": "awaiting_approval",
@@ -688,23 +687,23 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - **Success Criteria**: a part of the Introduction with the main flows, the inputs that people really use and the result to measure. It is the quality bar of the review (§5). Each flow has a V case, and each typical input is the input of a test case.
 - **Out of Scope**: a section with what the user decided not to build. The reviewer reads it to decide between fix now and later.
 - **Nothing technical**: `requirements.md` names no class, function, table, route, setting or source file. The design has these names. A name that the users type, such as a public function of a library, stays. A goal for the code is a constraint, and its criterion gives a result that a test can see. This is guidance.
-- **Design**: the Kiro parts stay at the `##` level, with one exception: at level low, one part for each flow replaces Components and Interfaces, Error Handling and Testing Strategy. Architecture gets `### Flows`, an optional `### Project Files`, and `### Alternatives Considered` (two shapes with signatures, and the reason). Architecture is always there. With no Data Models, the gate says "no data changes". One flow at least gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`). At level high and in a bugfix, it is in Testing Strategy. See Flows below.
+- **Design**: the Kiro parts stay at the `##` level, with one exception: one part for each flow replaces Components and Interfaces, Error Handling and Testing Strategy. Architecture gets `### Flows`, an optional `### Project Files`, and `### Alternatives Considered` (two shapes with signatures, and the reason). Architecture is always there. With no Data Models, the gate says "no data changes". One flow at least gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`). In a bugfix, it is in Testing Strategy. See Flows below.
 - **Design principles**: `next` puts a `PRINCIPLES` line with the `skills/` folder in the brief of the phases `design` and `plan`. See Design principles below.
-- **Code first**: at level low, a design is signatures, types, pseudocode, trees and `diff` blocks. Prose is for what code cannot show. In old iteration-53, the process parts of old evals 77 and 79 had 73 to 160 words and no code. The Kiro low-level design of the same app had 260 words and 352 lines of code in its component, data, process and screen parts. See Code first below.
+- **Code first**: a design is signatures, types, pseudocode, trees and `diff` blocks. Prose is for what code cannot show. In old iteration-53, the process parts of old evals 77 and 79 had 73 to 160 words and no code. The Kiro low-level design of the same app had 260 words and 352 lines of code in its component, data, process and screen parts. See Code first below.
 - **Implementation**: the heading of a function is its signature, or the method and path of a route. Then its pseudocode, if it has branches or an order of work.
-- **Topic parts**: only at level high: an optional `##` part for a state that changes with time. At level low, a process has its own trigger, so it is a flow.
-- **User Interface**: a part of each flow that a user sees or operates. At level high, it is a `##` part. See User Interface below.
+- **Messages**: an optional table in Architecture, if two or more processes or outside systems talk to each other. It says what occurs after the last attempt. A state diagram in Data Models is also optional. A process has its own trigger, so it is a flow.
+- **User Interface**: a part of each flow that a user sees or operates. See User Interface below.
 - **Seams**: a seam has a size. In a flow, the line above the cases names it: "through `Library` (small):". Testing Strategy has a list, `S1` (small), with what it catches and misses. Small has no I/O, medium uses localhost, large uses a browser or an external service. A large seam names its framework.
 - **Limit on attempts**: one test case gives one failure more than the limit, and its result shows what is left or the number of calls. The last error alone also comes from code with fewer attempts.
 - **Untouched systems**: a failure that must not go to another system gets a criterion, and its test case checks that system too. A constraint alone has no test. This rule needs judgment, so the author and the Spec reviewer apply it, not the lint.
 - **Inputs of a criterion**: the interface takes each input that a criterion names, and the test case gives it. To remove such an input is a decision of the user, because the criterion can then never fail. The requirements then change first, with a sync. This rule needs judgment, so the author and the Spec reviewer apply it, not the lint.
 - **Test groups**: Unit Tests, Integration Tests, Edge Cases, User Interface Tests (cases through a rendered component) and, for a user flow, End-to-End Tests. They are `####` parts of `### Test Cases` of the flow. In Testing Strategy, they are `###` parts. The line above a list names the seam. One case is `- **TC-1**: <scenario> → <expected> (1.1)`. Cases at a large seam go only in End-to-End Tests.
 - **Correctness Properties**: optional. Kiro demands them, so its agent invented a property to clear the warning.
-- **Design forms**: `design.md` was 6,500 tokens, the largest rule file. The forms for a bugfix, for design-first and for level high are in files of their own, and the `TEMPLATE` line of the brief names only those that apply. The example document and its rules stay together, because each design needs both.
-- **Design levels**: `LEVEL` selects the content below the same headings. `new` sets `low`, and design-first asks the user. High has a diagram, a component table and a message table. Low has typed signatures, pseudocode and exact types. The brief of the phases `design` and `plan` has the line. The content of a level is guidance.
+- **Design forms**: `design.md` was 6,500 tokens, the largest rule file. The forms for a bugfix and for design-first are in files of their own, and the `TEMPLATE` line of the brief names only those that apply. The example document and its rules stay together, because each design needs both.
+- **No levels**: each design goes from the systems down to the pseudocode. A document of systems only is a system design, not a spec.
 - **Design check**: `templates/requirements.md` has a table of defects for design-first, for example a message with no receiver or a retry whose input is gone. Two reference designs had such defects, and no step found them. This check needs judgment, so the main agent does it, not the lint.
 - **Bugfix design**: only Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy and Correctness Properties. It has no flows, because Fix Implementation already has the code. It needs Architecture or Data Models only if the fix changes them.
-- **Parts that a form does not have**: the rules of `design.md` name the parts of a flow. `design-high.md` and `design-bugfix.md` say where that content goes in their forms.
+- **Parts that a form does not have**: the rules of `design.md` name the parts of a flow. `design-bugfix.md` says where that content goes in its form.
 
 ### Flows
 
@@ -774,13 +773,13 @@ The form is for an app with a screen: web, mobile, desktop, or a terminal app th
 | Implementation | The props and the state type |
 | Test Cases | `#### User Interface Tests` |
 
-At level high, `## User Interface` has User Flow, Component Tree and State. Error Handling has `### User Interface Errors`, and Testing Strategy has `### User Interface Tests`. `### Theme` is in Architecture, because no flow owns it.
+`### Theme` is in Architecture, because no flow owns it.
 
 - The code is in the language of the app, for example SwiftUI or Compose.
 - A small change stays small: the parts show a `diff` of what the app has.
 - The principles are in `principles/frontend.md`. They come from [frontend-ui-engineering](https://github.com/addyosmani/agent-skills/blob/main/skills/frontend-ui-engineering/SKILL.md). NOTES.md §3 lists what was not taken.
 - **Only new files or components**: a `+` on each line tells nothing. So the component tree is a plain hierarchy with no signs, as the file tree of a flow.
-- **The form of an error**: each failure in the table has one of seven forms and its component, for example "inline message in `<Alert>`". At level high, they are in the column `Shown as`. In iteration-5 the rows said "Notice" and "Upload row", so the implementer had to choose between a toast, a dialog and an error view. The table of `user-interface.md` tells when to use each form. If the form fits the error needs judgment, so the reviewer reads it.
+- **The form of an error**: each failure in the table has one of seven forms and its component, for example "inline message in `<Alert>`". In iteration-5 the rows said "Notice" and "Upload row", so the implementer had to choose between a toast, a dialog and an error view. The table of `user-interface.md` tells when to use each form. If the form fits the error needs judgment, so the reviewer reads it.
 - **Events**: the call tree of the flow has each event of the user. An earlier form had them in a part Interactions, and the tree of the flow started at the hook. The reader had to join the two.
 - **No design system of our own**: the component library is the design system. The old part had a `tokens` object with colors and sizes. It taught the author to build by hand what a library has. A `### Theme` has only the values that differ.
 - The Theme example has no values, because a run copied the colors of an old example and gave no reason. The row Look in Key Decisions gives the reason.
@@ -1025,7 +1024,7 @@ _Requirements: 2.1, 2.2_
 - `tests` lists the test files of a task that needs a red result. No script finds a test file by its name, because each language has its own names. One file can hold the test and the code, as in Rust.
 - A changed file that the task did not declare stops the wave check.
 - The waves give the order, as in Kiro, so there is no `depends_on`.
-- The extract gets each test case and property that a step names. So `design` names only headings: a flow or a function, `Fix Implementation` in a bugfix, and a part such as Components and Interfaces at level high.
+- The extract gets each test case and property that a step names. So `design` names only headings: a flow or a function, and `Fix Implementation` in a bugfix.
 - A task must not name all of Testing Strategy, a test group or Correctness Properties. Else its extract holds all the test cases.
 - The checkbox layout of the Kiro export spec is also permitted. It has one checkbox for each task, with its steps below. One `_Requirements_` line comes below a step.
 
@@ -1065,8 +1064,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 |---|---|---|
 | requirements | Introduction (3/3) with `### Success Criteria`, `## Out of Scope`, Requirements (3/3) with numbered criteria in EARS form | Glossary (3/3), the user story, nothing technical |
 | bugfix | Reproduction steps, and the three numbered groups Current, Expected and Unchanged Behavior (1/1 and the Kiro docs). A test for each expected and each unchanged behavior | Glossary |
-| design, level low | Overview, Architecture (4/4), Flows, and one part for each flow with Files, Call Tree, Implementation and Test Cases. The safety fact with its proof | Data Models, two shapes, Correctness Properties (3/4), User Interface, Key Decisions (2/4), style, length |
-| design, level high | Overview, Architecture, Components and Interfaces, Testing Strategy (4/4) | Data Models, Error Handling, diagrams and tables |
+| design | Overview, Architecture (4/4), Flows, and one part for each flow with Files, Call Tree, Implementation and Test Cases. The safety fact with its proof | Data Models, two shapes, Correctness Properties (3/4), User Interface, Key Decisions (2/4), style, length |
 | design, bugfix | Overview, Bug Details, Root Cause, Fix Implementation, Testing Strategy (1/1 and the Kiro docs) | Architecture and Data Models, if the fix changes them |
 | tasks | Tasks (4/4), Task Dependency Graph (3/4, waves need it) | Overview, Notes (3/4) |
 

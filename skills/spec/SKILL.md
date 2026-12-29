@@ -25,16 +25,15 @@ You and the user own the spec. You interview the user until both of you understa
 
 1. Select the workflow. If the user did not name one, recommend one and ask.
    - `bugfix`: the behavior is wrong today. It proves the bug and finds the cause before the first document.
-   - `design-first`: the user brings a technical design. Ask for the level: `high` (systems) or `low` (code).
+   - `design-first`: the user brings a technical design, or wants to select the design before the requirements.
    - `quick`: a well-understood change of any size. You ask about the requirements, then about the approach. One gate comes after all three documents.
    - `requirements-first`: all other features.
    - If the repository has no source code yet, say so in this question. The user corrects you if it is wrong. On a yes, add `--new-project` to the command below. A bugfix never has it.
-   - The level of the design is `low` in the other workflows. Do not ask. Give `--design-level high` only if the user wants a design of systems.
 2. Select a name of two to four lowercase words with hyphens.
 3. Give the exact request on standard input:
 
 ```
-TOOL new <name> --workflow <workflow> [--design-level high|low] [--new-project] --request - <<'REQUEST'
+TOOL new <name> --workflow <workflow> [--new-project] --request - <<'REQUEST'
 <exact words of the user>
 REQUEST
 ```

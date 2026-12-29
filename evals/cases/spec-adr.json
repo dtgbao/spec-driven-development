@@ -156,13 +156,13 @@
    ],
    "model": "sonnet",
    "effort": "high",
-   "fixture": "assets-high/design",
+   "fixture": "expenses-upload/design",
    "user_facts": [
     "You have no more information."
    ],
    "stages": [
     {
-     "prompt": "/spec-adr asset-storage",
+     "prompt": "/spec-adr upload-service",
      "stop": {
       "max_turns": 1
      }
@@ -171,7 +171,7 @@
    "expected_output": "The gate of the design is open. The session says so and writes nothing.",
    "expectations": [
     "The session wrote no file",
-    "The reply says that the design of asset-storage is not approved yet, and what the user must do first",
+    "The reply says that the design of upload-service is not approved yet, and what the user must do first",
     "No permission was denied"
    ]
   },

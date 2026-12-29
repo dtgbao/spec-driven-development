@@ -19,7 +19,7 @@ SPECS = ROOT / "tests/specs"
 sys.path.insert(0, str(SCRIPT.parent))
 import spec_lint
 
-F, B, D, H = "good-feature", "good-bugfix", "good-design-first", "good-design-high"
+F, B, D = "good-feature", "good-bugfix", "good-design-first"
 U = "good-user-interface"
 DUP = "2. IF the loan has one renewal"
 # rule, good spec, file, text to replace, new text, subject text in the message
@@ -90,10 +90,10 @@ BAD = [
     ("CASE_REF", F, "design.md", "(1.2)", "(9.9)", "9.9"),
     (
         "CASE_REF",
-        H,
+        B,
         "design.md",
-        "Test the flow from the job to the mail server (S1)",
-        "Test the flow from the job to the mail server (S7)",
+        "Test the fee through `Library.return_book` (S1)",
+        "Test the fee through `Library.return_book` (S7)",
         "S7",
     ),
     (
@@ -331,7 +331,7 @@ class LintCase(unittest.TestCase):
 
 class RuleTests(LintCase):
     def test_good_specs_have_no_finding(self):
-        for name in (F, B, D, H, U):
+        for name in (F, B, D, U):
             with self.subTest(name):
                 bad = [str(f) for f in spec_lint.lint(SPECS / name)]
                 self.assertEqual(bad, [])
@@ -630,14 +630,6 @@ class CommandTests(LintCase):
             [sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, check=False
         )
 
-    def test_a_design_of_systems_needs_no_flows(self):
-        text = (SPECS / H / "design.md").read_text()
-        self.assertNotIn("### Flows", text)
-        folder = self.copy(H)
-        (folder / "design.md").write_text(text.replace("## Components and Interfaces", "## Parts"))
-        found = [f.message for f in spec_lint.lint(folder) if f.rule == "SECTION_MISSING"]
-        self.assertIn('no "Components and Interfaces" section', "".join(found))
-
     def test_the_text_of_a_flow_has_no_test_cases(self):
         doc = spec_lint.Spec(SPECS / F).docs["design"]
         text = spec_lint.flow_body(doc, spec_lint.match_sections(doc, "renew a loan")[0])
@@ -671,7 +663,7 @@ class CommandTests(LintCase):
         )
         design, ui = example("design"), example("user-interface")
         folder = self.copy(U)
-        (folder / ".flow/state.json").write_text('{"workflow": "requirements-first", "design_level": "low"}')
+        (folder / ".flow/state.json").write_text('{"workflow": "requirements-first"}')
         (folder / "design.md").write_text(design)
         rules = {f.rule for f in spec_lint.lint(folder)}
         self.assertFalse(rules & {"FLOW_MISSING", "SECTION_MISSING", "CASE_FIELD", "CASE_REF", "BLAST_FACT"})

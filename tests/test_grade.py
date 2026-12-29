@@ -304,7 +304,6 @@ class Stages(unittest.TestCase):
     def test_saved_specs(self):
         for fixture, name, gate in (
             ("expenses-upload", "upload-service", "design"),
-            ("assets-high", "asset-storage", "design"),
             ("asset-storage", "asset-storage", "requirements"),
             ("invoices-go", "invoice-email", "requirements"),
         ):

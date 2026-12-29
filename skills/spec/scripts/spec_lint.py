@@ -38,12 +38,6 @@ MANDATORY = {
         ("Architecture", r"architecture", "It shows where the change is."),
         ("Flows", r"flows", "It names each flow, and each flow has its own part."),
     ],
-    "design-high": [
-        ("Overview", r"overview", "It states the solution in a few lines."),
-        ("Architecture", r"architecture", "It shows the systems."),
-        ("Components and Interfaces", r"components and interfaces", "The tasks implement these parts."),
-        ("Testing Strategy", r"testing strategy", "It holds the seams and the test cases."),
-    ],
     "design-bugfix": [
         ("Overview", r"overview", "It states the fix in a few lines."),
         ("Bug Details", r"bug details", "It locates the defect."),
@@ -740,11 +734,8 @@ class Linter:
 
     # --- all artifacts
     def form(self, doc: Doc) -> str:
-        """The form of design.md. A complete spec has no state, so its headings tell the level."""
-        if self.spec.bugfix:
-            return "design-bugfix"
-        systems = doc.find(r"components and interfaces") and not doc.find(r"flows")
-        return "design-high" if self.spec.state_value("design_level") == "high" or systems else "design"
+        """The form of design.md: a bugfix has its own parts."""
+        return "design-bugfix" if self.spec.bugfix else "design"
 
     def sections(self, form: str, doc: Doc) -> None:
         for name, pattern, why in MANDATORY[form]:

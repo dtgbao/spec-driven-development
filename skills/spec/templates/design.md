@@ -136,15 +136,25 @@ A flow is one path of data from its trigger to its last effect. A trigger is a r
 
 ## Content
 
-The brief names one more template for a bugfix, for design-first and for `LEVEL high`. It changes the parts below. If the brief has no `LEVEL` line, keep the level of the draft.
+The brief names one more template for a bugfix and for design-first. It changes the parts below.
 
 | Part | Content |
 |---|---|
-| Architecture | Design Approach. The Flows table. A diagram of the systems, if there are two or more flows or processes. Its edges name the flows |
+| Architecture | Design Approach. The Flows table. A diagram of the systems, if there are two or more flows or processes. Its edges name the flows. `### Messages`, if two or more processes or outside systems talk to each other |
 | Alternatives Considered | A code block with the typed signatures of each shape |
-| Data Models | Optional. Only stored data that changes, and types that two or more flows use. The exact type or schema: fields, types, defaults, constraints |
+| Data Models | Optional. Only stored data that changes, and types that two or more flows use. The exact type or schema: fields, types, defaults, constraints. A Mermaid state diagram, if a stored item has states, with what deletes the item |
 | A part for each flow | The parts of the table in Flows above |
 | Leave out | Hosting, deployment, and code that a signature makes clear |
+
+`### Messages` comes after Flows. It has one row for each event, job and call to an outside system. A route is a flow, so it has no row here. `From` and `To` name the parts of the diagram. `On failure` says what occurs after the last attempt:
+
+```markdown
+### Messages
+
+| Message | From | To | Data | On failure |
+|---|---|---|---|---|
+| `mail.due` | Daily job | Mail worker | Loan ID, due date | 3 attempts, then the mail is `failed` |
+```
 
 ## Show it as code
 

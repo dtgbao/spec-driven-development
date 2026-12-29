@@ -141,7 +141,7 @@ As a member, I want to get a deleted asset back, so that a wrong click does not 
 ### Prompt
 
 ```text
-/sdd:spec new asset-trash. Use the design-first workflow with the level low.
+/sdd:spec new asset-trash. Use the design-first workflow.
 
 People delete stuff by accident and then come to me. Can we have a trash like Google Drive? Deleted files stay there for a while so people can get them back, and then go away by themselves. I think we just need a deleted_at column and a job that runs every night.
 ```

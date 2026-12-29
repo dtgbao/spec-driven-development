@@ -28,8 +28,7 @@ Two kinds of eval exist:
 | `fixtures/fresh/` | A new bookings project: a README and two manifests with pinned versions. No code. |
 | `fixtures/shop/` | The shop-core app at the end of the old eval 6: FastAPI, Postgres, Next.js, and a spec after its required tasks in single mode. `fixtures/shop-core/` has the documents and the answers. `spec.py` plays them, so a change of the state format needs no new fixture. Evals 25 and 27 use it. |
 | `fixtures/expenses/` | An expense-report app with modules to reuse and offline editions of three cloud SDKs. Python standard library only. Eval 37 uses it. |
-| `fixtures/expenses-upload/` | The artifacts and the answers of the user for a spec over `expenses`. `make_repo.py` plays them through `spec.py` up to a gate. Eval 35 starts at the gate `design`. |
-| `fixtures/assets/` | The artifacts and the answers of the user for a design-first spec over `fresh`. `make_repo.py` plays them as `assets-high/<gate>`. `design.md` has three planted defects: do not correct them. Eval 36 starts at the gate `design`. |
+| `fixtures/expenses-upload/` | The artifacts and the answers of the user for a spec over `expenses`. `make_repo.py` plays them through `spec.py` up to a gate. Evals 35 and 36 start at the gate `design`. |
 | `fixtures/asset-storage/` | The artifacts and the answers of the user for story 1, over an empty repository. `make_repo.py` plays them up to the gate `requirements`. The question about the approach stays open. Eval 4 starts there. |
 | `fixtures/invoices-go/` | A small Go service with a handmade queue in `app/`, and its saved spec up to the gate `requirements`. Eval 39 starts there. |
 | `fixtures/assets-app/` | The base app of the evals 3 to 23: the asset storage of eval 1 in iteration-3. Claude rewrote most of it after the run, with the same stack. FastAPI, SQLite, React and a local S3 stand-in. `./start.sh` starts it. `run.py` moves its ports to the ports of the eval. |
@@ -78,7 +77,7 @@ git show 0fe7b3b:evals/README.md
 | 33 | adr-remove-done | `spec-adr.json`: a finished spec with no significant decision | Claude Code | done/remove-expense | old 50 |
 | 34 | adr-currency-done | `spec-adr.json`: a finished bugfix spec | Claude Code | done/rate-lookup-fix | old 51 |
 | 35 | adr-design-gate | `spec-adr.json`: the `spec` skill asks after the approval of the design, then continues to the tasks gate | Claude Code | expenses-upload/design | old 51 |
-| 36 | adr-not-approved | `spec-adr.json`: the design has no approval, so the run writes nothing | Claude Code | assets-high/design | old 50 |
+| 36 | adr-not-approved | `spec-adr.json`: the design has no approval, so the run writes nothing | Claude Code | expenses-upload/design | old 50 |
 | 37 | adr-code | `spec-adr.json`: decisions from the current code | Claude Code | expenses | old 51 |
 | 38 | adr-replace-old | `spec-adr.json`: a finished spec replaces an older ADR | Claude Code | done/upload-service/adr | old 50 |
 | 39 | invoice-email-research | `spec/requirements-first/design-gate.json`: a Go service, so no stack table fits. The research, the selection of the approach and the design | Claude Code | invoices-go/requirements | 4 |

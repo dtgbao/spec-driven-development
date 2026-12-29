@@ -4,7 +4,7 @@ Goal: the user selects how to build the change, with its new libraries and serve
 
 ## 1. The goal, only in design-first
 
-`next` says that the brief comes after `agree`. Read the request. Ask one round about the goal, the people, the success and the limits, only for what the request does not give. Then do step 3 "Agree" of `requirements.md`. The rule against technical topics does not apply here. Continue below.
+`next` says that the brief comes after `agree`. Read the request. Ask one round about the goal, the people, the success and the limits, only for what the request does not give. Then do step 3 "Agree" of `requirements.md`. The rule against technical topics does not apply here. If the user brought a technical design, each decision in it is a firm limit. In section 5, it is the first approach. Ask only about its gaps and its conflicts. Continue below.
 
 ## 2. A bugfix: is the fix critical?
 

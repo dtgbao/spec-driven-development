@@ -443,8 +443,6 @@ def words(value: str) -> str:
 def cmd_new(store: Store, a) -> None:
     if store.path.exists():
         raise Stop(f"the spec {store.name} exists. Use: /sdd:spec continue {store.name}", 2)
-    if a.workflow == "design-first" and not a.design_level:
-        raise Stop("design-first needs --design-level high or --design-level low. Ask the user.", 2)
     if a.new_project and a.workflow == "bugfix":
         raise Stop("a repository with no source code has no bug.", 2)
     request = words(a.request)
@@ -458,7 +456,6 @@ def cmd_new(store: Store, a) -> None:
         "schema": SCHEMA,
         "name": store.name,
         "workflow": a.workflow,
-        "design_level": a.design_level or "low",
         "base_commit": head.stdout.strip() if head.returncode == 0 else None,
         "test_commands": [],
         "start_command": None,
@@ -1011,7 +1008,6 @@ def design_forms(state: dict) -> list[str]:
     forms = {
         "design-bugfix": state["workflow"] == "bugfix",
         "design-first": state["workflow"] == "design-first",
-        "design-high": state.get("design_level") == "high",
     }
     return [name for name, wanted in forms.items() if wanted]
 
@@ -1070,8 +1066,6 @@ def write_brief(store: Store, state: dict) -> Path:
         lines.append(f"PROPOSALS {store.rel(store.dir / PROPOSALS)}")
     if state.get("adrs") and phase not in ("diagnose", "tasks"):  # the design already obeys them
         lines.append(f"ADRS {' '.join(state['adrs'])}")
-    if state.get("design_level") and designs:
-        lines.append(f"LEVEL {state['design_level']}")
     feedback = sorted((store.work / "reports").glob(f"feedback-{phase}-*.md"), key=lambda p: p.stat().st_mtime)
     if feedback:
         lines.append(f"FEEDBACK {store.rel(feedback[-1])}")
@@ -1755,7 +1749,6 @@ def rebuild_state(store: Store) -> None:
         "schema": SCHEMA,
         "name": store.name,
         "workflow": "bugfix" if "bugfix" in found else "requirements-first",
-        "design_level": None,
         "base_commit": None,
         "test_commands": [verify] if verify else [],
         "start_command": start,
@@ -3745,7 +3738,6 @@ def parser() -> argparse.ArgumentParser:
         "new",
         cmd_new,
         (["--workflow"], {"required": True, "choices": list(FLOWS)}),
-        (["--design-level"], {"choices": ["high", "low"]}),
         (["--request"], {"required": True, "help": "the exact request of the user"}),
         (["--new-project"], {"action": "store_true", "help": "the repository has no source code yet"}),
     )
@@ -3756,7 +3748,7 @@ def parser() -> argparse.ArgumentParser:
     add(
         "set",
         cmd_set,
-        (["key"], {"choices": ["test_command", "start_command", "time_limit", "design_level", "base_commit"]}),
+        (["key"], {"choices": ["test_command", "start_command", "time_limit", "base_commit"]}),
         (["value"], {}),
     )
     add("log", cmd_log, (["text"], {"help": 'the question and the exact answer, or "-" for standard input'}))

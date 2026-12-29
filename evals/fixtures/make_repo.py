@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|fresh|shop|expenses|assets-app|expenses-upload/<gate>|assets-high/<gate>|asset-storage/<gate>|invoices-go/<gate>|desk/<variant>|done/<spec>|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|fresh|shop|expenses|assets-app|expenses-upload/<gate>|asset-storage/<gate>|invoices-go/<gate>|desk/<variant>|done/<spec>|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
@@ -16,8 +16,6 @@ expenses-upload/<gate>: expenses, and .specs/upload-service at the open gate req
 asset-storage/<gate>: an empty repository, and .specs/asset-storage at the open gate requirements.
 invoices-go/<gate>: a small Go service with a handmade queue, and .specs/invoice-email at the open gate requirements.
          The plugin has no stack table for Go. No test builds the service, so it has no go.sum.
-assets-high/<gate>: fresh, and the design-first spec .specs/asset-storage of level high at the open gate design.
-         The design has three planted defects. Do not correct them.
 desk/<variant>: the loan desk of a library, for the evals of the verify-<app> skill. Standard library only, so it starts in the
          sandbox. desk-data.json is the data of the developer: Git ignores it, and a verify run must not change it.
          cli: a command line. web: a web page. playwright: web, with Playwright tests. broken: cli, which does not start.
@@ -80,17 +78,6 @@ SAVED["shop-core"] = (
         "tasks": "I approve tasks.md. Use single mode.",
     },
 )
-ASSETS = (
-    "asset-storage",
-    "design-first",
-    (
-        "Build an assets storage system that has a dashboard that allow user to upload assets like images or videos. "
-        "The system should include a image/video processor before uploading to cloud bucket. The image/video process should not block "
-        "user experience to other features. The system shall allow user to view, delete and download the asset. Only the asset owner can "
-        "view/delete/download it. The asset's url should not be permanent."
-    ),
-)
-SAVED["assets-high"] = (*ASSETS, {"understanding": "Yes, that is correct.", "design": "Yes, I approve design.md."})
 SAVED["asset-storage"] = (
     "asset-storage",
     "requirements-first",
@@ -121,18 +108,6 @@ LIBRARIES = """
 | Lint | None | The user wants no tool in this change |
 | Format | None | The user wants no tool in this change |
 """
-DESIGN = ("--design", "backend=Layered", "--design", "frontend=Feature folders + query cache")
-FOLDERS = """Q: Do you want one folder for each app, with no coding standards and no verify skill?
-A: Yes.
-
-```text
-backend/
-frontend/
-```"""
-LEVELS = {
-    "assets-high": "high",
-}  # the design-first fixtures. They start from fresh and share assets/
-
 HISTORY = [
     (
         "2026-01-05",
@@ -336,15 +311,12 @@ def no_offers(repo: Path, *languages: str) -> None:
 
 def saved_spec(repo: Path, fixture: str, gate: str) -> None:
     """Play the saved artifacts through spec.py, up to the open gate."""
-    level = LEVELS.get(fixture)
-    {"assets-high": fresh, "asset-storage": empty, "invoices-go": invoices_go, "shop-core": shop_app}.get(
-        fixture, expenses
-    )(repo)
-    new = fixture in ("assets-high", "asset-storage")  # no source code exists
+    {"asset-storage": empty, "invoices-go": invoices_go, "shop-core": shop_app}.get(fixture, expenses)(repo)
+    new = fixture == "asset-storage"  # no source code exists
     if not new:
         no_offers(repo, *{"invoices-go": ["Go"], "shop-core": ["Python", "TypeScript"]}.get(fixture, ["Python"]))
     name, workflow, request, gates = SAVED[fixture]
-    src, spec, run = FIXTURES / ("assets" if level else fixture), repo / ".specs" / name, flow(repo, name)
+    src, spec, run = FIXTURES / fixture, repo / ".specs" / name, flow(repo, name)
     answers = dict(part.split("\n", 1) for part in (src / "answers.txt").read_text().split("== ")[1:])
     run(
         "new",
@@ -352,7 +324,6 @@ def saved_spec(repo: Path, fixture: str, gate: str) -> None:
         workflow,
         "--request",
         request,
-        *(["--design-level", level] if level else []),
         *["--new-project"] * new,
     )
     shutil.copy(src / "exploration.md", spec / ".flow/exploration/behavior.md")
@@ -369,8 +340,6 @@ def saved_spec(repo: Path, fixture: str, gate: str) -> None:
             own = src / "approach.md"
             text = f"Q: Do you want the approach and the stack of this design?\n{LIBRARIES}\nA: Yes, use them."
             run("approach", own.read_text(encoding="utf-8") if own.is_file() else text)
-            if "project" in state:  # no source code exists
-                run("project", FOLDERS, *DESIGN, "--standards", "no", "--verify", "no")
         shutil.copy(src / f"{phase}.md", spec / f"{phase}.md")
         run("gate")
         if phase == gate:

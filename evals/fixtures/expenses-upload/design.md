@@ -39,23 +39,21 @@ sequenceDiagram
     U-->>App: key, or AppError
 ```
 
-### File Changes
+### Design Approach
 
-`+` is new, `!` is changed. A file with no mark is reused.
+By module: each rule is in the module of its subject, and `src/expenses/` has no layers. The app calls `Uploads`, and `Uploads` calls one `Store`.
+
+### Flows
+
+| Flow | Trigger | Data in | Data out |
+|------|---------|---------|----------|
+| Upload a receipt | A call of `Uploads.upload` | File name, bytes | The key of the stored file, or an `AppError` |
+| Open the upload service | The start of the app | The environment | `Uploads` for the selected provider, or a `ConfigError` |
+
+### Project Files
 
 ```diff
-!README.md                 # names the new modules
- src/expenses/
-!├── __init__.py          # exports `UploadError`
-!├── config.py            # two new fields, and `load_settings` reads them
-!├── errors.py            # `UploadError`, code `upload`
- ├── files.py             # the file checks
- ├── rates.py             # reads the rate fields of `Settings`
- ├── retry.py             # reused with injected `sleep`
-+├── uploads.py           # the upload service
-+└── storage/             # `base.py`, `s3.py`, `gcs.py` and the choice of one
- tests/
-!└── test_config.py       # `ENV` gets the upload settings
+!README.md  # names the new modules
 ```
 
 ### Alternatives Considered
@@ -93,9 +91,63 @@ class Settings:
 
 ---
 
-## Components and Interfaces
+## Data Models
 
-### `Uploads.upload(name: str, data: bytes) -> str`
+`Settings` gets two fields with defaults. Direct construction, as in `tests/test_rates.py:14`, keeps working.
+
+```python
+@dataclass(frozen=True)
+class Settings:
+    rates_url: str
+    rates_token: str = field(repr=False)
+    base_currency: str = "EUR"
+    upload_provider: str = ""                                                     # new
+    upload_settings: Mapping[str, str] = field(default_factory=dict, repr=False)  # new: holds secrets
+```
+
+```python
+class UploadError(AppError):  # new, in errors.py
+    code = "upload"
+```
+
+---
+
+## Upload a receipt
+
+The app gives a file name and its bytes, and the provider has the file under a new key.
+
+### Files
+
+```diff
+ src/expenses/
+!├── __init__.py    # exports UploadError
+!├── errors.py      # UploadError
+ ├── files.py       # content_type and safe_name, reused
+ ├── retry.py       # reused, with an injected sleep
++├── uploads.py     # Uploads, upload_error
++└── storage/
++    ├── base.py    # Store, Provider, StoreFault
++    ├── s3.py      # S3Store
++    └── gcs.py     # GcsStore
+ tests/
++└── test_uploads.py
+```
+
+### Call Tree
+
+```diff
++Uploads.upload(name, data)
+ ├── content_type(data)
+ ├── safe_name(name)
+ └── retry(put, sleep)
++    └── Uploads._put(key, data, kind)
++        ├── Store.put(key, data, kind)
++        └── upload_error(status, key)
+```
+
+### Implementation
+
+#### `Uploads.upload(name: str, data: bytes) -> str`
 
 In `src/expenses/uploads.py`. It checks the file, makes the key, stores the file once, and returns the key.
 
@@ -119,7 +171,7 @@ def _put(self, key: str, data: bytes, kind: str) -> None:
 
 **Raises:** `ValidationError` for size, type or name. `UploadError` for a provider fault.
 
-### `upload_error(status: int | None, key: str) -> UploadError`
+#### `upload_error(status: int | None, key: str) -> UploadError`
 
 In `src/expenses/uploads.py`. `None` is a timeout.
 
@@ -134,11 +186,7 @@ def upload_error(status: int | None, key: str) -> UploadError:
     return UploadError(f"upload failed: status {status}")
 ```
 
-### `open_uploads(settings: Settings) -> Uploads`
-
-In `src/expenses/uploads.py`. The app calls it at start, after `load_settings`. It calls `PROVIDERS[settings.upload_provider].build(settings.upload_settings)`.
-
-### `Store.put(key: str, data: bytes, content_type: str) -> None`
+#### `Store.put(key: str, data: bytes, content_type: str) -> None`
 
 In `src/expenses/storage/base.py`, with `StoreFault(status: int | None)`. Contract of each adapter:
 
@@ -146,7 +194,7 @@ In `src/expenses/storage/base.py`, with `StoreFault(status: int | None)`. Contra
 - A `TimeoutError` gives `StoreFault(None)`.
 - A vendor error gives `StoreFault` with its HTTP status. No vendor type leaves the adapter.
 
-### Provider modules
+#### Provider modules
 
 Each module has these two names. `build` makes the fake client and the adapter.
 
@@ -162,89 +210,29 @@ def build(values: Mapping[str, str]) -> Store: ...
 
 The adapters are dataclasses `S3Store(client, bucket)` and `GcsStore(client, bucket)`. `GCS_CREDENTIALS` is JSON text. `gcs.build` gives it to the client as a `dict`.
 
-### `PROVIDERS: dict[str, Provider]`
-
-In `src/expenses/storage/__init__.py`: `{"s3": s3, "gcs": gcs}`. A new provider is one module and one entry here. `load_settings` reads the dict at each call, so a test can add an entry with `mock.patch.dict`.
-
-### `load_settings(env: Mapping[str, str]) -> Settings`
-
-The rate fields stay as they are. Then it reads the upload settings.
-
-```python
-name = required(env, "UPLOAD_PROVIDER")
-if name not in PROVIDERS:             # before the settings, so an unknown name gives this error (10.3)
-    raise ConfigError(f"unknown upload provider: {name}")
-upload_settings = {key: required(env, key) for key in PROVIDERS[name].SETTINGS}
-```
-
----
-
-## Data Models
-
-`Settings` gets two fields with defaults. Direct construction, as in `tests/test_rates.py:14`, keeps working.
-
-```python
-@dataclass(frozen=True)
-class Settings:
-    rates_url: str
-    rates_token: str = field(repr=False)
-    base_currency: str = "EUR"
-    upload_provider: str = ""                                                     # new
-    upload_settings: Mapping[str, str] = field(default_factory=dict, repr=False)  # new: holds secrets
-```
-
-```python
-class UploadError(AppError):  # new, in errors.py
-    code = "upload"
-```
-
----
-
-## Error Handling
-
-| Condition | Guard | Error message |
-|-----------|-------|---------------|
-| File too large | `len(data) > MAX_BYTES` | `ValidationError`: `"the file is larger than 10000000 bytes"` |
-| Not PNG, JPEG or PDF | `content_type` | `ValidationError`: `"the file is not a PNG, JPEG or PDF"` |
-| Name has no usable part | `safe_name` | `ValidationError`: `"the file has no usable name"` |
-| Name exists under the key | status 412 | `UploadError`: `"a file exists under key: {key}"`, not retryable |
-| Timeout | status `None` | `UploadError`: `"upload failed: timeout"`, retryable |
-| 429 or 500 to 599 | `upload_error` | `UploadError`: `"upload failed: status {status}"`, retryable |
-| Other status | `upload_error` | `UploadError`: `"upload failed: status {status}"`, not retryable |
-| Provider setting missing or blank | `required` | `ConfigError`: `"missing setting: UPLOAD_PROVIDER"` |
-| Unknown provider | `name not in PROVIDERS` | `ConfigError`: `"unknown upload provider: {name}"` |
-| Provider credential missing or blank | `required` | `ConfigError`: `"missing setting: {name}"` |
-| `GCS_CREDENTIALS` is not JSON | `json.loads` in `gcs.build` | `ConfigError`: `"invalid setting: GCS_CREDENTIALS"` |
+| Failure | Error |
+|---------|-------|
+| The file is not a PNG, JPEG or PDF | `ValidationError`: `the file is not a PNG, JPEG or PDF`, from `content_type` |
+| The name has no usable part | `ValidationError`: `the file has no usable name`, from `safe_name` |
 
 After all retryable attempts fail, `retry` gives the error of the last attempt.
 
-A real provider can store the file on a timeout and give 412 on the next attempt. The service then gives the non-retryable 412 error and reads nothing back. It never reports unverified bytes as stored.
+A real provider can store the file on a timeout and give 412 on the next attempt. The service then gives the 412 error and reads nothing back. It never reports unverified bytes as stored.
 
----
+### Test Cases
 
-## Testing Strategy
-
-A new file `tests/test_uploads.py` with `unittest`, and new cases in `tests/test_config.py`. Shared setup:
+A new file `tests/test_uploads.py` with `unittest`. The cases share this data:
 
 - **PNG**: the 8 PNG signature bytes and then `b"0" * 8`.
 - **PDF**: `b"%PDF-1.7 receipt"`.
-- **ENV_S3**: the `ENV` of `tests/test_config.py` with `UPLOAD_PROVIDER` `s3` and the four S3 settings, bucket `receipts`.
-- **ENV_GCS**: the same with `gcs`, `GCS_CREDENTIALS` `{}`, and bucket `receipts`.
 - **s3_uploads**: `Uploads` on `S3Store` with a fresh `S3Client` fake, bucket `receipts`, and a sleep that does nothing.
 - **gcs_uploads**: the same on `GcsStore` with a fresh `gcs.Client` fake.
 - **fixed_id**: a `new_id` that always returns `id-1`.
 - **objects**: the `objects` dict of the fake client of a case.
-- **memory_provider**: a test-only provider with setting `MEMORY_BUCKET`, and a store with a dict and a `faults` list of statuses.
-- **both_fakes**: `cloudsdk.s3.S3Client` and `cloudsdk.gcs.Client`, patched to give two known fakes.
 
-### Seams
+#### Unit Tests
 
-- **S1** (small): `Uploads.upload` with an adapter on a fake client. Catches: check order, key, content type, conditional write, status mapping, retry count. Misses: the real SDKs.
-- **S2** (small): `load_settings` and `open_uploads` with a dict as the environment. Catches: required settings, unknown names, registry lookup. Misses: the upload rules of S1.
-
-### Unit Tests
-
-Test one upload through `Uploads` (S1):
+Test through `Uploads.upload`, with an adapter on a fake client (small):
 
 - **TC-1**: Upload `receipt.png` with PNG on s3_uploads → a key that ends with `/receipt.png` (1.1)
 - **TC-2**: Upload `receipt.png` with PNG on s3_uploads → objects under bucket `receipts` and the key hold PNG (1.2)
@@ -266,9 +254,9 @@ Test one upload through `Uploads` (S1):
 - **TC-14**: Upload 10,000,001 bytes that starts with PNG, with faults `[503]` on the fake → faults still holds `[503]`, so no call occurred (4.2)
 - **TC-15**: Upload 10,000,001 zero bytes → the size error of TC-13, not the type error (4.3)
 
-### Integration Tests
+#### Integration Tests
 
-Test retries and faults through `Uploads` (S1):
+Test the retries and the faults through `Uploads.upload`, with an adapter on a fake client (small):
 
 - **TC-16**: Fake faults `["timeout"]`, upload PNG on s3_uploads → a key, and objects holds 1 entry (6.1)
 - **TC-17**: Fake faults `[429]`, upload PNG on gcs_uploads → a key, and objects holds 1 entry (6.1)
@@ -286,9 +274,75 @@ Test retries and faults through `Uploads` (S1):
 - **TC-28**: Two uploads with fixed_id and the name `receipt.png` on s3_uploads → the second gives `UploadError` `a file exists under key: id-1/receipt.png`, not retryable (2.3)
 - **TC-29**: The same two uploads on gcs_uploads, the second with PDF → objects under the key still holds PNG (2.3)
 
-### Edge Cases
+---
 
-Test the start of the app through `load_settings` and `open_uploads` (S2):
+## Open the upload service
+
+The app reads its settings one time at the start, and gets `Uploads` for the selected provider.
+
+### Files
+
+```diff
+ src/expenses/
+!├── config.py        # two new fields, and load_settings reads them
+ ├── rates.py         # reads the rate fields of Settings
+!├── uploads.py       # open_uploads
+ └── storage/
++    ├── __init__.py  # PROVIDERS
+!    └── gcs.py       # refuses credentials that are not JSON
+ tests/
+!└── test_config.py   # ENV gets the upload settings
+```
+
+### Call Tree
+
+```diff
+ load_settings(env) -> Settings
+ ├── required(env, name)
++└── PROVIDERS[name].SETTINGS
++open_uploads(settings) -> Uploads
++└── Provider.build(values) -> Store
+```
+
+### Implementation
+
+#### `load_settings(env: Mapping[str, str]) -> Settings`
+
+The rate fields stay as they are. Then it reads the upload settings.
+
+```python
+name = required(env, "UPLOAD_PROVIDER")
+if name not in PROVIDERS:             # before the settings, so an unknown name gives this error (10.3)
+    raise ConfigError(f"unknown upload provider: {name}")
+upload_settings = {key: required(env, key) for key in PROVIDERS[name].SETTINGS}
+```
+
+#### `open_uploads(settings: Settings) -> Uploads`
+
+In `src/expenses/uploads.py`. The app calls it at start, after `load_settings`. It calls `PROVIDERS[settings.upload_provider].build(settings.upload_settings)`.
+
+#### `PROVIDERS: dict[str, Provider]`
+
+In `src/expenses/storage/__init__.py`: `{"s3": s3, "gcs": gcs}`. A new provider is one module and one entry here. `load_settings` reads the dict at each call, so a test can add an entry with `mock.patch.dict`.
+
+| Failure | Error |
+|---------|-------|
+| `UPLOAD_PROVIDER` or a setting of the provider is missing or blank | `ConfigError`: `missing setting: {name}`, from `required` |
+| `GCS_CREDENTIALS` is not JSON | `ConfigError`: `invalid setting: GCS_CREDENTIALS`, from `gcs.build` |
+
+### Test Cases
+
+New cases in `tests/test_config.py`. They share this data:
+
+- **PNG**: the 8 PNG signature bytes and then `b"0" * 8`.
+- **ENV_S3**: the `ENV` of `tests/test_config.py` with `UPLOAD_PROVIDER` `s3` and the four S3 settings, bucket `receipts`.
+- **ENV_GCS**: the same with `gcs`, `GCS_CREDENTIALS` `{}`, and bucket `receipts`.
+- **memory_provider**: a test-only provider with setting `MEMORY_BUCKET`, and a store with a dict and a `faults` list of statuses.
+- **both_fakes**: `cloudsdk.s3.S3Client` and `cloudsdk.gcs.Client`, patched to give two known fakes.
+
+#### Edge Cases
+
+Test the start of the app through `load_settings` and `open_uploads` (small):
 
 - **TC-30**: Open with ENV_S3 and upload PNG → the file is in the `S3Client` of the store, bucket `receipts` (8.1)
 - **TC-31**: Open with ENV_GCS and upload PNG → the file is in the `gcs.Client` of the store, bucket `receipts` (8.2)
