@@ -13,6 +13,7 @@ A website sells numbered seats for concerts. Most buyers come in the first minut
 | Seat holds at the peak | 1,000 each second | 40,000 buyers × 3 tries / 600 s = 200, × 5 for the first minute (assumption) |
 | Views of the seat map | 19.2 million each month | 40,000 buyers × 120 views (one each 5 s) × 4 sales |
 | Response time of a hold | 500 ms for 95% of the requests | The user |
+| Time to pay | 10 minutes after the hold | Assumption. A Stripe page stays open for [30 minutes or more](https://docs.stripe.com/payments/checkout/managing-limited-inventory), so the worker closes it |
 | A seat with two owners | Never | The user |
 | A paid order that is lost | Never | The user |
 | Down time | 30 minutes each month, not in a sale | The user |
@@ -30,7 +31,7 @@ flowchart LR
   P -->|payment event| A
   D --> W[Worker]
   W --> M[Email service]
-  W -->|refund| P
+  W -->|refund, close page| P
 ```
 
 | Part | Does | Owns |
@@ -38,7 +39,7 @@ flowchart LR
 | CDN | Gives the pages. Keeps the seat map for 2 seconds | — |
 | API | Holds seats, starts payments, takes payment events | — |
 | Database | Keeps the state | Events, seats, orders, jobs |
-| Worker | Sends the tickets and the refunds | — |
+| Worker | Reads the job table each second (assumption). Sends the tickets and the refunds, and closes the payment pages | — |
 | Payment provider | Takes the card data and the money | Cards, payments |
 | Email service | Sends the emails | — |
 
@@ -70,7 +71,8 @@ sequenceDiagram
   A->>D: hold each free seat, all or none
   A-->>B: held until 10 minutes from now
   B->>A: start payment
-  A->>P: create payment for the order
+  A->>P: create payment page for the order
+  A->>D: job "close page" at the end of the hold
   B->>P: card data
   P->>A: payment event
   A->>D: seats sold, order paid, job "send ticket"
@@ -79,8 +81,8 @@ sequenceDiagram
 | Failure | Result |
 |---|---|
 | Another buyer has one of the seats | The buyer gets no seat and sees the present map |
-| The buyer closes the page | The hold ends after 10 minutes. The next hold takes the seat. No cleanup job is necessary |
-| The payment comes after the end of the hold | If nobody took the seat, the order is paid. If not, the worker sends the money back |
+| The buyer closes the page | The hold ends after 10 minutes. The next hold takes the seat. The worker closes the payment page |
+| The payment comes after the end of the hold, before the page closes | If nobody took the seat, the order is paid. If not, the worker sends the money back |
 | The API stops before it saves a payment event | The provider sends the event again |
 | The database changes the zone | Holds fail for 1 to 2 minutes (not checked). The page shows "try again" |
 
@@ -108,6 +110,7 @@ sequenceDiagram
 | `POST /holds` | Browser → API | Event, seats, buyer | The API sees that the buyer has the seat, and gives the same hold |
 | `payment event` | Payment provider → API | Event ID, order, amount, state | The API knows the event ID and does nothing |
 | Job `send-ticket` | API → Worker | Order | The buyer gets the ticket again |
+| Job `close-page` | API → Worker | Order, time | The page is closed already, so nothing occurs |
 | Job `refund` | API → Worker | Payment, amount | The payment provider knows the key of the refund and does nothing |
 
 ## Riskiest Mechanism
@@ -172,6 +175,6 @@ The peak is 4 sales of 2 hours. The database is the largest cost. Its size must 
 |---|---|---|---|
 | 1 | `hold-one-seat` | The CI/CD and the resource files exist. A buyer can hold one seat on the test environment, through all parts up to the database. The test of the riskiest mechanism passes | — |
 | 2 | `sale-load-test` | The load test runs against the test environment with the size of production. It shows if the database is large enough | 1 |
-| 3 | `pay-for-seats` | A buyer holds several seats and pays. A late payment gets its money back | 1 |
+| 3 | `pay-for-seats` | A buyer holds several seats and pays. The payment page closes with the hold, and a late payment gets its money back | 1 |
 | 4 | `send-tickets` | The buyer gets the ticket by email and on the order page | 3 |
 | 5 | `manage-events` | The staff makes an event with its seat map | 1 |

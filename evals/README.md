@@ -84,6 +84,7 @@ git show 0fe7b3b:evals/README.md
 | 40 | mysql-notifications | `database-design.json`: tenants, a queue, an upsert and pages on MySQL 8.4 | Claude Code | fresh | — |
 | 41 | receipt-email-library | `tech-stack.json`: a library for a slow job, with a limit on the servers | Claude Code | fresh | — |
 | 42 | bookings-structure | `design-approaches.json`: the structure of a new server with many rules | Claude Code | fresh | — |
+| 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
@@ -102,6 +103,7 @@ cases/
   database-design.json
   tech-stack.json
   design-approaches.json
+  spec-system.json
 ```
 
 The gates of each workflow are the phases of `FLOWS` in `skills/spec/scripts/spec.py`. A file name is `<phase>-gate.json`, with the phase name of `state.json`.
@@ -128,6 +130,16 @@ To improve one phase, change its phase file and run only its gate eval. `run.py`
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-9 (2026-12-29): the first run of eval 43, 9 of 14, $2.13, 3 turns, 558 s, with Opus 5.5. A person judged the 10 judge checks. No model did.
+  - **Result:** `spec` offered the system design first. The user selected the shape and the technologies from options with prices. The document has all parts, and the total is $480 of $600.
+  - **Faults of the plugin, corrected on 2026-12-29. No session ran after the correction:**
+    1. The agent asked three times for a yes to "the table above". The chat never showed that table.
+    2. The agent recommended "Up to 50,000" for the number of buyers. Only the user knows this number. The user took it, and corrected it two questions later.
+    3. A hold ends after 10 minutes, but a Stripe page stays open for at least 30 minutes. The design does not say this, so late payments are usual.
+    4. The job that ends the holds and the job that checks the payments are in no diagram, no technology row and no cost row.
+    5. "Buyers with no ticket" is 24,000 in the document. 2,400 orders give 27,600. The 30 million requests for each month have no calculation.
+    6. The agent refused one app with one database because of fairness. No fact of the user and no number says this.
+  - **Faults of the eval, corrected after the run:** the checks could not see the document, because the session committed it. The simulated user answered "Decide it" to the offer of a commit, so the stage now ends after 2 turns.
 - Iteration-6 (2026-12-26): eval 1 in `~/Documents/code/asset-storage`, 23 of 27, with Sonnet 5.6 and Opus 5.6. The user drove it. `record.py` made the record.
   - **Result:** the full suite passes. `./start.sh` starts the app from a clean checkout in 18 s. Iteration-3 failed this check.
   - **Size:** 13 messages of the user, 10.6 hours from start to end with all pauses. 30 `spec-implementer`, 12 `spec-reviewer`, 2 `spec-explorer`. 920,000 output tokens. The main agent had a peak context of 366,000 tokens. The cost is not known: the session is still open, and `record.py` reads the cost only after its end.

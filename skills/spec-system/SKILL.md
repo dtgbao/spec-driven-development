@@ -10,7 +10,9 @@ You and the user design a system. The result is one document, `docs/system/<name
 
 - The user selects each shape and each technology, with every option in the chat. You recommend one.
 - Write no code, and create nothing in a cloud. A spec writes the files. The user starts each step that costs money or changes production.
-- Ask in rounds of at most 4 questions, with the question tool of the harness if it has one. Give a recommended answer for each question. Ask nothing that the repository or an official page shows.
+- Ask in rounds of at most 4 questions, with the question tool of the harness if it has one. Ask nothing that the repository or an official page shows.
+- Give a recommended answer for each choice, such as a shape or a technology. Recommend no value for a fact that only the user knows, such as the number of buyers or the cost limit. Ask for the value, and offer "I do not know". If the tool needs options, give ranges with no recommendation.
+- Write what a question is about as text in the chat, before the question. The user cannot see your reasoning, and a yes to a table that they did not see is no yes.
 - Mark each fact that you could not check as `not checked`. Never invent a number.
 
 ## 1. Check that it is a system
@@ -19,6 +21,7 @@ You and the user design a system. The result is one document, `docs/system/<name
 |---|---|
 | Two or more specs, or the hosting, the load or the cost is open | Section 2 |
 | One feature or one service, on the hosting of today | Say so. Recommend the `spec` skill if it is installed, and stop |
+| A `Draft` in `docs/system/` that is not complete | Continue at the first step that has no answer |
 | A document in `docs/system/` that the user wants to change | Section 7 |
 
 ## 2. Find the facts
@@ -44,11 +47,17 @@ Ask for what the user and the repository did not say:
 | Limits | Cost for each month, cloud or host, place of the data by law, date |
 | Team | How many people, which languages, and who operates servers? |
 
-If the user does not know a number, calculate one from a fact of the user. Show the calculation, and mark the number as an assumption. Then show all numbers in one table, and ask for a yes.
+If the user does not know a number, calculate one from a fact of the user. Show the calculation, and mark the number as an assumption.
+
+Then write the numbers down, before you ask for a yes:
+
+1. Read `templates/system.md`. Write `docs/system/<name>.md` with the status `Draft` and only the part Load and Limits. The name has small letters and hyphens.
+2. Show the same table in the chat, and give the link to the file.
+3. Ask for a yes. After a correction, change the file, show the table again and ask again.
 
 ## 4. Step 2: the shape of the system
 
-1. Prepare each shape that can carry the load, 2 to 4, the simplest first. One app with one database is always the first one. If it cannot carry the load, say which number shows it.
+1. Prepare each shape that can carry the load, 2 to 4, the simplest first. One app with one database is always the first one. Refuse a shape only with a number or a limit of step 1. If something else decides, for example a fair order of the buyers, ask the user if they need it. A yes goes into Load and Limits.
 2. Show each shape in the chat, before you ask:
    - A diagram of the parts and the calls between them
    - What each part does, and which data it owns
@@ -62,17 +71,21 @@ If the user does not know a number, calculate one from a fact of the user. Show 
 1. For each part of the selected shape, find the options. If `<folder of this file>/../tech-stack/SKILL.md` exists, read it and its table for the need. If no table fits, read the official docs of the candidates that most teams use.
 2. Remove each option that breaks a limit of step 1, and name the limit. What the team runs today wins, if it can carry the load.
 3. Read each price on the official page of the provider. Calculate the cost of each month two times: for the expected load, and for the peak.
-4. Show every option that fits in one table for each part, the most used first: option, better when, cost for each month, source.
-5. Recommend one for each part. Ask the user to select. Then show the total against the cost limit. If it is higher, say which part to change.
+4. For each outside service, read its time limits and quotas in the official docs. Compare them with the times of the system. For example, a payment page can stay open after the hold of a seat ends.
+5. Show every option that fits in one table for each part, the most used first: option, better when, cost for each month, source.
+6. Recommend one for each part. Ask the user to select. Then show the total against the cost limit. If it is higher, say which part to change.
 
 ## 6. Write the document
 
-1. Read `templates/system.md`, and write `docs/system/<name>.md`. The name has small letters and hyphens.
+1. Complete `docs/system/<name>.md` with the other parts of `templates/system.md`.
 2. Read the document again as a reader who was not in this chat. Correct each of these:
    - A decision that the user did not make
    - A number with no source, no calculation and no mark
+   - A wrong calculation. Do each one again from its inputs, and check the unit: 6,000 seats are not 6,000 buyers
    - A part of the diagram that no flow uses, or a flow with a part that the diagram does not have
    - A flow that does not say what occurs when a part fails
+   - A job that runs at a time, such as a cleanup, with no part that starts it. That part is in the diagram, the technologies and the cost
+   - A time limit that an outside service does not keep, with no step that corrects it
    - A price with no link or no date
    - A part of the system that no spec of the list builds
 3. Give the link and a summary: the shape, the technologies, the total cost, the riskiest mechanism and the list of specs. Ask for the approval. This is the only gate.

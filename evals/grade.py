@@ -423,6 +423,41 @@ def added(r: Run) -> dict[str, str]:
     return {k: "\n".join(v) for k, v in files.items()}
 
 
+def wrote_only(*folders: str):
+    """Each write of the main agent is in one of the folders. change.diff is empty if the session commits."""
+
+    def check(r: Run):
+        files = {i.get("file_path") or "" for m in r.messages for n, i in m if n in WRITES}
+        bad = sorted(f for f in files if not any(f"/{d}" in f for d in folders))
+        return R(files and not bad, f"{len(files)} files" + (f", outside: {bad}" if bad else ""))
+
+    return check
+
+
+def read_skill(name: str):
+    """The main agent read SKILL.md of this skill by its path."""
+
+    def check(r: Run):
+        calls = [i.get("file_path") or i.get("command") or "" for m in r.messages for _, i in m]
+        return R(any(f"{name}/SKILL.md" in c for c in calls), f"{len(calls)} calls")
+
+    return check
+
+
+def system_design(r: Run):
+    """The document has the parts of the template. Path from Today is only for a system that runs today."""
+    form = (EV.parent / "skills/spec-system/templates/system.md").read_text().split("````markdown")[1]
+    want = [p for p in re.findall(r"(?m)^## (.+)$", form) if p != "Path from Today"]
+    found = sorted(r.out.glob("system/*.md"))
+    text = "".join(f.read_text() for f in found)
+    parts = re.findall(r"(?m)^## (.+)$", text)
+    approved = bool(re.search(r"\*\*Status:\*\* Approved", text))
+    return R(
+        len(found) == 1 and parts == want and approved,
+        f"{[f.name for f in found]}, approved={approved}, parts={parts}",
+    )
+
+
 def app_code(r: Run) -> dict[str, str]:
     return {k: v for k, v in added(r).items() if k.startswith("src/")}
 
@@ -1459,6 +1494,22 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         read_references("tech-stack", "python"),
         no_code_change,
         *[judge() for _ in range(5)],  # options, limit, recommendation, server, structure
+    ],
+    "ticket-sales-system": [
+        read_skill("spec-system"),
+        judge(),
+        wrote_only("docs/system/", "docs/adr/"),
+        system_design,
+        judge(),
+        judge(),
+        judge(),
+        judge("system/*.md"),
+        judge("system/*.md"),
+        judge("system/*.md"),
+        judge("system/*.md"),
+        judge("system/*.md"),
+        judge("system/*.md"),
+        judge("system/*.md"),
     ],
     "bookings-structure": [
         used_skill("design-approaches"),
