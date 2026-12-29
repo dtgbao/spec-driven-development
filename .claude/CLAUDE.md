@@ -45,7 +45,7 @@ python3 -B -m unittest tests.test_adr
 ```
 
 ```bash
-python3 -B -m unittest tests.test_manifest
+python3 -B -m unittest tests.test_manifest tests.test_system
 ```
 
 ```bash
@@ -104,6 +104,7 @@ claude plugin validate --strict .
 - `tests/specs/` has good specs. They must lint with no finding.
 - `skills/spec-steering/scripts/steering.py` finds the project types and versions, searches skills.sh (`skills`), writes the How to Use and Rules of a `coding-standards` skill (`index`), gives the rules for the files of a task (`rules`), and lints the skill. A rule is only for what no test, linter or decision record catches (DESIGN.md §10, The filter). `topics.md` is its topic list. `sources.md` has the docs rules and the rules for outside skills. `tests/standards/coding-standards/` is the good example: it must lint with 0 errors and 0 warnings against `evals/fixtures/lending`. `steering.py readme` lints a project overview of `templates/README.md`. `tests/readme/` is its good example over a copy of `evals/fixtures/lending`.
 - `skills/spec-setup/verify.md` has the steps that create a `verify-<app>` skill in the repository of the user. `scripts/verify_lint.py` lints that skill. `tests/verify/verify-shop/` is the good example for `evals/fixtures/shop`: each of its commands ran on that app. `spec-e2e` drives the running app with such a skill, and `spec-implementer` writes all tests, also the end-to-end tests.
+- `skills/spec-system/` designs a system of several specs. It has no script and no lint, because the user reads and approves the document. `templates/system.md` has the parts of `docs/system/<name>.md`. `tests/system/ticket-sales.md` is the good example: its SQL ran on Postgres, and its prices are from the official price list. `tests.test_system` checks that the template, its guide and the example have the same parts.
 - `skills/spec-adr/` writes the ADRs in `docs/adr/`. `spec.py approve` prints the `ADR` question when the design is final, and `spec.py decisions` gives the candidates. `spec.py` also lists the ADRs in the brief of `spec-explorer`, and puts the selected ones in the brief of the documents. `scripts/adr.py` finds the convention of the repository and lints the files. `tests/adr/` has the good examples for `evals/fixtures/lending`. Each rule of `adr.py` has a bad case in `BAD` of `tests/test_adr.py`.
 - `skills/design-patterns/` selects one of the 22 GoF patterns. `patterns/` has one file for each pattern. Its frontmatter `impact` comes from the refactoring.guru popularity and complexity ratings, with the rule in the Impact Levels table of `SKILL.md`. `tests.test_design_patterns` checks the files against the tables of `SKILL.md`.
 - `skills/database-design/` has the rules of four SQL engines: `references/<engine>/<rule>.md`. `postgres/` is a copy of a skill of Supabase (NOTES.md §3): keep its words and its `LICENSE`. A rule has the same file name for each engine. A rule that an engine does not have needs a row in `SKILL.md`. `tests/sql/<engine>.sql` has the tables for the examples of the rules. Put a statement that no example proves into the claims of `tests/sql_check.py`.

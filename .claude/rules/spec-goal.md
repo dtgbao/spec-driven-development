@@ -11,7 +11,7 @@ paths:
 **Objectives**
 
 1. `spec` works alone, with only its five subagents. Each other skill can be absent.
-2. If a companion skill is installed (`spec-setup`, `spec-steering`, `spec-adr`), `spec` asks the user about it.
+2. If a companion skill is installed (`spec-setup`, `spec-steering`, `spec-system`, `spec-adr`), `spec` asks the user about it.
 3. If a `verify-<app>` skill exists, the app verification is required.
 4. The advisor skills (`tech-stack`, `design-approaches`, `design-patterns`, `database-design`) are examples of a method. `spec` researches what they do not have.
 5. The scripts help the agent to write the correct form. They do not judge the content.

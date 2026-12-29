@@ -15,7 +15,7 @@ This file states the agreed design and the reason for each choice. [GLOSSARY.md]
 
 - The scripts of `spec` name no language, framework or tool. The agent finds these facts and records them ([ADR-0001](docs/adr/0001-keep-language-knowledge-out-of-the-scripts.md)).
 - The smallest install is `skills/spec` with its five subagents. Each other skill can be absent.
-- A **companion skill** (`spec-setup`, `spec-steering`, `spec-adr`) makes something that stays in the repository. If it is installed, `spec` must ask the user about it. If not, `spec` recommends it one time and continues.
+- A **companion skill** (`spec-setup`, `spec-steering`, `spec-system`, `spec-adr`) makes something that stays in the repository. If it is installed, `spec` must ask the user about it. If not, `spec` recommends it one time and continues.
 - An **advisor skill** (`tech-stack`, `design-approaches`, `design-patterns`, `database-design`) helps with one choice. `spec` reads it with no question. Its tables are examples of the method, not a limit.
 - For a choice that no table has, for example in Go or Rust, `spec-explorer` researches with the same method.
 - The plugin is not published, so no rule and no parser is for an old format.
@@ -48,7 +48,7 @@ The user agreed on this on 2026-12-29 (questions Q47 to Q66). The other sections
 |---|---|---|
 | 5. One design with no levels | Done | Removed `design-high.md`, `--design-level`, `design_level`, the `LEVEL` line, the lint form `design-high` and their examples. The saved designs of the fixtures `shop-core` and `expenses-upload` have one part for each flow. Architecture gets an optional `### Messages`, and Data Models an optional state diagram |
 | 6. Infrastructure in `tech-stack` | Done | `references/infrastructure.md` with four needs, and its registry checks |
-| 7. The skill `spec-system` | Not started | `SKILL.md`, `templates/system.md` and a good example. No script |
+| 7. The skill `spec-system` | Done | `SKILL.md`, `templates/system.md` and the good example `tests/system/ticket-sales.md`. No script (§11, System design) |
 | 8. `spec` uses a system design | Not started | `spec` recommends the skill for a request that is too large for one spec. `new --system <path>` puts the document in the brief of each phase |
 
 **Why no levels.** A design always goes from the systems down to the pseudocode of each flow. A design of systems alone leaves the function bodies open, so each implementer must invent them. No eval measured the effect. Kiro has the two levels only as a choice at the start of Design-First. Its page has no step from high to low (NOTES.md §2).
@@ -177,6 +177,10 @@ spec-driven-development/
 │   │   ├── templates/
 │   │   └── scripts/
 │   │       └── steering.py
+│   ├── spec-system/
+│   │   ├── SKILL.md
+│   │   └── templates/
+│   │       └── system.md          # the parts of docs/system/<name>.md
 │   ├── spec-adr/
 │   │   ├── SKILL.md
 │   │   ├── templates/
@@ -205,6 +209,7 @@ spec-driven-development/
 │   ├── standards/                 # a good coding standard
 │   ├── verify/                    # a good verify skill
 │   ├── adr/                       # good ADRs
+│   ├── system/                    # a good system design
 │   ├── readme/                    # a good project overview
 │   └── sql/                       # tables for the SQL examples
 ├── evals/                         # run, grade and benchmark scripts
@@ -264,6 +269,7 @@ The later findings go to a place that the team can read, because Git can ignore 
 | `spec` | `new <name>`, `continue <name>`, `analyze <name>`, `sync <name>`, `run <name>`, `status` | Model and user |
 | `spec-setup` | `<harness>`, `verify` | User only |
 | `spec-steering` | `new`, `update`, `readme` | User only |
+| `spec-system` | `<what to build>`, `<name>` | Model and user |
 | `spec-adr` | `<spec name>`, `code [<path or topic>]` | Model and user |
 | `tech-stack` | None. The `spec` skill also reads it by its path | Model and user |
 | `design-approaches` | None. The `spec` skill also reads it by its path | Model and user |
@@ -1258,6 +1264,17 @@ each framework ─────────→ skills --standards ──→ SKILL
 - `spec-e2e` does the first run with a fresh context. This proves that a cold reader can use the skill, and that the subagent has the tool. A skill that never ran is a draft.
 - `verify_lint.py` checks the name, the parts, the commands, the feature map, the links, the scripts, placeholders and a stop by process name.
 
+### System design
+
+`/spec-system` writes `docs/system/<name>.md` for the work of several specs. The table of the agreed decisions is at the start of this file.
+
+- The three steps come before the document: load and limits, shape, technologies with cost. Each one ends with an answer of the user.
+- The simplest shape is one app with one database. It is always an option, so each other part needs a number that asks for it.
+- If the numbers show one slow query or one missing index, the skill recommends one spec and stops.
+- It reads the table of `tech-stack` only if that skill is installed. If not, it reads the official docs.
+- `templates/system.md` has the parts. No script checks the document: the user reads and approves it.
+- In the example, a real run proved the riskiest mechanism: 200 clients at one time on Postgres 18, and one got the seat. Its prices are from the AWS price list of 2026-12-29.
+
 ### Architecture decision records
 
 `/spec-adr` writes one file for each significant decision. The principles come from [documentation-and-adrs](https://github.com/addyosmani/agent-skills/blob/main/skills/documentation-and-adrs/SKILL.md): record the reason, copy the convention of the repository, and replace an old record with a new one.
@@ -1265,6 +1282,7 @@ each framework ─────────→ skills --standards ──→ SKILL
 | Source | Gives the decision | Gives the reason |
 |---|---|---|
 | Spec | `spec.py decisions`: only an approved or a finished design | Alternatives Considered, Key Decisions |
+| System design | The approved document of `docs/system/` | The chat of `spec-system`, then the user |
 | Code | The code of today. It wins over each document | `git log -S`, comments, docs, then the user. Never a guess |
 
 - The default folder is `docs/adr`, not `docs/decisions` of the source. `adr.py find` reports another folder or format that the repository uses, and that one wins.
@@ -1304,8 +1322,9 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 2. `tests/specs/` must lint with no finding.
 3. `tests/standards/coding-standards/` must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
 4. `tests/adr/` must lint with 0 errors over `evals/fixtures/lending` with the spec `good-feature`.
-5. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
-6. Codex, Devin and Copilot: install, setup, one subagent run, then removal of all added files.
+5. `tests/system/` has the parts of the template of `spec-system`, and its total is the sum of its rows.
+6. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
+7. Codex, Devin and Copilot: install, setup, one subagent run, then removal of all added files.
 
 [CLAUDE.md](.claude/CLAUDE.md) has the commands and the steps for a change of the format.
 
@@ -1316,5 +1335,6 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 - The user must select a strong model for the session, because it writes the documents and finds the cause of a bug (§6).
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
+- `spec-system` has no eval, and it ran in no real session.
 - `spec-adr` ran in real sessions only in Claude Code, on small fixtures (evals 32 to 38). The other evals of the `spec` skill answer its question with no.
 - The real sessions with `spec-e2e` ran only in Claude Code: a `PROVE` run for a web app, and evals 28 to 31 and the old evals 50 and 51 for a command line. No real session drove a mobile or a desktop app. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.

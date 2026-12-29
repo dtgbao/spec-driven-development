@@ -46,6 +46,7 @@ You can stop at each gate and continue later with `/sdd:spec continue <name>`. T
 | `/sdd:spec status` | Lists the specs |
 | `/spec-setup [harness]` | Sets the model and the effort of each subagent. Then offers the `verify-<app>` skill |
 | `/spec-setup verify` | Creates or updates the `verify-<app>` skill, which drives your running app |
+| `/spec-system <what to build>` | Designs a whole system before its specs: load, shape, technologies with their cost, deployment. Writes `docs/system/<name>.md` |
 | `/spec-adr <name>` | Records the decisions of an approved or finished spec in `docs/adr/` |
 | `/spec-adr code [path or topic]` | Records the decisions that the current code has |
 | `/spec-steering [new\|update]` | Writes the coding standards of your repository as a skill |
@@ -166,6 +167,16 @@ It writes a rule only if no test, linter, formatter or decision record catches a
 `spec.py` gives each task only the rules that match its files. The main agent, the implementer and the reviewer then obey those rules.
 
 `/spec-steering readme` writes the product, the structure, the stack and the commands into `README.md`. These are the three Kiro files `product.md`, `structure.md` and `tech.md` in one file. It keeps the sections that a person wrote. Then it adds the line `Project overview: README.md` to `AGENTS.md`. `steering.py readme` checks the sections, the tree paths, the command paths, the versions and the pointer.
+
+## System design
+
+One service needs no system design: `spec` asks which approach to use. Use `/spec-system` if the work needs two or more specs, or if the hosting, the load or the cost is open. You select each step in the chat:
+
+1. **Load and limits:** the users, the peak, what must never be lost, the cost limit. For a system that is too slow today, its measured numbers.
+2. **Shape:** each shape that can carry the load, with a diagram and with what occurs when a part fails.
+3. **Technologies:** each option that fits, with its cost for each month from the official price page.
+
+Then you approve one document, `docs/system/<name>.md`. It has the flows, the riskiest mechanism with its test, the resources, the setup, the deployment and the list of specs. [An example](tests/system/ticket-sales.md) is a ticket shop with 40,000 buyers in 10 minutes. The skill creates nothing in a cloud. You start each step that costs money.
 
 ## Architecture decisions
 

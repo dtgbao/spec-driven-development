@@ -1,6 +1,6 @@
 ---
 name: spec-adr
-description: Record significant architecture decisions as ADRs in docs/adr/, from an approved or finished spec in .specs/, or from the current code. Use when the user wants an ADR or a decision record, asks to document why the code has its shape, or replaces an earlier decision. The spec skill also offers it after the design is approved.
+description: Record significant architecture decisions as ADRs in docs/adr/, from an approved or finished spec in .specs/, from a system design in docs/system/, or from the current code. Use when the user wants an ADR or a decision record, asks to document why the code has its shape, or replaces an earlier decision. The spec skill also offers it after the design is approved.
 argument-hint: "[<spec name> | code [<path or topic>]]"
 ---
 
@@ -18,6 +18,7 @@ If the `spec` skill is not installed, leave out each `SPEC` command, and read th
 | User gives | Source |
 |---|---|
 | `<spec name>`, or a yes in the `spec` skill | The spec. Section 3 |
+| A yes in the `spec-system` skill, or a file of `docs/system/` | The system design. Section 3, A system design |
 | `code`, a path or a topic | The code. Section 4 |
 | Nothing | List the approved specs in `.specs/` whose decisions have no ADR, and the option `code`. Ask which one |
 
@@ -38,6 +39,12 @@ Run `ADR find`. It prints each ADR folder with the next number and the format, t
 4. Take the rejected options only from the design. If it names none for a decision, write `No alternative recorded` with the reason. An option that you infer is not a rejected option.
 5. For the design approach of a repository with code, the design gives the name. The code gives the folders and the imports, so also do section 4 for it.
 6. For a `finished` spec, compare each decision with the code of today. The code is the source of truth. If they differ, tell the user, and use section 4 for that decision.
+
+### A system design
+
+1. Read `docs/system/<name>.md`. If its status is not `Approved`, say so and stop.
+2. The candidates are the shape in Overview, each row of Technologies, and Riskiest Mechanism.
+3. The document has no rejected options. Take them from this chat. In a new session, ask the user, or write `No alternative recorded` with the reason.
 
 ## 4. Read the code
 
