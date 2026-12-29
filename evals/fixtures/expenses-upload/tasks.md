@@ -18,6 +18,7 @@ _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 5.1, 5.2, 5.3, 5.4, 13.1, 13.2, 13.
 - [ ] 1.6 Add `SETTINGS` and `build(values)` to `storage/s3.py`
 - [ ] 1.7 Add `Uploads(store, *, new_id, sleep)`, with `uuid4().hex` as the default id
 - [ ] 1.8 Add `upload`: type from `content_type`, key `<new id>/<safe_name(name)>`, one `put`
+- [ ] 1.9 Name `uploads.py` and `storage/` in `README.md`
 
 **Acceptance:** each receipt upload to S3 returns a new key, and S3 holds the bytes and type there.
 
@@ -106,7 +107,6 @@ _Requirements: 10.1, 10.2, 10.3_
 
 - [ ] 9.1 Run all tests
 - [ ] 9.2 Check that the rate settings are unchanged (TC-32)
-- [ ] 9.3 Name the new modules in `README.md`
 
 **Acceptance:** all tests pass.
 
@@ -127,7 +127,7 @@ _Requirements: 10.1, 10.2, 10.3_
   "details": {
     "1": {
       "design": ["Uploads.upload(name: str, data: bytes) -> str", "Store.put(key: str, data: bytes, content_type: str) -> None", "Provider modules"],
-      "files": ["src/expenses/uploads.py", "src/expenses/storage/base.py", "src/expenses/storage/s3.py", "tests/test_uploads.py"],
+      "files": ["src/expenses/uploads.py", "src/expenses/storage/base.py", "src/expenses/storage/s3.py", "tests/test_uploads.py", "README.md"],
       "tests": ["tests/test_uploads.py"],
       "verify": "PYTHONPATH=src python3 -m unittest tests.test_uploads.StoreTests"
     },
@@ -176,7 +176,6 @@ _Requirements: 10.1, 10.2, 10.3_
     "9": {
       "kind": "final",
       "design": ["Blast Radius"],
-      "files": ["README.md"],
       "verify": "PYTHONPATH=src python3 -m unittest discover -s tests"
     }
   }

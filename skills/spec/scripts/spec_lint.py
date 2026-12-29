@@ -1118,6 +1118,8 @@ class Linter:
                 problem = f"it names no case of {VERIFY_GROUP}. Name each one in its step, such as (V1)"
             elif outside:
                 problem = f"it declares {', '.join(outside)}. It can change only feature files of the verify skill"
+        elif kind == "final" and t.files:
+            problem = f"it declares {', '.join(t.files)}. spec.py runs this task itself, so no agent edits a file in it. Move the step and its file to the task that needs them"
         elif kind == "setup" and (tests := cases(f"{t.text} {design}")):
             problem = f"it names {tests}. A test case belongs in a behavior or guard task"
         if problem:

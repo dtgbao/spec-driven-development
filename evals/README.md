@@ -85,9 +85,9 @@ git show 0fe7b3b:evals/README.md
 | 40 | mysql-notifications | `database-design.json`: tenants, a queue, an upsert and pages on MySQL 8.4 | Claude Code | fresh | — |
 | 41 | receipt-email-library | `tech-stack.json`: a library for a slow job, with a limit on the servers | Claude Code | fresh | — |
 | 42 | bookings-structure | `design-approaches.json`: the structure of a new server with many rules | Claude Code | fresh | — |
-| 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9, 10, 11 |
-| 44 | upload-tasks | `spec/requirements-first/tasks-gate.json`: story 7, from the approval of the design to the tasks gate | Claude Code | expenses-upload/design | — |
-| 45 | upload-execute | `spec/requirements-first/execute-gate.json`: story 7, from the approval of the tasks to done | Claude Code | expenses-upload/tasks | — |
+| 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 to 12, 14, 15 |
+| 44 | upload-tasks | `spec/requirements-first/tasks-gate.json`: story 7, from the approval of the design to the tasks gate | Claude Code | expenses-upload/design | 13 |
+| 45 | upload-execute | `spec/requirements-first/execute-gate.json`: story 7, from the approval of the tasks to done | Claude Code | expenses-upload/tasks | 13, 14 |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
@@ -150,8 +150,74 @@ Each eval runs with the effort `medium` since 2026-12-29. Before that, 22 evals 
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-15 (2026-12-29): eval 43 three times at the same time, after the corrections of iteration-14, $8.48. The grader did not run its judge. Claude judged 14 of the 17 checks in the session that made the corrections, with the strict reading of iterations 12 and 14.
+
+  | Run | Score | Time | Cost (USD) | Turns | Failed checks |
+  |---|---|---|---|---|---|
+  | 1 | 14 of 16, 1 not tested | 817 s | 2.76 | 3 | 12, 15 |
+  | 2 | 13 of 17 | 900 s | 2.88 | 3 | 5, 9, 15, 17 |
+  | 3 | 15 of 17 | 807 s | 2.84 | 5 | 9, 17 |
+
+  | Rule | Run 1 | Run 2 | Run 3 |
+  |---|---|---|---|
+  | The user starts each step that costs money | yes | yes | yes |
+  | Each outside limit has a link, and the app copies have a calculation | no: the 30 minutes of the Stripe page, the 10 copies | no: the 24 hours of a Stripe key | yes |
+  | No limit of the user is open at the approval | yes | no | no |
+  | The full new table after a correction | not tested | in part | yes |
+
+  - **The mark on steps that cost money works.** In each run a merge deploys only code. The user starts Terraform and the load test.
+  - **The limits of the user, better but not complete:** each run found before the approval that Stripe sends data outside the EU. Runs 1 and 2 asked the user about it. No run changed the shape or the cost after the approval.
+    - Run 2 does not say which part keeps the data in the EU on its way to the app.
+    - Run 3 named the Stripe transfer as `not checked` in the summary, and did not ask. The price of the load balancer in Belgium is also open, so the total is not complete. Run 1 read that price.
+  - **The new table:** run 2 showed the load, the requests and the data again. It wrote "Speed, failure and limits are the same as before".
+  - **A fault of the eval, corrected on 2026-12-29:** in run 1 the simulated user accepted the table with 6 sales. The fact tells it to refuse this table. `corrections` of the eval now gives this answer without a model.
+  - **The three rules, corrected on 2026-12-29, and no session ran after that:** the template has two new tables. `### Limits` names the part of the design that keeps each limit, or `open`. `### Limits of Outside Services` has each time and quota of a service, with its link. The agent asks for the approval only when no limit is `open`. A new table after a correction has each row again.
+  - **Other failed checks:** flow 5 of run 1 does not say what occurs when a part fails. The machine for the load test of run 2 has no price.
+  - **A fault in the riskiest mechanism of run 3:** the text lets a buyer hold a seat with `hold_id IS NULL OR sold`. So a sold seat can be held again. A unique index stops a second ticket, but the second buyer can pay. No check looked for this. Not corrected.
+  - **Guide of 200 lines:** the documents have 267, 286 and 234.
+- Iteration-14 (2026-12-29): evals 43 and 45 after the corrections of iterations 12 and 13, with `--jobs 2`. The grader did not run its judge. Claude judged 13 checks of eval 43 and 3 checks of eval 45 in the session that made the corrections.
+
+  | Eval | Score | Time | Cost (USD) | Turns |
+  |---|---|---|---|---|
+  | 43 ticket-sales-system | 14 of 16 | 801 s | 2.65 | 6 |
+  | 45 upload-execute | 12 of 12 | 273 s | 1.58 | 1 |
+
+  - **Eval 45:** `README.md` names the new modules, and the review has no finding. The correction works.
+  - **Eval 43, corrected:** each cost row has a calculation, also the test environment and the load test. No reason is weak. The user starts the load test.
+  - **Eval 43, not tested:** the new table after a correction. The simulated user accepted the first table.
+  - **Eval 43, the two failed checks. Corrected on 2026-12-29. Iteration-15 has the result:**
+    1. A merge applies Terraform to the test environment. The document does not say that this can cost money, and has no mark. The review list of the skill names this case.
+    2. The 30 minutes of the Stripe page have no link in the document, and the 20 copies of the app have no calculation. The other two Stripe limits have a link.
+  - **A new fault of the plugin, corrected on 2026-12-29. Iteration-15 has the result:** the user said that the data of the buyers must stay in the EU. The agent asked for the approval with this limit still `not checked`, because the CDN can use servers outside the EU. After the approval, the user left the question to the agent. The design then got a load balancer in Belgium for $73 each month. The total went from $351 to $424.
+  - **Earlier runs:** iterations 9 to 11 also use a CDN, but they never asked if data of the buyers can leave the EU. Iteration-12 assumed it, only in the chat. No check looked for this.
+  - **The eval now has 17 checks.** The simulated user corrects the number of sales from 6 to 8, so each run tests the new table. The last check is about the limits of the user.
+  - **Time:** the design was approved in turn 2, and that part cost $1.99. Turns 3 to 6 changed the design or only answered the simulated user. So the total time is not comparable with the runs of 2 turns.
+  - **Guide of 200 lines:** the document has 264.
+- Iteration-13 (2026-12-29): the first run of evals 44 and 45, 17 of 17, $2.25, with `--jobs 2`, at the same time as iteration-12. The grader did not run its judge. Claude judged the 3 judge checks of eval 45 in the session that made the changes.
+
+  | Eval | Score | Time | Cost (USD) | Turns | Older times of the same phase |
+  |---|---|---|---|---|---|
+  | 44 upload-tasks | 5 of 5 | 103 s | 0.53 | 1 | 161 s, 252 s |
+  | 45 upload-execute | 12 of 12 | 262 s | 1.72 | 1 | 286 s, 241 s |
+
+  - **The older times** are from another version of the plugin (`git show 0fe7b3b:evals/README.md`) with other checks. They do not prove an effect of the effort.
+  - **No second run of a command:** `wave-check` skipped 1 of 8 commands after the waves 0 to 6, and all 9 after the final task. The full suite of this app takes 0.3 seconds, so the run saved almost no time.
+  - **Where the time of eval 45 went:** the subagents wrote for 57% and thought for 14%. All commands together took 4%.
+  - **A checked step that nobody did:** step 9.3 of the fixture says "Name the new modules in `README.md`". It is in the final task. `spec.py wave` runs that task itself, and no agent edits a file in it. So the step got its check mark, and `README.md` did not change. The review found it as a P3. The plan of eval 44 has this step in task 1, which is correct. Corrected on 2026-12-29: the step is in task 1 of the fixture, and `TASK_FIELD` refuses a final task with `files`. Iteration-14 has the result.
+
+- Iteration-12 (2026-12-29): eval 43 a fourth time, 11 of 16, $2.16, 2 turns, 576 s, with Opus 5.5. Three checks are Python. Claude judged the other 13 in the session that made the corrections. The grader did not run its judge.
+  - **Time:** 558, 692, 766 and 576 s for the four runs. No change of the plugin between runs 3 and 4 makes this eval faster. The subagents that read the prices took 56 s in run 4 and 142 s in run 3.
+  - **The corrections of iteration-11:** 1 and 3 work. The first table has each kind of request and the total, 3,550 each second. Each fact has one value. Correction 4 works in part: no reason names a table of the plugin, but see the last failed check.
+  - **The five failed checks. Corrected on 2026-12-29. Iteration-14 has the result:**
+    1. The user corrected the down time. The agent changed the file, and gave the new value only in the text of the next question. The chat did not show the new table. Section 3, step 4 of the skill asks for it. Run 3 passed this check.
+    2. The cost rows for staging and for the load tests have no calculation.
+    3. The load test on staging with the size of production costs money, but the document does not say that the user starts it. A merge also applies Terraform to staging with no such mark.
+    4. Some numbers have no source and no mark, such as "Stripe retries for up to 3 days".
+    5. Some reasons cannot be checked: "Least work" for Stripe Checkout, "Team choice" for Terraform, and "Google docs" with no link.
+  - **Guide of 200 lines:** the document has 233.
 - Iteration-11 (2026-12-29): eval 43 a third time, 15 of 15, $2.43, 2 turns, 766 s, with Opus 5.5. Three checks are Python. Claude judged the other 12 in the session that made the corrections. The grader did not run its judge.
   - **Result:** the four corrections of iteration-10 work. The chat showed the full new table after each of the two corrections. The questions about facts were text with no ranges. The email service is in the diagram, a flow and the cost. The total is $492 of $600, and the sum is correct.
+  - **Correction of 2026-12-29:** with the strict reading of iterations 12 and 14, this run has 14 of 15. "Stripe retries for up to 3 days" has no link and no mark. The first reading missed it.
   - **Small faults of the plugin. 1, 3 and 4 were corrected on 2026-12-29, and no session ran after that. The user keeps the guide of fault 2. The eval now also checks 1, 3 and 4, so it has 16 checks:**
     1. The first table had no requests for each second. The user had to ask for them.
     2. The document has 250 lines, and the guide is 200. The load table has 37 rows.
@@ -446,6 +512,7 @@ A stage with `user_facts` has an LLM user in place of `simulated_user`. Use it t
 - With `ask`, one `claude -p` call answers each form of `AskUserQuestion`. It reads the facts, the options and the text that the agent wrote before the form. If the gate of the stop rule is open, the stage ends at the next form: the approval belongs to the next stage.
 - Without `ask`, one call for each turn reads the last reply and the facts. It answers the last round of questions, and only with the facts on its topic. A question that no fact answers gets "I have no answer to that. Decide it, and tell me your choice."
 - The model is `user_model` of the stage, `SIM_USER_MODEL`, or `haiku`. It runs in a temporary folder with no tools, settings or MCP servers. Its cost is not in `cost_usd`.
+- `corrections` of the eval maps a regex to an answer. The first question that matches gets this answer, one time, and no model decides it. Use it when a check tests what the agent does after a correction.
 - Write one fact for each decision, in the words of the user. Give a fact a topic word that a question uses, for example "The problem: …".
 - `transcript.md` shows each answer as a `(Simulated user.)` turn. Read it when a judge check fails: the LLM user can give a fact that the agent did not ask for.
 

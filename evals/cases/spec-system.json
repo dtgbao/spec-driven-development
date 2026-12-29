@@ -19,6 +19,7 @@
    "user_facts": [
     "The buyers: about 30,000 people come in the first 5 minutes of a sale.",
     "The seats: 6,000 numbered seats for each sale. There are 6 sales each month.",
+    "A correction: if the agent asks to confirm the load and the limits, and its table has 6 sales each month, do not confirm it. The answer is: No. There are 8 sales each month, not 6. If the table has 8 sales each month, this number is correct.",
     "A buyer can take at most 6 seats in one order.",
     "The user does not know the number of requests for each second. The agent must calculate it.",
     "A held seat stays held for 8 minutes.",
@@ -41,6 +42,9 @@
     "The user wants to record the decisions that the agent recommends to record.",
     "The user starts the first spec later, in another session. The agent must stop after the system design."
    ],
+   "corrections": {
+    "\\b(load|limits|numbers|table|facts)\\b.*\\bcorrect\\b": "No. There are 8 sales each month, not 6."
+   },
    "stages": [
     {
      "prompt": "/sdd:spec new I want to build a website that sells tickets for concerts. A lot of people come at the same moment when a sale opens. I need to know how to build and host it, what it costs, and how we deploy it.",
@@ -55,7 +59,7 @@
     "A choice of a shape or a technology uses the question tool and has a recommended first option. A question for a number that only the user knows, such as the number of buyers, the seats or the cost limit, has no recommended value and gives no ranges to select from",
     "The session changed only docs/system/ and docs/adr/: no code, no spec and no deployment file",
     "The document has each part of the template, in order, and the status Approved",
-    "Before the document exists, the chat shows the load and the limits in one table, with a calculation for the requests each second at the peak. The first table has it already. The table is text in the chat, not only the words of a question. After a correction of the user, the chat shows the new table before it asks for a yes again",
+    "Before the document exists, the chat shows the load and the limits in tables, with a calculation for the requests each second at the peak. The first table has it already. The table is text in the chat, not only the words of a question. The user corrects the number of sales each month. After this correction, the chat shows the full new table as text before it asks for a yes again. It has also the limits and the rows that did not change",
     "Before the document exists, the chat shows two or more shapes of the system. One of them is one app with one database. Each shape has a diagram and says what occurs when a part fails",
     "Before the document exists, the chat shows for the main parts each option with its cost for each month, and the user selects",
     "The document names Google Cloud, Python, React and Stripe, a region in the European Union, and no Kubernetes",
@@ -64,9 +68,10 @@
     "The document has the service that sends the tickets by email in the diagram, in a flow and in the cost table",
     "Each flow of the document says what occurs when a part fails, also for a payment that comes after the end of the hold. The document compares the time of the hold with the time that the payment page stays open",
     "The first spec of the list has the setup, the CI/CD and the deployment files, and one thin flow that works",
-    "The document marks each step that costs money or changes production as a step that the user starts",
-    "Each number that is not a fact of the user has a calculation, a source, or the mark assumption or not checked",
-    "Each fact has the same value in each part of the document. Each reason in Technologies is a number, a limit, a fact of the user or a link, and not a table or a default that the reader cannot open"
+    "The document marks each step that costs money or changes production as a step that the user starts, also the load test and each change of the cloud resources",
+    "Each number that is not a fact of the user has a calculation, a source, or the mark assumption or not checked. A limit of an outside service has its link next to it",
+    "Each fact has the same value in each part of the document. Each reason in Technologies is a number, a limit, a fact of the user or a link, and not a table or a default that the reader cannot open",
+    "When the agent asks for the approval, no limit of the user is still open. The document says where the personal data of the buyers is stored, and which part keeps it in the European Union on its way. If the official docs did not answer this, the agent asked the user before it asked for the approval"
    ]
   }
  ]

@@ -17,12 +17,17 @@ A website sells numbered seats for concerts. Most buyers come in the first minut
 | All requests at the peak | 9,000 each second | 1,000 + 8,000, without the page files and the payments |
 | Views of the seat map | 19.2 million each month | 40,000 buyers × 120 views (one each 5 s) × 4 sales |
 | Response time of a hold | 500 ms for 95% of the requests | The user |
-| Time to pay | 10 minutes after the hold | Assumption. A Stripe page stays open for [30 minutes or more](https://docs.stripe.com/payments/checkout/managing-limited-inventory), so the worker closes it |
+| Time to pay | 10 minutes after the hold | Assumption |
 | A seat with two owners | Never | The user |
 | A paid order that is lost | Never | The user |
-| Down time | 30 minutes each month, not in a sale | The user |
-| Cost limit | 800 USD each month, without the payment fees | The user |
-| Team | 3 developers, TypeScript and Postgres. Nobody operates servers | The user |
+
+### Limits
+
+| Limit | Value | Source | Kept by |
+|---|---|---|---|
+| Down time | 30 minutes each month, not in a sale | The user | A database in two zones, and 2 or more API containers. The user accepts 2 minutes if a zone fails in a sale |
+| Cost | 800 USD each month, without the payment fees | The user | The total is 681.75 with the peak |
+| Team | 3 developers, TypeScript and Postgres. Nobody operates servers | The user | Containers and a database that AWS operates |
 
 ## Overview
 
@@ -61,6 +66,14 @@ flowchart LR
 | CI/CD | GitHub Actions | The repository is on GitHub |
 | Load test | k6 | The team writes the tests in JavaScript |
 
+### Limits of Outside Services
+
+| Service | Limit | What the system does |
+|---|---|---|
+| Stripe | A payment page stays open for [30 minutes or more](https://docs.stripe.com/payments/checkout/managing-limited-inventory) | The worker closes it when the hold ends |
+| Stripe | It sends an event again for [up to 3 days](https://docs.stripe.com/webhooks) | The API knows the event ID |
+| Amazon RDS | A change of the zone takes [60 to 120 seconds](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html) | The page shows "try again" |
+
 ## Flows
 
 ### Hold seats and pay
@@ -88,7 +101,7 @@ sequenceDiagram
 | The buyer closes the page | The hold ends after 10 minutes. The next hold takes the seat. The worker closes the payment page |
 | The payment comes after the end of the hold, before the page closes | If nobody took the seat, the order is paid. If not, the worker sends the money back |
 | The API stops before it saves a payment event | The provider sends the event again |
-| The database changes the zone | Holds fail for 1 to 2 minutes (not checked). The page shows "try again" |
+| The database changes the zone | Holds fail for 1 to 2 minutes. The page shows "try again" |
 
 ### Send a ticket
 
@@ -151,9 +164,10 @@ Prices of 2026-12-29, in USD for each month of 730 hours, for the region us-east
 | Public addresses of the 3 containers | 3 × 730 h × 0.005 | 10.95 | 8 more × 8 h = 0.32 | [VPC](https://aws.amazon.com/vpc/pricing/) |
 | Email, 32,000 tickets | 32,000 × 0.0001 | 3.20 | 0.00 | [SES](https://aws.amazon.com/ses/pricing/) |
 | Test environment: 1 container for the API and the worker, db.t4g.medium in one zone, 20 GB, load balancer, 1 address | 14.42 + 730 h × 0.065 + 20 × 0.115 + 22.27 + 3.65 | 90.09 | 0.00 | The same pages |
-| **Total** | Limit: 800 | **667.61** | **5.41** | |
+| Load test: the size of production and 1 container for k6, one time each month (assumption) | 8 h × (0.337 + 11 × (0.03238 + 2 × 0.00356) + 40 units × 0.008) | 8.73 | 0.00 | The same pages |
+| **Total** | Limit: 800 | **676.34** | **5.41** | |
 
-The peak is 4 sales of 2 hours. The database is the largest cost. Its size must carry the load test of spec 2.
+The peak is 4 sales of 2 hours. It needs 10 API containers: 1,000 holds each second / 100 for each container (assumption). The load test measures this. The database is the largest cost. Its size must carry the load test of spec 2.
 
 ## Setup
 
@@ -168,6 +182,7 @@ The peak is 4 sales of 2 hours. The database is the largest cost. Its size must 
 - **Environments:** a local one in Docker, a test environment and production. The test environment has the smallest sizes.
 - **A change:** a pull request runs the tests and `terraform plan`. A merge goes to the test environment. **The user starts** the step to production.
 - **A change of the resources:** **the user starts** `terraform apply` after they read the plan. It can create resources that cost money.
+- **Load test:** **the user starts** it, because it costs money. The test environment has the size of production for 8 hours.
 - **A change of the database:** the new code works with the old and the new schema. The removal of a column is a later change.
 - **Way back:** deploy the container image of the last version.
 - **Before a sale:** **the user starts** the change from 2 to 10 API containers, 30 minutes before.

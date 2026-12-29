@@ -1034,7 +1034,7 @@ _Requirements: 2.1, 2.2_
 ```
 ````
 
-- `details` holds only what the scripts need: `kind`, `design`, `files`, `tests`, `verify`, `start` on the setup task that makes a service, and `checks` on the final task. Inline fields would make each task longer.
+- `details` holds only what the scripts need: `kind`, `design`, `files`, `tests`, `verify`, `start` on the setup task that makes a service, and `checks` on the final task. The final task has no `files`, because `wave` runs it with no agent. Inline fields would make each task longer.
 - `tests` lists the test files of a task that needs a red result. No script finds a test file by its name, because each language has its own names. One file can hold the test and the code, as in Rust.
 - A changed file that the task did not declare stops the wave check.
 - The waves give the order, as in Kiro, so there is no `depends_on`.
@@ -1090,7 +1090,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 | requirements | `REQ_READY` (no Success Criteria or no Out of Scope), `REQ_HEADING`, `CRIT_NONE`, `CRIT_ID` (duplicate or wrong number), `CRIT_EARS` |
 | bugfix | `BUG_FORM` (1.x has no SHALL, 2.x has SHALL, 3.x has SHALL CONTINUE TO), `BUG_REPRO` |
 | design | `FLOW_MISSING`, `DESIGN_APPROACH` (the design does not name the selected one), `CASE_NONE` and `CRIT_UNTESTED` (no test case and no app flow), `CASE_FIELD`, `CASE_REF` (unknown criterion or seam), `PROP_FORM`, `BLAST_FACT`, `VERIFY_MISSING` (a verify skill exists, and an affected app has no flow), `VERIFY_CASE` |
-| tasks | `TASK_FORMAT`, `TASK_FIELD`, `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task that needs red has no `tests` list), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE` (two tasks of one wave share a file), `FACT_TASK`, `CHECKS` (a recorded command is not in the final task), `LAST_TASK` (a full test command is not in the final task) |
+| tasks | `TASK_FORMAT`, `TASK_FIELD` (also a final task with `files`), `TASK_REF`, `REQ_ALL` (`_Requirements: All_`), `CRIT_UNCOVERED`, `CASE_UNUSED`, `TEST_SLICE` (a task that needs red has no `tests` list), `GRAPH_MISSING`, `GRAPH_JSON`, `GRAPH_ID`, `GRAPH_COVER`, `WAVE_FILE` (two tasks of one wave share a file), `FACT_TASK`, `CHECKS` (a recorded command is not in the final task), `LAST_TASK` (a full test command is not in the final task) |
 
 | Shape | Result |
 |---|---|
@@ -1348,6 +1348,6 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 - The user must select a strong model for the session, because it writes the documents and finds the cause of a bug (§6).
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
-- `spec-system` ran in three real sessions (eval 43, `evals/README.md`, Iteration-9 to Iteration-11). The third one proved the corrections of the first two, and showed four small faults. Three of them are corrected, and no session ran after that. No session started a spec from a system design.
+- `spec-system` ran in eight real sessions (eval 43, `evals/README.md`, Iteration-9 to Iteration-15). The last three passed 14 of 16, 13 of 17 and 15 of 17 checks. Two of them asked for the approval while a limit of the user was still open. The template now has a table of the limits for this, and no session ran after that. No session started a spec from a system design.
 - `spec-adr` ran in real sessions only in Claude Code, on small fixtures (evals 32 to 38). The other evals of the `spec` skill answer its question with no.
 - The real sessions with `spec-e2e` ran only in Claude Code: a `PROVE` run for a web app, and evals 28 to 31 and the old evals 50 and 51 for a command line. No real session drove a mobile or a desktop app. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.

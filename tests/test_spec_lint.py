@@ -139,6 +139,14 @@ BAD = [
     ("WAVE_FILE", F, "tasks.md", '["tests/test_fee_guard.py"]', '["tests/test_renew.py"]', "tests/test_renew.py"),
     ("FACT_TASK", F, "tasks.md", "before the change (TC-4)", "before the change", "safety fact"),
     ("LAST_TASK", F, "tasks.md", '"kind": "final"', '"kind": "guard"', "final"),
+    (
+        "TASK_FIELD",
+        F,
+        "tasks.md",
+        '"kind": "final",',
+        '"kind": "final", "files": ["README.md"],',
+        "it declares README.md",
+    ),
     ("LAST_TASK", F, "tasks.md", 'unittest discover -s tests"', 'unittest tests.test_renew"', "full test command"),
     (
         "TASK_FORMAT",

@@ -54,10 +54,13 @@ The first table has the requests each second at the peak: one row for each kind 
 
 Then write the numbers down, before you ask for a yes:
 
-1. Read `templates/system.md`. Write `docs/system/<name>.md` with the status `Draft` and only the part Load and Limits. The name has small letters and hyphens.
-2. Show the same table in the chat, and give the link to the file.
+1. Read `templates/system.md`. Write `docs/system/<name>.md` with the status `Draft` and only the part Load and Limits. In `### Limits`, the cell Kept by is `open` until a part of the design keeps the limit. The name has small letters and hyphens.
+2. Show the same table in the chat, with each row, and give the link to the file.
 3. Ask for a yes.
-4. After each correction, change the file and calculate again. Show the full new table in the chat, mark the changed rows, and only then ask again. The values in the text of a question do not replace the table.
+4. A correction can also come as the answer to a question. Do these steps after each one, also if it changes only one row:
+   1. Change the file, and calculate again.
+   2. Write the full new table as text in the chat, and mark the changed rows. Write each row again, also the limits and the rows that did not change. "The rest is the same" does not replace a row, and the text of the next question does not replace the table.
+   3. Ask for a yes again.
 
 ## 4. Step 2: the shape of the system
 
@@ -73,9 +76,9 @@ Then write the numbers down, before you ask for a yes:
 ## 5. Step 3: the technologies and their cost
 
 1. For each part of the selected shape, find the options. If `<folder of this file>/../tech-stack/SKILL.md` exists, read it and its table for the need. If no table fits, read the official docs of the candidates that most teams use.
-2. Remove each option that breaks a limit of step 1, and name the limit. What the team runs today wins, if it can carry the load.
+2. Compare each option with each limit of step 1. Remove the ones that break a limit, and name the limit. For the place of the data, follow the personal data from the browser to the storage and to each outside service. Find the place of each step in the official docs. A CDN or a load balancer can have servers in each country. If a service that the user named breaks a limit, ask if the user accepts this exception. What the team runs today wins, if it can carry the load.
 3. Read each price on the official page of the provider. Calculate the cost of each month two times: for the expected load, and for the peak.
-4. For each outside service, read its time limits and quotas in the official docs. Compare them with the times of the system. For example, a payment page can stay open after the hold of a seat ends.
+4. For each outside service, read its time limits and quotas in the official docs. Write each one into the table `### Limits of Outside Services` when you read it, with its link. Compare them with the times of the system. For example, a payment page can stay open after the hold of a seat ends.
 5. Show every option that fits in one table for each part, the most used first: option, better when, cost for each month, source.
 6. Recommend one for each part. Ask the user to select. Then show the total against the cost limit. If it is higher, say which part to change.
 7. Look at the reason for the shape again. If a technology removes the number that decided it, compare the shapes of step 2 again and tell the user the result. For example, a CDN takes the requests that one app with one database could not carry.
@@ -85,7 +88,9 @@ Then write the numbers down, before you ask for a yes:
 1. Complete `docs/system/<name>.md` with the other parts of `templates/system.md`.
 2. Read the document again as a reader who was not in this chat. Correct each of these:
    - A decision that the user did not make
-   - A number with no source, no calculation and no mark
+   - A number with no source, no calculation and no mark. Read the flows and the contracts again: each time and each quota of an outside service has a row in Limits of Outside Services. A part that runs in copies has the calculation of their number
+   - A cost row with no calculation, also for the test environment and the load test
+   - A step that costs money or changes production, with no mark that the user starts it. Look also at the load test and at each change of the cloud resources
    - A wrong calculation. Do each one again from its inputs, and check the unit: 6,000 seats are not 6,000 buyers
    - One fact with two values. Compare each number of the flows, the contracts and the list of specs with Load and Limits. Give two similar facts two names: how often the browser asks is not how old a copy can be
    - A part of the diagram that no flow uses, or a flow with a part that the diagram does not have
@@ -95,12 +100,18 @@ Then write the numbers down, before you ask for a yes:
    - A price with no link or no date
    - A function of the first version that no flow shows, or that needs an outside service with no part and no cost. For example, a ticket by email needs an email service
    - A reason for the shape that is no longer true
-   - A reason that the reader cannot check. A reason is a number, a limit, a fact of the team or a link. Never name a table or a default of this plugin
+   - A reason that the reader cannot check. A reason is a number, a limit, a fact of the team or a link. Never name a table or a default of this plugin. "Least work", "team choice" and "the docs" with no link are not reasons. If no number decided, write the fact that was different between the options
    - A part of the system that no spec of the list builds
-3. Give the link and a summary: the shape, the technologies, the total cost, the riskiest mechanism and the list of specs. Ask for the approval. This is the only gate.
-4. For a change, edit the document and ask again. After the yes, write `Approved` and the date into the status line.
-5. If `<folder of this file>/../spec-adr/SKILL.md` exists, ask one time which decisions to record. Recommend the ones that had a real alternative and that are expensive to change. The options that the user refused are in this chat, so record them now.
-6. Tell the user how to start the first spec, in a new session: `/sdd:spec new <first spec>, from docs/system/<name>.md`. If the `spec` skill is not installed, the list of specs is the plan. Make no commit.
+3. Fill the cell Kept by of each limit. A limit stays `open` in each of these cases:
+   - No part of the design keeps it, or the cell does not name the part.
+   - A fact that decides it is `not checked`, such as the law for a transfer of the data.
+   - It is the cost limit, and a row of the cost has no price. Use the price calculator of the provider, or the higher price of a similar resource with the mark `(assumption)`.
+
+   For each open limit, read the official docs. If they give no answer, ask the user before the approval: the limit, every option and its cost. A line in the summary is not a question. Write the answer into the cell, also an exception that the user accepts. The user can also decide to check a limit later. Then the cell says who checks it and before which step. A limit that is open after the approval can change the shape and the cost.
+4. Give the link and a summary: the shape, the technologies, the total cost, the riskiest mechanism, the list of specs, and each fact that is still `not checked`. Ask for the approval only when no limit is `open`. This is the only gate.
+5. For a change, edit the document and ask again. After the yes, write `Approved` and the date into the status line.
+6. If `<folder of this file>/../spec-adr/SKILL.md` exists, ask one time which decisions to record. Recommend the ones that had a real alternative and that are expensive to change. The options that the user refused are in this chat, so record them now.
+7. Tell the user how to start the first spec, in a new session: `/sdd:spec new <first spec>, from docs/system/<name>.md`. If the `spec` skill is not installed, the list of specs is the plan. Make no commit.
 
 ## 7. Change a system design
 

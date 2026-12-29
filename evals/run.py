@@ -19,6 +19,8 @@ and the facts, and answers only the questions of the reply, only from the facts.
 "I have no answer to that. Decide it, and tell me your choice." So the agent does not see a fact before it asks for
 it. The model is "user_model" of the stage, or SIM_USER_MODEL, or haiku.
 
+"corrections" maps a regex to an answer for the LLM user. The first question that matches gets this answer, one time, and no model
+decides it. Use it when an eval must test what the agent does after a correction.
 "user_facts" of the eval hold for each stage that has no "simulated_user" and no facts of its own.
 "ports": [first, last] gives an eval with "services" its own host ports, so it can run next to other evals. run.py writes
 the ports and the limits of the machine into CLAUDE.md of the repository and commits it: each session and subagent reads it.
@@ -169,10 +171,22 @@ Facts:
 Write only a JSON list of {len(questions)} strings: one answer for each question, in the same order."""
 
 
-def tool_user(facts: list[str], model: str) -> Callable[[list, str], dict[str, str]]:
+def correction(left: dict[str, str], question: str) -> str:
+    """The answer of the first correction in LEFT that matches QUESTION, or "". It goes out of LEFT, so it is given one time."""
+    found = next((k for k in left if re.search(k, question, re.IGNORECASE | re.DOTALL)), None)
+    return left.pop(found) if found else ""
+
+
+def tool_user(
+    facts: list[str], model: str, left: dict[str, str] | None = None
+) -> Callable[[list, str], dict[str, str]]:
     """The answers of the LLM user to AskUserQuestion. After two calls with no list, each answer is NO_ANSWER."""
 
     def ask(questions: list, said: str) -> dict[str, str]:
+        given = facts_answer(questions, said)
+        return {q: correction(left or {}, q) or a for q, a in given.items()}
+
+    def facts_answer(questions: list, said: str) -> dict[str, str]:
         for _ in range(2):
             found = re.search(r"\[.*\]", call_user(tool_prompt(facts, questions, said), model), re.DOTALL)
             try:
@@ -190,11 +204,13 @@ def user_model(stage: dict) -> str:
     return stage.get("user_model") or os.environ.get("SIM_USER_MODEL", "haiku")
 
 
-def answer(stage: dict, reply: str) -> str:
+def answer(stage: dict, reply: str, left: dict[str, str] | None = None) -> str:
     """The next simulated-user turn of a stage."""
     if not stage.get("user_facts"):
         return REPLY.format(script=stage["simulated_user"])
-    return "(Simulated user.) " + llm_user(stage["user_facts"], reply, user_model(stage))
+    asked = "\n".join(l for l in reply[-1500:].splitlines() if "?" in l)
+    given = correction(left or {}, asked)
+    return "(Simulated user.) " + (given or llm_user(stage["user_facts"], reply, user_model(stage)))
 
 
 def state(repo: Path) -> dict | None:
@@ -325,10 +341,11 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
             continue
         if ev.get("user_facts") and "simulated_user" not in stage:
             stage = {"user_facts": ev["user_facts"], **stage}
+        left = {} if k < len(ran) else dict(ev.get("corrections", {}))  # a resumed stage can have them already
         if kw["ask"]:
             kw["until"] = lambda stop=stage["stop"]: at_stop(stop, repo)
             if stage.get("user_facts"):
-                kw["answers"] = tool_user(stage["user_facts"], user_model(stage))
+                kw["answers"] = tool_user(stage["user_facts"], user_model(stage), left)
         again = k < len(ran)  # the stage that the error stopped
         for cmd in [] if again else stage.get("setup", []):
             subprocess.run(cmd, shell=True, cwd=repo, check=True)
@@ -345,7 +362,7 @@ def run_one(ev: dict, evals: dict, work: Path, iteration: Path, opts) -> None:
             and not stopped(stage["stop"], repo, turn["reply"])
             and n - first < stage["stop"].get("max_turns", 10)
         ):
-            turn = play(work, name(ev), answer(stage, turn["reply"]), **kw)
+            turn = play(work, name(ev), answer(stage, turn["reply"], left), **kw)
             n += 1
         ran.append({"prompt": prompt[:200], "first_turn": first + 1, "turns": n - first})
         if error := turn["error"]:

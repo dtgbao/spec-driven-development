@@ -483,6 +483,23 @@ class ToolUser(unittest.TestCase):
         for part in ("The limit: 50 MB.", "A table", "20 MB (Recommended)"):
             self.assertIn(part, call.call_args.args[0])
 
+    def test_a_correction_is_given_one_time(self):
+        left = next(e["corrections"] for e in cases.load().values() if "corrections" in e)
+        no = next(iter(left.values()))
+        ask = "Load and Limits are in the file:\n6 sales. Is this table correct?"
+        with mock.patch.object(run, "call_user", return_value='["Yes"]'):
+            for text in (True, False):
+                with self.subTest(text=text):
+                    now, stage = dict(left), {"user_facts": ["The sales: 6."]}
+                    form = run.tool_user(["The sales: 6."], "haiku", now)
+
+                    def given(q, text=text, now=now, stage=stage, form=form):
+                        return run.answer(stage, q, now) if text else form([{"question": q}], "")[q]
+
+                    self.assertNotIn(no, given("Which shape do you select?"))
+                    self.assertIn(no, given(ask))
+                    self.assertNotIn(no, given(ask))
+
     def test_no_list_gives_no_answer(self):
         for text in ("", "50 MB", "[]", '["a", "b"]'):
             with self.subTest(text), mock.patch.object(run, "call_user", return_value=text) as call:

@@ -1533,6 +1533,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         judge("system/*.md"),
         judge("system/*.md"),
         judge("system/*.md"),
+        judge("system/*.md"),
     ],
     "bookings-structure": [
         used_skill("design-approaches"),
