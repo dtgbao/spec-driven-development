@@ -232,6 +232,18 @@ PACKAGES: dict[str, dict[str, str]] = {
         "Roslynator": "nuget:Roslynator.Analyzers",
         "CSharpier": "nuget:CSharpier",
     },
+    "infrastructure": {
+        "Terraform": "gh:hashicorp/terraform",
+        "OpenTofu": "gh:opentofu/opentofu",
+        "Pulumi": "gh:pulumi/pulumi",
+        "SST": "gh:anomalyco/sst",
+        "Encore": "gh:encoredev/encore",
+        "Nitric": "gh:nitrictech/nitric",
+        "Jenkins": "gh:jenkinsci/jenkins",
+        "k6": "gh:grafana/k6",
+        "Locust": "gh:locustio/locust",
+        "JMeter": "gh:apache/jmeter",
+    },
 }
 # Parts with no package of their own: a part of the platform or the framework, a server, or a package of the framework.
 PLATFORM = [
@@ -286,6 +298,8 @@ PLATFORM = [
     "rustfmt",
     ".NET analyzers",
     "`dotnet format`",
+    "GitHub Actions",
+    "GitLab CI",
 ]
 
 

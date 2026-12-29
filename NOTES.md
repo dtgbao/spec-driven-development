@@ -375,6 +375,14 @@ The order of a row is the use on one registry. A part of the platform has no dow
 | electron | electron-store | lowdb | Made for Electron |
 | windows | WinUI 3 | Avalonia | The choice of Microsoft |
 | windows | EF Core with SQLite | Dapper | Migrations |
+| infrastructure | Encore | SST | The resources are in the code of the app, in four languages |
+
+The table `infrastructure` is of 2026-12-29:
+
+- Stack Overflow 2026: Terraform 18.3%, OpenTofu 4%, Pulumi 2.0%.
+- [JetBrains, 598 organizations, 2026](https://blog.jetbrains.com/teamcity/2026/10/state-of-cicd-2026-report/): GitHub Actions 47%, GitLab CI 32%, Jenkins 28%.
+- Load tests, GitHub stars: k6 32,645, Locust 28,382, JMeter 9,644. No survey with a usable number was found.
+- SST 26,517 stars, Encore 12,887, Nitric 2,018.
 
 Four choices differ from official docs or from popularity:
 

@@ -47,7 +47,7 @@ The user agreed on this on 2026-12-29 (questions Q47 to Q66). The other sections
 | Part | State | Change |
 |---|---|---|
 | 5. One design with no levels | Done | Removed `design-high.md`, `--design-level`, `design_level`, the `LEVEL` line, the lint form `design-high` and their examples. The saved designs of the fixtures `shop-core` and `expenses-upload` have one part for each flow. Architecture gets an optional `### Messages`, and Data Models an optional state diagram |
-| 6. Infrastructure in `tech-stack` | Not started | `references/infrastructure.md` with four needs, and its registry checks |
+| 6. Infrastructure in `tech-stack` | Done | `references/infrastructure.md` with four needs, and its registry checks |
 | 7. The skill `spec-system` | Not started | `SKILL.md`, `templates/system.md` and a good example. No script |
 | 8. `spec` uses a system design | Not started | `spec` recommends the skill for a request that is too large for one spec. `new --system <path>` puts the document in the brief of each phase |
 
@@ -874,7 +874,7 @@ In iteration-3, eval 1 put the full stack into one row of Key Decisions. The use
 - In an app that exists, the table has a gap only if the change touches it. After a no, the design follows the present code.
 - A bugfix gets the question only for a critical fix, or if the request asks for options.
 - Two approaches differ in the owner of a state, a boundary of the modules or the way to run the work. Two libraries for one shape are one approach.
-- The skill `tech-stack` has the rules, the index and the signs. Its `references/` has one table for each platform: `python`, `react`, `apple`, `android`, `flutter`, `react-native`, `electron`, `tauri` and `windows`. A row has a need and its usual options. They are in the order of their use, and the default is bold.
+- The skill `tech-stack` has the rules, the index and the signs. Its `references/` has one table for each platform: `python`, `react`, `apple`, `android`, `flutter`, `react-native`, `electron`, `tauri` and `windows`. `infrastructure` is for all platforms: cloud resources as files, cloud resources declared with the code of the app, CI/CD and load tests. A row has a need and its usual options. They are in the order of their use, and the default is bold.
 - The owner of the plugin maintains the tables. `tests/stack_check.py` checks each library on its registry before a release. It finds a library with no maintainer, and a row with a wrong order. Each table has a `Checked:` date.
 
 **A need with no table.** `spec.py research <name> "<need>"` writes a brief for `spec-explorer`. It searches, opens the official pages and writes `options.md`: a recommendation, each alternative, the cost, what it left out, a table that compares the options, and the practices. `approach` refuses the answer until each need has its part. The design gets the file on an `OPTIONS` line.

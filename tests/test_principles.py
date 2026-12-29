@@ -60,10 +60,10 @@ class PrinciplesTest(unittest.TestCase):
                     self.assertNotRegex(text, rf"sdd:|spec skill|\bspec-\w+|\.specs|principles/|\bTOOL\b|{names}")
 
     def test_each_platform_has_its_libraries_and_its_design_approaches(self):
-        """A new app needs both, and only the spec skill reads both."""
+        """A new app needs both, and only the spec skill reads both. Infrastructure is no platform."""
         folders = {"python": "backend", "apple": "frontend/swift", "android": "frontend/kotlin"}  # else its own name
         root = SKILLS / "design-approaches/references"
-        tables = [p.stem for p in (SKILLS / "tech-stack/references").glob("*.md")]
+        tables = [p.stem for p in (SKILLS / "tech-stack/references").glob("*.md") if p.stem != "infrastructure"]
         found = [p for p in root.rglob("*") if p.is_dir() and p.name != "frontend"]
         self.assertEqual({root / folders.get(t, f"frontend/{t}") for t in tables}, set(found))
 

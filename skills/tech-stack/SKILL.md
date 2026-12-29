@@ -1,6 +1,6 @@
 ---
 name: tech-stack
-description: "Select the library, framework, database or tool for a need of an app, or check if a part of today still fits. Has tables of the most used options for Python servers, React, iOS and macOS, Android, Flutter, React Native, Electron, Tauri and Windows. Use when you start an app, add a dependency, or compare two libraries, and before you build a queue, a retry, a cache, a form or a dialog by hand. Use also when the user asks which library or stack to use, or for something better than the present one. Not for the folder structure of the code."
+description: "Select the library, framework, database or tool for a need of an app, or check if a part of today still fits. Has tables of the most used options for Python servers, React, iOS and macOS, Android, Flutter, React Native, Electron, Tauri and Windows, and for infrastructure: cloud resources as code, CI/CD and load tests. Use when you start an app, add a dependency, or compare two libraries, and before you build a queue, a retry, a cache, a form or a dialog by hand. Use also when the user asks which library or stack to use, or for something better than the present one. Not for the folder structure of the code."
 ---
 
 # Tech stack
@@ -42,7 +42,7 @@ Answer in the chat. Change no file, unless the user asks for it.
 
 ## Tables
 
-Each platform has one table. Read only the tables of the change. The options are in the order of their use, and the default is bold. `Checked:` has the date of the last check.
+Each platform has one table, and the infrastructure has one for all platforms. Read only the tables of the change. The options are in the order of their use, and the default is bold. `Checked:` has the date of the last check.
 
 | Platform | Table |
 |---|---|
@@ -52,6 +52,7 @@ Each platform has one table. Read only the tables of the change. The options are
 | Android | `references/android.md` |
 | Flutter, React Native | `references/flutter.md`, `references/react-native.md` |
 | Electron, Tauri, Windows with .NET | `references/electron.md`, `references/tauri.md`, `references/windows.md` |
+| Cloud resources, CI/CD, load tests | `references/infrastructure.md` |
 
 ## Signs that a part no longer fits
 
