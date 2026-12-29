@@ -86,7 +86,8 @@ Source: https://kiro.dev/docs/specs/. The transcript `kiro-specs-session.md` is 
 
 - Requirements-First: requirements, gate, design, gate, tasks. Design-First: design, gate, requirements, tasks. Bugfix: gate after `bugfix.md` and after `design.md`. Quick Spec: questions, then one pass.
 - Quick Spec is for well-understood features and rapid prototypes. The docs set no size limit.
-- Design-First has two detail levels: high-level (system) and low-level (interfaces, pseudocode).
+- Design-First has two detail levels: high-level (system) and low-level (interfaces, pseudocode). The [page](https://kiro.dev/docs/specs/feature-specs/tech-design-first/) of 2026-08-04 recommends high for complex systems, teams, compliance and the port of a design document. It recommends low for prototypes, feasibility checks and solo work. It gives no other reason and no step from high to low. Its tasks phase is "identical to Requirements-First".
+- Infrastructure tools, read on 2026-12-29. Use in the [Stack Overflow survey of 2026](https://survey.stackoverflow.co/2026/technology/data/cloud-plat): Terraform 18.3%, Ansible 12.0%, OpenTofu 4%, Pulumi 2.0%. Encore is not in the list. [Encore](https://encore.dev/docs) has a free SDK for TypeScript, Go, Python and Rust. Its [paid platform](https://encore.dev/pricing) creates the resources, only on AWS and Google Cloud. If you self-host, you provide the infrastructure.
 - The workflow of a spec cannot change. A new spec is necessary.
 - Analyze Requirements looks for: inconsistency, ambiguity, conflicting constraints, unstated assumptions, missing edge cases. It shows a question, the affected criteria and possible resolutions. The user can type an answer or dismiss a question. It rejects bugfix specs.
 - Sync Files updates tasks from the changed artifacts. It creates tasks for new requirements and marks tasks that the code already completes.

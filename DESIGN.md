@@ -40,7 +40,48 @@ The user agreed on this design on 2026-12-29. The work has four parts, on a bran
 | The review report | The fields that `spec.py` reads, and a reason for each blocker | The length of a text, the number of locations |
 | Coding standards of a new project | The skill exists, if the user asked for it | Its own form. `spec-steering` lints it |
 
-Not decided yet: the checked parts of a design of level high. §9 has a proposal.
+### The next change: one design, and the system design
+
+The user agreed on this on 2026-12-29 (questions Q47 to Q66). The other sections of this file show the present code until each part is done.
+
+| Part | State | Change |
+|---|---|---|
+| 5. One design with no levels | Not started | Remove `design-high.md`, `--design-level`, `design_level`, the `LEVEL` line, the lint form `design-high` and their examples. Architecture gets an optional `### Messages`, and Data Models an optional state diagram |
+| 6. Infrastructure in `tech-stack` | Not started | `references/infrastructure.md` with four needs, and its registry checks |
+| 7. The skill `spec-system` | Not started | `SKILL.md`, `templates/system.md` and a good example. No script |
+| 8. `spec` uses a system design | Not started | `spec` recommends the skill for a request that is too large for one spec. `new --system <path>` puts the document in the brief of each phase |
+
+**Why no levels.** A design always goes from the systems down to the pseudocode of each flow. A design of level high leaves the function bodies open, so each implementer must invent them. No eval measured the effect. Kiro has the two levels only as a choice at the start of Design-First. Its page has no step from high to low (NOTES.md §2).
+
+**A system design is another scope, not another level.** One system design leads to several specs, and each spec has its own `design.md`.
+
+```mermaid
+flowchart LR
+  R[Request for a whole system] --> S[spec-system]
+  S -->|user approves| D[docs/system/name.md]
+  D --> S1[Spec 1: setup, CI/CD, deployment files,<br/>one thin main flow]
+  S1 --> S2[Spec 2: the next part]
+  S2 --> S3[Spec 3: ...]
+```
+
+| Decision | Reason |
+|---|---|
+| Use it if the work needs two or more specs, or if hosting, load or cost is open | For one service, the approach question is sufficient |
+| `spec-system` is a companion skill. If a request is too large for one spec, `spec` offers it. If it is absent, `spec` recommends a split | `spec` works alone |
+| Three steps, then the document: load and limits, the shape of the system, the technologies with their cost. The approval of the document is the only gate | The user selects before the document exists, as in `spec` |
+| A slow or unstable system needs a measurement first. A diagnosis of the team is sufficient: the skill asks for its numbers. The user can skip it, and the document then says "not measured" | Without a baseline, nobody can prove that the new design is better |
+| No code detail, with two exceptions: the contracts between the parts, and the riskiest mechanism with the test that proves it | The other specs depend on them |
+| Each price has the official page, the date and the calculation, for the expected load and the peak | The user can change the load and see the new cost |
+| It describes the deployment. A spec writes its files. The user starts each step that creates paid resources or changes production | These steps cost money or touch real users |
+| The first spec has the setup, the CI/CD, the deployment files and one thin main flow | A scaffold alone does not prove that the parts connect |
+| Its decisions are firm for each spec of its list. If a spec must break one, the agent stops and asks. After a yes, it changes the document first | One place has each decision |
+| No lint | The user reads and approves it. No script reads it |
+| After the approval, it offers `spec-adr` one time | The document shows the present state. An ADR keeps the reason and the rejected options |
+| Design-First stays. A technical design that the user brings is the first approach, and its decisions are firm limits | It changes only the order of the documents |
+
+**The parts of `docs/system/<name>.md`:** Load and Limits, Overview (the diagram, and the owner of each kind of data), Technologies, Flows (also when a part fails), Riskiest Mechanism, Resources and Cost, Setup, Deployment, Path from Today (only for an existing system), Specs (the list, in order).
+
+**The needs of `infrastructure.md`:** cloud resources as files (Terraform is the default), cloud resources declared in the app code (Encore), CI/CD, and load tests. Encore is an option only if its languages and clouds fit. The row says that the free SDK creates no cloud resource: the paid platform does, or the user provides them. `tests.test_principles` wants a design approach for each platform table, so this table is an exception there.
 
 ## 1. Shape
 

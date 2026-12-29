@@ -24,8 +24,16 @@ _Avoid_: Rule, warning
 
 ### Scope
 
+**Flow**:
+One run from a trigger to its saved result or its answer. The trigger is a person, another system or a clock.
+_Avoid_: Process, journey
+
+**Main Flow**:
+A **Flow** that a person must be able to complete. The **Success Criteria** name it.
+_Avoid_: Happy path, user flow
+
 **Success Criteria**:
-The main flows that must work, the inputs that people really use, and the result to measure, for the whole change. They decide if a finding of the review stops the change.
+The **Main Flows** that must work, the inputs that people really use, and the result to measure, for the whole change. They decide if a finding of the review stops the change.
 _Avoid_: Ready when, definition of done
 
 **Acceptance Criteria**:
@@ -46,6 +54,10 @@ _Avoid_: Solution, design approach
 The structure of the code: where the rules live, and what each folder holds and imports. Each app of the repository has one, and each change follows it.
 _Avoid_: Architecture, approach
 
+**System Design**:
+How the parts of a whole system work together, where they run and what they cost. It also gives the order in which several changes build them. It has no code detail, except the contracts between the parts and the riskiest mechanism.
+_Avoid_: High-level design, architecture
+
 ### Work
 
 **Task**:
@@ -61,7 +73,7 @@ A result that anybody can repeat: a command that ran with its exit code, or an *
 _Avoid_: Claim, opinion
 
 **App Verification**:
-The run of the main flows in the running app, with evidence. It is required if the repository has a skill that drives the app.
+The run of the **Main Flows** in the running app, with evidence. It is required if the repository has a skill that drives the app.
 _Avoid_: End-to-end test, manual test, review
 
 **Blocker**:
@@ -75,7 +87,7 @@ _Avoid_: Technical debt, note
 ### Helper skills
 
 **Companion Skill**:
-A skill that makes something that stays in the repository of the user: the coding standards, the skill that drives the app, or a decision record. `spec` asks the user before it uses one.
+A skill that makes something that stays in the repository of the user: the coding standards, the skill that drives the app, a **System Design** or a decision record. `spec` asks the user before it uses one.
 _Avoid_: Helper, dependency
 
 **Offer**:
