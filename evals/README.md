@@ -85,7 +85,7 @@ git show 0fe7b3b:evals/README.md
 | 40 | mysql-notifications | `database-design.json`: tenants, a queue, an upsert and pages on MySQL 8.4 | Claude Code | fresh | — |
 | 41 | receipt-email-library | `tech-stack.json`: a library for a slow job, with a limit on the servers | Claude Code | fresh | — |
 | 42 | bookings-structure | `design-approaches.json`: the structure of a new server with many rules | Claude Code | fresh | — |
-| 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 |
+| 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 10 |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
@@ -131,9 +131,17 @@ To improve one phase, change its phase file and run only its gate eval. `run.py`
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-10 (2026-12-29): eval 43 again with the corrected skill, 12 of 14, $2.71, 2 turns, 692 s, with Opus 5.5. A person judged the 11 judge checks. No model did.
+  - **Result:** five of the six corrections of iteration-9 work. The best one: the agent read that a Stripe page stays open for at least 30 minutes, so the app closes it when the hold ends after 8 minutes. The total is $494 of $600, and each sum is correct.
+  - **Correction 1 works in part:** the chat shows the table before the first question. After the user corrected seven values, the agent asked for a yes again and did not show the new table.
+  - **The two failed checks:** the cost row for the logs has no price page. The 140 GB of traffic between the sales has no calculation.
+  - **New faults of the plugin, corrected on 2026-12-29 with the half correction. No session ran after that:**
+    1. The questions gave ranges, such as "5,000 – 50,000 buyers". The user knew 30,000 and 600 USD, but selected a range. The agent calculated with the highest value, and the user corrected it later.
+    2. Step 1 does not ask what the first version must do. So the agent never asked how a buyer gets the ticket. The email service is in no diagram and no cost row.
+    3. The number against one app with one database was 2,000 polls each second. In step 3, the CDN took these polls. The agent did not compare the shapes again.
 - Iteration-9 (2026-12-29): the first run of eval 43, 9 of 14, $2.13, 3 turns, 558 s, with Opus 5.5. A person judged the 10 judge checks. No model did.
   - **Result:** `spec` offered the system design first. The user selected the shape and the technologies from options with prices. The document has all parts, and the total is $480 of $600.
-  - **Faults of the plugin, corrected on 2026-12-29. No session ran after the correction:**
+  - **Faults of the plugin, corrected on 2026-12-29. Iteration-10 checks the corrections:**
     1. The agent asked three times for a yes to "the table above". The chat never showed that table.
     2. The agent recommended "Up to 50,000" for the number of buyers. Only the user knows this number. The user took it, and corrected it two questions later.
     3. A hold ends after 10 minutes, but a Stripe page stays open for at least 30 minutes. The design does not say this, so late payments are usual.

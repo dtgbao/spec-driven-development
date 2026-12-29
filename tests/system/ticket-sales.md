@@ -8,6 +8,8 @@ A website sells numbered seats for concerts. Most buyers come in the first minut
 
 | Fact | Value | Source |
 |---|---|---|
+| First version | A buyer holds seats, pays, and gets the ticket by email. The staff makes an event with its seat map | The user |
+| Not in the first version | Resale of tickets, a mobile app | The user |
 | Sales | 4 each month, 8,000 seats each | The user |
 | Buyers in a sale | 40,000 in 10 minutes | The user |
 | Seat holds at the peak | 1,000 each second | 40,000 buyers × 3 tries / 600 s = 200, × 5 for the first minute (assumption) |

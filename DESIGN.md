@@ -1278,7 +1278,9 @@ each framework ─────────→ skills --standards ──→ SKILL
 - The three steps come before the document: load and limits, shape, technologies with cost. Each one ends with an answer of the user.
 - The simplest shape is one app with one database. It is always an option, so each other part needs a number that asks for it. If a need with no number decides, such as a fair order, the skill asks the user first.
 - After step 1, the document exists as a `Draft` with the part Load and Limits. In eval 43, the user said yes to a table that the chat never showed. A file is always visible, and the next session can continue from it.
-- A fact that only the user knows gets no recommended value. In eval 43, the user accepted a guess of the agent as the number of buyers.
+- A fact that only the user knows is a question in the chat, with no recommended value and no ranges. In eval 43, the user accepted a guess of the agent. In the next run, the user selected a range, and the agent calculated with its highest value.
+- Step 1 also asks what the first version must do. In eval 43, nobody asked how a buyer gets the ticket, so the design had no email service.
+- After step 3, the skill looks at the reason for the shape again, because a technology can remove the number that decided it.
 - The skill compares the time limits of each outside service with the times of the system. It also names the part that starts each timed job.
 - If the numbers show one slow query or one missing index, the skill recommends one spec and stops.
 - It reads the table of `tech-stack` only if that skill is installed. If not, it reads the official docs.
@@ -1345,6 +1347,6 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 - The user must select a strong model for the session, because it writes the documents and finds the cause of a bug (§6).
 - `claude -p` refuses each write into `.claude/skills/`. An interactive session asks the user.
 - The interview needs a live user.
-- `spec-system` ran in one real session (eval 43, `evals/README.md`, Iteration-9). Its six faults are corrected, and no session ran after that. No session started a spec from a system design.
+- `spec-system` ran in two real sessions (eval 43, `evals/README.md`, Iteration-9 and Iteration-10). The second one showed three new faults and one half correction. They are corrected, and no session ran after that. No session started a spec from a system design.
 - `spec-adr` ran in real sessions only in Claude Code, on small fixtures (evals 32 to 38). The other evals of the `spec` skill answer its question with no.
 - The real sessions with `spec-e2e` ran only in Claude Code: a `PROVE` run for a web app, and evals 28 to 31 and the old evals 50 and 51 for a command line. No real session drove a mobile or a desktop app. In Codex, the `workspace-write` sandbox can block a browser or a simulator. The first run of `verify.md` shows this.

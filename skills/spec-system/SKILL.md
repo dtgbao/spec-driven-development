@@ -10,8 +10,8 @@ You and the user design a system. The result is one document, `docs/system/<name
 
 - The user selects each shape and each technology, with every option in the chat. You recommend one.
 - Write no code, and create nothing in a cloud. A spec writes the files. The user starts each step that costs money or changes production.
-- Ask in rounds of at most 4 questions, with the question tool of the harness if it has one. Ask nothing that the repository or an official page shows.
-- Give a recommended answer for each choice, such as a shape or a technology. Recommend no value for a fact that only the user knows, such as the number of buyers or the cost limit. Ask for the value, and offer "I do not know". If the tool needs options, give ranges with no recommendation.
+- Ask in rounds of at most 4 questions. Use the question tool of the harness, if it has one, for a choice between options and for a yes. Ask nothing that the repository or an official page shows.
+- Give a recommended answer for each choice, such as a shape or a technology. Recommend no value for a fact that only the user knows, such as the number of buyers or the cost limit. Ask for it as a numbered question in the chat, not with the question tool. A range hides the exact number, and the design then uses a wrong one. Say that "I do not know" is a good answer.
 - Write what a question is about as text in the chat, before the question. The user cannot see your reasoning, and a yes to a table that they did not see is no yes.
 - Mark each fact that you could not check as `not checked`. Never invent a number.
 
@@ -40,6 +40,7 @@ Ask for what the user and the repository did not say:
 
 | Topic | Question |
 |---|---|
+| First version | What must each kind of user do, from start to end? What do they get at the end, and how? What stays out? |
 | Load | How many users, and how many requests at the peak? When is the peak, and how long? |
 | Data | How much data today and in one year? What must never be lost? |
 | Speed | Which action must be fast, and how fast? |
@@ -53,7 +54,8 @@ Then write the numbers down, before you ask for a yes:
 
 1. Read `templates/system.md`. Write `docs/system/<name>.md` with the status `Draft` and only the part Load and Limits. The name has small letters and hyphens.
 2. Show the same table in the chat, and give the link to the file.
-3. Ask for a yes. After a correction, change the file, show the table again and ask again.
+3. Ask for a yes.
+4. After each correction, change the file and calculate again. Show the full new table in the chat, mark the changed rows, and only then ask again. The values in the text of a question do not replace the table.
 
 ## 4. Step 2: the shape of the system
 
@@ -74,6 +76,7 @@ Then write the numbers down, before you ask for a yes:
 4. For each outside service, read its time limits and quotas in the official docs. Compare them with the times of the system. For example, a payment page can stay open after the hold of a seat ends.
 5. Show every option that fits in one table for each part, the most used first: option, better when, cost for each month, source.
 6. Recommend one for each part. Ask the user to select. Then show the total against the cost limit. If it is higher, say which part to change.
+7. Look at the reason for the shape again. If a technology removes the number that decided it, compare the shapes of step 2 again and tell the user the result. For example, a CDN takes the requests that one app with one database could not carry.
 
 ## 6. Write the document
 
@@ -87,6 +90,8 @@ Then write the numbers down, before you ask for a yes:
    - A job that runs at a time, such as a cleanup, with no part that starts it. That part is in the diagram, the technologies and the cost
    - A time limit that an outside service does not keep, with no step that corrects it
    - A price with no link or no date
+   - A function of the first version that no flow shows, or that needs an outside service with no part and no cost. For example, a ticket by email needs an email service
+   - A reason for the shape that is no longer true
    - A part of the system that no spec of the list builds
 3. Give the link and a summary: the shape, the technologies, the total cost, the riskiest mechanism and the list of specs. Ask for the approval. This is the only gate.
 4. For a change, edit the document and ask again. After the yes, write `Approved` and the date into the status line.

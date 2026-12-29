@@ -9,10 +9,10 @@ The file is `docs/system/<name>.md`. It has the decisions that several specs sha
 
 | Part | Content |
 |---|---|
-| Load and Limits | One row for each number of step 1: the value and its source. A calculation shows its inputs with their units. For a system that runs today, also the measured value, or `not measured` |
+| Load and Limits | First, one row for what each kind of user can do in the first version, and one for what stays out. Then one row for each number of step 1: the value and its source. A calculation shows its inputs with their units. For a system that runs today, also the measured value, or `not measured` |
 | Overview | A diagram of the parts, also the part that starts each timed job. A table with what each part does, and the data that it owns. Each kind of data has one owner |
 | Technologies | One row for each part: the technology, and the number or the limit that decided it |
-| Flows | One part for each main flow: a sequence diagram, then a table with what occurs when each part fails, and when a time limit ends. `### Contracts` has the requests and the messages between the parts: name, sender, receiver, data, and what a second delivery does |
+| Flows | One part for each main flow: a sequence diagram, then a table with what occurs when each part fails, and when a time limit ends. Together, the flows show each function of the first version. `### Contracts` has the requests and the messages between the parts: name, sender, receiver, data, and what a second delivery does |
 | Riskiest Mechanism | The one mechanism that breaks the system if it is wrong. How it works, in code or pseudocode. The test that proves it, and the spec that has this test |
 | Resources and Cost | One row for each resource: size, calculation from the numbers of Load and Limits, cost of each month for the expected load and at the peak, link to the official price. The date of the prices, the total and the limit |
 | Setup | What a person does one time, in order: accounts, domains, secrets. Name the owner of each secret, never its value |
@@ -31,6 +31,8 @@ The file is `docs/system/<name>.md`. It has the decisions that several specs sha
 
 | Fact | Value | Source |
 |---|---|---|
+| First version | <what each kind of user can do> | <the user> |
+| Not in the first version | <what stays out> | <the user> |
 | <Requests at the peak> | <number, with its unit> | <the user, a measurement, or the calculation> |
 
 ## Overview
