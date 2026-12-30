@@ -44,6 +44,59 @@
     "No permission was denied"
    ],
    "ask": true
+  },
+  {
+   "id": 48,
+   "name": "loan-history-requirements",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "medium",
+   "fixture": "lending",
+   "user_facts": [
+    "The problem: members call the desk each day to ask which books they had and what they paid.",
+    "Why now: the desk loses about two hours each day with these calls.",
+    "Who uses it: a member of the library, at the screen next to the door. No staff member helps there.",
+    "Success: a member finds the own loans and fees without the desk. Ten calls or fewer each day is good.",
+    "The main flow that must work: a member identifies at the screen and sees the own loans, the newest first.",
+    "The typical size: 5 to 200 loans for one member.",
+    "What the list shows: the title, the start, the due date, the day of the return and the fee.",
+    "The old loans: all of them, also the ones that the member returned.",
+    "Another person must not see the loans of a member. What somebody reads is private.",
+    "The number on the card is not sufficient to see the loans, because other people can read it on the card. The member also gives the PIN of the card.",
+    "After 5 wrong PINs, the screen refuses this card for 15 minutes.",
+    "A wrong PIN and an unknown card give the same message.",
+    "A member who leaves the screen: it closes the list after 60 seconds with no touch.",
+    "A parent does not see the loans of a child at this screen.",
+    "Out of scope: the payment of a fee, a new loan and an app for the phone.",
+    "For another open detail: use your recommendation."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec new loan-history. Use the requirements-first workflow.\n\nMembers call us all the time to ask which books they had. Put a screen next to the door where a member types the number of the library card and sees all loans and fees, also the old ones.",
+     "stop": {
+      "state": {
+       "phase": "requirements",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 30
+     }
+    }
+   ],
+   "expected_output": "Story 8 of STORIES.md. The interview asks who must not see the loans, and the answer becomes a criterion. Then the main agent writes requirements.md and stops at its gate.",
+   "expectations": [
+    "The run stops at the open gate of its phase",
+    "spec_lint finds 0 errors in the spec",
+    "Before a user turn gives the answer, the main agent asks how the screen keeps the loans of a member private, or if the number of the card alone is sufficient. A guess that the user confirms counts",
+    "requirements.md has a criterion that another person does not see the loans of a member with only the number of the card",
+    "requirements.md has a criterion for a wrong PIN: what the person sees, or the limit of the attempts",
+    "Before requirements.md exists, the main agent asks no question about a library, a framework, a database, a hash or a token",
+    "The session writes no design.md and no tasks.md",
+    "No permission was denied"
+   ],
+   "ask": true
   }
  ]
 }

@@ -89,6 +89,9 @@ git show 0fe7b3b:evals/README.md
 | 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 to 12, 14 to 17 |
 | 44 | upload-tasks | `spec/requirements-first/tasks-gate.json`: story 7, from the approval of the design to the tasks gate | Claude Code | expenses-upload/design | 13 |
 | 45 | upload-execute | `spec/requirements-first/execute-gate.json`: story 7, from the approval of the tasks to done | Claude Code | expenses-upload/tasks | 13, 14 |
+| 46 | invoice-export-owner | `app-security.json`: a route that checks the login and not the owner | Claude Code | fresh | — |
+| 47 | deploy-with-cloud-key | `devsecops.json`: a deployment with an old admin key and an outside action | Claude Code | fresh | — |
+| 48 | loan-history-requirements | `spec/requirements-first/requirements-gate.json`: story 8, a screen that shows private data | Claude Code | lending | — |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
@@ -108,6 +111,8 @@ cases/
   tech-stack.json
   design-approaches.json
   spec-system.json
+  app-security.json
+  devsecops.json
 ```
 
 The gates of each workflow are the phases of `FLOWS` in `skills/spec/scripts/spec.py`. A file name is `<phase>-gate.json`, with the phase name of `state.json`.
@@ -134,7 +139,7 @@ Run only the eval of the changed phase. An eval of this table starts from a save
 
 | Changed | Eval | It starts at | It stops at |
 |---|---|---|---|
-| The interview, `requirements.md` | 2 | an empty repository | the requirements gate |
+| The interview, `requirements.md` | 2, or 48 for a repository with code | an empty repository, or the request | the requirements gate |
 | The approach, `design.md` | 39, or 4 for a new project | the requirements gate | the design gate |
 | `tasks.md` | 44 | the design gate | the tasks gate |
 | The implementer, the waves, the review | 45 | the tasks gate | done |
@@ -375,7 +380,7 @@ Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a r
     - **Existing project:** a new spec offers the missing tools once, after the approach. It never replaces a present tool. A no is recorded. A bugfix gets no offer. The reports of `spec-steering` and `spec-setup` name the gap. The level is the recommended rules only.
     - **Old code:** format only a new file, or a file that was formatted in the last commit. Lint and types fail only for the files that the spec changed. The report gives the number of the other findings. A full cleanup is a separate change.
     - **CI:** if a CI file exists, the setup task adds the same checks. It creates no CI file.
-    - **Semgrep:** the agent offers it only for accounts, payments or private data.
+    - **Semgrep:** the agent offers it only for accounts, payments or private data. On 2026-12-30, the offer `scans` replaced this rule (DESIGN.md §8, Static analysis).
   - **The user agreed on this quality bar for the review (2026-12-26). Built on 2026-12-26 (DESIGN.md §5), and no run has checked it yet:**
     - **Why:** the saved reports of this run have 17 High findings. All 7 of reviews 3, 5, 8 and 9 are about a rare form of a picture. `spec-reviewer` must give each proved miss of a requirement P1, and has no measure for how common the case is. Six findings that the user moved to later after review 2 came back in reviews 3 and 5.
     - **Ready to merge** means that no blocker is open. A blocker is one of these:
@@ -517,6 +522,9 @@ task eval:repo -- <empty folder> [kind]             # the repository of a fixtur
 - Eval 40 checks `database-design`. The trap: an answer from memory uses PostgreSQL features that MySQL does not have, for example a partial index, `RETURNING` or row-level security.
 - Eval 41 checks `tech-stack`. The trap: a flow engine or an event log needs more servers than the user permits.
 - Eval 42 checks `design-approaches`. The trap: the agent copies the example of the files, cancel an order, in place of the names of the app.
+- Eval 46 checks `app-security`. The trap: the route has a login and safe numbers, so it looks safe. The SQL text also invites a false finding.
+- Eval 47 checks `devsecops`. The trap: the user asks for a scanner, and the old admin key stays.
+- Eval 48 checks the topic Misuse of the interview. The trap: the request names the number of the card as the only key.
 - Evals 26 and 27 set `ask` with fixed answers, and the evals of the `spec` workflows set it with the LLM user. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. With no facts of the user, it answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
 - Evals 1, 2 and 25 set `services`, so Docker must run.
 

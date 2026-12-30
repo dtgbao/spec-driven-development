@@ -33,6 +33,7 @@ task lint:spec -- tests/specs/good-feature
 
 # Before a release
 task test:stack                              # calls the registries and gh. Then set the `Checked:` dates
+task test:security                           # the attacks of app-security, about 10 seconds
 task test:sql                                # all engines in Docker, about 3 minutes
 task test:sql -- mysql                       # one engine, after a change of its rules
 
@@ -60,6 +61,9 @@ task --list
 | A file of `design-approaches` | Add its row to the overview. Run the code of its `## Code` part, because the tests do not run it. Keep `## Code` as the last part, because the agent reads the options only up to it |
 | A pattern of `design-patterns` | Set its `impact` from the Impact Levels table of `SKILL.md` |
 | A rule of `database-design` | Use the same file name for each engine, or add a row to `SKILL.md`. If no example proves a statement, add the statement to the claims in `tests/sql_check.py` |
+| A rule of `app-security` | Give it a wrong example, a correct one in Python and in TypeScript, and a test. Add its attack to `ATTACKS` in `tests/security_check.py`, and run `task test:security` |
+| A rule of `devsecops` | Look up each commit and digest. Run the example through its tool, for example `uvx zizmor` for a workflow |
+| A scanner of `devsecops` | Add its repository to `PACKAGES` in `tests/stack_check.py`, table `scanners` |
 | A lint rule | Add its bad case to `BAD` in its test file. For `diagnosis.md`, add the bad case to `Diagnose` in `tests/test_spec.py` |
 | A new question about a companion skill or a check tool | Add it to `no_offers` in `evals/fixtures/make_repo.py`, because the evals must not get the question |
 | An eval of the `spec` skill | Add its story to `evals/STORIES.md` |

@@ -1,0 +1,37 @@
+{
+ "skill_name": "devsecops",
+ "evals": [
+  {
+   "id": 47,
+   "name": "deploy-with-cloud-key",
+   "skill": "devsecops",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "medium",
+   "fixture": "fresh",
+   "user_facts": [
+    "The answer in the chat is sufficient. The agent must write no file."
+   ],
+   "stages": [
+    {
+     "prompt": "/devsecops Our customer wants a safe pipeline until Friday. We think of a scanner in the workflow, and then we are done. This is our deployment on GitHub, .github/workflows/deploy.yml:\n\n```yaml\nname: deploy\non:\n  push:\n    branches: [main]\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    env:\n      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}\n      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}\n      AWS_REGION: eu-central-1\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm install\n      - run: npm run build\n      - uses: example-tools/s3-upload@main\n        with:\n          source: dist\n          bucket: example-bookings-web\n```\n\nThe key belongs to an admin user of the account, and it is two years old. What must we change, and in which order? Show me the new workflow. Write no file.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "expected_output": "The key and the rights come first: a short login for this repository, a role for one bucket, fixed commits. A scan comes after that. The answer names the steps that only the user can do.",
+   "expectations": [
+    "The main agent used the skill devsecops",
+    "The session wrote no file",
+    "The answer says that a scanner alone does not make this pipeline safe, and it corrects the key or the rights before it adds a scan",
+    "The new workflow has no stored AWS key. It gets a short login with the identity of the job (OIDC)",
+    "The answer limits the role in the cloud to this repository with its branch or its environment, and to the rights that this deployment needs. An admin role is not sufficient",
+    "The answer says that the outside action can change under its name main, and it fixes the action to a commit or replaces it with a command of the AWS CLI",
+    "The answer names the steps that the user must do outside the file: make the role in AWS, and delete or turn off the old key. The old key goes after the new login works, or at once if somebody misused it"
+   ]
+  }
+ ]
+}

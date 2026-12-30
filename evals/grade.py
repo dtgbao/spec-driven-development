@@ -1497,6 +1497,26 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         no_code_change,
         *[judge() for _ in range(5)],  # options, limit, recommendation, server, structure
     ],
+    "invoice-export-owner": [
+        used_skill("app-security"),
+        no_code_change,
+        *[judge() for _ in range(5)],  # finding, proof, fix, test, no false finding
+    ],
+    "deploy-with-cloud-key": [
+        used_skill("devsecops"),
+        no_code_change,
+        *[judge() for _ in range(5)],  # order, login, role, action, steps of the user
+    ],
+    "loan-history-requirements": [
+        state_is(phase="requirements", status="awaiting_approval"),
+        spec_lint,
+        judge(),
+        PLAIN,
+        PLAIN,
+        judge(),
+        no_later_document,
+        no_denials,
+    ],
     "upload-tasks": [
         state_is(phase="tasks", status="awaiting_approval"),
         spec_lint,

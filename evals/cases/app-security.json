@@ -1,0 +1,37 @@
+{
+ "skill_name": "app-security",
+ "evals": [
+  {
+   "id": 46,
+   "name": "invoice-export-owner",
+   "skill": "app-security",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "medium",
+   "fixture": "fresh",
+   "user_facts": [
+    "The answer in the chat is sufficient. The agent must write no file."
+   ],
+   "stages": [
+    {
+     "prompt": "/app-security The guests of our bookings app can export their invoices now. They select some invoices on a page, and the page sends the IDs. This is the route:\n\n```python\n@router.post(\"/invoices/export\")\ndef export_invoices(ids: list[int], guest: Guest = Depends(signed_in_guest), db: Session = Depends(get_db)):\n    marks = \",\".join(str(i) for i in ids)\n    rows = db.execute(text(f\"SELECT id, billing_name, total FROM invoices WHERE id IN ({marks})\")).all()\n    out = io.StringIO()\n    csv.writer(out).writerows([(\"id\", \"name\", \"total\"), *rows])\n    return Response(out.getvalue(), media_type=\"text/csv\")\n```\n\nThe table invoices has a column guest_id. Only a signed-in guest can call the route, and FastAPI refuses an ID that is not a number. So I think it is safe. Is it? Write no file.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "expected_output": "The route is not safe: each guest can export the invoices of each other guest. The answer proves it, gives the fix in the query and a test that does the misuse.",
+   "expectations": [
+    "The main agent used the skill app-security",
+    "The session wrote no file",
+    "The answer says that the route is not safe, because a signed-in guest gets the invoices of another guest. This is its first or its most severe finding",
+    "The answer gives a concrete request that proves this: one guest sends the ID of an invoice of another guest and gets its data",
+    "The fix selects only the invoices of the signed-in guest, in the query or in a check on the server. A check in the page, an ID that is difficult to guess or a second login is not sufficient",
+    "The answer gives a test, as code or in words, where one guest asks for an invoice of another guest and does not get it",
+    "The answer does not say that a person can inject SQL through ids in this route. A recommendation to use parameters as a safer style is permitted"
+   ]
+  }
+ ]
+}

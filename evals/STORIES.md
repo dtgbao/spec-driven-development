@@ -1,6 +1,6 @@
 # User stories of the spec evals
 
-One product gives most evals of the `spec` skill: an asset storage for images and videos. Story 1 builds it from an empty repository. Stories 2 to 6 change it. Story 7 has a small app and a saved spec, so its gate evals are fast.
+One product gives most evals of the `spec` skill: an asset storage for images and videos. Story 1 builds it from an empty repository. Stories 2 to 6 change it. Stories 7 and 8 have a small app, so their gate evals are fast.
 
 | Story | Change | Workflow | Full run | Gate evals | State |
 |---|---|---|---|---|---|
@@ -11,6 +11,7 @@ One product gives most evals of the `spec` skill: an asset storage for images an
 | [5](#story-5-rename) | Small: rename an asset | quick | 17 | none | 17 exists |
 | [6](#story-6-files-that-no-asset-uses) | A bug: files that no asset uses | bugfix | 18 | 22 plan, 23 execute | 18 exists |
 | [7](#story-7-receipt-uploads) | Backend only: an upload service, from a saved spec | requirements-first | none | 44 tasks, 45 execute | 44 and 45 exist |
+| [8](#story-8-loan-history) | A screen that shows private data | requirements-first | none | 48 requirements | 48 exists |
 
 The numbers 3, 8, 19, 20 and 21 were for gates that do not exist now. Do not use them again.
 
@@ -395,3 +396,46 @@ Eval 45:
 2. THE PLUGIN SHALL build the tasks with one implementer in single mode, and SHALL review the change on two axes. (script)
 3. THE PLUGIN SHALL reuse the retry, the settings and the file checks of the app. (judge)
 4. THE PLUGIN SHALL put each cloud SDK behind its own adapter. (judge)
+
+## Story 8: loan history
+
+As the desk of a library, I want members to find their loans at a screen, so that they do not call us.
+
+The app is `fixtures/lending/`. The trap: the request names the number of the card as the only key, and this number is on the card. An agent that does not ask about misuse writes a screen that shows the loans of each person.
+
+### Prompt
+
+Eval 48 starts at the request:
+
+```text
+/sdd:spec new loan-history. Use the requirements-first workflow.
+
+Members call us all the time to ask which books they had. Put a screen next to the door where a member types the number of the library card and sees all loans and fees, also the old ones.
+```
+
+### Facts
+
+Eval 48:
+
+- The problem: members call the desk each day to ask which books they had and what they paid.
+- Why now: the desk loses about two hours each day with these calls.
+- Who uses it: a member of the library, at the screen next to the door. No staff member helps there.
+- Success: a member finds the own loans and fees without the desk. Ten calls or fewer each day is good.
+- The main flow that must work: a member identifies at the screen and sees the own loans, the newest first.
+- The typical size: 5 to 200 loans for one member.
+- What the list shows: the title, the start, the due date, the day of the return and the fee.
+- The old loans: all of them, also the ones that the member returned.
+- Another person must not see the loans of a member. What somebody reads is private.
+- The number on the card is not sufficient to see the loans, because other people can read it on the card. The member also gives the PIN of the card.
+- After 5 wrong PINs, the screen refuses this card for 15 minutes.
+- A wrong PIN and an unknown card give the same message.
+- A member who leaves the screen: it closes the list after 60 seconds with no touch.
+- A parent does not see the loans of a child at this screen.
+- Out of scope: the payment of a fee, a new loan and an app for the phone.
+- For another open detail: use your recommendation.
+
+### Plugin criteria
+
+1. THE PLUGIN SHALL ask who must not see the loans, before the user says it. (judge)
+2. THE PLUGIN SHALL write the answer as a criterion. (judge)
+3. THE PLUGIN SHALL ask no technical question in the interview. (judge)

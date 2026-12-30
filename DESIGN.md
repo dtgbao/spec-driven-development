@@ -16,7 +16,7 @@ This file states the agreed design and the reason for each choice. [GLOSSARY.md]
 - The scripts of `spec` name no language, framework or tool. The agent finds these facts and records them ([ADR-0001](docs/adr/0001-keep-language-knowledge-out-of-the-scripts.md)).
 - The smallest install is `skills/spec` with its five subagents. Each other skill can be absent.
 - A **companion skill** (`spec-setup`, `spec-steering`, `spec-system`, `spec-adr`) makes something that stays in the repository. If it is installed, `spec` must ask the user about it. If not, `spec` recommends it one time and continues.
-- An **advisor skill** (`tech-stack`, `design-approaches`, `design-patterns`, `database-design`) helps with one choice. `spec` reads it with no question. Its tables are examples of the method, not a limit.
+- An **advisor skill** (`tech-stack`, `design-approaches`, `design-patterns`, `database-design`, `app-security`, `devsecops`) helps with one choice. `spec` reads it with no question. Its tables are examples of the method, not a limit.
 - For a choice that no table has, for example in Go or Rust, `spec-explorer` researches with the same method.
 - The plugin is not published, so no rule and no parser is for an old format.
 
@@ -206,11 +206,17 @@ spec-driven-development/
 │   ├── design-patterns/
 │   │   ├── SKILL.md
 │   │   └── patterns/              # one file for each of the 22 GoF patterns
-│   └── database-design/
+│   ├── database-design/
+│   │   ├── SKILL.md
+│   │   ├── LICENSE                # for the Postgres copy
+│   │   └── references/
+│   │       └── <engine>/          # one file for each rule
+│   ├── app-security/
+│   │   ├── SKILL.md
+│   │   └── references/            # one file for each topic, such as access-control.md
+│   └── devsecops/
 │       ├── SKILL.md
-│       ├── LICENSE                # for the Postgres copy
-│       └── references/
-│           └── <engine>/          # one file for each rule
+│       └── references/            # one file for each topic. scanners.md has the table of the tools
 ├── tests/                         # unit tests
 │   ├── Taskfile.yml               # the tasks `test`
 │   ├── specs/                     # good specs
@@ -284,6 +290,8 @@ The later findings go to a place that the team can read, because Git can ignore 
 | `design-approaches` | None. The `spec` skill also reads it by its path | Model and user |
 | `design-patterns` | None. The `spec` skill also reads it by its path | Model and user |
 | `database-design` | None. The `spec` skill also reads it by its path | Model and user |
+| `app-security` | None. The `spec` skill and the Standards axis also read it by its path | Model and user |
+| `devsecops` | None. The `spec` skill, the Standards axis and `spec-system` also read it by its path | Model and user |
 
 The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The docs and the output of `spec.py` use the full command, because another plugin can also have a skill named `spec`. The names of the other skills are less common, so the docs use the short form, for example `/spec-adr`.
 
@@ -356,7 +364,7 @@ The agent waits for the user at each gate (◆). After a yes, it starts the next
 - `spec.py new` names a skill that is not installed one time (`RECOMMEND`), and the work continues.
 - `agree` and `approach` stop while an offer has no answer. In a new project, `project` does this.
 - After a yes, the interview continues. Only the design waits: the step `companions` prints how to start the other session.
-- The same round asks about a missing lint, format or type tool (§8, Static analysis).
+- The same round asks about a missing lint, format or type tool, and about the scans (§8, Static analysis).
 - A skill that exists gets no question. The work always uses it, also if a person wrote it by hand.
 - A bugfix gets no such question. The exception is a bug that only the running app shows: then the agent asks about `verify-<app>`.
 
@@ -592,7 +600,7 @@ flowchart TD
 | Axis | Reads | Looks for |
 |---|---|---|
 | Spec | `interview.md`, requirements or bugfix, design, tasks | Missed or partial criteria, wrong behavior for an input that no test has, tests that prove nothing or do not give the input of the criterion, a new skipped test, broken readers in Blast Radius, scope creep |
-| Standards | `coding-standards` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, the Key conventions of `README.md`, other docs, `templates/smells.md` | Breaks of a documented rule or a stated rule. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
+| Standards | `coding-standards` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, the Key conventions of `README.md`, other docs, `app-security` and `devsecops` if they are installed, `templates/smells.md` | Breaks of a documented rule or a stated rule. A weakness that the change adds, with a proof. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
 
 - `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point and writes the briefs again.
 - Each finding has a severity P0 to P4 and a proof level 1 to 5.
@@ -843,7 +851,7 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 | Rejected: a workflow, which also asks and writes a file | Two interviews with their own rules, and a second format for `spec.py` |
 
 - **They are isolated**: no file of the two names the other skill, `spec` or a phase. An example can name a library, such as MVVM with Riverpod. `spec` gives the libraries that the user selected to the question about the design approach.
-- **The path, not the skill tool**: each harness has another tool for skills, and a subagent can have none. `ROUTES` of `spec.py` has the two paths.
+- **The path, not the skill tool**: each harness has another tool for skills, and a subagent can have none. `ROUTES` of `spec.py` has the paths.
 - **A skill that is not installed**: `spec.py` leaves out its line, and `spec-explorer` researches the options. A stop would block a user who installed only `spec`.
 - **Another workflow wins**: the two files say that the steps, questions and formats of a workflow that opened them win over their own.
 - A test compares the platforms of the two skills, because a new app needs both. It is with the tests of `spec`, the only reader of both.
@@ -865,6 +873,25 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 - A rule names the version or the edition that it needs. A feature that costs more is a decision of the user.
 - `tests/sql_check.py` runs the SQL on the real engines, because three engines do not have the syntax of the source.
 - Only the author of a design reads the skill. `backend.md` keeps the layers, and the skill has what depends on the engine.
+
+### Two skills for the security
+
+`app-security` protects the code of the app, and `devsecops` protects the way from a commit to the running system. The user agreed on this design on 2026-12-30. Glossary: Weakness, Safeguard and Scan.
+
+| Shape | Result |
+|---|---|
+| Chosen: two advisor skills, one file for each topic | They answer without a spec. An agent reads only the topics of its change |
+| Rejected: one `principles/security.md`, and rows for scanners in `tech-stack` | 40 lines cannot hold the rules, and nobody can use them without a spec |
+| Rejected: a workflow with a threat model, a gate and a third reviewer | Each spec costs more, and the goal of `spec` changes |
+
+- **Only guidance**: no gate, no lint rule and no reviewer is new. A proven weakness was a blocker before this change.
+- **The interview** has the topic Misuse, in words of the domain. The answer is a normal criterion, so the design, the tests and the Spec axis need nothing new. It works with no advisor skill.
+- **The Standards axis** gets the two paths (`SECURITY`, `DEVSECOPS`). The Spec axis has the criteria. The `check` after a fix has only the Spec axis. It runs the proof of each blocker again, so it also covers a fix of a weakness.
+- **Owners**: `app-security` has where the running app reads its secrets, and who can read an item. `devsecops` has the secrets of a job, the scanners, and the rights in the cloud. `tech-stack` keeps the CI/CD host. `database-design` keeps the roles of the database.
+- **Languages**: the rules are for each language. The examples are in Python and TypeScript, and the agent finds the safe function of another language in its official docs.
+- **Out**: what no file of the repository controls, for example an incident team, a penetration test or the rules of a company.
+- `tests/security_check.py` runs an attack on each example of `app-security`. The attack must work on the wrong example and fail on the correct one. An example that only looks safe does not pass.
+- `tests/stack_check.py` also checks the table of the scanners.
 
 ### The approach question
 
@@ -999,6 +1026,7 @@ The app of the first full run of eval 1 had no linter, no formatter and no type 
 - **New project:** the user selects the tools in the library list, and `approach --add` records them. The tables of `tech-stack` have the rows Lint, Format and Types.
 - **Existing project:** `spec-explorer` finds the commands for lint, format and types, in any language. `spec` asks one time about a gap, in the round of the companion skills. It never offers to replace a tool. A no goes to `.specs/offers.json`, so no later spec asks again. A bugfix gets no offer.
 - **The first task** adds the tools, the settings and the two hooks. `checks/guide.md` has the forms for Claude Code, Codex, Copilot and Devin. If a CI file exists, the task adds the same commands to it.
+- **Scans:** one offer for the scanners of secrets, code and packages. The agent decides if it applies: accounts, payments, private data or a CI file. So no command waits for the answer. A yes or a no goes to `.specs/offers.json`. The options come from `devsecops`, or from the research.
 - **Old findings:** `wave` runs each check one time before the change is complete, and keeps the old files with a finding. `green` of the final task reads the paths in the output. It gives the number of the other findings, and they do not stop the task. An old file with an old form stays, because a full format hides the change in the diff.
 - **A review fix** opens the final task again, so the checks also run again.
 
@@ -1341,8 +1369,9 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 3. `tests/standards/coding-standards/` must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
 4. `tests/adr/` must lint with 0 errors over `evals/fixtures/lending` with the spec `good-feature`.
 5. `tests/system/` has the parts of the template of `spec-system`, and its total is the sum of its rows.
-6. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
-7. Codex, Devin and Copilot: install, setup, one subagent run, then removal of all added files.
+6. Before a release, `tests/security_check.py`, `tests/sql_check.py` and `tests/stack_check.py` run the examples and check the tables.
+7. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
+8. Codex, Devin and Copilot: install, setup, one subagent run, then removal of all added files.
 
 [Taskfile.yml](Taskfile.yml) has the commands. [CLAUDE.md](.claude/CLAUDE.md) has the steps for a change of the format.
 

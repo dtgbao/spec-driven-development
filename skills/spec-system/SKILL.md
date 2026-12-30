@@ -87,7 +87,7 @@ Then write the numbers down, before you ask for a yes:
 
 ## 6. Write the document
 
-1. Complete `docs/system/<name>.md` with the other parts of `templates/system.md`.
+1. Complete `docs/system/<name>.md` with the other parts of `templates/system.md`. For the part Deployment, read `<folder of this file>/../devsecops/SKILL.md` if it exists, and its files for the pipeline and the cloud resources.
 2. Read the document again as a reader who was not in this chat. Correct each of these:
    - A decision that the user did not make
    - A number with no source, no calculation and no mark. Read the flows and the contracts again: each time and each quota of an outside service has a row in Limits of Outside Services. A part that runs in copies has the calculation of their number
