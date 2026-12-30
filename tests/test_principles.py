@@ -7,7 +7,7 @@ from pathlib import Path
 SKILLS = Path(__file__).resolve().parent.parent / "skills"
 FLOW = SKILLS / "spec"
 MAX_LINES = 40
-OTHERS = ("tech-stack", "design-approaches", "database-design", "design-patterns")  # spec opens them by their path
+OTHERS = ("tech-stack", "design-approaches", "database-design", "design-patterns", "app-security")
 
 
 def router(text):
