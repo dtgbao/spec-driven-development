@@ -700,6 +700,20 @@ class ReadReferences(unittest.TestCase):
         self.assertFalse(grade.read_references("tech-stack", "python")(read("python", "react"))[0])
 
 
+class ReadTopic(unittest.TestCase):
+    """The check of evals 57 and 58: the file that matches the case, and other files are permitted."""
+
+    def test_the_topic_of_the_case(self):
+        def check(*names):
+            calls = [("Read", {"file_path": f"/p/skills/app-security/references/{n}.md"}) for n in names]
+            return grade.read_topic("app-security", "access-control")(fake_run(messages=[calls]))[0]
+
+        self.assertTrue(check("access-control"))
+        self.assertTrue(check("injection", "access-control"))
+        self.assertFalse(check("injection"))
+        self.assertFalse(check())  # the skill is loaded, but no rule is read
+
+
 class Expand(unittest.TestCase):
     def test_a_path_in_a_shell_variable(self):
         self.assertEqual(

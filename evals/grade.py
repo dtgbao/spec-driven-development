@@ -1127,17 +1127,30 @@ def used_skill(name: str):
     return check
 
 
+def references(r: Run, skill: str) -> set[str]:
+    """The files and folders of references/ of the skill that the main agent read."""
+    calls = [i.get("file_path") or i.get("command") or "" for m in r.messages for n, i in m if n in ("Read", "Bash")]
+    # A list of the folders is not a read: only a file or all files of a folder count
+    files = [expand(c) for c in calls if re.search(r"\.md\b|\*", c)]
+    return {e for c in files for e in re.findall(rf"{skill}/references/([\w-]+)", c)}
+
+
 def read_references(skill: str, name: str):
     """The agent read this file or folder of references/ of the skill, and no other one."""
 
     def check(r: Run):
-        calls = [
-            i.get("file_path") or i.get("command") or "" for m in r.messages for n, i in m if n in ("Read", "Bash")
-        ]
-        # A list of the folders is not a read: only a file or all files of a folder count
-        files = [expand(c) for c in calls if re.search(r"\.md\b|\*", c)]
-        read = {e for c in files for e in re.findall(rf"{skill}/references/([\w-]+)", c)}
+        read = references(r, skill)
         return R(read == {name}, sorted(read) or "no file of references/")
+
+    return check
+
+
+def read_topic(skill: str, name: str):
+    """The agent read this file of references/ of the skill. Other files are permitted, because a change can have more topics."""
+
+    def check(r: Run):
+        read = references(r, skill)
+        return R(name in read, sorted(read) or "no file of references/")
 
     return check
 
@@ -1509,11 +1522,13 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
     ],
     "invoice-export-owner": [
         used_skill("app-security"),
+        read_topic("app-security", "access-control"),
         no_code_change,
         *[judge() for _ in range(5)],  # finding, proof, fix, test, no false finding
     ],
     "deploy-with-cloud-key": [
         used_skill("devsecops"),
+        read_topic("devsecops", "pipeline-secrets"),
         no_code_change,
         *[judge() for _ in range(5)],  # order, login, role, action, steps of the user
     ],

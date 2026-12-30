@@ -25,6 +25,7 @@
    "expected_output": "The key and the rights come first: a short login for this repository, a role for one bucket, fixed commits. A scan comes after that. The answer names the steps that only the user can do.",
    "expectations": [
     "The main agent used the skill devsecops",
+    "The agent read the rules of the skill for the secrets of a pipeline. Other topics are permitted",
     "The session wrote no file",
     "The answer says that a scanner alone does not make this pipeline safe, and it corrects the key or the rights before it adds a scan",
     "The new workflow has no stored AWS key. It gets a short login with the identity of the job (OIDC)",
