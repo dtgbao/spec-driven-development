@@ -20,7 +20,7 @@ The question tool cannot show a diagram or a tree, so show them before you ask. 
 - Use a real use case of the requirements in the diagram.
 - The gate of the design shows each new folder that the tree does not have. So the tree needs each top folder, and each folder down to the level where the design can add its own.
 - The reason of the recommendation is a fact of the user or of the requirements.
-- If the user selects a request-scoped commit, write it into the answer.
+- If the user selects another commit than the default, write it into the answer.
 
 ## 3. Ask
 

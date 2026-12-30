@@ -98,7 +98,7 @@ For a `MOVE` line, the code moves to the selected structure:
 - `### Files` shows the old path with `-` and the new one with `+`. Blast Radius has each caller whose import changes.
 - The cases are the behavior of today. They pass before and after the move.
 
-For a new server that saves data, write one row `Commit` in Key Decisions: the service commits, or the commit is request-scoped, with the reason of the user. In DDD + Hexagonal, the adapter commits when it saves. With a request-scoped commit, an event or a job goes through an outbox table in the same transaction. A worker and a command open their own transaction. This row is a candidate for an ADR, and so is the design approach. Do not repeat the design approach in Key Decisions.
+For a new server that saves data, write one row `Commit` in Key Decisions: the service commits, or the commit is request-scoped, with the reason of the user. In DDD + Hexagonal, the adapter commits when it saves, or the use case commits through a unit of work. With a request-scoped commit, an event or a job goes through an outbox table in the same transaction. A worker and a command open their own transaction. This row is a candidate for an ADR, and so is the design approach. Do not repeat the design approach in Key Decisions.
 
 ## Stated rules
 

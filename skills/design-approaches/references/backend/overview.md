@@ -27,6 +27,7 @@ A library or a command with no server has its code in `src/<package>/`.
 |---|---|---|
 | **The service** (default) | The service or the handler commits one time for each use case | A job or an event follows the commit |
 | **The adapter** (only DDD + Hexagonal) | `save` of the repository commits. The use case calls it one time, as the last step | The use case must know no session |
+| The unit of work (only DDD + Hexagonal) | The use case calls `uow.commit()` one time, as the last step. `save` does not commit | One use case must save two aggregates in one transaction |
 | Request-scoped | `get_session` commits after the route returns. No other code commits | One request changes many repositories, and nothing runs after the commit |
 
 ```text
@@ -36,11 +37,11 @@ request -> open session -> router -> service, repository -> commit -> response
 ```
 
 - All changes of a use case are saved, or none.
-- Routers do not call `commit()`. A repository calls it only in DDD + Hexagonal.
+- Routers do not call `commit()`. A repository calls it only in DDD + Hexagonal, in a module with no unit of work.
 - Do not offer the request-scoped commit for DDD + Hexagonal.
 - Routers do not catch business errors. The exception handlers change them to HTTP errors, such as `404`. The rollback occurs first.
 - If you need a new ID before the commit, call `await session.flush()`.
-- Workers and CLI commands have no request. They open their own session with `async with SessionLocal() as session:`, and the service or the adapter commits. If no called code commits, use `async with SessionLocal.begin() as session:`.
+- Workers and CLI commands have no request. They open their own session with `async with SessionLocal() as session:`, and the service, the adapter or the unit of work commits. If no called code commits, use `async with SessionLocal.begin() as session:`.
 - Lazy loading does not work with `AsyncSession`. Load related rows with `selectinload`.
 - For PostgreSQL, use `postgresql+asyncpg://` in the URL.
 - Async does not make one query faster. It helps when many requests wait for the database at the same time, and it needs an async driver.

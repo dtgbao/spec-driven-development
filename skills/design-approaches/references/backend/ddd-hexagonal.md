@@ -69,6 +69,7 @@ app/
 - Do not use a request-scoped commit with this approach. `save` commits.
 - A use case changes one entity with its parts, and calls `save` one time, as the last step.
 - If two entities must change together, make them one aggregate, or change the second one after an event.
+- If a requirement needs two aggregates in one transaction, use a **unit of work**. Then the use case commits, and `save` does not. All use cases of that module use it, because they share its adapters. The other modules do not change.
 - With Event-driven, `save` also writes the events of the entity to the outbox. The order and the event are then in one transaction.
 
 ## Code
@@ -278,3 +279,75 @@ add_shared_exception_handlers(app)
 add_order_exception_handlers(app)  # one line for each module
 app.include_router(router)
 ```
+
+### With a unit of work
+
+Use it only if one use case must save two aggregates in one transaction. Here, each cancelled order needs a refund. `Refund` has the same files as `Order`: an entity, a port, a table and an adapter.
+
+It is for one module, and has only the repositories of that module. Remove `commit()` from `save` of each adapter in the module. Then add the port and its adapter, and change the use case and the router.
+
+```python
+# app/orders/application/unit_of_work.py
+from typing import Protocol
+
+from app.orders.domain.order_repository import OrderRepository
+from app.orders.domain.refund_repository import RefundRepository
+
+
+class UnitOfWork(Protocol):  # port
+    orders: OrderRepository
+    refunds: RefundRepository
+
+    async def commit(self) -> None: ...
+```
+
+```python
+# app/orders/infrastructure/unit_of_work.py
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.orders.domain.order_repository import OrderRepository
+from app.orders.domain.refund_repository import RefundRepository
+from app.orders.infrastructure.order_repository import SqlAlchemyOrderRepository
+from app.orders.infrastructure.refund_repository import SqlAlchemyRefundRepository
+
+
+class SqlAlchemyUnitOfWork:  # adapter: all repositories share one session
+    def __init__(self, session: AsyncSession):
+        self.session = session
+        self.orders: OrderRepository = SqlAlchemyOrderRepository(session)
+        self.refunds: RefundRepository = SqlAlchemyRefundRepository(session)
+
+    async def commit(self) -> None:
+        await self.session.commit()
+```
+
+```python
+# app/orders/application/use_cases/cancel_order.py
+from app.orders.application.unit_of_work import UnitOfWork
+from app.orders.domain.exceptions import OrderNotFoundError
+from app.orders.domain.order import Order
+from app.orders.domain.refund import Refund
+
+
+class CancelOrderUseCase:
+    def __init__(self, uow: UnitOfWork):
+        self.uow = uow
+
+    async def execute(self, order_id: int) -> Order:
+        order = await self.uow.orders.get(order_id)
+        if order is None:
+            raise OrderNotFoundError()
+        order.cancel()
+        await self.uow.orders.save(order)
+        await self.uow.refunds.save(Refund(order_id=order.id))
+        await self.uow.commit()  # the last step: both, or none
+        return order
+```
+
+```python
+# app/orders/presentation/router.py
+def get_cancel_order(session: SessionDep) -> CancelOrderUseCase:
+    return CancelOrderUseCase(SqlAlchemyUnitOfWork(session))
+```
+
+An error before `commit()` saves nothing, because `get_session` closes the session.
