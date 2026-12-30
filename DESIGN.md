@@ -161,6 +161,9 @@ spec-driven-development/
 │   │   │   ├── modules.md
 │   │   │   ├── contracts.md
 │   │   │   ├── retries.md
+│   │   │   ├── observability.md   # logs, always
+│   │   │   ├── metrics.md         # for reference
+│   │   │   ├── tracing.md         # for reference
 │   │   │   ├── frontend.md
 │   │   │   ├── mobile.md
 │   │   │   └── desktop.md
@@ -823,13 +826,13 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 | Rejected: one skill for each principle | More always-loaded descriptions (§1), and skills that name each other |
 
 - **Missing practices**: a request rarely names an outbox, a migration or a request cache. For each rule of an opened file that the repository does not have, the author adds it with a row and a test case, or writes a row "Not now" with the fact that would make it necessary. The gate prints the "Not now" rows, so the user learns about the practice and can select it. They are not candidates for an ADR.
-- The precedence is: agreed understanding and criteria, `ADRS`, `STANDARDS`, stated rules, present code, principles. A principle never adds scope. A gap is a decision of the user.
+- The precedence is: agreed understanding and criteria, `ADRS`, `STANDARDS`, stated rules, present code, principles. A principle never adds scope, except the logs. See The logs below. A gap is a decision of the user.
 - **Stated rules**: in old iteration-53, the design of old eval 80 quoted the README rule "separate I/O and CPU bound work", and then selected a thread for CPU work. It measured the 200 ms limit and did not compare the shape with the rule. Three places now stop this. All need judgment:
   - `templates/design.md`: a shape that breaks a stated rule is not a candidate, also if it meets the limit of a criterion. A sentence that only describes the code is not a rule.
   - `rules.md`: the writer reads each rule again before the gate. If no shape obeys the rule, it asks the user.
   - `spec-reviewer`: the Standards axis proves that the change obeys the rule when it runs.
 - `design-patterns` stays a skill, because it also works alone. The main agent reads the file by its path, because the brief gives the folder. If the skill is not installed, the author continues without it.
-- The brief gives the folder, not the files. With a list of paths, the author opens all of them. With the folder, it leaves out `design-patterns`. It can open the small principle files, because they have only about 4,500 tokens. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
+- The brief gives the folder, not the files. With a list of paths, the author opens all of them. With the folder, it leaves out `design-patterns`. It can open the small principle files, because they have only about 7,000 tokens. `design-patterns` stays behind its signal, because an author who reads about patterns can add one.
 - `database-design` is a skill for the same reason. See The database rules below. So are `tech-stack` and `design-approaches`. See Two skills for the choices below.
 - API style, such as route names and status codes, has one owner: the `coding-standards` skill.
 - The spec gets no new heading. A pattern in Key Decisions has its cost.
@@ -839,6 +842,30 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
   - `modules.md`: known variants are in one list in the code.
   - `templates/design.md`: a rationale cites a criterion only if its text asks for the choice.
   - `spec-reviewer`: a structure for cases that do not exist is scope creep, P3.
+
+### The logs
+
+A design left out each log, the implementer added none, and the reviewer called a log scope creep. So a new job could fail and nobody saw it. The user agreed on this design on 2026-12-30. Glossary: Log Event. The source is [observability-and-instrumentation](https://github.com/addyosmani/agent-skills/blob/main/skills/observability-and-instrumentation/SKILL.md). NOTES.md §3 lists what was not taken.
+
+| Shape | Result |
+|---|---|
+| Chosen: `principles/observability.md`, and logs that no criterion must ask for | `spec` has the rule when each other skill is absent. An agent reads it only on its signal |
+| Rejected: a copy of the source as an advisor skill | Alerts and safe log fields get two owners: `devsecops` and `app-security` have them |
+| Rejected: a default that the author can refuse with "Not now" | The agent can leave out the logs, and the user must find it |
+| Rejected: a lint rule | A script cannot judge if a log answers a question (§9) |
+| Rejected: a table of the logs in each flow | A task can get only the pseudocode of its function, so its implementer does not see the table |
+
+- **Only logs are required**: metrics and traces need a server that somebody runs. They come only if the app has them or the user asks. The table of signals then says which one answers the question. `spec` asks no question about them.
+- **The examples run**: the three principle files have complete TypeScript examples, run on 2026-12-30 with pino 10.4, OpenTelemetry API 1.10 and `@prometheus-io/client` 0.16. This client replaces the deprecated `prom-client`. The first log example had `loan_id=...`, which Python's `logging` refuses.
+- **The correlation ID is mandatory** since iteration-24: the log of a failed request had no ID, and the log of the reminder job did not name its trigger. The author checks each log for the ID, and the reviewer gives P2 or P3.
+- **An outside call that succeeds has a log**: with no metrics, this line is the only way to see a slow provider.
+- **Metrics and traces are two more files**: an agent opens them only if the app has them or the user asks. Rejected: one large file, because each design with a route would pay for it. Alerts stay in `devsecops`.
+- **The limit of a principle file is 80 lines**, not 40, because a complete example needs about 30.
+- **Only the user removes the logs**: Key Decisions then has a row "No logs" with their words. `ADRS` and `STANDARDS` win over the principle, as for each other one.
+- **The test**: the lint refuses a case with no criterion. So a log gets a case only if it is the sole sign of a failure, and the case cites the criterion of that failure.
+- **The last step of the author** follows each failure to its log. In iteration-24, a worker sent invoices and reminders. Only the lost invoice had a log, and the design said that the lost reminder had one too.
+- **The review**: a failure that leaves no sign is P2, and another absent log is P3. The same holds for a log with no correlation ID. An absent log is never a blocker. A secret in a log is one.
+- **No row in `tech-stack`**: most languages have a logger. `spec-explorer` researches the rest.
 
 ### Two skills for the choices
 

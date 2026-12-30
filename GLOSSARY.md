@@ -104,6 +104,16 @@ _Avoid_: Security gate, check
 A command that the pipeline runs on a change, and that stops the merge if it fails. A **Scan** can be a **Merge Check**, or only a report.
 _Avoid_: Quality gate, gate, CI check
 
+### Operation
+
+**Log Event**:
+A named record of what occurred in a **Flow**, with fields that a person or an agent can search.
+_Avoid_: Log message, print
+
+**Correlation ID**:
+The one ID that all **Log Events** of a run share, also in another process.
+_Avoid_: Request ID, trace ID
+
 ### Helper skills
 
 **Companion Skill**:

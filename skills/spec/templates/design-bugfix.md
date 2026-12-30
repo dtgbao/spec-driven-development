@@ -11,6 +11,7 @@ A bugfix has no `### Flows` and no part for a flow. Principles and the other rul
 - `## Fix Implementation`: one sentence, then the fix as a `diff` block. The first lines name the file: `--- a/<path>` and `+++ b/<path>`. A comment gives the reason. `### Alternatives Considered` goes here. There is no `### Files`.
   - If the bug breaks a stated rule, the fix makes the code obey that rule. It is not sufficient that the symptom goes away.
   - If the fix changes the order of calls or saves, add `### Call Tree`.
+  - Add the logs of `design.md` only on the path that the fix changes. If the bug left no sign, the fix adds the log that would have shown it.
 
 In Testing Strategy, group the test cases as `### Exploration Tests` (they fail before the fix) and `### Preservation Tests` (they pass before and after it). The safety fact covers the unchanged behavior. App Verification is also a `###` part. The line above a list names its seam by its ID:
 

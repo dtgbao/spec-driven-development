@@ -66,7 +66,9 @@ If a blocker has the same cause as a finding of `PREVIOUS`, set `"same_as": "R<n
 - An error of the user interface that the code shows in a form or a component other than the design names.
 - An event of the user interface with no test, for example a second press or a cancel. Also a text of the design that the user sees and no test checks.
 - A mock of the repository's own code, or a test that checks calls and not results. The number of attempts is an exception: there, the number is the result.
-- Code that no criterion asks for: scope creep, P3. This includes a structure for cases that do not exist, such as a search for modules at run time when the repository has all of them. If the design cites a criterion for it, read the text of that criterion.
+- An absent log: a log of the design that the code does not have, or a new or changed route, event, job or outside call whose failure leaves no log. If Key Decisions has a row "No logs", this is not a finding.
+- A log of the change with no correlation ID, or an ID that does not go from a request to its job. Also a log that builds its text from values and has no fields. A device whose system log has no fields is an exception.
+- Code that no criterion asks for: scope creep, P3. A log of the design is not scope creep. This includes a structure for cases that do not exist, such as a search for modules at run time when the repository has all of them. If the design cites a criterion for it, read the text of that criterion.
 - An ADR in the change, for example in `docs/adr/`, is a record that the user asked for. It is not scope creep. An ADR that the code contradicts is a finding.
 - A `pass` in `EVIDENCE` that its files do not show, or a V case whose flow did not use the real user path.
 - `optional` in `state.json` holds the choice of the user. A step with `*` that the user did not select did not run. Its missing test is not a finding.
@@ -96,8 +98,8 @@ The quality bar decides: only a blocker stops the merge. P0 and P1 are blockers.
 |---|---|
 | `P0` | A blocker of the type `data`, `security` or `build` |
 | `P1` | A blocker of the type `flow`. Also a `data` blocker that the user can repair |
-| `P2` | A proved miss of a requirement for a rare input, a secondary flow that fails, or an error with no handler |
-| `P3` | Scope creep, dead code, dependency hygiene, changed behavior with no test |
+| `P2` | A proved miss of a requirement for a rare input, a secondary flow that fails, an error with no handler, a failure that leaves no sign, a failure log with no correlation ID, or an ID that a job loses |
+| `P3` | Scope creep, dead code, dependency hygiene, changed behavior with no test, another absent log, another log with no correlation ID, a log with no fields |
 | `P4` | Style, names, typing errors in text |
 
 - Before you use P0 or P1, ask how often this input occurs. An input that is not in `Success Criteria` and that few people use is P2, also when you proved the defect.

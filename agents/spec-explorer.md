@@ -81,7 +81,7 @@ The question after the colon. It is about people, rules or law, not about code.
 How the code is built where the change goes.
 
 1. Trace the behavior through the modules. Find each reader and writer of its state, not only the direct callers: reports, exports, jobs, tests.
-2. Find who owns each state, the interfaces that others call, the stored data and its migrations.
+2. Find who owns each state, the interfaces that others call, the stored data and its migrations. Find the logger too: if it writes fields, and if a correlation ID connects the lines of a run, also in a job. Say if the app has metrics or traces.
 3. Name the design approach of the code. Read the `APPROACHES` file, and the overview of the platform that it names. Read the nearest option with `sed '/^## Code$/,$d' <file>`. Compare the folders and the imports of three modules with it. If the code follows none, or the brief has no `APPROACHES` line, write "none" and what the modules near the change do.
 4. Find the tests that cover the behavior, and the interface that they use.
 5. If the brief has `ADR` lines, do steps 2 to 5 of the part history for the records of this architecture.
@@ -96,6 +96,8 @@ How the code is built where the change goes.
 
 ## How it is built
 - <module>: <what it owns> `file:line`
+- Logs: <the logger, fields or only text, the correlation ID>, or none `file:line`
+- Metrics and traces: <the library>, or none `file:line`
 
 ## Who uses it
 - <caller or reader> `file:line`

@@ -32,6 +32,8 @@ TOOL research <name> "<need, with its platform>" "<need>"
 | `stack` | The change touches a part that can be too small now, for example a handmade queue |
 | `research` | A need, or a way to build something, has no row in the tables of the platform |
 
+A route, an event, a job or an outside call needs a logger with fields. On a device, the log of the system is sufficient. If the app, its language and its framework have none, the logger is a need for `research`.
+
 The `STACK` file has the rules and the index of the tables. Read only the tables of the platform. With no `STACK` line, no table exists: use `research` for each need. Do not search the web yourself.
 
 If an explorer wrote a `**Missing:**` line whose gaps have no answer, read `companions.md`. `approach` needs an answer for each offer except `scans`.

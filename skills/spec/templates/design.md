@@ -14,6 +14,7 @@ Work in this order:
 7. Name the flows. See Flows below.
 8. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
 9. After you write the design, go through the criteria one time. Find the line of code that decides each one, and check that its comment has the number. A criterion that no line decides needs only its test case: a text on the screen, or "stays unchanged".
+10. If the change has logs, follow each failure in the pseudocode to its end, for each kind of item: a returned error, the last attempt, a save that fails. If it ends with no log, add the log. Write it before a save that can also fail. If a library or the framework writes the log, name it in a comment. Then check that each log has the correlation ID, and that each question of the operator has a log.
 
 ## Principles
 
@@ -27,6 +28,9 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | A new module, or a changed signature that another module calls | `spec/principles/modules.md` | Alternatives Considered, Implementation, Test Cases |
 | A route, an event, a public library or an outside API | `spec/principles/contracts.md` | Implementation, Blast Radius, Migration and Compatibility |
 | A write that a client, a queue or a job can send again, a call to another system, or a message after a save | `spec/principles/retries.md` | Data Models, Implementation, a test case |
+| A new or changed route, event, job or start of a process, or a call to an outside system, on each platform | `spec/principles/observability.md` | Implementation, Key Decisions, a test case |
+| The app has metrics, or the user asks for them | `spec/principles/metrics.md` | Implementation, Key Decisions |
+| The app has traces, or the user asks for them | `spec/principles/tracing.md` | Implementation, Key Decisions |
 | A screen, a view, a component or a window | `spec/principles/frontend.md` | User Interface, Call Tree, Test Cases |
 | An app on a phone or a tablet, or a sync with one | `spec/principles/mobile.md` | User Interface, Data Models, Implementation |
 | A desktop app: its windows, its files, its updates | `spec/principles/desktop.md` | User Interface, Implementation |
@@ -36,7 +40,7 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
 - When two sources disagree, the first in this list wins: the agreed understanding and the criteria, the design approach that the user selected, the `SYSTEM` file, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
-- A principle changes how you build the change. It never adds a feature, a field or a limit that the criteria do not ask for.
+- A principle changes how you build the change. It never adds a feature, a field or a limit that the criteria do not ask for. The logs are the one exception. See Logs below. Metrics and traces are not.
 - If a principle shows a gap that the criteria do not answer, it is a decision of the user.
 - Write the decision, not the name of the principle.
 - If a rationale cites a criterion, the text of that criterion asks for the choice. If it does not, select the simpler structure.
@@ -56,6 +60,25 @@ A request rarely names an outbox, a migration or a request cache. The author mus
 
 - Write "Not now" only for a practice that a reviewer would ask about. Three rows are the most.
 - Name the library that gives the practice, not only the practice.
+
+## Logs
+
+If the signal of `observability.md` matches, the design has the logs of that file. No criterion must ask for them, and "Not now" is not permitted. Only the user can remove them, in their own words. Then Key Decisions has a row "No logs" with these words.
+
+- Log only what the change adds or edits. Code that the change does not touch keeps its logs.
+- Before the pseudocode of a flow, name 2 to 4 questions of the person who operates it. Each one becomes the comment of a log.
+- Write each log in the pseudocode, at its real place, in the form of the logger of the repository. Show the event name, each field and the message:
+
+  ```typescript
+  // why did a member get no mail?
+  log.error({ event: 'mail_failed', loanId: loan.id, provider: 'smtp', attempt, durationMs, errorCode }, 'mail failed');
+  ```
+
+- `log` is the logger of the run. It adds the correlation ID and the trigger to each line. `observability.md` has the complete example with its output. A design shows only the function with its log.
+- Show how the correlation ID goes from a request to its job: a field of the message, or a header.
+- If the framework writes the end of each run, no pseudocode shows that line.
+- If the app has no logger with fields, or no correlation ID, the first flow that logs adds it. Use the logger of the language or the framework. On a device, the log of the system is sufficient. A library that the user did not select is a decision of the user. Key Decisions has one row for the logger and its setup, and the tree has its file.
+- A log gets a test case only if it is the sole sign of a failure, such as a job that fails at night. The case cites the criterion of that failure. If no criterion has the failure, it is a decision of the user.
 
 ## Approach and stack
 
@@ -180,7 +203,7 @@ Select the smallest view that shows the point:
 - A criterion is the suffix of the comment: `# from the due date, so no day is lost (1.1)`. A comment never starts with it. It is on the line that decides the criterion, also if Data Models or a test case has the same number.
 - Show each save, outside call and delete in its order. A stop between two of them is a case that the design must survive.
 - Each function, route, status and error in a code block is defined in the design or in the repository.
-- Leave out imports, logs, wiring and the setup of a library. The tests come first, so this is the shape of the code and not the final file.
+- Leave out imports, wiring and the setup of a library. The tests come first, so this is the shape of the code and not the final file.
 - If a result depends on a library or a tool, run that code first. If you did not run it, write the rule as a comment and not as finished code.
 - Show one thing one time.
 
@@ -196,6 +219,7 @@ Select the smallest view that shows the point:
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Extension basis | `loan.due + timedelta(LOAN_DAYS)` | From the due date, not from today, so no day is lost |
+| Logger | `logging` with a JSON formatter in `src/x/log.py` | Python has it. With no formatter, it drops the fields of `extra` |
 
 ---
 
@@ -324,6 +348,7 @@ class Loan:
 ```diff
  src/x/
 !├── loans.py              # Library.renew, Loan.renewals
++├── log.py                # one JSON object for each line, with the correlation ID
 +├── renewals.py           # the route
  └── storage/
 +    └── 004_renewals.sql  # the new column
@@ -371,6 +396,12 @@ def renew(self, loan_id: int, today: date) -> Loan:
     # from the due date, so no day is lost (1.1)
     loan.due += timedelta(days=LOAN_DAYS)
     self.store.save(loan)
+    # which loans get more time?
+    log.info("loan renewed", extra={
+        "event": "loan_renewed",
+        "loan_id": loan_id,
+        "due": loan.due.isoformat(),
+    })
     return loan
 ```
 

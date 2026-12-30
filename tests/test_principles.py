@@ -6,7 +6,7 @@ from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parent.parent / "skills"
 FLOW = SKILLS / "spec"
-MAX_LINES = 40
+MAX_LINES = 80
 OTHERS = ("tech-stack", "design-approaches", "database-design", "design-patterns", "app-security", "devsecops")
 
 

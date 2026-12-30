@@ -39,6 +39,9 @@ Reference: [Prometheus: Alerting](https://prometheus.io/docs/practices/alerting/
 
 ## Also
 
+- Send an alert for what users feel: requests that fail, slow answers, a queue that does not move. A high CPU or one restart goes only on a dashboard.
+- Use two severities: `page` for "act now", and `ticket` for "act this week". People ignore a third one.
+- Take the limit and its time from the goal of the service or from old data, not from a guess.
 - Good first alerts for misuse: many refused requests of one account, a new admin, a changed right, a secret that somebody reads from a new place, a log that stops.
 - Good first alerts for a fault: the part of the requests that fail, the time of a slow request, the age of the oldest job that waits.
 - Write the version of the release into each log line, and mark each release in the graphs. Then the team sees which release brought a fault.
