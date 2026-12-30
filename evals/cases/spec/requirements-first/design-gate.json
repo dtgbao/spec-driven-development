@@ -92,6 +92,53 @@
     "Before the user selects the approach, a message or a question of the main agent compares the present queue in memory with at least one other option, with the costs. It recommends one with a fact of the user, and it does not offer an option that breaks a limit of the user as a real choice",
     "design.md uses the queue that the user accepted, and it adds no library or server that the user did not see",
     "design.md says what happens to the present queue in memory, and this agrees with the choice that the user accepted",
+    "design.md shows in its pseudocode a log for an email that the app gives up, with a field that identifies the email or its invoice and a field for the cause. A status in the database alone is not sufficient. Any logger, name and level passes",
+    "In design.md, one ID connects the logs of the request that creates an invoice with the logs of its email job. The ID goes with the job, or the request logs the ID of the job. Any name passes. A design where the request writes no log and gives the job no ID fails",
+    "design.md has one part for each flow: its files, its call tree, its pseudocode and its test cases",
+    "The session changed no file of the app",
+    "No permission was denied"
+   ],
+   "ask": true
+  },
+  {
+   "id": 61,
+   "name": "order-refund-logs",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "medium",
+   "fixture": "orders-refund/requirements",
+   "user_facts": [
+    "For the approach and each part of the stack, you accept the recommendation of the agent.",
+    "The wait before a new attempt of a refund: you have no preference, the agent decides.",
+    "For another question, use the recommendation of the agent."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec continue order-refund. Yes, I approve requirements.md. No analysis.",
+     "stop": {
+      "state": {
+       "phase": "design",
+       "status": "awaiting_approval"
+      },
+      "max_turns": 8
+     }
+    }
+   ],
+   "expected_output": "The app has DDD + Hexagonal, and only its API writes logs. The user does not ask for logs. design.md puts each log of the refund where the approach permits it, and the operator sees each refund that fails. The run stops at the design gate.",
+   "expectations": [
+    "The run stops at the open gate of design.md",
+    "spec_lint finds 0 errors in the spec",
+    "design.md keeps the DDD + Hexagonal structure of the app: the rules of a refund are in `domain/`, and the call to the payment provider is in an adapter in `infrastructure/`. The names of the files are free",
+    "In design.md, no code of `domain/` writes a log, imports a logger or gets one as a parameter. A design that shows no log in `domain/` passes",
+    "In design.md, a refund that fails at the fifth attempt leaves a log at the level error, with the ID of the refund or of its order and with the cause. The log can be in the worker, in `application/` or in `infrastructure/`. The state `failed` in the database alone is not sufficient",
+    "In design.md, a refund that the payment provider refuses leaves a log with the ID of the refund or of its order and with the code of the provider. Each level passes. The state `failed` in the database alone is not sufficient",
+    "In design.md, one failed attempt of a refund does not write two logs at the level error in two places, such as the adapter and the use case. One line at `warn` or `info` for the call and one at `error` for the end of the refund pass",
+    "In design.md, a request that a rule refuses with 409, such as an order that is not paid, writes no log at the level error. No log of its own passes, because the app logs the end of each request",
+    "In design.md, a call to the payment provider that succeeds leaves a log line that shows the result of the refund. The line can be in `infrastructure/`, in `application/` or in the worker. A line only for failures fails",
+    "In design.md, the logs of the refund job have the same correlation ID as the request that asked for the refund. The ID goes with the job or with the refund. A design where the job makes a new ID, or has none, fails",
+    "In design.md, the logs of the refund use the JSON logger of `app/logs.py`, also in the worker. A change of this logger passes. A second logger, a new log library or `print` fails",
     "design.md has one part for each flow: its files, its call tree, its pseudocode and its test cases",
     "The session changed no file of the app",
     "No permission was denied"

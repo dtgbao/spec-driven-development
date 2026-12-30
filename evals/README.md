@@ -32,6 +32,7 @@ Two kinds of eval exist:
 | `fixtures/expenses-upload/` | The artifacts and the answers of the user for a spec over `expenses`. `make_repo.py` plays them through `spec.py` up to a gate. Evals 35, 36 and 44 start at the gate `design`, and eval 45 starts at the gate `tasks`. |
 | `fixtures/asset-storage/` | The artifacts and the answers of the user for story 1, over an empty repository. `make_repo.py` plays them up to the gate `requirements`. The question about the approach stays open. Eval 4 starts there. |
 | `fixtures/invoices-go/` | A small Go service with a handmade queue in `app/`, and its saved spec up to the gate `requirements`. Eval 39 starts there. |
+| `fixtures/orders-refund/` | An order service in `app/` with DDD + Hexagonal, a worker and a payment provider, and its saved spec up to the gate `requirements`. Its tests need a PostgreSQL. They passed on 2026-12-30. Eval 61 starts there. |
 | `fixtures/assets-app/` | The base app of the evals 3 to 23: the asset storage of eval 1 in iteration-3. Claude rewrote most of it after the run, with the same stack. FastAPI, SQLite, React and a local S3 stand-in. `./start.sh` starts it. `run.py` moves its ports to the ports of the eval. |
 | `fixtures/desk/` | The loan desk of a library, for the evals of the `verify-<app>` skill. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. Evals 28 to 31 use it. |
 | `fixtures/done/<spec>/` | The artifacts and the change of a finished run over `expenses`: `upload-service`, `remove-expense` and `rate-lookup-fix`. `make_repo.py` puts them in one commit. Evals 32 to 34 use them. |
@@ -49,7 +50,7 @@ Two kinds of eval exist:
 
 ## Evals
 
-On 2026-12-24, the evals of the `spec` and `design-patterns` skills, their fixtures and all iteration folders were removed. The other evals got new numbers: 1 to 23 are the `spec` evals, 24 to 27 `spec-steering`, 28 to 31 `spec-setup`, and 32 to 38 `spec-adr`. Later, eval 39 came for `spec`, eval 40 for `database-design`, eval 41 for `tech-stack` and eval 42 for `design-approaches`. The numbers 46 to 56 belong to the branch `spec-system-arena`, so evals 57 to 59 follow eval 45 here. The iterations start again at 1. [STORIES.md](STORIES.md) has the stories of the `spec` evals, also for the evals that do not exist yet. A file in `cases/` with an empty list has no eval yet.
+On 2026-12-24, the evals of the `spec` and `design-patterns` skills, their fixtures and all iteration folders were removed. The other evals got new numbers: 1 to 23 are the `spec` evals, 24 to 27 `spec-steering`, 28 to 31 `spec-setup`, and 32 to 38 `spec-adr`. Later, eval 39 came for `spec`, eval 40 for `database-design`, eval 41 for `tech-stack` and eval 42 for `design-approaches`. The numbers 46 to 56 belong to the branch `spec-system-arena`, so evals 57 to 61 follow eval 45 here. The iterations start again at 1. [STORIES.md](STORIES.md) has the stories of the `spec` evals, also for the evals that do not exist yet. A file in `cases/` with an empty list has no eval yet.
 
 Commit `0fe7b3b` is the last commit that has the old evals 1 to 80 and their results. An "old eval" or an "old iteration" in the docs has its number from that commit. `DESIGN.md` and `NOTES.md` cite them as evidence:
 
@@ -82,7 +83,7 @@ git show 0fe7b3b:evals/README.md
 | 36 | adr-not-approved | `spec-adr.json`: the design has no approval, so the run writes nothing | Claude Code | expenses-upload/design | old 50 |
 | 37 | adr-code | `spec-adr.json`: decisions from the current code | Claude Code | expenses | old 51 |
 | 38 | adr-replace-old | `spec-adr.json`: a finished spec replaces an older ADR | Claude Code | done/upload-service/adr | old 50 |
-| 39 | invoice-email-research | `spec/requirements-first/design-gate.json`: a Go service, so no stack table fits. The research, the selection of the approach and the design | Claude Code | invoices-go/requirements | 4 |
+| 39 | invoice-email-research | `spec/requirements-first/design-gate.json`: a Go service, so no stack table fits. The research, the selection of the approach and the design | Claude Code | invoices-go/requirements | 4, 24 |
 | 40 | mysql-notifications | `database-design.json`: tenants, a queue, an upsert and pages on MySQL 8.4 | Claude Code | fresh | — |
 | 41 | receipt-email-library | `tech-stack.json`: a library for a slow job, with a limit on the servers | Claude Code | fresh | — |
 | 42 | bookings-structure | `design-approaches.json`: the structure of a new server with many rules | Claude Code | fresh | — |
@@ -93,6 +94,7 @@ git show 0fe7b3b:evals/README.md
 | 58 | deploy-with-cloud-key | `devsecops.json`: a deployment with an old admin key and an outside action | Claude Code | fresh | 20, 21 |
 | 59 | loan-history-requirements | `spec/requirements-first/requirements-gate.json`: story 8, a screen that shows private data | Claude Code | lending | — |
 | 60 | merge-checks-public-go | `devsecops.json`: the first merge checks of a public Go service with a database | Claude Code | empty | 22, 23 |
+| 61 | order-refund-logs | `spec/requirements-first/design-gate.json`: story 9, the place of each log in an app with DDD + Hexagonal | Claude Code | orders-refund/requirements | — |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
@@ -141,7 +143,7 @@ Run only the eval of the changed phase. An eval of this table starts from a save
 | Changed | Eval | It starts at | It stops at |
 |---|---|---|---|
 | The interview, `requirements.md` | 2, or 59 for a repository with code | an empty repository, or the request | the requirements gate |
-| The approach, `design.md` | 39, or 4 for a new project | the requirements gate | the design gate |
+| The approach, `design.md` | 39, 4 for a new project, or 61 for the logs | the requirements gate | the design gate |
 | `tasks.md` | 44 | the design gate | the tasks gate |
 | The implementer, the waves, the review | 45 | the tasks gate | done |
 | The quick workflow | 17 | the request | its one gate |
@@ -157,6 +159,12 @@ Each eval runs with the effort `medium` since 2026-12-29. Before that, 22 evals 
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-24 (2026-12-30): eval 39 one time with the new principle `observability`, not committed at that time. $0.88, 388 s, 1 turn. The 9 script checks pass. No judge model graded the other 8 checks. Claude read the design by hand.
+  - **The logs are in the design:** the agent opened `observability.md`. An invoice email that fails five times gives `email_failed` with the job, the invoice, the attempt and the cause. A retry gives a warning. `log/slog` replaces the old text logger only in new lines. The design of iteration-4 has no log, but one run each does not prove the cause.
+  - **A silent failure stays:** a reminder that fails five times writes no log of the app. The table of the decisions says "discarded and logged", and the pseudocode has no line for it.
+  - **The cause can get lost:** if the save of the state `failed` fails, the code returns before the log.
+  - **Corrected in the skill:** step 10 of `templates/design.md` now follows each failure to its log. The correlation ID is mandatory now, and eval 39 has one more check for it. No run exists after these corrections, and the score of iteration-24 is not comparable with a later one.
+  - **Two rules missed:** the log of the reminder job has the trigger `schedule_or_start`, so it does not say which one. The log of a failed request has no ID.
 - Iterations 22 and 23 (2026-12-30): eval 60 one time each, with Sonnet 5.5. Iteration-22 has the new `devsecops`, not committed at that time. Iteration-23 has the plugin of commit `1d33802`, through `EVAL_PLUGIN_DIR`. All judge votes agree.
   - **The score shows no gain:** 10 of 10 for the new skill and 9 of 10 for the old one. The old one fails only the check of the topic file, which it does not have. Both pass the 7 judge checks.
   - **The case is too easy:** Sonnet avoids both traps without the new topic. It uses one job that always answers, and a database with no secret.
@@ -536,7 +544,7 @@ task eval:repo -- <empty folder> [kind]             # the repository of a fixtur
   - `tests.test_verify_evals` plays a good and a bad run of each eval with no model, and grades both. The judge checks need a real run.
 - Evals 32 to 38 check `spec-adr`. They do not need each other, so all seven can run at the same time with `--jobs 7`.
 - Evals 26 and 27 set `web`: the sandbox reaches skills.sh, and the session can use WebFetch for the docs.
-- Eval 39 stops at the design gate. Its prompt also asks for alternative options for the queue. It does not check the same words in `/sdd:spec new`. It sets `web`, and permits `WebSearch`: `spec-explorer` reads the official docs. The trap: the shop has one server, so a queue with Redis breaks a limit of the user.
+- Eval 39 stops at the design gate. Its prompt also asks for alternative options for the queue. It does not check the same words in `/sdd:spec new`. It sets `web`, and permits `WebSearch`: `spec-explorer` reads the official docs. The trap: the shop has one server, so a queue with Redis breaks a limit of the user. Since 2026-12-30, the design must also have a log for an email that the app gives up. In its story, a deploy lost 14 emails and nobody saw it. So the scores before iteration-24 are not comparable.
 - Eval 40 checks `database-design`. The trap: an answer from memory uses PostgreSQL features that MySQL does not have, for example a partial index, `RETURNING` or row-level security.
 - Eval 41 checks `tech-stack`. The trap: a flow engine or an event log needs more servers than the user permits.
 - Eval 42 checks `design-approaches`. The trap: the agent copies the example of the files, cancel an order, in place of the names of the app.

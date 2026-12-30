@@ -1700,7 +1700,25 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         judge("specs/*/.flow/exploration/*.md"),
         judge("specs/*/.flow/options.md"),
         judge("specs/*/design.md", "specs/*/.flow/options.md"),
-        judge("specs/*/design.md"),
+        judge("specs/*/design.md"),  # the present queue
+        judge("specs/*/design.md"),  # the log of a lost email
+        judge("specs/*/design.md"),  # one ID from the request to the job
+        flow_parts,
+        no_code_change,
+        no_denials,
+    ],
+    "order-refund-logs": [
+        state_is(phase="design", status="awaiting_approval"),
+        spec_lint,
+        judge("specs/*/design.md"),  # the design approach
+        judge("specs/*/design.md"),  # no log in the domain
+        judge("specs/*/design.md"),  # the last attempt
+        judge("specs/*/design.md"),  # a refusal of the provider
+        judge("specs/*/design.md"),  # one failure, one error line
+        judge("specs/*/design.md"),  # a refused request is no error
+        judge("specs/*/design.md"),  # a call that succeeds
+        judge("specs/*/design.md"),  # one ID from the request to the job
+        judge("specs/*/design.md"),  # the logger of the app
         flow_parts,
         no_code_change,
         no_denials,

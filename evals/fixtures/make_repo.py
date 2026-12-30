@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a Git repository of a fixture app.
 
-Usage: make_repo.py TARGET_DIR [lending|fresh|shop|expenses|assets-app|expenses-upload/<gate>|asset-storage/<gate>|invoices-go/<gate>|desk/<variant>|done/<spec>|steering/<id>]
+Usage: make_repo.py TARGET_DIR [lending|fresh|shop|expenses|assets-app|expenses-upload/<gate>|asset-storage/<gate>|invoices-go/<gate>|orders-refund/<gate>|desk/<variant>|done/<spec>|steering/<id>]
 
 lending: the lending library, with a history that explains its rules.
 fresh:   a new project: manifests with pinned versions, no code. One commit.
@@ -16,6 +16,8 @@ expenses-upload/<gate>: expenses, and .specs/upload-service at the open gate req
 asset-storage/<gate>: an empty repository, and .specs/asset-storage at the open gate requirements.
 invoices-go/<gate>: a small Go service with a handmade queue, and .specs/invoice-email at the open gate requirements.
          The plugin has no stack table for Go. No test builds the service, so it has no go.sum.
+orders-refund/<gate>: an order service with DDD + Hexagonal, a worker and a payment provider, and .specs/order-refund at the open gate
+         requirements. The API writes one JSON line for each request. The worker and the calls to outside write none.
 desk/<variant>: the loan desk of a library, for the evals of the verify-<app> skill. Standard library only, so it starts in the
          sandbox. desk-data.json is the data of the developer: Git ignores it, and a verify run must not change it.
          cli: a command line. web: a web page. playwright: web, with Playwright tests. broken: cli, which does not start.
@@ -96,6 +98,15 @@ SAVED["invoices-go"] = (
     (
         "Our deploys lose the emails of invoices. Send each invoice email also after a restart or a failure of the mail server, "
         "and send one reminder each morning for an invoice that is not paid."
+    ),
+    {"understanding": "Yes, that is correct.", "requirements": "Yes, I approve requirements.md. No analysis."},
+)
+SAVED["orders-refund"] = (
+    "order-refund",
+    "requirements-first",
+    (
+        "The staff makes each refund by hand at the page of the payment provider. Let them ask our order service for the refund of a "
+        "paid order, and give the money back also if the provider is down for some time."
     ),
     {"understanding": "Yes, that is correct.", "requirements": "Yes, I approve requirements.md. No analysis."},
 )
@@ -197,6 +208,15 @@ def invoices_go(repo: Path) -> None:
     git(repo, "init", "-q", "-b", "main")
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "Send each invoice by email\n\nThe queue keeps the answer fast.", date="2026-09-14")
+
+
+def orders_refund(repo: Path) -> None:
+    ignored = shutil.ignore_patterns("__pycache__", ".venv", ".*_cache")  # a developer can have started the app here
+    shutil.copytree(FIXTURES / "orders-refund/app", repo, dirs_exist_ok=True, ignore=ignored)
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", "-A")
+    message = "Add the order service\n\nThe rules change often, so they need tests with no database."
+    git(repo, "commit", "-q", "-m", message, date="2026-11-09")
 
 
 def shop_app(repo: Path) -> None:
@@ -311,7 +331,9 @@ def no_offers(repo: Path, *languages: str) -> None:
 
 def saved_spec(repo: Path, fixture: str, gate: str) -> None:
     """Play the saved artifacts through spec.py, up to the open gate."""
-    {"asset-storage": empty, "invoices-go": invoices_go, "shop-core": shop_app}.get(fixture, expenses)(repo)
+    {"asset-storage": empty, "invoices-go": invoices_go, "orders-refund": orders_refund, "shop-core": shop_app}.get(
+        fixture, expenses
+    )(repo)
     new = fixture == "asset-storage"  # no source code exists
     if not new:
         no_offers(repo, *{"invoices-go": ["Go"], "shop-core": ["Python", "TypeScript"]}.get(fixture, ["Python"]))

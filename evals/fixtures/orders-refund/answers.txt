@@ -1,0 +1,12 @@
+== understanding
+Q: Why do you need this now?
+A: A person makes each refund by hand at the page of the payment provider. Each one takes ten minutes, and there are about 30 a day.
+
+Q: How old can a payment be for a refund?
+A: 90 days at most.
+
+Q: What if the payment provider does not answer?
+A: Try again, 5 attempts in total. Then the refund has failed. If the provider refuses it, do not try again.
+
+Q: Can a customer get a part of the money?
+A: No, only the full price.

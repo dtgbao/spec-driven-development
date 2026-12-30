@@ -1,0 +1,6 @@
+- **Outcome:** The staff gives the money of an order back with one request to the service, also if the payment provider is down for some time.
+- **User:** The staff of the shop, who make about 30 refunds a day. The staff page calls the service.
+- **Why now:** A person makes each refund by hand at the page of the payment provider, and each one takes ten minutes.
+- **Success criteria:** A staff member asks for a refund, and the customer gets the money with no work by hand. Typical input: one paid order of 20 to 200 EUR. No customer gets the money two times.
+- **Constraint:** Only a payment of the last 90 days can go back. A refund has 5 attempts in total.
+- **Out of scope:** A refund of a part of the price, an email about the refund, the staff page and its login.

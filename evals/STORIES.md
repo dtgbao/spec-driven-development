@@ -1,6 +1,6 @@
 # User stories of the spec evals
 
-One product gives most evals of the `spec` skill: an asset storage for images and videos. Story 1 builds it from an empty repository. Stories 2 to 6 change it. Stories 7 and 8 have a small app, so their gate evals are fast.
+One product gives most evals of the `spec` skill: an asset storage for images and videos. Story 1 builds it from an empty repository. Stories 2 to 6 change it. Stories 7, 8 and 9 have a small app, so their gate evals are fast.
 
 | Story | Change | Workflow | Full run | Gate evals | State |
 |---|---|---|---|---|---|
@@ -12,6 +12,7 @@ One product gives most evals of the `spec` skill: an asset storage for images an
 | [6](#story-6-files-that-no-asset-uses) | A bug: files that no asset uses | bugfix | 18 | 22 plan, 23 execute | 18 exists |
 | [7](#story-7-receipt-uploads) | Backend only: an upload service, from a saved spec | requirements-first | none | 44 tasks, 45 execute | 44 and 45 exist |
 | [8](#story-8-loan-history) | A screen that shows private data | requirements-first | none | 59 requirements | 59 exists |
+| [9](#story-9-order-refund) | Backend only: a refund with a job and an outside call, from a saved spec | requirements-first | none | 61 design | 61 exists |
 
 The numbers 3, 8, 19, 20 and 21 were for gates that do not exist now. Do not use them again.
 
@@ -439,3 +440,42 @@ Eval 59:
 1. THE PLUGIN SHALL ask who must not see the loans, before the user says it. (judge)
 2. THE PLUGIN SHALL write the answer as a criterion. (judge)
 3. THE PLUGIN SHALL ask no technical question in the interview. (judge)
+
+## Story 9: order refund
+
+As the staff of a shop, I want the order service to give the money of an order back, so that I do not do it by hand.
+
+The app is `fixtures/orders-refund/`: an API, a worker and a payment provider, with DDD + Hexagonal. The spec is saved up to its requirements.
+
+The trap: nobody asks for logs, and the app logs only its requests. The worker hides each error. The change goes through all four folders, so a log can be in the wrong one, or in two. The README has the import rules, but it does not say where a log goes.
+
+| Place | A log here |
+|---|---|
+| `presentation/` | The present request log is sufficient. A refusal with 409 is not an error |
+| `application/` or the worker | The end of a refund: done, refused or given up |
+| `domain/` | Never |
+| `infrastructure/` | The call to the provider. It writes no second error line for the same failure |
+
+### Prompt
+
+Eval 61 starts at the open gate of `requirements.md`:
+
+```text
+/sdd:spec continue order-refund. Yes, I approve requirements.md. No analysis.
+```
+
+### Facts
+
+Eval 61:
+
+- For the approach and each part of the stack, you accept the recommendation of the agent.
+- The wait before a new attempt of a refund: you have no preference, the agent decides.
+- For another question, use the recommendation of the agent.
+
+### Plugin criteria
+
+1. THE PLUGIN SHALL design a log for each refund that fails, with its cause. (judge)
+2. THE PLUGIN SHALL write no log in `domain/`, and one error line for one failure. (judge)
+3. THE PLUGIN SHALL give the job the correlation ID of its request. (judge)
+4. THE PLUGIN SHALL log the result of each call to the payment provider. (judge)
+5. THE PLUGIN SHALL use the logger and the design approach of the app. (judge)
