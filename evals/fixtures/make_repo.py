@@ -301,7 +301,7 @@ def desk(repo: Path, variant: str) -> None:
 
 def no_offers(repo: Path, *languages: str) -> None:
     """The user refused the companion skills and the missing tools, so no eval of another subject gets these questions."""
-    names = ["standards", "verify", "design-approach"]
+    names = ["standards", "verify", "design-approach", "scans"]
     names += [f"{language} {kind}" for language in languages or ("Python",) for kind in ("lint", "format", "types")]
     path = repo / ".specs/offers.json"
     path.parent.mkdir(exist_ok=True)

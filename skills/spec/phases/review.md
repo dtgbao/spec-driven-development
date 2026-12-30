@@ -1,6 +1,6 @@
 # Phase: review
 
-The review has two axes. Spec: does the code do what the spec asks? Standards: does the code obey the documented standards of the repository? One `spec-reviewer` does each axis, each with a fresh context, so that one axis does not hide the other.
+The review has two axes. Spec: does the code do what the spec asks? Standards: does the code obey the documented standards of the repository, and is it safe? One `spec-reviewer` does each axis, each with a fresh context, so that one axis does not hide the other.
 
 **The quality bar:** the change is ready to merge when no blocker is open. A blocker is a P0 or P1 finding with one of these reasons:
 
@@ -8,7 +8,7 @@ The review has two axes. Spec: does the code do what the spec asks? Standards: d
 |---|---|
 | `flow` | A main flow of `Success Criteria` fails for a typical input, or a measured result is not reached |
 | `data` | In normal use, a user loses data or sees the data of another user |
-| `security` | A security hole |
+| `security` | A person can do or read what the spec does not permit |
 | `build` | The app does not build or start, or a test fails |
 
 Each other finding is later work. It does not stop the merge, and it needs no question.

@@ -560,7 +560,7 @@ flowchart TD
 |---|---|
 | `flow` | A main flow, a typical input or a measured result of `### Success Criteria` fails |
 | `data` | In normal use, a user loses data or sees the data of another user |
-| `security` | A security hole |
+| `security` | A person can do or read what the spec does not permit |
 | `build` | The app does not build or start, or a test fails |
 
 | Finding | Result |
@@ -993,7 +993,7 @@ The app of the first full run of eval 1 had no linter, no formatter and no type 
 | Where | What runs | On which files |
 |---|---|---|
 | Hook of the agent, after an edit | format, lint | The edited file. Format only a new file, or a file that was formatted in the last commit |
-| Hook before a commit | format, lint, types, Gitleaks | Staged files. The type check reads the full project |
+| Hook before a commit | format, lint, types, a scan for secrets | Staged files. The type check reads the full project |
 | Final task, after the full suite | lint, format, types | The full project. Only a file that this spec changed can stop the task |
 
 - **New project:** the user selects the tools in the library list, and `approach --add` records them. The tables of `tech-stack` have the rows Lint, Format and Types.

@@ -72,6 +72,8 @@ EXPLORERS = 3  # the most explorers at the same time
 ROUTES = {  # the skills next to this one. A user can install spec alone, so route checks the file
     "STACK": SKILL.parent / "tech-stack" / "SKILL.md",
     "APPROACHES": SKILL.parent / "design-approaches" / "SKILL.md",
+    "SECURITY": SKILL.parent / "app-security" / "SKILL.md",
+    "DEVSECOPS": SKILL.parent / "devsecops" / "SKILL.md",
 }
 COMPANIONS = {  # the skills that make something for the repository of the user. Each one can be absent
     "standards": STEERING_SKILL,
@@ -79,10 +81,12 @@ COMPANIONS = {  # the skills that make something for the repository of the user.
     "design-approach": ADR_SKILL,
 }
 ASKED_FIRST = ("standards", "verify")  # the user gets these offers before the design
+SCANS = "scans"  # the agent decides if this offer applies, so nothing waits for its answer
 GIVES = {  # what a companion skill gives, for the offer or the recommendation
     "standards": "spec-steering writes the coding standards that each agent obeys",
     "verify": "spec-setup writes a skill that starts the app and uses it as a user does, at the end of each spec",
     "design-approach": "spec-adr records the decisions, so that the next spec follows them",
+    SCANS: "scanners for secrets, code and packages. Only for accounts, payments, private data or a CI file",
 }
 OFFERS = ".specs/offers.json"  # the answers of the user that hold for the repository, so that no later spec asks again
 DIFF_LINES = 200  # of the gate of a sync. The file has the rest
@@ -625,6 +629,10 @@ def open_offers(store: Store, state: dict) -> list[str]:
     return [n for n in names if n.lower() not in no and n not in state["offers"]]
 
 
+def scans_open(store: Store, state: dict) -> bool:
+    return state["workflow"] != "bugfix" and "offers" in state and SCANS not in answers(store)
+
+
 def need_offers(store: Store, state: dict) -> None:
     """The user answers each offer before the design. A new project has its own round for them."""
     read_facts(store, state)
@@ -674,23 +682,24 @@ def cmd_offer(store: Store, a) -> None:
         read_facts(store, state)
         open_ = open_offers(store, state)
         if not (a.yes or a.no or a.add):
-            print(
-                "\n".join(f"OFFER {n}{': ' + GIVES[n] if n in GIVES else ' has no tool'}" for n in open_) or "NO OFFER"
-            )
-            print("".join(f"{l}\n" for l in route("STACK") if {*open_} & {*state["missing"]}), end="")
+            scans = [SCANS] * scans_open(store, state)
+            lines = [f"OFFER {n}{': ' + GIVES[n] if n in GIVES else ' has no tool'}" for n in [*open_, *scans]]
+            lines += route("STACK") if {*open_} & {*state["missing"]} else []
+            lines += route("DEVSECOPS") if scans else []
+            print("\n".join(lines or ["NO OFFER"]))
             return
         quote = last_answer(text)
         named = [*a.yes, *a.no, *(x.partition("=")[0].strip() for x in a.add)]
-        problems = [f"{n} is not an offer" for n in [*a.yes, *a.no] if n not in {*open_, *COMPANIONS}]
+        problems = [f"{n} is not an offer" for n in [*a.yes, *a.no] if n not in {*open_, *GIVES}]
         problems += [f"{n} has two answers" for n in dict.fromkeys(named) if named.count(n) > 1]
-        problems += [f"--yes {n} names no tool. Use --add '{n}=<tool>'" for n in a.yes if n not in COMPANIONS]
+        problems += [f"--yes {n} names no tool. Use --add '{n}=<tool>'" for n in a.yes if n not in GIVES]
         if problems:
             raise Stop("; ".join(problems) + ".", 2)
         before, lease = step(state), state["lease"]
         for n in a.no:
             keep_answer(store, n, "no", quote)
-        if "design-approach" in a.yes:  # a script cannot see if a decision record holds it
-            keep_answer(store, "design-approach", "yes", quote)
+        for n in {"design-approach", SCANS} & {*a.yes}:  # a script cannot see if the repository has the result
+            keep_answer(store, n, "yes", quote)
         state["offers"] |= dict.fromkeys((n for n in a.yes if n in ASKED_FIRST), "yes")
         wait = [*state["wait"], *(n for n in a.yes if n in ASKED_FIRST)]
         state["wait"] = [n for n in dict.fromkeys(wait) if n not in a.no]
@@ -798,7 +807,7 @@ def find_commands(store: Store, state: dict) -> list[str]:
     out = [] if test_commands(state) or state.get("no_suite") else ["FIND the test commands"]
     if state.get("tools", {}) is None:
         out.append("FIND the lint, format and type commands")
-        out += [f"NO {k}" for k, v in answers(store).items() if v["answer"] == "no" and k not in COMPANIONS]
+        out += [f"NO {k}" for k, v in answers(store).items() if v["answer"] == "no" and k not in GIVES]
     return out
 
 
@@ -867,7 +876,7 @@ def cmd_research(store: Store, a) -> None:
     with store.edit() as state:
         read_facts(store, state)
         early = step(state) == "understand" and state["workflow"] in ("requirements-first", "quick")
-        if early and not set(needs) <= set(state["missing"]):
+        if early and not set(needs) <= {*state["missing"], SCANS}:
             raise Stop("a library or an approach comes after the requirements. Park the wish: spec.py park", 2)
         state["research"] = list(dict.fromkeys([*state.get("research", []), *needs]))
         needs = [n for n in state["research"] if n in needs or option_gaps(store, [n])]
@@ -3216,6 +3225,7 @@ def write_review_briefs(store: Store, state: dict) -> list[Path]:
             folder, rules = standard_rules(store, state, changed_files(store, state))
             lines += [f"RULES {folder}"] * bool(folder) + [f"RULE {r}" for r in rules]
             lines += shared(state)
+            lines += [*route("SECURITY"), *route("DEVSECOPS")]
             lines.append(f"SMELLS {SKILL / 'templates' / 'smells.md'}")
         if n > 1 and review_path(store, n - 1).is_file():
             lines.append(f"PREVIOUS {store.rel(review_path(store, n - 1))}")
@@ -3824,7 +3834,7 @@ def parser() -> argparse.ArgumentParser:
             ["text"],
             {"nargs": "?", "help": 'what you offered and the exact answer, or "-". With no text: the open offers'},
         ),
-        (["--yes"], {"action": "append", "default": [], "choices": list(COMPANIONS)}),
+        (["--yes"], {"action": "append", "default": [], "choices": list(GIVES)}),
         (["--no"], {"action": "append", "default": [], "metavar": "OFFER"}),
         add_tool,
     )

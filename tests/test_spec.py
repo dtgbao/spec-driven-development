@@ -1532,6 +1532,9 @@ class Checks(Flow):
             "--yes",
             "standards",
         )
+        out = self.ok("offer")  # nothing waits for this offer, because the agent decides if it applies
+        self.assertRegex(out, r"\AOFFER scans: .+\nDEVSECOPS .+/devsecops/SKILL\.md\n\Z")
+        self.ok("offer", self.QA, "--no", "scans")
         self.assertEqual(self.ok("offer").strip(), "NO OFFER")
         self.assertEqual(self.state["checks"], {"want": ["lint", "format"], "add": ["Python format=Ruff"]})
         self.assertIn("A: format only", (self.work / "interview.md").read_text())
@@ -1553,6 +1556,19 @@ class Checks(Flow):
         self.assertIn("NO python types\n", (self.work / "briefs/explore-behavior.md").read_text())
         self.note(TESTS + "**Tools:** none\n**Missing:** `Python Types`, `Python types`\n")
         self.assertEqual(self.ok("offer").strip(), "NO OFFER")
+
+    def test_a_yes_to_the_scans_holds_for_the_repository(self):
+        self.put(".specs/offers.json", json.dumps({n: {"answer": "no"} for n in ("standards", "verify")}))
+        self.ok("new", "--workflow", "requirements-first", "--request", "x")
+        self.ok("explore", "behavior")
+        self.note(TESTS + "**Tools:** lint `make lint`\n")
+        with mock.patch.dict(spec.ROUTES, {"DEVSECOPS": self.repo / "none/SKILL.md"}):  # the skill is not installed
+            self.assertNotIn("DEVSECOPS", self.ok("offer"))
+        self.ok("research", "scans")  # before the agreement, as for a missing tool
+        self.ok("offer", self.QA, "--yes", "scans")
+        self.assertEqual(json.loads((self.repo / ".specs/offers.json").read_text())["scans"]["answer"], "yes")
+        self.assertEqual(self.ok("offer").strip(), "NO OFFER")
+        self.agree()
 
     def test_a_gap_that_a_later_explorer_finds_gets_its_offer(self):
         self.put(".specs/offers.json", json.dumps({n: {"answer": "no"} for n in ("standards", "verify")}))
@@ -1701,6 +1717,8 @@ class ReviewTests(ReviewFlow):
         self.assertRegex(standards, r"SOURCES .* README\.md")
         self.assertIn("templates/smells.md", standards)
         self.assertNotIn("PREVIOUS", standards)
+        self.assertRegex(standards, r"\nSECURITY .+/app-security/SKILL\.md\nDEVSECOPS .+/devsecops/SKILL\.md\n")
+        self.assertNotIn("SECURITY", spec)
 
     def test_gate_needs_both_axes_in_the_right_form(self):
         self.done()
@@ -2752,7 +2770,14 @@ class Quick(Flow):
         self.assertIn("templates/rules.md", self.brief)
         folder = Path(re.findall(r"^PRINCIPLES (.+)$", self.brief, re.MULTILINE)[0])
         self.assertTrue((folder / "spec/principles/modules.md").is_file())  # the folder only, not a list of files
-        for skill in ("design-patterns", "database-design", "tech-stack", "design-approaches"):
+        for skill in (
+            "design-patterns",
+            "database-design",
+            "tech-stack",
+            "design-approaches",
+            "app-security",
+            "devsecops",
+        ):
             self.assertTrue((folder / skill / "SKILL.md").is_file(), skill)
         self.assertNotIn("REPORT", self.brief)
         self.artifact("requirements")

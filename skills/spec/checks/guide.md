@@ -35,7 +35,7 @@ Look at the help of the installed version before you write a command. Your memor
 
 ## Hook before a commit
 
-A hook tool that the repository has stays: add the jobs to it. Else use Lefthook. It runs format and lint on the staged files, the type check on the full project, and Gitleaks. It runs no tests and no check of the dependencies.
+A hook tool that the repository has stays: add the jobs to it. Else use Lefthook. It runs format and lint on the staged files, the type check on the full project, and a scan for secrets. A repository with a scanner for secrets keeps it. It runs no tests and no check of the dependencies.
 
 ```yaml
 # lefthook.yml
@@ -56,7 +56,9 @@ pre-commit:
       glob: "*.{ts,tsx}"
       run: npx tsc --noEmit
     - name: secrets
-      run: gitleaks git --pre-commit --staged --redact --no-banner
+      run: >-
+        bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color
+        --src-prefix=a/ --dst-prefix=b/ | betterleaks stdin --git-diff --redact --no-banner'
 ```
 
 - The setup command of the README also runs `lefthook install`.
@@ -87,8 +89,13 @@ Codex runs a new hook only after the user trusts it with `/hooks`. Tell the user
 
 ## CI
 
-If a CI file exists, the task adds the same check commands to it. If there is none, the task makes none.
+If a CI file exists, the task adds the same check commands to it. If there is none, the task makes none, unless the request asks for it.
 
-## Semgrep
+## Scans
 
-Offer it only if the project has accounts, payments or private data. It is one more command in `lint`: `semgrep scan --error --config auto`.
+Only for a yes to the offer `scans`. The answer names each scanner.
+
+- The scanner of the code is one more command in `lint`.
+- The scanner of the packages runs in the CI file, if there is one. Else it is a command of the README.
+- CI also runs the scan for secrets, because a person can skip a hook.
+- The scans find old problems at the first run. Report them, and correct none in this task.

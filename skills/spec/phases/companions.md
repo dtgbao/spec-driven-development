@@ -16,10 +16,12 @@ Run `TOOL offer <name>` after the explorers. It prints one line for each offer w
 | `standards` | The skill `coding-standards`, from `spec-steering` | Another session writes it. The interview goes on, and only the design waits |
 | `verify` | The skill `verify-<app>`, from `spec-setup verify` | Another session writes it. Each spec then ends with a run of the real app |
 | `<language> lint`, `format` or `types` | A tool that the repository does not have | The first task of this plan adds the tool, a hook before each commit and a hook for the agent. Old files stay as they are |
+| `scans` | Scanners for secrets, for the code and for the packages | The first task adds them to the hook, to the lint command, and to the CI file if there is one |
 
 - For a missing tool, the options are in the rows `Lint`, `Format` and `Types` of the platform tables. The `STACK` line has their index. With no line or no table, run `TOOL research <name> "<language> <kind>"`.
 - A tool that exists stays. Never offer to replace it.
-- If the project has accounts, payments or private data, also offer Semgrep.
+- Offer `scans` only if the project has accounts, payments or private data, or if a CI file exists. Else do not ask, and record nothing. It is one question: each scanner, its stage, and what stops a merge. The `DEVSECOPS` line has the table: read `references/scanners.md` next to it. With no line, run `TOOL research <name> scans`. A scanner that the repository has stays.
+- Record a yes with `--yes scans`. The `Q:` text names each scanner and its stage, because the design reads it there.
 
 ## 2. Ask and record
 

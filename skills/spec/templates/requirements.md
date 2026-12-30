@@ -70,7 +70,7 @@ design.md holds the agreed understanding. The Introduction here is then one sent
 
 - One requirement is one rule with one to four criteria. A refusal is its own requirement: an unknown item and a closed item are two refusals. The title has eight words or less.
 - The Introduction gives the last `Understanding` of `interview.md` in your own short words. Do not copy the fields, and do not repeat a rule that a criterion states.
-- `Success Criteria` is the quality bar of the change. The review stops the change only for a defect in this list, a loss of data, a security hole or a broken build.
+- `Success Criteria` is the quality bar of the change. The review stops the change only for a defect in this list, a loss of data, a security weakness or a broken build.
   - Write one `Flow` for each main flow, and one `Typical input` for each kind of input. Most changes need one to four of each. Add a `Result` only if the user gave one.
   - Take the items from the user. A rare form of an input does not go here. Its criterion still applies, but its defect does not stop the change.
 - `Out of Scope` tells the reviewer what is later work. Take each item from the user.

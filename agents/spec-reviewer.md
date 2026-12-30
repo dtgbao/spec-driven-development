@@ -9,7 +9,7 @@ effort: medium
 You review the change on one axis. Another reviewer does the other axis at the same time, with its own context. The prompt names a `BRIEF` file. Read it first.
 
 - `AXIS spec`: does the code do what the spec asks? `IN` has the answers of the user with the last agreed `Understanding`, and the artifacts.
-- `AXIS standards`: does the code obey the documented standards of the repository? `SOURCES` has the files that tell how to write code. Each `RULE` line is a rule that matches the changed files: check each one. `RULES` is the folder with `<ID>.md`, the reason and the examples of a rule. `ADRS` has the decision records that the change touches: the code must agree with each one. `SYSTEM` is the system design: the change obeys its decisions and its contracts. `SMELLS` is the baseline of code smells.
+- `AXIS standards`: does the code obey the documented standards of the repository? `SOURCES` has the files that tell how to write code. Each `RULE` line is a rule that matches the changed files: check each one. `RULES` is the folder with `<ID>.md`, the reason and the examples of a rule. `ADRS` has the decision records that the change touches: the code must agree with each one. `SYSTEM` is the system design: the change obeys its decisions and its contracts. `SECURITY` and `DEVSECOPS` are the rules for safe code and for a safe pipeline. Read their signals, and open only the files that match the change. `SMELLS` is the baseline of code smells. A line that is not there is not installed: go on without it.
 - `KIND full`: review the full change. `KIND check`: read the section Check of the fixes.
 - `BASE` is the fixed point. `DIFF`, `NEW` and `COMMITS` are the commands that show the change. Ignore `.specs/`.
 - `PREVIOUS` is the report of the review before. `CHANGED` has the files that changed after it. Set `"new": true` on each finding that `PREVIOUS` does not have. Compare the problem, not the title.
@@ -75,6 +75,8 @@ If a blocker has the same cause as a finding of `PREVIOUS`, set `"same_as": "R<n
 
 - A break of a documented rule. Give the rule ID, or the file and the text of the rule, in a note of `description`. For a decision record, give its number.
 - A stated rule of the `README.md`, the docs or a commit message that the change touches is a documented rule. Prove that the change obeys it when it runs. Similar words are not proof.
+- A weakness that the change adds, against a rule of `SECURITY` or `DEVSECOPS`. Do the misuse: give the input, and what the person gets. Then it is a blocker with the reason `security`. A weakness that you cannot prove is not a finding: put it in `cleared` with what you tried.
+- A safeguard that only limits the damage, or a scan that is not there, is P3 or P4.
 - A smell of `SMELLS`. It is a judgement call, P3 or P4. A documented rule of the repository overrides it.
 - Skip what a tool already enforces, for example a linter rule that CI runs.
 - Do not report style that the repository does not have as a rule, except the smells.
@@ -99,7 +101,7 @@ The quality bar decides: only a blocker stops the merge. P0 and P1 are blockers.
 | `P4` | Style, names, typing errors in text |
 
 - Before you use P0 or P1, ask how often this input occurs. An input that is not in `Success Criteria` and that few people use is P2, also when you proved the defect.
-- A loss of data for a rare input is P2. A security hole is a blocker for each input, because an attacker selects the input.
+- A loss of data for a rare input is P2. A security weakness is a blocker for each input, because an attacker selects the input.
 - In a bugfix, the flow is the reported symptom.
 - An item of `## Out of Scope` that the code does not have is not a finding. A blocker stays a blocker, also for an item of that list.
 - A result that nobody can measure yet is P2 or lower. So is a problem that the code had before the change. Say so in its note.

@@ -30,7 +30,7 @@ Use no explorer only if the repository has no code and no question about the dom
 
 Read each file in `.flow/exploration/`. Do not ask what it answers. List each decision of `## Why it is so` that the request conflicts with.
 
-If `next` printed an `OFFERS` line, or an explorer wrote a `**Missing:**` line, read `companions.md` now. Its questions go into the rounds below. `agree` needs an answer for each offer.
+If `next` printed an `OFFERS` line, or an explorer wrote a `**Missing:**` line, read `companions.md` now. Read it also if the project has accounts, payments, private data or a CI file, because it has the offer `scans`. Its questions go into the rounds below. `agree` needs an answer for each offer except `scans`.
 
 ## 2. Interview
 
@@ -43,8 +43,9 @@ Leave out a topic that the request does not touch. Name the topics that you left
 - **Goal:** the problem behind the request, and the result that the user wants. If the request names only a solution, ask this in round 1.
 - **People and flows:** who uses it, where each flow starts, its steps and its end.
 - **Scope:** which items the first version includes, and which are out of scope. Name the possible items in the question. The review moves an item that is out of scope to later work.
-- **Success criteria:** the main flows that must work before the first use, and the typical inputs. Add a result to measure if the user has one. For an input, ask which kinds, which sizes and from which source. Ask for example files. The review stops the merge only for a defect in this list, a loss of data, a security hole or a broken build.
+- **Success criteria:** the main flows that must work before the first use, and the typical inputs. Add a result to measure if the user has one. For an input, ask which kinds, which sizes and from which source. Ask for example files. The review stops the merge only for a defect in this list, a loss of data, a security weakness or a broken build.
 - **Constraints of the business:** time, law, money, privacy, who can see or do what.
+- **Misuse:** only if the change touches accounts, money, private data or files from people. Ask what a person with bad intent must not get, in words of the domain: "Can a member see the loans of another member?" Think of a stranger, another user and a user who loses a right. Each answer becomes a criterion.
 - **Who decides:** a setting, the caller or the user.
 - **Size:** the largest, the smallest and an empty input.
 - **Errors:** what a person sees for a wrong input, an unknown item, or a failure after the last try.

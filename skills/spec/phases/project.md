@@ -29,7 +29,7 @@ No code uses a library yet, so the user sees the full list. Show it below the ap
 Ask two rounds:
 
 1. The approach, and one question for each main part with a real alternative: the language and framework of the server, the frontend, the database. Show every option that fits in the chat first, as "Show the options" of `SKILL.md` says.
-2. The rest of the list, after you changed it for the answers of round 1: "Do you want these libraries?" Name each one in the question. In the same round, ask one question for each language about its lint, format and type tools. If the project has accounts, payments or private data, also offer Semgrep.
+2. The rest of the list, after you changed it for the answers of round 1: "Do you want these libraries?" Name each one in the question. In the same round, ask one question for each language about its lint, format and type tools. If the project has accounts, payments or private data, also ask about `scans`, as `companions.md` says.
 
 Then write the final list into the `Q:` text, as the table above. Give `approach` one `--add` for each lint, format and type tool that the user selected, for example `--add "Python lint=Ruff"`: the first task then adds these tools. After it, `next` gives the step for the design approach: section 2.
 
