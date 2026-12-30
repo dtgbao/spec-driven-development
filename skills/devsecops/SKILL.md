@@ -28,7 +28,7 @@ If another workflow sent you here, its steps, questions and formats win over the
 Check the files that the user names, and the files that they use. Change nothing, also not in the cloud or on the host.
 
 1. For each job, find the worst result if one outside action, one package or one pull request is bad.
-2. Compare it with the files that match the signal.
+2. Read the files that match its signal, and compare the job with them.
 3. Report a finding only if you can give the way: who does what, and what they get.
 4. For each finding, give the `file:line`, the way, and the fix. Put the largest damage first.
 5. Name the settings that you cannot see in the files, such as the protection of a branch. Ask the user to look.

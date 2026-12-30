@@ -28,7 +28,7 @@ If another workflow sent you here, its steps, questions and formats win over the
 Check the files that the user names, and the code that they reach. For a full repository, ask for the part with the most risk first.
 
 1. Follow each input from its entry to the place where it does something: a query, a command, a file, a page, a request, a tool.
-2. Compare each place with the files that match its signal.
+2. Read the files that match its signal, and compare each place with them.
 3. Report a finding only if you can give the input, the path through the code and the result. Run the proof on a local copy only, never on a system in use.
 4. For each finding, give the `file:line`, the input, what the person gets, and the fix. Put the largest damage first.
 5. Name what you checked and found safe. Name what you did not check.
