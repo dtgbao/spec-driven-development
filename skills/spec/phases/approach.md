@@ -34,7 +34,7 @@ TOOL research <name> "<need, with its platform>" "<need>"
 
 The `STACK` file has the rules and the index of the tables. Read only the tables of the platform. With no `STACK` line, no table exists: use `research` for each need. Do not search the web yourself.
 
-If an explorer wrote a `**Missing:**` line whose gaps have no answer, read `companions.md`. `approach` needs an answer for each offer.
+If an explorer wrote a `**Missing:**` line whose gaps have no answer, read `companions.md`. `approach` needs an answer for each offer except `scans`.
 
 ## 4. Interview
 
