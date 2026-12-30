@@ -44,7 +44,7 @@ class StackTables(unittest.TestCase):
     def test_the_index_names_each_table(self):
         names = re.findall(r"`references/([\w-]+)\.md`", (SKILL / "SKILL.md").read_text(encoding="utf-8"))
         self.assertEqual(sorted(names), sorted(self.tables))
-        self.assertEqual(sorted(stack_check.PACKAGES), sorted(self.tables))
+        self.assertEqual(sorted(stack_check.PACKAGES), sorted([*self.tables, "scanners"]))
 
     def test_each_table_has_its_date_and_a_default_for_each_need(self):
         for name, text in self.tables.items():
@@ -63,9 +63,9 @@ class StackTables(unittest.TestCase):
                     self.assertTrue(known, f"{name}, {need}: {option}")
 
     def test_the_check_script_has_no_other_package(self):
-        for name, packages in stack_check.PACKAGES.items():
-            for library in packages:
-                self.assertIn(library, self.tables[name], name)
+        for name, text in self.tables.items():
+            for library in stack_check.PACKAGES[name]:
+                self.assertIn(library, text, name)
 
     def test_the_order_of_a_row(self):
         use: dict[str, int | None] = {"npm:zustand": 1, "npm:@reduxjs/toolkit": 2, "npm:jotai": None}

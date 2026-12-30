@@ -77,9 +77,9 @@ tasks:
       - '{{.PY}} tests/sql_check.py {{.CLI_ARGS}}'
 
   stack:
-    desc: Compare the tables of tech-stack with the package registries and GitHub
+    desc: Compare the tables of tech-stack and devsecops with the package registries and GitHub
     summary: |
-      Check each library of skills/tech-stack/references/ on its registry:
+      Check each library of tech-stack and each scanner of devsecops on its registry:
 
       - STOP: the library has no maintainer. Remove it
       - ORDER: a later option of the row has more use than an earlier one. Sort the row again
@@ -91,6 +91,7 @@ tasks:
       ```
       task test:stack
       task test:stack -- python
+      task test:stack -- scanners
       task test:stack -- react flutter
       ```
 

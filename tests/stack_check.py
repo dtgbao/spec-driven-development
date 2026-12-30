@@ -1,4 +1,4 @@
-"""Check the libraries of skills/tech-stack/references/ on their registries. The owner of the plugin runs this before a release.
+"""Check the libraries of tech-stack and the scanners of devsecops on their registries. The owner of the plugin runs this before a release.
 
 Usage: python3 -B tests/stack_check.py [table ...]
 
@@ -22,7 +22,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-TABLES = Path(__file__).resolve().parent.parent / "skills/tech-stack/references"
+SKILLS = Path(__file__).resolve().parent.parent / "skills"
+TABLES = SKILLS / "tech-stack/references"
+SCANNERS = SKILLS / "devsecops/references/scanners.md"
 OLD = timedelta(days=548)
 # The name in the table: its registry and its ID. The first name that an option contains is its package.
 PACKAGES: dict[str, dict[str, str]] = {
@@ -244,6 +246,24 @@ PACKAGES: dict[str, dict[str, str]] = {
         "Locust": "gh:locustio/locust",
         "JMeter": "gh:apache/jmeter",
     },
+    "scanners": {
+        "Betterleaks": "gh:betterleaks/betterleaks",
+        "Gitleaks": "gh:gitleaks/gitleaks",
+        "TruffleHog": "gh:trufflesecurity/trufflehog",
+        "Opengrep": "gh:opengrep/opengrep",
+        "Semgrep": "gh:semgrep/semgrep",
+        "CodeQL": "gh:github/codeql",
+        "Trivy": "gh:aquasecurity/trivy",
+        "Grype": "gh:anchore/grype",
+        "OSV-Scanner": "gh:google/osv-scanner",
+        "Checkov": "gh:bridgecrewio/checkov",
+        "Renovate": "gh:renovatebot/renovate",
+        "Dependabot": "gh:dependabot/dependabot-core",
+        "zizmor": "gh:zizmorcore/zizmor",
+        "actionlint": "gh:rhysd/actionlint",
+        "Nuclei": "gh:projectdiscovery/nuclei",
+        "ZAP": "gh:zaproxy/zaproxy",
+    },
 }
 # Parts with no package of their own: a part of the platform or the framework, a server, or a package of the framework.
 PLATFORM = [
@@ -303,9 +323,14 @@ PLATFORM = [
 ]
 
 
+def path(table: str) -> Path:
+    return SCANNERS if table == "scanners" else TABLES / f"{table}.md"
+
+
 def rows(table: str) -> list[tuple[str, list[str]]]:
-    """The rows of a table: (the need, its options)."""
-    lines = [l for l in (TABLES / f"{table}.md").read_text(encoding="utf-8").splitlines() if l.startswith("| ")][1:]
+    """The rows of the first table of a file: (the need, its options)."""
+    text = path(table).read_text(encoding="utf-8").split("|---|---|\n")[1].split("\n\n")[0]
+    lines = [l for l in text.splitlines() if l.startswith("| ")]
     cells = [[c.strip() for c in l.strip("| ").split(" | ")] for l in lines]
     return [(need, options.split(" · ")) for need, options in cells]
 

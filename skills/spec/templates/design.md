@@ -32,6 +32,7 @@ The `PRINCIPLES` line of the brief has the folder of these files. You can read e
 | A desktop app: its windows, its files, its updates | `spec/principles/desktop.md` | User Interface, Implementation |
 | A new or changed table, key, index, query or access rule in an SQL database | `database-design/SKILL.md` | Data Models, Migration and Compatibility, Key Decisions |
 | A route, a login, user input, a file, a secret, private data or a call to a language model | `app-security/SKILL.md`, and the file of each topic that matches | Key Decisions, Implementation, Test Cases |
+| A CI/CD workflow, a Dockerfile, a cloud resource, a deployment, or a scan | `devsecops/SKILL.md`, and the file of each topic that matches | Key Decisions, Files |
 | Conditionals on a type or a state, a subclass for each variant, or an outside class with an interface that the callers cannot use | `design-patterns/SKILL.md` | Key Decisions |
 
 - When two sources disagree, the first in this list wins: the agreed understanding and the criteria, the design approach that the user selected, the `SYSTEM` file, the `ADRS` files, the `STANDARDS` files, the stated rules, the present code, the principles.
