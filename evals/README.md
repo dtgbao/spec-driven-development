@@ -89,8 +89,8 @@ git show 0fe7b3b:evals/README.md
 | 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 to 12, 14 to 17 |
 | 44 | upload-tasks | `spec/requirements-first/tasks-gate.json`: story 7, from the approval of the design to the tasks gate | Claude Code | expenses-upload/design | 13 |
 | 45 | upload-execute | `spec/requirements-first/execute-gate.json`: story 7, from the approval of the tasks to done | Claude Code | expenses-upload/tasks | 13, 14 |
-| 57 | invoice-export-owner | `app-security.json`: a route that checks the login and not the owner | Claude Code | fresh | 20 |
-| 58 | deploy-with-cloud-key | `devsecops.json`: a deployment with an old admin key and an outside action | Claude Code | fresh | 20 |
+| 57 | invoice-export-owner | `app-security.json`: a route that checks the login and not the owner | Claude Code | fresh | 20, 21 |
+| 58 | deploy-with-cloud-key | `devsecops.json`: a deployment with an old admin key and an outside action | Claude Code | fresh | 20, 21 |
 | 59 | loan-history-requirements | `spec/requirements-first/requirements-gate.json`: story 8, a screen that shows private data | Claude Code | lending | — |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
@@ -156,6 +156,10 @@ Each eval runs with the effort `medium` since 2026-12-29. Before that, 22 evals 
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-21 (2026-12-30): evals 57 and 58 one time each at commit `1274118`, 7 of 8 and 8 of 8, $0.10 and $0.15, with Sonnet 5.5. All judge votes agree.
+  - **The correction did not work for eval 57:** the part "Check what exists" now says "Read the files that match its signal". The session had this line, and the agent again opened no topic file.
+  - **The answer is correct in both iterations.** The five judge checks pass. The case is too easy to show if the topic files help.
+  - **A claim with no source:** the answer says that it checked the route "against access control and injection", but it opened neither file.
 - Iteration-20 (2026-12-30): evals 57 and 58 one time each at commit `723cf31`, 7 of 7 each after one correction of a check, with Sonnet 5.5. The judge graded 5 checks of each eval with `sonnet`. The branch `spec-system-arena` made iterations 18 and 19. The two evals had the numbers 46 and 47 in this run, so their transcripts have the old names.
   - **Eval 57:** $0.19, 2 turns, 26 s. The missing owner check is the first finding. The answer says that no SQL injection is possible today. The agent opened no topic file, so this run proves only `SKILL.md`.
   - **Eval 58:** $0.21, 1 turn, 21 s. The key goes first, and the scanner is step 8 of 8. The agent read `pipeline.md` and `pipeline-secrets.md`. It left the commits as `<FULL_SHA>`, with the command that finds them.
