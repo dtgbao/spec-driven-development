@@ -77,12 +77,26 @@ The run of the **Main Flows** in the running app, with evidence. It is required 
 _Avoid_: End-to-end test, manual test, review
 
 **Blocker**:
-A finding of the review that must be fixed before the change is ready. It breaks the **Success Criteria**, loses data, opens a security hole or breaks the build.
+A finding of the review that must be fixed before the change is ready. It breaks the **Success Criteria**, loses data, opens a **Weakness** or breaks the build.
 _Avoid_: Critical bug, P0
 
 **Later Finding**:
 A finding of the review that is not a **Blocker**. It is work for another change.
 _Avoid_: Technical debt, note
+
+### Security
+
+**Weakness**:
+A flaw in the code, the pipeline or the infrastructure that lets a person do or read what the spec does not permit.
+_Avoid_: Vulnerability, hole
+
+**Safeguard**:
+What prevents a **Weakness**, or limits its damage.
+_Avoid_: Control, mitigation
+
+**Scan**:
+A run of a tool that looks for a **Weakness** in code, dependencies, images or infrastructure files.
+_Avoid_: Security gate, check
 
 ### Helper skills
 
@@ -95,5 +109,5 @@ One question about a **Companion Skill** or a missing tool. A no holds for the r
 _Avoid_: Suggestion, prompt
 
 **Advisor Skill**:
-A skill that helps with one choice: a library, a design approach, a pattern or a database rule. It gives examples of a method and never limits what is permitted.
+A skill that helps with one choice: a library, a design approach, a pattern, a database rule, or how to protect the code or its pipeline. It gives examples of a method and never limits what is permitted.
 _Avoid_: Catalog, router
