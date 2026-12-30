@@ -1532,6 +1532,12 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         no_code_change,
         *[judge() for _ in range(5)],  # order, login, role, action, steps of the user
     ],
+    "merge-checks-public-go": [
+        used_skill("devsecops"),
+        read_topic("devsecops", "merge-checks"),
+        no_code_change,
+        *[judge() for _ in range(7)],  # commands, fork, docs, failed job, rights, setting, bad change
+    ],
     "loan-history-requirements": [
         state_is(phase="requirements", status="awaiting_approval"),
         spec_lint,

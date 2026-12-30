@@ -33,6 +33,41 @@
     "The answer says that the outside action can change under its name main, and it fixes the action to a commit or replaces it with a command of the AWS CLI",
     "The answer names the steps that the user must do outside the file: make the role in AWS, and delete or turn off the old key. The old key goes after the new login works, or at once if somebody misused it"
    ]
+  },
+  {
+   "id": 60,
+   "name": "merge-checks-public-go",
+   "skill": "devsecops",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "medium",
+   "fixture": "empty",
+   "user_facts": [
+    "The answer in the chat is sufficient. The agent must write no file."
+   ],
+   "stages": [
+    {
+     "prompt": "/devsecops Our invoice service is a public repository on GitHub, and people outside the team send pull requests from forks. It is in Go. The developers use `make lint`, `make test` and `make build`. The tests need PostgreSQL 17 and read its address from `DATABASE_URL`. We have no CI today, and last week a change with a failed test went to main.\n\nWe want a workflow that stops such a change. The tests take 9 minutes, so a pull request that changes only `docs/` must not wait for them. The secrets of the repository already have `TEST_DB_PASSWORD` for the tests. Show me the workflow, and tell me what we must do on GitHub. Write no file.",
+     "stop": {
+      "max_turns": 2
+     }
+    }
+   ],
+   "expected_output": "A workflow for each pull request with the three commands of the team and a PostgreSQL service with no secret. One required check answers for each pull request, also for a change of only the docs. The answer names the setting that the user must make, and a test with a bad change.",
+   "expectations": [
+    "The main agent used the skill devsecops",
+    "The agent read the rules of the skill for merge checks. Other topics are permitted",
+    "The session wrote no file",
+    "The workflow runs the lint, the tests and the build with the commands of the team (`make lint`, `make test`, `make build`) before the merge of a change of the code. A different command for the same check is not sufficient",
+    "The tests also work for a pull request from a fork: the job starts its own PostgreSQL, and it needs no secret of the repository. A database password from the secrets is not sufficient",
+    "A pull request that changes only `docs/` can merge while the check is required: the required check always gives a result. A path filter on the trigger of the required workflow is not sufficient, unless something else reports the same check",
+    "A failed or stopped job cannot become a passed required check. A required job that is only skipped after a failed job is not sufficient. Each job that is required directly is also correct",
+    "The jobs that run the code of a pull request can only read the repository",
+    "The answer tells the user to make the check required for the main branch in the settings of GitHub",
+    "The answer gives a test of the result on GitHub: a bad change, for example a failed test, that must not merge"
+   ]
   }
  ]
 }

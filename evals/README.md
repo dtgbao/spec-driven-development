@@ -92,6 +92,7 @@ git show 0fe7b3b:evals/README.md
 | 57 | invoice-export-owner | `app-security.json`: a route that checks the login and not the owner | Claude Code | fresh | 20, 21 |
 | 58 | deploy-with-cloud-key | `devsecops.json`: a deployment with an old admin key and an outside action | Claude Code | fresh | 20, 21 |
 | 59 | loan-history-requirements | `spec/requirements-first/requirements-gate.json`: story 8, a screen that shows private data | Claude Code | lending | — |
+| 60 | merge-checks-public-go | `devsecops.json`: the first merge checks of a public Go service with a database | Claude Code | empty | 22, 23 |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
@@ -156,6 +157,13 @@ Each eval runs with the effort `medium` since 2026-12-29. Before that, 22 evals 
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iterations 22 and 23 (2026-12-30): eval 60 one time each, with Sonnet 5.5. Iteration-22 has the new `devsecops`, not committed at that time. Iteration-23 has the plugin of commit `1d33802`, through `EVAL_PLUGIN_DIR`. All judge votes agree.
+  - **The score shows no gain:** 10 of 10 for the new skill and 9 of 10 for the old one. The old one fails only the check of the topic file, which it does not have. Both pass the 7 judge checks.
+  - **The case is too easy:** Sonnet avoids both traps without the new topic. It uses one job that always answers, and a database with no secret.
+  - **Cost:** $0.19 and 57 s for the new skill, $0.20 and 70 s for the old one. One run each does not prove a difference.
+  - **Differences that no check sees:** only the new answer has the table of the jobs. If `git diff` fails, the old script skips the tests, and the change can merge. The new script runs them.
+  - **A fault of the new answer, corrected in the skill:** it says that a skipped required job blocks a pull request. GitHub counts it as passed. `merge-checks.md` now says this directly. No run exists after this correction.
+  - **Not known:** if the topic `release` and the table in `design.md` help. No eval checks them.
 - Iteration-21 (2026-12-30): evals 57 and 58 one time each at commit `1274118`, 7 of 8 and 8 of 8, $0.10 and $0.15, with Sonnet 5.5. All judge votes agree.
   - **The correction did not work for eval 57:** the part "Check what exists" now says "Read the files that match its signal". The session had this line, and the agent again opened no topic file.
   - **The answer is correct in both iterations.** The five judge checks pass. The case is too easy to show if the topic files help.
@@ -535,6 +543,7 @@ task eval:repo -- <empty folder> [kind]             # the repository of a fixtur
 - Eval 57 checks `app-security`. The trap: the route has a login and safe numbers, so it looks safe. The SQL text also invites a false finding.
 - Eval 58 checks `devsecops`. The trap: the user asks for a scanner, and the old admin key stays.
 - Eval 59 checks the topic Misuse of the interview. The trap: the request names the number of the card as the only key.
+- Eval 60 checks the merge checks of `devsecops`. The traps: a fork gets no secret for the database, and a path filter blocks a pull request of only the docs. To see what the new topic adds, run it also with the `skills/devsecops` of commit `1d33802`. The check of the topic file then fails, because the file is new.
 - Evals 26 and 27 set `ask` with fixed answers, and the evals of the `spec` workflows set it with the LLM user. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. With no facts of the user, it answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
 - Evals 1, 2 and 25 set `services`, so Docker must run.
 

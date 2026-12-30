@@ -654,7 +654,7 @@ class OpenedPages(unittest.TestCase):
 
 
 class UsedSkill(unittest.TestCase):
-    """The first check of evals 40 to 42, 57 and 58."""
+    """The first check of evals 40 to 42, 57, 58 and 60."""
 
     def check(self, text="", commands=(), *calls):
         with tempfile.TemporaryDirectory() as tmp:
@@ -701,7 +701,7 @@ class ReadReferences(unittest.TestCase):
 
 
 class ReadTopic(unittest.TestCase):
-    """The check of evals 57 and 58: the file that matches the case, and other files are permitted."""
+    """The check of evals 57, 58 and 60: the file that matches the case, and other files are permitted."""
 
     def test_the_topic_of_the_case(self):
         def check(*names):
