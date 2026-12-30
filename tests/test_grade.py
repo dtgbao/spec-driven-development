@@ -653,6 +653,25 @@ class OpenedPages(unittest.TestCase):
         self.assertTrue(self.check("https://pkg.go.dev/x", self.OPENED[0], curl))
 
 
+class UsedSkill(unittest.TestCase):
+    """The first check of evals 40 to 42, 46 and 47."""
+
+    def check(self, text="", commands=(), *calls):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "transcript.md").write_text(text)
+            run = fake_run(out=Path(tmp), commands={*commands}, messages=[list(calls)])
+            return grade.used_skill("devsecops")(run)[0]
+
+    def test_a_typed_command_or_a_call(self):
+        typed = "**User:** /devsecops Is this safe?\n"
+        self.assertTrue(self.check(typed, ["sdd:devsecops"]))
+        self.assertTrue(self.check("", [], ("Skill", {"skill": "sdd:devsecops"})))
+        self.assertFalse(self.check(typed, []))  # the plugin has no such command
+        self.assertFalse(self.check("**User:** /devsecops-new Hi\n", ["sdd:devsecops"]))
+        self.assertFalse(self.check("Use /devsecops here\n", ["sdd:devsecops"]))
+        self.assertFalse(self.check("", ["sdd:devsecops"], ("Skill", {"skill": "tech-stack"})))
+
+
 class ReadReferences(unittest.TestCase):
     """The check of evals 40 to 42: only the files of one engine, one platform or one side."""
 

@@ -77,6 +77,7 @@ class Run:
         self.prompts: dict[str, list[str]] = {}  # the prompt of each start, for each kind of subagent
         # the report of each start. It is the result of the call, or a SubagentHandback call
         reports: dict[str, str] = {}
+        self.commands: set[str] = set()  # the slash commands of the session, such as sdd:tech-stack
         self.models: dict[str, Counter] = {}  # the models of the messages of each agent. "main" is the main agent
         kinds = {}  # the agent of each tool call that started a subagent
         msgs = {}  # each main-agent message: a list of (tool name, input). The stream gives one event for each block
@@ -87,6 +88,8 @@ class Run:
                     e = json.loads(line)
                 except ValueError:
                     continue
+                if e.get("type") == "system" and e.get("subtype") == "init":
+                    self.commands |= {*e.get("slash_commands", [])}
                 if e.get("type") == "user" and isinstance(e["message"]["content"], list):
                     for b in e["message"]["content"]:
                         if (
@@ -1108,11 +1111,18 @@ def main_pattern(r: Run) -> str:
 
 
 def used_skill(name: str):
-    """The main agent called the Skill tool with this skill, with or without the plugin prefix."""
+    """The skill is in the session: the user typed its command, or the main agent called the Skill tool.
+    Claude Code puts the text of a typed command into the session, with no Skill call. The command of the plugin must exist."""
 
     def check(r: Run):
         calls = [i.get("skill", "") for m in r.messages for n, i in m if n == "Skill"]
-        return R(any(c.split(":")[-1] == name for c in calls), calls or "no Skill call")
+        text = (r.out / "transcript.md").read_text() if (r.out / "transcript.md").is_file() else ""
+        typed = re.findall(rf"(?m)^\*\*User:\*\* /((?:sdd:)?{re.escape(name)})(?=\s)", text)
+        if typed and f"sdd:{name}" in r.commands:
+            return R(True, f"the user typed /{typed[0]}")
+        return R(
+            any(c.split(":")[-1] == name for c in calls), calls or "no Skill call, and no typed command of the plugin"
+        )
 
     return check
 

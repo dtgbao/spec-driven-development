@@ -89,8 +89,8 @@ git show 0fe7b3b:evals/README.md
 | 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 to 12, 14 to 17 |
 | 44 | upload-tasks | `spec/requirements-first/tasks-gate.json`: story 7, from the approval of the design to the tasks gate | Claude Code | expenses-upload/design | 13 |
 | 45 | upload-execute | `spec/requirements-first/execute-gate.json`: story 7, from the approval of the tasks to done | Claude Code | expenses-upload/tasks | 13, 14 |
-| 46 | invoice-export-owner | `app-security.json`: a route that checks the login and not the owner | Claude Code | fresh | — |
-| 47 | deploy-with-cloud-key | `devsecops.json`: a deployment with an old admin key and an outside action | Claude Code | fresh | — |
+| 46 | invoice-export-owner | `app-security.json`: a route that checks the login and not the owner | Claude Code | fresh | 20 |
+| 47 | deploy-with-cloud-key | `devsecops.json`: a deployment with an old admin key and an outside action | Claude Code | fresh | 20 |
 | 48 | loan-history-requirements | `spec/requirements-first/requirements-gate.json`: story 8, a screen that shows private data | Claude Code | lending | — |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
@@ -156,6 +156,11 @@ Each eval runs with the effort `medium` since 2026-12-29. Before that, 22 evals 
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-20 (2026-12-30): evals 46 and 47 one time each at commit `723cf31`, 7 of 7 each after one correction of a check, with Sonnet 5.5. The judge graded 5 checks of each eval with `sonnet`. The branch `spec-system-arena` made iterations 18 and 19.
+  - **Eval 46:** $0.19, 2 turns, 26 s. The missing owner check is the first finding. The answer says that no SQL injection is possible today. The agent opened no topic file, so this run proves only `SKILL.md`.
+  - **Eval 47:** $0.21, 1 turn, 21 s. The key goes first, and the scanner is step 8 of 8. The agent read `pipeline.md` and `pipeline-secrets.md`. It left the commits as `<FULL_SHA>`, with the command that finds them.
+  - **The first grade was 6 of 7 each, a fault of the check.** A typed command puts the skill into the session with no `Skill` call. The saved sessions have the text of the skill. `used_skill` now also accepts a typed command of the plugin. Evals 40 to 42 and the `design-patterns` evals use the same check.
+  - **Not known:** no run without the plugin exists, so these results do not show how much the skills add.
 - Iteration-17 (2026-12-29): eval 43 one time at commit `d911034`, 31 of 31 after three corrections of the checks, $3.45, 5 turns, 918 s. The judge graded 19 checks with `sonnet`, and the three votes agree for each one.
   - **The new skill text works in this run:** the first round asks for the payment provider in use. Each option for the hosting, the database and the email has a cost or `not checked`. A job finds each paid order with no ticket. The document keeps Stripe and the hold of 8 minutes.
   - **The correction works:** after the user said 8 sales, the agent showed the full new table. The peak month then cost 688 USD, so the agent asked how to stay below the limit of 600.
