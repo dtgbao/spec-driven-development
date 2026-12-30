@@ -135,6 +135,7 @@ A flow is one path of data from its trigger to its last effect. A trigger is a r
 - Show shared code one time. The first flow that calls a function has its pseudocode. In a later call tree, the call ends with `→ <flow>`, for example `Library.renew(loan_id, today) → Renew a loan`.
 - A file that two flows change is in the tree of each one. Its comment names the part that this flow changes.
 - A file that belongs to no flow goes into `### Project Files`. Leave the part out if there is none.
+- If the change adds or changes a CI/CD workflow, a table below the tree of Project Files has one row for each job. The user then sees at the gate what stops a merge, and what each job can do.
 
 ## Content
 
@@ -265,6 +266,13 @@ web/
 ├── package.json       # libraries, scripts
 └── vite.config.ts     # sends /api to the server
 ```
+
+<Only for a new or changed CI/CD workflow:>
+
+| Job | Starts on | Runs | Needs | Rights and secrets | Stops the merge |
+|---|---|---|---|---|---|
+| `test` | Each pull request | `./test.sh`, with PostgreSQL | — | Read the code. No secret | Yes |
+| `deploy` | Each merge to `main` | `./deploy.sh` | `test` | A login to the cloud for minutes | No. A person approves it |
 
 `start.sh` runs these steps in order:
 

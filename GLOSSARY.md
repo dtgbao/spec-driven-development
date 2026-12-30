@@ -98,6 +98,12 @@ _Avoid_: Control, mitigation
 A run of a tool that looks for a **Weakness** in code, dependencies, images or infrastructure files.
 _Avoid_: Security gate, check
 
+### Pipeline
+
+**Merge Check**:
+A command that the pipeline runs on a change, and that stops the merge if it fails. A **Scan** can be a **Merge Check**, or only a report.
+_Avoid_: Quality gate, gate, CI check
+
 ### Helper skills
 
 **Companion Skill**:
@@ -109,5 +115,5 @@ One question about a **Companion Skill** or a missing tool. A no holds for the r
 _Avoid_: Suggestion, prompt
 
 **Advisor Skill**:
-A skill that helps with one choice: a library, a design approach, a pattern, a database rule, or how to protect the code or its pipeline. It gives examples of a method and never limits what is permitted.
+A skill that helps with one choice: a library, a design approach, a pattern, a database rule, how to protect the code, or how to build and protect its pipeline. It gives examples of a method and never limits what is permitted.
 _Avoid_: Catalog, router

@@ -714,7 +714,7 @@ The layout copies the newest Kiro specs, because their outline is shallow and ea
 - **Success Criteria**: a part of the Introduction with the main flows, the inputs that people really use and the result to measure. It is the quality bar of the review (§5). Each flow has a V case, and each typical input is the input of a test case.
 - **Out of Scope**: a section with what the user decided not to build. The reviewer reads it to decide between fix now and later.
 - **Nothing technical**: `requirements.md` names no class, function, table, route, setting or source file. The design has these names. A name that the users type, such as a public function of a library, stays. A goal for the code is a constraint, and its criterion gives a result that a test can see. This is guidance.
-- **Design**: the Kiro parts stay at the `##` level, with one exception: one part for each flow replaces Components and Interfaces, Error Handling and Testing Strategy. Architecture gets `### Flows`, an optional `### Project Files`, and `### Alternatives Considered` (two shapes with signatures, and the reason). Architecture is always there. With no Data Models, the gate says "no data changes". One flow at least gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`). In a bugfix, it is in Testing Strategy. See Flows below.
+- **Design**: the Kiro parts stay at the `##` level, with one exception: one part for each flow replaces Components and Interfaces, Error Handling and Testing Strategy. Architecture gets `### Flows`, an optional `### Project Files` (with a table of the jobs, if a CI/CD workflow changes), and `### Alternatives Considered` (two shapes with signatures, and the reason). Architecture is always there. With no Data Models, the gate says "no data changes". One flow at least gets `### Blast Radius` (`**Safety fact:**`, `**Proof:**`, a risk table with `file:line`). In a bugfix, it is in Testing Strategy. See Flows below.
 - **Design principles**: `next` puts a `PRINCIPLES` line with the `skills/` folder in the brief of the phases `design` and `plan`. See Design principles below.
 - **Code first**: a design is signatures, types, pseudocode, trees and `diff` blocks. Prose is for what code cannot show. In old iteration-53, the process parts of old evals 77 and 79 had 73 to 160 words and no code. The Kiro low-level design of the same app had 260 words and 352 lines of code in its component, data, process and screen parts. See Code first below.
 - **Implementation**: the heading of a function is its signature, or the method and path of a route. Then its pseudocode, if it has branches or an order of work.
@@ -876,7 +876,7 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 
 ### Two skills for the security
 
-`app-security` protects the code of the app, and `devsecops` protects the way from a commit to the running system. The user agreed on this design on 2026-12-30. Glossary: Weakness, Safeguard and Scan.
+`app-security` protects the code of the app. `devsecops` builds and protects the way from a commit to the running system. The user agreed on this design on 2026-12-30. Glossary: Weakness, Safeguard and Scan.
 
 | Shape | Result |
 |---|---|
@@ -892,6 +892,22 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 - **Out**: what no file of the repository controls, for example an incident team, a penetration test or the rules of a company.
 - `tests/security_check.py` runs an attack on each example of `app-security`. The attack must work on the wrong example and fail on the correct one. An example that only looks safe does not pass.
 - `tests/stack_check.py` also checks the table of the scanners.
+
+### The pipeline in `devsecops`
+
+The skill had only the safety of a pipeline. It did not say what stops a merge, how a pipeline stays fast, or how a release goes back. The user agreed on this scope on 2026-12-30. The topics come from the skill `ci-cd-and-automation` of `addyosmani/agent-skills`. The text and the examples are new. Glossary: Merge Check.
+
+| Shape | Result |
+|---|---|
+| Chosen: `devsecops` gets the topics `merge-checks`, `release` and `monitoring` | One skill owns the workflow file. An agent reads only its topic |
+| Rejected: a new advisor skill for CI/CD | Two skills own the same file, and their rules can disagree |
+| Rejected: a file in `spec/principles/` | Nobody can use it without a spec |
+
+- **The table of the jobs**: Project Files of `design.md` has it, so the user sees at the gate what stops a merge. It is guidance with no lint rule, because no later script reads it.
+- **No new pipeline without a request**: `checks/guide.md` keeps its rule. `spec` writes better pipelines, not more of them.
+- **The proof has two parts**: the task runs the lint, test and build commands and the linters, never a deployment. The user does the first run on the host with a bad change. Only the host can prove a trigger, a right or a required check.
+- **Not copied from the source**: tags in place of commits, a test password in the secrets, and a path filter on a required check. A fork gets no secret, and a skipped workflow blocks the merge.
+- **No fixed numbers**: the user or the traffic gives the watch time and the part of the users. Only 10 minutes for the merge checks is a proposal.
 
 ### The approach question
 
