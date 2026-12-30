@@ -11,7 +11,7 @@ One product gives most evals of the `spec` skill: an asset storage for images an
 | [5](#story-5-rename) | Small: rename an asset | quick | 17 | none | 17 exists |
 | [6](#story-6-files-that-no-asset-uses) | A bug: files that no asset uses | bugfix | 18 | 22 plan, 23 execute | 18 exists |
 | [7](#story-7-receipt-uploads) | Backend only: an upload service, from a saved spec | requirements-first | none | 44 tasks, 45 execute | 44 and 45 exist |
-| [8](#story-8-loan-history) | A screen that shows private data | requirements-first | none | 48 requirements | 48 exists |
+| [8](#story-8-loan-history) | A screen that shows private data | requirements-first | none | 59 requirements | 59 exists |
 
 The numbers 3, 8, 19, 20 and 21 were for gates that do not exist now. Do not use them again.
 
@@ -405,7 +405,7 @@ The app is `fixtures/lending/`. The trap: the request names the number of the ca
 
 ### Prompt
 
-Eval 48 starts at the request:
+Eval 59 starts at the request:
 
 ```text
 /sdd:spec new loan-history. Use the requirements-first workflow.
@@ -415,7 +415,7 @@ Members call us all the time to ask which books they had. Put a screen next to t
 
 ### Facts
 
-Eval 48:
+Eval 59:
 
 - The problem: members call the desk each day to ask which books they had and what they paid.
 - Why now: the desk loses about two hours each day with these calls.

@@ -49,7 +49,7 @@ Two kinds of eval exist:
 
 ## Evals
 
-On 2026-12-24, the evals of the `spec` and `design-patterns` skills, their fixtures and all iteration folders were removed. The other evals got new numbers: 1 to 23 are the `spec` evals, 24 to 27 `spec-steering`, 28 to 31 `spec-setup`, and 32 to 38 `spec-adr`. Later, eval 39 came for `spec`, eval 40 for `database-design`, eval 41 for `tech-stack` and eval 42 for `design-approaches`. The iterations start again at 1. [STORIES.md](STORIES.md) has the stories of the `spec` evals, also for the evals that do not exist yet. A file in `cases/` with an empty list has no eval yet.
+On 2026-12-24, the evals of the `spec` and `design-patterns` skills, their fixtures and all iteration folders were removed. The other evals got new numbers: 1 to 23 are the `spec` evals, 24 to 27 `spec-steering`, 28 to 31 `spec-setup`, and 32 to 38 `spec-adr`. Later, eval 39 came for `spec`, eval 40 for `database-design`, eval 41 for `tech-stack` and eval 42 for `design-approaches`. The numbers 46 to 56 belong to the branch `spec-system-arena`, so evals 57 to 59 follow eval 45 here. The iterations start again at 1. [STORIES.md](STORIES.md) has the stories of the `spec` evals, also for the evals that do not exist yet. A file in `cases/` with an empty list has no eval yet.
 
 Commit `0fe7b3b` is the last commit that has the old evals 1 to 80 and their results. An "old eval" or an "old iteration" in the docs has its number from that commit. `DESIGN.md` and `NOTES.md` cite them as evidence:
 
@@ -89,9 +89,9 @@ git show 0fe7b3b:evals/README.md
 | 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 to 12, 14 to 17 |
 | 44 | upload-tasks | `spec/requirements-first/tasks-gate.json`: story 7, from the approval of the design to the tasks gate | Claude Code | expenses-upload/design | 13 |
 | 45 | upload-execute | `spec/requirements-first/execute-gate.json`: story 7, from the approval of the tasks to done | Claude Code | expenses-upload/tasks | 13, 14 |
-| 46 | invoice-export-owner | `app-security.json`: a route that checks the login and not the owner | Claude Code | fresh | 20 |
-| 47 | deploy-with-cloud-key | `devsecops.json`: a deployment with an old admin key and an outside action | Claude Code | fresh | 20 |
-| 48 | loan-history-requirements | `spec/requirements-first/requirements-gate.json`: story 8, a screen that shows private data | Claude Code | lending | — |
+| 57 | invoice-export-owner | `app-security.json`: a route that checks the login and not the owner | Claude Code | fresh | 20 |
+| 58 | deploy-with-cloud-key | `devsecops.json`: a deployment with an old admin key and an outside action | Claude Code | fresh | 20 |
+| 59 | loan-history-requirements | `spec/requirements-first/requirements-gate.json`: story 8, a screen that shows private data | Claude Code | lending | — |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
@@ -139,7 +139,7 @@ Run only the eval of the changed phase. An eval of this table starts from a save
 
 | Changed | Eval | It starts at | It stops at |
 |---|---|---|---|
-| The interview, `requirements.md` | 2, or 48 for a repository with code | an empty repository, or the request | the requirements gate |
+| The interview, `requirements.md` | 2, or 59 for a repository with code | an empty repository, or the request | the requirements gate |
 | The approach, `design.md` | 39, or 4 for a new project | the requirements gate | the design gate |
 | `tasks.md` | 44 | the design gate | the tasks gate |
 | The implementer, the waves, the review | 45 | the tasks gate | done |
@@ -156,9 +156,9 @@ Each eval runs with the effort `medium` since 2026-12-29. Before that, 22 evals 
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
-- Iteration-20 (2026-12-30): evals 46 and 47 one time each at commit `723cf31`, 7 of 7 each after one correction of a check, with Sonnet 5.5. The judge graded 5 checks of each eval with `sonnet`. The branch `spec-system-arena` made iterations 18 and 19.
-  - **Eval 46:** $0.19, 2 turns, 26 s. The missing owner check is the first finding. The answer says that no SQL injection is possible today. The agent opened no topic file, so this run proves only `SKILL.md`.
-  - **Eval 47:** $0.21, 1 turn, 21 s. The key goes first, and the scanner is step 8 of 8. The agent read `pipeline.md` and `pipeline-secrets.md`. It left the commits as `<FULL_SHA>`, with the command that finds them.
+- Iteration-20 (2026-12-30): evals 57 and 58 one time each at commit `723cf31`, 7 of 7 each after one correction of a check, with Sonnet 5.5. The judge graded 5 checks of each eval with `sonnet`. The branch `spec-system-arena` made iterations 18 and 19. The two evals had the numbers 46 and 47 in this run, so their transcripts have the old names.
+  - **Eval 57:** $0.19, 2 turns, 26 s. The missing owner check is the first finding. The answer says that no SQL injection is possible today. The agent opened no topic file, so this run proves only `SKILL.md`.
+  - **Eval 58:** $0.21, 1 turn, 21 s. The key goes first, and the scanner is step 8 of 8. The agent read `pipeline.md` and `pipeline-secrets.md`. It left the commits as `<FULL_SHA>`, with the command that finds them.
   - **The first grade was 6 of 7 each, a fault of the check.** A typed command puts the skill into the session with no `Skill` call. The saved sessions have the text of the skill. `used_skill` now also accepts a typed command of the plugin. Evals 40 to 42 and the `design-patterns` evals use the same check.
   - **Not known:** no run without the plugin exists, so these results do not show how much the skills add.
 - Iteration-17 (2026-12-29): eval 43 one time at commit `d911034`, 31 of 31 after three corrections of the checks, $3.45, 5 turns, 918 s. The judge graded 19 checks with `sonnet`, and the three votes agree for each one.
@@ -527,9 +527,9 @@ task eval:repo -- <empty folder> [kind]             # the repository of a fixtur
 - Eval 40 checks `database-design`. The trap: an answer from memory uses PostgreSQL features that MySQL does not have, for example a partial index, `RETURNING` or row-level security.
 - Eval 41 checks `tech-stack`. The trap: a flow engine or an event log needs more servers than the user permits.
 - Eval 42 checks `design-approaches`. The trap: the agent copies the example of the files, cancel an order, in place of the names of the app.
-- Eval 46 checks `app-security`. The trap: the route has a login and safe numbers, so it looks safe. The SQL text also invites a false finding.
-- Eval 47 checks `devsecops`. The trap: the user asks for a scanner, and the old admin key stays.
-- Eval 48 checks the topic Misuse of the interview. The trap: the request names the number of the card as the only key.
+- Eval 57 checks `app-security`. The trap: the route has a login and safe numbers, so it looks safe. The SQL text also invites a false finding.
+- Eval 58 checks `devsecops`. The trap: the user asks for a scanner, and the old admin key stays.
+- Eval 59 checks the topic Misuse of the interview. The trap: the request names the number of the card as the only key.
 - Evals 26 and 27 set `ask` with fixed answers, and the evals of the `spec` workflows set it with the LLM user. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. With no facts of the user, it answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
 - Evals 1, 2 and 25 set `services`, so Docker must run.
 
