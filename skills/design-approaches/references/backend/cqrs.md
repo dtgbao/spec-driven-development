@@ -19,6 +19,7 @@ HTTP POST -> router -> CancelOrderHandler -> Order (rules)
 
 READ
 HTTP GET  -> router -> list_orders -> order_summaries table
+                                   (or the orders table, without a read table)
 ```
 
 The read side does not use the domain model.
@@ -35,7 +36,7 @@ app/
 │   │   └── order.py           # entity, rules
 │   ├── queries/
 │   │   └── list_orders.py     # read
-│   ├── read_models/
+│   ├── read_models/           # only with a read table
 │   │   └── order_summary.py   # read model table
 │   ├── exception_handlers.py  # errors of orders -> HTTP errors
 │   ├── models.py              # table
@@ -55,13 +56,19 @@ app/
 | Folder | Holds | Can import |
 |---|---|---|
 | `commands/` | One write in each file | The rules, the tables, `read_models/` |
-| `queries/` | One read in each file | `read_models/`, `schemas.py`. Never the rules |
+| `queries/` | One read in each file | `read_models/`, or the tables if there is no read table. Also `schemas.py`. Never the rules |
 | `schemas.py` | The DTOs. A command is a dataclass, not a DTO | Pydantic only |
 
 ## Good and Bad
 
 - **Good:** you can optimize reads without a change to the rules.
-- **Bad:** you must keep two models in sync.
+- **Bad:** with a read table, you must keep two models in sync.
+
+## Caution
+
+- Start without a read table. A query reads the tables of the write side directly and returns a DTO. Then there is no `read_models/`, and nothing to keep in sync.
+- Add a read table only if a query of the normal tables is too slow for a requirement. The code below shows this case, and its last part shows the form without a read table.
+- `read_models/` has its own folder because `commands/` writes it and `queries/` reads it. Its data is a copy, so you can delete it and build it again.
 
 ## Code
 
@@ -269,4 +276,34 @@ app = FastAPI()
 add_shared_exception_handlers(app)
 add_order_exception_handlers(app)  # one line for each module
 app.include_router(router)
+```
+
+### Without a read table
+
+The query selects from `orders` and returns a DTO. These two files change. Also remove `read_models/`, and the `OrderSummary` lines from `cancel_order.py`. The router stays the same.
+
+```python
+# app/orders/schemas.py
+from pydantic import BaseModel, ConfigDict
+
+
+class OrderSummaryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)  # reads the fields of a row
+
+    id: int
+    status: str
+```
+
+```python
+# app/orders/queries/list_orders.py
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.orders.models import OrderModel
+from app.orders.schemas import OrderSummaryResponse
+
+
+async def list_orders(session: AsyncSession) -> list[OrderSummaryResponse]:
+    rows = await session.execute(select(OrderModel.id, OrderModel.status))  # only the fields of the screen
+    return [OrderSummaryResponse.model_validate(row) for row in rows]
 ```
