@@ -94,7 +94,7 @@ git show 0fe7b3b:evals/README.md
 | 58 | deploy-with-cloud-key | `devsecops.json`: a deployment with an old admin key and an outside action | Claude Code | fresh | 20, 21 |
 | 59 | loan-history-requirements | `spec/requirements-first/requirements-gate.json`: story 8, a screen that shows private data | Claude Code | lending | — |
 | 60 | merge-checks-public-go | `devsecops.json`: the first merge checks of a public Go service with a database | Claude Code | empty | 22, 23 |
-| 61 | order-refund-logs | `spec/requirements-first/design-gate.json`: story 9, the place of each log in an app with DDD + Hexagonal | Claude Code | orders-refund/requirements | — |
+| 61 | order-refund-logs | `spec/requirements-first/design-gate.json`: story 9, the place of each log in an app with DDD + Hexagonal | Claude Code | orders-refund/requirements | 25, 26, 27 |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
@@ -159,6 +159,24 @@ Each eval runs with the effort `medium` since 2026-12-29. Before that, 22 evals 
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-27 (2026-12-31): eval 61 one time with a second correction of step 10 of `templates/design.md`, not committed at that time, with Sonnet 5.5. $0.85, 438 s, 1 turn, two `spec-explorer` subagents. 13 of 14. The judge graded 9 checks with `sonnet`, and the three votes agree for each one.
+  - **The check of the cause is strict now:** the error line at the fifth attempt itself has the ID and the last error of the provider. "Attempts used" alone fails. So the scores of iterations 25 and 26 are not comparable. No judge graded them with the new text. Claude reads this check as failed in both.
+  - **The error line has the real cause:** `refund_failed` has the order ID and `cause`, for example `status 500` or the type of the timeout. Step 10 now asks for the last error itself. One run does not prove that the new text is the cause.
+  - **Failed, two error lines for one failure:** the use case logs `refund_failed` and raises the error again. Then the worker logs `job_ended` at `error`, because the job is `dead`. Iteration-25 has the same fault, and iteration-26 does not. Step 10 had the rule against it in this run. The check stays, because story 9 asks for one error line.
+  - **A failed save has a line, but no cause:** `job_ended` shows the job as `waiting` or `dead`, but `run_one` drops the exception. No check looks for it.
+  - **The money moves one time:** the key is `refund-<order id>`, so a new refund after five timeouts keeps its key. The agent named this decision in its message at the gate.
+- Iteration-26 (2026-12-30): eval 61 one time with the corrected step 10 of `templates/design.md`, not committed at that time, with Sonnet 5.5. $0.79, 210 s, 1 turn. 14 of 14. The judge graded 9 checks with `sonnet`. The three votes agree for 8 checks, and the check of the cause at the fifth attempt has 2 of 3.
+  - **One error line for one failure:** at the fifth attempt, the use case logs `refund_failed` and returns, so the worker gets no error. The call to the provider and each retry give a `warning`. One run each does not prove that the new text is the cause.
+  - **The cause is still not in the error line:** `refund_failed` has the reason `attempts`, not the status or the timeout. Only the `warning` of the adapter has it, with the key `refund-<id>`. In iteration-25, the judge failed a similar line with 3 of 3. So the pass of this check is weak. The check must say if a second line is sufficient.
+  - **A silent failure stays, and no check looks for it:** `run_one` hides each error that is not from the provider. If a save fails five times, the job is `dead`, the refund stays `waiting`, and no line shows the failure. `refund_done` can come before a save that fails. In iteration-25, the worker had the log `job_failed`.
+  - **A risk for the money, and no check looks for it:** after five timeouts, a new refund gets a new key, so the customer can get the money two times. The agent did not ask the user. In iteration-25 it asked.
+- Iteration-25 (2026-12-30): eval 61 one time at commit `375e4d2`, its first run, with Sonnet 5.5. $0.79, 188 s, 1 turn. 12 of 14. The 5 script checks pass. The judge graded the other 9 checks with `sonnet`: 7 pass and 2 fail, and the three votes agree for each one. Claude read the design by hand before that, with the same 9 verdicts.
+  - **The places are correct:** `application/` and the worker write the logs. `domain/`, `infrastructure/` and `presentation/` write none. The job has the correlation ID of its request, and each line uses the JSON logger of the app.
+  - **Not met, two error lines for one failure:** at the fifth attempt, the use case logs `refund_failed` and raises the error again. Then the worker logs `job_failed`, also at `error`. `observability.md` already has the rule "One failure, one log".
+  - **Not met, the cause is not with the order:** at the fifth attempt, `refund_failed` has the order ID and the reason `attempts_used`. Only `job_failed` has the error of the provider. The correlation ID connects the two lines, but the judge wants one line with both.
+  - **A fault that no check looks for:** the worker logs attempts 1 to 4 at `error`, but a new attempt follows. `observability.md` asks for `warn` after a retry.
+  - **Corrected in the skill:** step 10 of `templates/design.md` now keeps one error log when code passes an error on and its caller logs it again. That log has the ID of the item and the cause. The checks and the fixture did not change. Iteration-26 has this correction.
+  - **Not known:** one run does not show if the two faults are frequent.
 - Iteration-24 (2026-12-30): eval 39 one time with the new principle `observability`, not committed at that time. $0.88, 388 s, 1 turn. The 9 script checks pass. No judge model graded the other 8 checks. Claude read the design by hand.
   - **The logs are in the design:** the agent opened `observability.md`. An invoice email that fails five times gives `email_failed` with the job, the invoice, the attempt and the cause. A retry gives a warning. `log/slog` replaces the old text logger only in new lines. The design of iteration-4 has no log, but one run each does not prove the cause.
   - **A silent failure stays:** a reminder that fails five times writes no log of the app. The table of the decisions says "discarded and logged", and the pseudocode has no line for it.

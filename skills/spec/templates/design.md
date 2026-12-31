@@ -14,7 +14,7 @@ Work in this order:
 7. Name the flows. See Flows below.
 8. Select the seams. Use the fewest public interfaces that can show each criterion. Prefer a seam that the tests use today.
 9. After you write the design, go through the criteria one time. Find the line of code that decides each one, and check that its comment has the number. A criterion that no line decides needs only its test case: a text on the screen, or "stays unchanged".
-10. If the change has logs, follow each failure in the pseudocode to its end, for each kind of item: a returned error, the last attempt, a save that fails. If it ends with no log, add the log. Write it before a save that can also fail. If a library or the framework writes the log, name it in a comment. Then check that each log has the correlation ID, and that each question of the operator has a log.
+10. If the change has logs, follow each failure in the pseudocode to its end, for each kind of item: a returned error, the last attempt, a save that fails. If it ends with no log, add the log. Write it before a save that can also fail. If code logs an error and passes it on, and its caller logs it again, keep only one error log. That log has the ID of the item and the last error itself, such as its status or a timeout. "Attempts used" is not a cause. If a library or the framework writes the log, name it in a comment. Then check that each log has the correlation ID, and that each question of the operator has a log.
 
 ## Principles
 
