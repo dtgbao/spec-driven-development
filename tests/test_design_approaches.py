@@ -153,10 +153,10 @@ class DesignApproaches(unittest.TestCase):
                     self.assertLessEqual(set(found), {posixpath.splitext(p)[0] for p in files})
 
     def test_the_service_commits(self):
-        """One place commits, and no route. In Hexagonal it is the adapter, so the use case knows no session."""
+        """One place commits, and no route or repository. In Hexagonal, the use case has a port and knows no session."""
         owner = {
             "layered": "app/services/order_service.py",
-            "ddd-hexagonal": "app/orders/infrastructure/order_repository.py",
+            "ddd-hexagonal": "app/orders/application/use_cases/cancel_order.py",
             "vertical-slice": "app/features/cancel_order/handler.py",
             "cqrs": "app/orders/commands/cancel_order.py",
             "event-driven": "app/orders/service.py",
@@ -165,6 +165,10 @@ class DesignApproaches(unittest.TestCase):
             files = self.full(f"backend/{name}")
             self.assertEqual([p for p, code in files.items() if ".commit()" in code], [path], name)
         self.assertEqual(self.helpers["backend/overview"].count("await session.commit()"), 1)
+        inside = {
+            p: c for p, c in self.full("backend/ddd-hexagonal").items() if re.search(r"/(domain|application)/", p)
+        }
+        self.assertEqual([p for p, code in inside.items() if re.search(r"sqlalchemy|fastapi|app\.db", code)], [])
 
     def test_the_schemas_stay_at_the_edge(self):
         """Only these files import a DTO. Pydantic is in no rule, table, command or event."""

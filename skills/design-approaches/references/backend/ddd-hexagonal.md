@@ -12,13 +12,15 @@ DDD gives the domain model. Hexagonal isolates it with ports and adapters.
 
 ```text
 HTTP -> router -> CancelOrderUseCase -> Order (rules)
-                          |
-                   OrderRepository (port)
-                          ^
-              SqlAlchemyOrderRepository (adapter) -> DB
+                     |          |
+                     |          +-> UnitOfWork (port: only commit)
+                     |                       ^
+              OrderRepository (port)         |
+                     ^                       |
+   SqlAlchemyOrderRepository (adapter) -> session -> DB
 ```
 
-The domain does not import FastAPI or SQLAlchemy. The adapter commits in `save`, so the use case knows no session and no transaction.
+The domain and the use cases do not import FastAPI or SQLAlchemy. The use case commits one time, as the last step. The session already has `commit()`, so `UnitOfWork` needs no adapter.
 
 ## Folder hierarchy
 
@@ -41,7 +43,8 @@ app/
 │       └── schemas.py             # DTO: request and response
 ├── shared/
 │   ├── exception_handlers.py      # common errors -> HTTP errors
-│   └── exceptions.py              # common errors, such as not found
+│   ├── exceptions.py              # common errors, such as not found
+│   └── unit_of_work.py            # UnitOfWork (port), one for the full app
 ├── db.py                          # shared setup
 └── main.py                        # starts the app
 ```
@@ -53,23 +56,25 @@ app/
 | Folder | Holds | Can import |
 |---|---|---|
 | `domain/` | Each rule, as a method of its entity | Only `shared/exceptions.py`, no framework |
-| `application/` | The steps of a use case | `domain/` |
-| `infrastructure/` | The adapter of each port | `domain/`, `db.py` |
+| `application/` | The steps of a use case, and the commit | `domain/`, `shared/unit_of_work.py` |
+| `infrastructure/` | The adapter of each port | `domain/`, `db.py`, the repository of another module |
 | `presentation/` | The routes, the DTOs, the handlers of the errors of this module, and the place that connects the adapters | `application/`, `infrastructure/`, the errors of `domain/` |
-| `shared/` | The common errors and their handlers | Nothing of a module |
+| `shared/` | The common errors and their handlers, and the port `UnitOfWork` | Nothing of a module |
 
 ## Good and Bad
 
-- **Good:** you can test the rules without FastAPI or a database.
+- **Good:** you can test the rules and the use cases without FastAPI or a database.
 - **Bad:** you must map between domain objects and table objects. SQLAlchemy imperative mapping can remove this step.
 
 ## Caution
 
 - The domain and the use cases do not import a DTO. If a use case has many inputs, give it a dataclass from `application/`.
-- Do not use a request-scoped commit with this approach. `save` commits.
-- A use case changes one entity with its parts, and calls `save` one time, as the last step.
-- If two entities must change together, make them one aggregate, or change the second one after an event.
-- If a requirement needs two aggregates in one transaction, use a **unit of work**. Then the use case commits, and `save` does not. All use cases of that module use it, because they share its adapters. The other modules do not change.
+- Do not use a request-scoped commit with this approach. The use case commits, and `save` does not.
+- Give the repositories and `uow` the same session. The router connects them, and a worker does the same with its own session.
+- A forgotten commit saves nothing and gives no error. Test each use case that writes with a fake `UnitOfWork`, and check that it commits. A use case that only reads gets no `uow`.
+- A use case changes one aggregate: an entity with its parts. If two must change together, make them one aggregate, or change the second one after an event. If a requirement needs both in one transaction, give the use case both repositories. It still commits one time.
+- To read another module, use a port of your own module. Its adapter calls the repository of the other module, and returns only the data that your module needs.
+- To change another module, use an event (`event-driven.md`). Use the same commit only if a requirement says that the second change cannot come later, and the user selects it. Then an adapter calls the entity and `save` of the other module, and the use case commits. If this occurs often, the two modules are one module.
 - With Event-driven, `save` also writes the events of the entity to the outbox. The order and the event are then in one transaction.
 
 ## Code
@@ -99,6 +104,16 @@ async def not_found_handler(request: Request, exc: Exception) -> JSONResponse:
 
 def add_shared_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(NotFoundError, not_found_handler)  # also for each subclass
+```
+
+### `app/shared/unit_of_work.py`
+
+```python
+from typing import Protocol
+
+
+class UnitOfWork(Protocol):  # port: AsyncSession fits it, so it has no adapter
+    async def commit(self) -> None: ...
 ```
 
 ### `app/orders/domain/exceptions.py`
@@ -153,18 +168,21 @@ class OrderRepository(Protocol):  # port
 from app.orders.domain.exceptions import OrderNotFoundError
 from app.orders.domain.order import Order
 from app.orders.domain.order_repository import OrderRepository
+from app.shared.unit_of_work import UnitOfWork
 
 
 class CancelOrderUseCase:
-    def __init__(self, repo: OrderRepository):
-        self.repo = repo
+    def __init__(self, orders: OrderRepository, uow: UnitOfWork):
+        self.orders = orders
+        self.uow = uow
 
     async def execute(self, order_id: int) -> Order:
-        order = await self.repo.get(order_id)
+        order = await self.orders.get(order_id)
         if order is None:
             raise OrderNotFoundError()
         order.cancel()
-        await self.repo.save(order)  # the last step: it also commits
+        await self.orders.save(order)
+        await self.uow.commit()  # the last step: all changes, or none
         return order
 ```
 
@@ -208,8 +226,7 @@ class SqlAlchemyOrderRepository:  # adapter: implements the port
         return to_entity(model) if model else None
 
     async def save(self, order: Order) -> None:
-        await self.session.merge(to_model(order))  # insert or update
-        await self.session.commit()  # one save, one transaction
+        await self.session.merge(to_model(order))  # insert or update, no commit
 ```
 
 ### `app/orders/presentation/schemas.py`
@@ -239,7 +256,7 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 
 
 def get_cancel_order(session: SessionDep) -> CancelOrderUseCase:
-    return CancelOrderUseCase(SqlAlchemyOrderRepository(session))
+    return CancelOrderUseCase(SqlAlchemyOrderRepository(session), uow=session)  # the same session
 
 
 @router.post("/{order_id}/cancel")
@@ -280,74 +297,33 @@ add_order_exception_handlers(app)  # one line for each module
 app.include_router(router)
 ```
 
-### With a unit of work
+### Read another module
 
-Use it only if one use case must save two aggregates in one transaction. Here, each cancelled order needs a refund. `Refund` has the same files as `Order`: an entity, a port, a table and an adapter.
-
-It is for one module, and has only the repositories of that module. Remove `commit()` from `save` of each adapter in the module. Then add the port and its adapter, and change the use case and the router.
+Here, a new order must be in the credit limit of its customer. `orders` says what it needs in its own port. Only the adapter knows that `customers` exists.
 
 ```python
-# app/orders/application/unit_of_work.py
+# app/orders/domain/credit_limits.py
 from typing import Protocol
 
-from app.orders.domain.order_repository import OrderRepository
-from app.orders.domain.refund_repository import RefundRepository
 
-
-class UnitOfWork(Protocol):  # port
-    orders: OrderRepository
-    refunds: RefundRepository
-
-    async def commit(self) -> None: ...
+class CreditLimits(Protocol):  # port, in the words of orders
+    async def limit_cents(self, customer_id: int) -> int: ...
 ```
 
 ```python
-# app/orders/infrastructure/unit_of_work.py
+# app/orders/infrastructure/credit_limits.py
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.orders.domain.order_repository import OrderRepository
-from app.orders.domain.refund_repository import RefundRepository
-from app.orders.infrastructure.order_repository import SqlAlchemyOrderRepository
-from app.orders.infrastructure.refund_repository import SqlAlchemyRefundRepository
+from app.customers.infrastructure.customer_repository import SqlAlchemyCustomerRepository
 
 
-class SqlAlchemyUnitOfWork:  # adapter: all repositories share one session
+class CustomerCreditLimits:  # adapter: the only file of orders that knows customers
     def __init__(self, session: AsyncSession):
-        self.session = session
-        self.orders: OrderRepository = SqlAlchemyOrderRepository(session)
-        self.refunds: RefundRepository = SqlAlchemyRefundRepository(session)
+        self.customers = SqlAlchemyCustomerRepository(session)
 
-    async def commit(self) -> None:
-        await self.session.commit()
+    async def limit_cents(self, customer_id: int) -> int:
+        customer = await self.customers.get(customer_id)
+        return customer.credit_limit_cents if customer else 0  # an unknown customer has no credit
 ```
 
-```python
-# app/orders/application/use_cases/cancel_order.py
-from app.orders.application.unit_of_work import UnitOfWork
-from app.orders.domain.exceptions import OrderNotFoundError
-from app.orders.domain.order import Order
-from app.orders.domain.refund import Refund
-
-
-class CancelOrderUseCase:
-    def __init__(self, uow: UnitOfWork):
-        self.uow = uow
-
-    async def execute(self, order_id: int) -> Order:
-        order = await self.uow.orders.get(order_id)
-        if order is None:
-            raise OrderNotFoundError()
-        order.cancel()
-        await self.uow.orders.save(order)
-        await self.uow.refunds.save(Refund(order_id=order.id))
-        await self.uow.commit()  # the last step: both, or none
-        return order
-```
-
-```python
-# app/orders/presentation/router.py
-def get_cancel_order(session: SessionDep) -> CancelOrderUseCase:
-    return CancelOrderUseCase(SqlAlchemyUnitOfWork(session))
-```
-
-An error before `commit()` saves nothing, because `get_session` closes the session.
+The router gives the adapter to the use case, as it does with the repository.

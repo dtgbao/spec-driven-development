@@ -15,11 +15,11 @@ DDD + Hexagonal. Each module, such as `orders/`, has four folders:
 | Folder | Holds | Can import |
 |---|---|---|
 | `domain/` | The rules, the errors and the ports | `shared/exceptions.py` |
-| `application/` | The use cases | `domain/` |
+| `application/` | The use cases | `domain/`, `shared/unit_of_work.py` |
 | `infrastructure/` | The adapter of each port | `domain/`, `db.py` |
 | `presentation/` | The routes, and the place that connects the adapters | `application/`, `infrastructure/`, the errors of `domain/` |
 
-`save` of a repository commits. A job that a use case adds before it is in the same transaction.
+A use case commits one time, as its last step. `save` of a repository does not commit. A job that a use case adds is in the same transaction.
 
 ## Payment provider
 

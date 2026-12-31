@@ -422,3 +422,19 @@ Read on 2026-12-28:
 | | All packages of the course, such as the ones for injection and routes | They are old |
 | | All code of the course | Its license is GPL-3.0 |
 | `Equatable`, one state class with a status, `BlocObserver`, `BlocListener`, and the names of the events | One package for each layer, as in Flutter Todos | One app does not need it |
+
+## 13. The commit in DDD + Hexagonal
+
+Read on 2026-12-31. This is a sample of known projects and articles, not a survey.
+
+| Who commits | Source |
+|---|---|
+| The use case, through a port with only the commit | [fastapi-clean-example](https://github.com/ivan-borovets/fastapi-clean-example), and the guide "Unit of Work & Transactions" of [ardalis/CleanArchitecture](https://github.com/ardalis/cleanarchitecture) |
+| The use case, through a unit of work with the repositories | [Cosmic Python](https://cosmicpython.com/book/chapter_06_uow.html), chapter 6 |
+| A wrapper around each use case | [modular-monolith-with-ddd](https://github.com/kgrzybek/modular-monolith-with-ddd), [eShop](https://github.com/dotnet/eShop), [buckpal](https://github.com/thombergs/buckpal) |
+| The repository | [Three Dots Labs](https://threedots.tech/post/database-transactions-in-go) as the usual choice, and the default of ardalis/CleanArchitecture |
+
+- **Selected:** the port with only the commit. FastAPI has no wrapper for a use case, and a visible commit is easier to follow.
+- **Against it:** Three Dots Labs says that two repositories in one transaction often show a wrong aggregate. Thus one aggregate for each use case stays the rule.
+- **No adapter:** `AsyncSession` fits a `Protocol` with `async def commit(self) -> None`. ty and a run with SQLite proved it.
+- **Between modules:** a public interface and a port of the caller for a read ([example](https://jdutheil.dev/en/blog/modular-monolith-open-host-service-anti-corruption-layer)), and events for a change. modular-monolith-with-ddd permits only events. The approach has the port of the caller, but no public interface: the user found it unnecessary, because only one adapter knows the other module.

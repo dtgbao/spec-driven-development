@@ -8,7 +8,7 @@ ADD = text("INSERT INTO jobs (kind, payload) VALUES (:kind, CAST(:payload AS jso
 
 
 class SqlJobQueue:
-    """Adds a job with no commit: `save` of the repository commits both."""
+    """Adds a job with no commit: the use case commits it with the order."""
 
     def __init__(self, session: AsyncSession):
         self.session = session

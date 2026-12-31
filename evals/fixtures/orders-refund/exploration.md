@@ -6,10 +6,10 @@
 **ADRs:** none
 
 ## How it works today
-- `POST /orders/{order_id}/pay` charges the payment provider during the request, then marks the order as paid. `app/orders/application/use_cases/pay_order.py:12`
+- `POST /orders/{order_id}/pay` charges the payment provider during the request, then marks the order as paid. `app/orders/application/use_cases/pay_order.py:13`
 - An order is `new` or `paid`. It can be paid one time. `app/orders/domain/order.py:16`
 - The order keeps the ID and the time of its payment. `migrations/001_orders.sql:1`
-- A job of the table `jobs` goes into the same transaction as the order. `app/orders/application/use_cases/pay_order.py:19`
+- A job of the table `jobs` goes into the same transaction as the order. `app/orders/application/use_cases/pay_order.py:20`
 - A second process runs the jobs, one at a time. The only kind is the confirmation email. `app/worker.py:30`
 - A job with an error runs again after a wait. After 5 attempts it is `dead`. `app/worker.py:44`
 - The payment provider has a call for refunds with an idempotency key. The service does not use it. `README.md:24`

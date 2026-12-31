@@ -26,8 +26,7 @@ A library or a command with no server has its code in `src/<package>/`.
 | Choice | How | Better when |
 |---|---|---|
 | **The service** (default) | The service or the handler commits one time for each use case | A job or an event follows the commit |
-| **The adapter** (only DDD + Hexagonal) | `save` of the repository commits. The use case calls it one time, as the last step | The use case must know no session |
-| The unit of work (only DDD + Hexagonal) | The use case calls `uow.commit()` one time, as the last step. `save` does not commit | One use case must save two aggregates in one transaction |
+| **The use case, through a port** (only DDD + Hexagonal) | The use case calls `uow.commit()` one time, as the last step. The port `UnitOfWork` has only `commit()`, and it gets the session | The use case must not import the data library |
 | Request-scoped | `get_session` commits after the route returns. No other code commits | One request changes many repositories, and nothing runs after the commit |
 
 ```text
@@ -37,11 +36,11 @@ request -> open session -> router -> service, repository -> commit -> response
 ```
 
 - All changes of a use case are saved, or none.
-- Routers do not call `commit()`. A repository calls it only in DDD + Hexagonal, in a module with no unit of work.
+- Routers and repositories do not call `commit()`.
 - Do not offer the request-scoped commit for DDD + Hexagonal.
 - Routers do not catch business errors. The exception handlers change them to HTTP errors, such as `404`. The rollback occurs first.
 - If you need a new ID before the commit, call `await session.flush()`.
-- Workers and CLI commands have no request. They open their own session with `async with SessionLocal() as session:`, and the service, the adapter or the unit of work commits. If no called code commits, use `async with SessionLocal.begin() as session:`.
+- Workers and CLI commands have no request. They open their own session with `async with SessionLocal() as session:`, and the service or the use case commits. If no called code commits, use `async with SessionLocal.begin() as session:`.
 - Lazy loading does not work with `AsyncSession`. Load related rows with `selectinload`.
 - For PostgreSQL, use `postgresql+asyncpg://` in the URL.
 - Async does not make one query faster. It helps when many requests wait for the database at the same time, and it needs an async driver.
@@ -115,6 +114,13 @@ The approaches are about how you divide code and which way dependencies point. A
 - **React:** Vertical slice fits well, as one folder for each feature. DDD is rarely useful in the UI.
 
 In TypeScript, a port is an `interface`. In Python, it is a `Protocol` or an abstract class (`ABC`).
+
+The port `UnitOfWork` of DDD + Hexagonal depends on the data library:
+
+- **Its session or transaction has the method of the port, and the language compares the shape:** pass it itself, as in the example.
+- **The language needs `implements`, and the app has its own session class, such as a `DbContext` in C#:** this class declares the port. Give the method of the port the name that the library uses.
+- **The names differ, or you cannot change the class of the session:** write one small adapter for the full app.
+- **It has only transactions with a callback, such as Prisma:** the port has one method that runs the steps in a transaction, and gives them the repositories of that transaction.
 
 ## Code
 

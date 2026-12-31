@@ -25,13 +25,13 @@ PaymentsDep = Annotated[HttpPaymentGateway, Depends(get_payments)]
 
 @router.post("", status_code=201)
 async def create(body: NewOrder, session: SessionDep) -> OrderResponse:
-    order = await CreateOrderUseCase(SqlAlchemyOrderRepository(session)).execute(body.email, body.cents)
+    order = await CreateOrderUseCase(SqlAlchemyOrderRepository(session), session).execute(body.email, body.cents)
     return OrderResponse.model_validate(order)
 
 
 @router.post("/{order_id}/pay")
 async def pay(order_id: int, body: Payment, session: SessionDep, payments: PaymentsDep) -> OrderResponse:
-    use_case = PayOrderUseCase(SqlAlchemyOrderRepository(session), payments, SqlJobQueue(session))
+    use_case = PayOrderUseCase(SqlAlchemyOrderRepository(session), payments, SqlJobQueue(session), session)
     return OrderResponse.model_validate(await use_case.execute(order_id, body.token))
 
 

@@ -66,7 +66,7 @@ Then give one table that compares them:
 - A tree shows each folder down to the level where a change can add its own. A folder that repeats has a placeholder: `<feature>/`. Each folder has a comment that says what goes into it.
 - The tree has each top folder, also the ones that stay as they are.
 - Recommend one, with a fact as the reason. If no fact decides, recommend the default.
-- For a new server that saves data, add one line about the commit: the service commits, and a request-scoped commit is the other choice. The backend overview compares them. For DDD + Hexagonal, say only that the adapter commits when it saves. If a requirement changes two aggregates together, name that requirement and show the choices: one aggregate, an event, or a unit of work. Ask no separate question about the commit.
+- For a new server that saves data, add one line about the commit: the service commits, and a request-scoped commit is the other choice. The backend overview compares them. For DDD + Hexagonal, say only that the use case commits through a port. If a requirement changes two aggregates or two modules together, name that requirement and show the choices: make them one, use an event, or use the same commit. Ask no separate question about the commit.
 - In a repository with code, add a row to the table: the modules that each option moves.
 
 ## After the answer

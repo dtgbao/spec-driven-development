@@ -22,5 +22,5 @@ class SqlAlchemyOrderRepository:
 
     async def save(self, order: Order) -> Order:
         model = await self.session.merge(OrderModel(**asdict(order)))
-        await self.session.commit()
+        await self.session.flush()  # a new order gets its ID, with no commit
         return to_entity(model)
