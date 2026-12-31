@@ -54,7 +54,7 @@ You can stop at each gate and continue later with `/sdd:spec continue <name>`. T
 | `/spec-steering readme` | Writes the project overview in `README.md`, with a pointer in `AGENTS.md` |
 | `/tech-stack <need>` | Compares the libraries that fit a need, the most used first, and recommends one. No spec is necessary |
 | `/design-approaches <app>` | Compares the structures of the code that fit, with their folder trees, and recommends one. No spec is necessary |
-| `/app-security <change or files>` | Gives the safeguards and the tests for a change, or checks files for weaknesses with a proof. No spec is necessary |
+| `/security <change or files>` | Has a checklist for each of 24 topics, from input to firmware. Gives the safeguards and the tests for a change, or checks files for weaknesses with a proof, and writes a report. No spec is necessary |
 | `/devsecops <change or files>` | Builds, protects or checks a pipeline: what stops a merge, releases and the way back, dependencies, containers and cloud resources. Recommends the scanners and their stage |
 
 You can also write a normal request, for example "write a spec for holds on loaned books". In Claude Code, `/spec` also works if no other skill has that name. The other skills also have a full command, for example `/sdd:spec-adr`. In another harness, use the name that its list of skills shows.

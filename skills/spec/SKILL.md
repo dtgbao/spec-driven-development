@@ -48,7 +48,7 @@ This is for each choice of a library, a tool, an approach or a design approach. 
 
 If the table has more rows than the question tool permits, give the tool your recommendation and the most popular ones. Say in the question that the user can type any other name of the table.
 
-The tables of `tech-stack`, `design-approaches`, `design-patterns`, `database-design`, `app-security` and `devsecops` are examples of this method, not a limit. Use `TOOL research` for a platform, a language or a need that they do not have. Do the same if a skill is not installed.
+The tables of `tech-stack`, `design-approaches`, `design-patterns`, `database-design`, `security` and `devsecops` are examples of this method, not a limit. Use `TOOL research` for a platform, a language or a need that they do not have. Do the same if a skill is not installed.
 
 ## Rules for each phase
 

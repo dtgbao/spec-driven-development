@@ -35,26 +35,6 @@ tasks:
     cmds:
       - '{{.PY}} tests/run.py'
 
-  security:
-    desc: 'Run the attacks of app-security, on all topics or: task test:security -- injection'
-    summary: |
-      Run the attack of each rule of skills/app-security/ on its examples in Python and TypeScript:
-
-      - The attack must work on the wrong example, and fail on each correct one
-      - FAIL: an example is wrong, or the attack does not prove its rule. Correct the rule file or the attack
-      - ERROR: the packages did not install. Run it again
-
-      Examples:
-      ```
-      task test:security
-      task test:security -- injection files
-      ```
-
-      Note:
-      It needs uv, Node.js 24 or later and the network. It runs in a temporary folder and calls no host.
-    cmds:
-      - '{{.PY}} tests/security_check.py {{.CLI_ARGS}}'
-
   sql:
     desc: 'Run the SQL of database-design in Docker, on all engines or: task test:sql -- mysql'
     summary: |

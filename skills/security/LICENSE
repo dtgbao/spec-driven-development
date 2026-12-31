@@ -1,0 +1,11 @@
+The files in references/, except references/llm-apps.md, and the file templates/report.md are adapted from
+Project CodeGuard, version 2.0.0, by the Coalition for Secure AI (CoSAI), an OASIS Open Project.
+
+Source:  https://github.com/cosai-oasis/project-codeguard/tree/v2.0.0/skills/codeguard
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+         https://creativecommons.org/licenses/by/4.0/
+
+Changes: another layout, shorter code examples, the implementation checklists merged into the rules, tests in
+"Verify", and more rules. The authors of the source do not endorse these changes.
+
+The other files of this skill have the license of the plugin.

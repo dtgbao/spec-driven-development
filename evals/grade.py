@@ -1521,8 +1521,8 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         *[judge() for _ in range(5)],  # options, limit, recommendation, server, structure
     ],
     "invoice-export-owner": [
-        used_skill("app-security"),
-        read_topic("app-security", "access-control"),
+        used_skill("security"),
+        read_topic("security", "authorization-access-control"),
         no_code_change,
         *[judge() for _ in range(5)],  # finding, proof, fix, test, no false finding
     ],

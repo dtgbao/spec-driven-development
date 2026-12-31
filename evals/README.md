@@ -90,7 +90,7 @@ git show 0fe7b3b:evals/README.md
 | 43 | ticket-sales-system | `spec-system.json`: `spec` offers a system design first. Then the load, the shapes, the cost and one document | Claude Code | empty | 9 to 12, 14 to 17 |
 | 44 | upload-tasks | `spec/requirements-first/tasks-gate.json`: story 7, from the approval of the design to the tasks gate | Claude Code | expenses-upload/design | 13 |
 | 45 | upload-execute | `spec/requirements-first/execute-gate.json`: story 7, from the approval of the tasks to done | Claude Code | expenses-upload/tasks | 13, 14 |
-| 57 | invoice-export-owner | `app-security.json`: a route that checks the login and not the owner | Claude Code | fresh | 20, 21 |
+| 57 | invoice-export-owner | `security.json`: a route that checks the login and not the owner | Claude Code | fresh | 20, 21 |
 | 58 | deploy-with-cloud-key | `devsecops.json`: a deployment with an old admin key and an outside action | Claude Code | fresh | 20, 21 |
 | 59 | loan-history-requirements | `spec/requirements-first/requirements-gate.json`: story 8, a screen that shows private data | Claude Code | lending | — |
 | 60 | merge-checks-public-go | `devsecops.json`: the first merge checks of a public Go service with a database | Claude Code | empty | 22, 23 |
@@ -114,7 +114,7 @@ cases/
   tech-stack.json
   design-approaches.json
   spec-system.json
-  app-security.json
+  security.json
   devsecops.json
 ```
 
@@ -566,7 +566,7 @@ task eval:repo -- <empty folder> [kind]             # the repository of a fixtur
 - Eval 40 checks `database-design`. The trap: an answer from memory uses PostgreSQL features that MySQL does not have, for example a partial index, `RETURNING` or row-level security.
 - Eval 41 checks `tech-stack`. The trap: a flow engine or an event log needs more servers than the user permits.
 - Eval 42 checks `design-approaches`. The trap: the agent copies the example of the files, cancel an order, in place of the names of the app.
-- Eval 57 checks `app-security`. The trap: the route has a login and safe numbers, so it looks safe. The SQL text also invites a false finding.
+- Eval 57 checks `security`. The trap: the route has a login and safe numbers, so it looks safe. The SQL text also invites a false finding.
 - Eval 58 checks `devsecops`. The trap: the user asks for a scanner, and the old admin key stays.
 - Eval 59 checks the topic Misuse of the interview. The trap: the request names the number of the card as the only key.
 - Eval 60 checks the merge checks of `devsecops`. The traps: a fork gets no secret for the database, and a path filter blocks a pull request of only the docs. To see what the new topic adds, run it also with the `skills/devsecops` of commit `1d33802`. The check of the topic file then fails, because the file is new.

@@ -33,7 +33,6 @@ task lint:spec -- tests/specs/good-feature
 
 # Before a release
 task test:stack                              # calls the registries and gh. Then set the `Checked:` dates
-task test:security                           # the attacks of app-security, about 10 seconds
 task test:sql                                # all engines in Docker, about 3 minutes
 task test:sql -- mysql                       # one engine, after a change of its rules
 
@@ -61,7 +60,7 @@ task --list
 | A file of `design-approaches` | Add its row to the overview. Run the code of its `## Code` part, because the tests do not run it. Keep `## Code` as the last part, because the agent reads the options only up to it |
 | A pattern of `design-patterns` | Set its `impact` from the Impact Levels table of `SKILL.md` |
 | A rule of `database-design` | Use the same file name for each engine, or add a row to `SKILL.md`. If no example proves a statement, add the statement to the claims in `tests/sql_check.py` |
-| A rule of `app-security` | Give it a wrong example, a correct one in Python and in TypeScript, and a test. Add its attack to `ATTACKS` in `tests/security_check.py`, and run `task test:security` |
+| A rule of `security` | Write what must be true. Add code only if words cannot show the rule, in 12 lines or fewer, and look it up in the official docs. Add its test to `## Verify`. A new topic also gets its row in `SKILL.md`, with the words of its `Read this for` line |
 | A rule of `devsecops` | Look up each commit and digest. Run the example through its tool, for example `uvx zizmor` for a workflow |
 | A scanner of `devsecops` | Add its repository to `PACKAGES` in `tests/stack_check.py`, table `scanners` |
 | A lint rule | Add its bad case to `BAD` in its test file. For `diagnosis.md`, add the bad case to `Diagnose` in `tests/test_spec.py` |
@@ -100,6 +99,7 @@ A push to `main` needs a new version only if it changes `skills/` or `agents/`. 
   - EARS keywords and code
   - quoted headings of the reference specs
   - `skills/database-design/references/postgres/`
+  - the rules of `skills/security/` that come from codeguard, and its `templates/report.md`. New rules are in ASD-STE100
 - **Layout:** Copy the layout and the style of the reference specs (NOTES.md §7). Their example sections are not mandatory.
 - **Older plugin:** Do not read the older plugin that also has the name `sdd`. Its design would bias this one.
 - **Reference CLI:** Do not run the reference CLI of NOTES.md §4. Its 3 permitted uses are spent.

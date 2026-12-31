@@ -72,7 +72,7 @@ EXPLORERS = 3  # the most explorers at the same time
 ROUTES = {  # the skills next to this one. A user can install spec alone, so route checks the file
     "STACK": SKILL.parent / "tech-stack" / "SKILL.md",
     "APPROACHES": SKILL.parent / "design-approaches" / "SKILL.md",
-    "SECURITY": SKILL.parent / "app-security" / "SKILL.md",
+    "SECURITY": SKILL.parent / "security" / "SKILL.md",
     "DEVSECOPS": SKILL.parent / "devsecops" / "SKILL.md",
 }
 COMPANIONS = {  # the skills that make something for the repository of the user. Each one can be absent

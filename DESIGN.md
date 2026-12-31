@@ -16,7 +16,7 @@ This file states the agreed design and the reason for each choice. [GLOSSARY.md]
 - The scripts of `spec` name no language, framework or tool. The agent finds these facts and records them ([ADR-0001](docs/adr/0001-keep-language-knowledge-out-of-the-scripts.md)).
 - The smallest install is `skills/spec` with its five subagents. Each other skill can be absent.
 - A **companion skill** (`spec-setup`, `spec-steering`, `spec-system`, `spec-adr`) makes something that stays in the repository. If it is installed, `spec` must ask the user about it. If not, `spec` recommends it one time and continues.
-- An **advisor skill** (`tech-stack`, `design-approaches`, `design-patterns`, `database-design`, `app-security`, `devsecops`) helps with one choice. `spec` reads it with no question. Its tables are examples of the method, not a limit.
+- An **advisor skill** (`tech-stack`, `design-approaches`, `design-patterns`, `database-design`, `security`, `devsecops`) helps with one choice. `spec` reads it with no question. Its tables are examples of the method, not a limit.
 - For a choice that no table has, for example in Go or Rust, `spec-explorer` researches with the same method.
 - The plugin is not published, so no rule and no parser is for an old format.
 
@@ -214,12 +214,14 @@ spec-driven-development/
 │   │   ├── LICENSE                # for the Postgres copy
 │   │   └── references/
 │   │       └── <engine>/          # one file for each rule
-│   ├── app-security/
+│   ├── devsecops/
 │   │   ├── SKILL.md
-│   │   └── references/            # one file for each topic, such as access-control.md
-│   └── devsecops/
+│   │   └── references/            # one file for each topic. scanners.md has the table of the tools
+│   └── security/
 │       ├── SKILL.md
-│       └── references/            # one file for each topic. scanners.md has the table of the tools
+│       ├── LICENSE                # for the rules of codeguard
+│       ├── references/            # one checklist for each topic, with the file names of codeguard
+│       └── templates/report.md    # the security report
 ├── tests/                         # unit tests
 │   ├── Taskfile.yml               # the tasks `test`
 │   ├── specs/                     # good specs
@@ -293,7 +295,7 @@ The later findings go to a place that the team can read, because Git can ignore 
 | `design-approaches` | None. The `spec` skill also reads it by its path | Model and user |
 | `design-patterns` | None. The `spec` skill also reads it by its path | Model and user |
 | `database-design` | None. The `spec` skill also reads it by its path | Model and user |
-| `app-security` | None. The `spec` skill and the Standards axis also read it by its path | Model and user |
+| `security` | None. The `spec` skill and the Standards axis also read it by its path | Model and user |
 | `devsecops` | None. The `spec` skill, the Standards axis and `spec-system` also read it by its path | Model and user |
 
 The plugin has the name `sdd`, so the full command is short: `/sdd:spec`. The docs and the output of `spec.py` use the full command, because another plugin can also have a skill named `spec`. The names of the other skills are less common, so the docs use the short form, for example `/spec-adr`.
@@ -603,7 +605,7 @@ flowchart TD
 | Axis | Reads | Looks for |
 |---|---|---|
 | Spec | `interview.md`, requirements or bugfix, design, tasks | Missed or partial criteria, wrong behavior for an input that no test has, tests that prove nothing or do not give the input of the criterion, a new skipped test, broken readers in Blast Radius, scope creep |
-| Standards | `coding-standards` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, the Key conventions of `README.md`, other docs, `app-security` and `devsecops` if they are installed, `templates/smells.md` | Breaks of a documented rule or a stated rule. A weakness that the change adds, with a proof. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
+| Standards | `coding-standards` skill, `AGENTS.md`, `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`, the Key conventions of `README.md`, other docs, `security` and `devsecops` if they are installed, `templates/smells.md` | Breaks of a documented rule or a stated rule. A weakness that the change adds, with a proof. Code smells as judgement calls, P3 or P4 only. A documented rule overrides a smell |
 
 - `spec.py` checks that `BASE` resolves and that the diff is not empty before it writes the briefs. `spec.py set <name> base_commit <ref>` changes the fixed point and writes the briefs again.
 - Each finding has a severity P0 to P4 and a proof level 1 to 5.
@@ -850,7 +852,7 @@ A design left out each log, the implementer added none, and the reviewer called 
 | Shape | Result |
 |---|---|
 | Chosen: `principles/observability.md`, and logs that no criterion must ask for | `spec` has the rule when each other skill is absent. An agent reads it only on its signal |
-| Rejected: a copy of the source as an advisor skill | Alerts and safe log fields get two owners: `devsecops` and `app-security` have them |
+| Rejected: a copy of the source as an advisor skill | Alerts and safe log fields get two owners: `devsecops` and `security` have them |
 | Rejected: a default that the author can refuse with "Not now" | The agent can leave out the logs, and the user must find it |
 | Rejected: a lint rule | A script cannot judge if a log answers a question (§9) |
 | Rejected: a table of the logs in each flow | A task can get only the pseudocode of its function, so its implementer does not see the table |
@@ -903,7 +905,7 @@ A design left out each log, the implementer added none, and the reviewer called 
 
 ### Two skills for the security
 
-`app-security` protects the code of the app. `devsecops` builds and protects the way from a commit to the running system. The user agreed on this design on 2026-12-30. Glossary: Weakness, Safeguard and Scan.
+`security` has the rules that code, configuration and infrastructure must obey. `devsecops` builds and protects the way from a commit to the running system. The user agreed on the two skills on 2026-12-30. On 2026-12-31, `security` replaced `app-security`. Glossary: Weakness, Safeguard and Scan.
 
 | Shape | Result |
 |---|---|
@@ -914,11 +916,27 @@ A design left out each log, the implementer added none, and the reviewer called 
 - **Only guidance**: no gate, no lint rule and no reviewer is new. A proven weakness was a blocker before this change.
 - **The interview** has the topic Misuse, in words of the domain. The answer is a normal criterion, so the design, the tests and the Spec axis need nothing new. It works with no advisor skill.
 - **The Standards axis** gets the two paths (`SECURITY`, `DEVSECOPS`). The Spec axis has the criteria. The `check` after a fix has only the Spec axis. It runs the proof of each blocker again, so it also covers a fix of a weakness.
-- **Owners**: `app-security` has where the running app reads its secrets, and who can read an item. `devsecops` has the secrets of a job, the scanners, and the rights in the cloud. `tech-stack` keeps the CI/CD host. `database-design` keeps the roles of the database.
-- **Languages**: the rules are for each language. The examples are in Python and TypeScript, and the agent finds the safe function of another language in its official docs.
+- **Owners**: `security` says what must be true, also for a pipeline, a container, a cloud resource and a database. `devsecops` says how to build the pipeline and the cloud resources, and has the scanners. If two rules do not agree, `devsecops` or `database-design` wins. `tech-stack` keeps the CI/CD host. `database-design` keeps the roles of the database.
+- **Languages**: the rules are for each language. The agent looks up the names of functions and settings in the official docs.
 - **Out**: what no file of the repository controls, for example an incident team, a penetration test or the rules of a company.
-- `tests/security_check.py` runs an attack on each example of `app-security`. The attack must work on the wrong example and fail on the correct one. An example that only looks safe does not pass.
 - `tests/stack_check.py` also checks the table of the scanners.
+
+### The checklists of `security`
+
+`app-security` had 10 topics, only for the code of an app. The user asked for the rules of [Project CodeGuard](https://github.com/cosai-oasis/project-codeguard) as a reference and a checklist, with no topic left out. The user agreed on this design on 2026-12-31. NOTES.md §3 has the source.
+
+| Shape | Result |
+|---|---|
+| Chosen: one skill with the 23 topics of codeguard, `llm-apps`, and the 29 rules that only `app-security` had | One index. An agent reads only the topics of its change |
+| Rejected: codeguard beside `app-security` | Two skills own the same rule |
+| Rejected: leave out the topics that `devsecops` and `database-design` also have | The checklist has gaps when these skills are absent |
+| Rejected: the rules of codeguard in ASD-STE100 | A new wording can change a rule |
+
+- **Form**: each topic has the line `Read this for`, its rules in sections, and `## Verify` with the tests. `SKILL.md` has the same words as `Read this for`. `tests/test_security.py` checks this.
+- **Code**: a rule stays true for years, and an example does not. So a block stays only if words cannot show the rule. It has 12 lines or fewer, with no wrong example beside it.
+- **No attack tests**: `tests/security_check.py` needed a wrong and a correct example of each rule, so it is gone. No test runs the blocks. Look up a changed block in the official docs.
+- **The report** is a file of its own, `templates/report.md`, so a later workflow can also use it. In a run of `spec`, the format of `spec` wins, and there is no second report.
+- **Overlap of the signals**: a change of a pipeline or a cloud resource reads `security` and `devsecops`. This costs tokens, and it is intended.
 
 ### The pipeline in `devsecops`
 
@@ -1413,7 +1431,7 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 3. `tests/standards/coding-standards/` must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
 4. `tests/adr/` must lint with 0 errors over `evals/fixtures/lending` with the spec `good-feature`.
 5. `tests/system/` has the parts of the template of `spec-system`, and its total is the sum of its rows.
-6. Before a release, `tests/security_check.py`, `tests/sql_check.py` and `tests/stack_check.py` run the examples and check the tables.
+6. Before a release, `tests/sql_check.py` and `tests/stack_check.py` run the examples and check the tables.
 7. Real sessions run from `evals/` only on request. A format check stops at the gate after `tasks.md`.
 8. Codex, Devin and Copilot: install, setup, one subagent run, then removal of all added files.
 

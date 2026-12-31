@@ -1717,7 +1717,7 @@ class ReviewTests(ReviewFlow):
         self.assertRegex(standards, r"SOURCES .* README\.md")
         self.assertIn("templates/smells.md", standards)
         self.assertNotIn("PREVIOUS", standards)
-        self.assertRegex(standards, r"\nSECURITY .+/app-security/SKILL\.md\nDEVSECOPS .+/devsecops/SKILL\.md\n")
+        self.assertRegex(standards, r"\nSECURITY .+/security/SKILL\.md\nDEVSECOPS .+/devsecops/SKILL\.md\n")
         self.assertNotIn("SECURITY", spec)
 
     def test_gate_needs_both_axes_in_the_right_form(self):
@@ -2775,7 +2775,7 @@ class Quick(Flow):
             "database-design",
             "tech-stack",
             "design-approaches",
-            "app-security",
+            "security",
             "devsecops",
         ):
             self.assertTrue((folder / skill / "SKILL.md").is_file(), skill)

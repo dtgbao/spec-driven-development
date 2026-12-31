@@ -121,6 +121,7 @@ Source: https://kiro.dev/docs/specs/. The transcript `kiro-specs-session.md` is 
 | find-skills (vercel-labs, 4.8M installs) | Search the registry, then judge a skill by installs (1,000 or more), the source and the GitHub stars |
 | software-factory | Task, trigger, run, runner, ticket tracker, ticket source, git host, orchestrator, observability platform. A run never waits for a human. The runner keeps nothing, so state must reach the git host. Brakes: automated checks, automated review, human review |
 | supabase-postgres-best-practices (supabase/agent-skills, MIT, version 1.1.1, commit `c9be0e9`) | Taken in full as `skills/database-design/references/postgres/`, with its license. Its structure is also the form of the other engines. Not taken: `_sections.md`, because `SKILL.md` has the categories. Corrections: see below |
+| codeguard (cosai-oasis/project-codeguard, CC BY 4.0, version 2.0.0) | Taken in full as `skills/security/references/`, with a credit in `skills/security/LICENSE`. The words of the rules stay. Changed: the layout, 24 of the 28 code blocks became words, and the implementation checklists are a part of the rules. Its report is `templates/report.md`, with one new line about the proof. Added: `llm-apps`, a `Verify` part for each topic, and the rules that only `app-security` had. Not taken: a mandatory report in a run of `spec` |
 
 The copy of `supabase-postgres-best-practices` has corrections in four files. The PostgreSQL and PgBouncer docs, and `tests/sql_check.py` on PostgreSQL 18, are the evidence:
 

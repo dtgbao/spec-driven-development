@@ -706,12 +706,12 @@ class ReadTopic(unittest.TestCase):
 
     def test_the_topic_of_the_case(self):
         def check(*names):
-            calls = [("Read", {"file_path": f"/p/skills/app-security/references/{n}.md"}) for n in names]
-            return grade.read_topic("app-security", "access-control")(fake_run(messages=[calls]))[0]
+            calls = [("Read", {"file_path": f"/p/skills/security/references/{n}.md"}) for n in names]
+            return grade.read_topic("security", "authorization-access-control")(fake_run(messages=[calls]))[0]
 
-        self.assertTrue(check("access-control"))
-        self.assertTrue(check("injection", "access-control"))
-        self.assertFalse(check("injection"))
+        self.assertTrue(check("authorization-access-control"))
+        self.assertTrue(check("input-validation-injection", "authorization-access-control"))
+        self.assertFalse(check("input-validation-injection"))
         self.assertFalse(check())  # the skill is loaded, but no rule is read
 
 

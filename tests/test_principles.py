@@ -7,7 +7,12 @@ from pathlib import Path
 SKILLS = Path(__file__).resolve().parent.parent / "skills"
 FLOW = SKILLS / "spec"
 MAX_LINES = 80
-OTHERS = ("tech-stack", "design-approaches", "database-design", "design-patterns", "app-security", "devsecops")
+OTHERS = ("tech-stack", "design-approaches", "database-design", "design-patterns", "security", "devsecops")
+
+
+def named(skills):
+    """A pattern for the names. "security" is also a normal word, so it counts only as `security` or as its path."""
+    return "|".join("`/?security`|security/SKILL" if skill == "security" else skill for skill in skills)
 
 
 def router(text):
@@ -43,7 +48,7 @@ class PrinciplesTest(unittest.TestCase):
 
     def test_files_know_no_other_file_and_no_phase(self):
         words = (
-            rf"\.md\b|\]\(|{'|'.join(OTHERS)}|principles/|sdd:|spec skill|\.specs|\bOPEN\b|\bSTANDARDS\b|\bTC-|\bgate\b"
+            rf"\.md\b|\]\(|{named(OTHERS)}|principles/|sdd:|spec skill|\.specs|\bOPEN\b|\bSTANDARDS\b|\bTC-|\bgate\b"
         )
         headings = {n for _, goes in self.rows for n in goes.split(", ")} - {"a test case", "Seams"}
         for name, text in self.files.items():
@@ -53,7 +58,7 @@ class PrinciplesTest(unittest.TestCase):
 
     def test_each_other_skill_knows_no_skill(self):
         for skill in OTHERS:
-            names = "|".join(o for o in OTHERS if o != skill)
+            names = named(o for o in OTHERS if o != skill)
             for path in (SKILLS / skill).rglob("*.md"):
                 with self.subTest(file=path.relative_to(SKILLS).as_posix()):
                     text = path.read_text(encoding="utf-8")
