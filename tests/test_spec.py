@@ -728,7 +728,7 @@ class E2ETests(Flow):
         self.ok("green", "3")
         out = self.ok("wave")
         self.assertIn("TASK 4 kind=e2e EXTRACT", out)
-        self.assertIn("AGENT spec-implementer", out)  # spec-e2e drives the app, and writes no test
+        self.assertIn("AGENT spec-worker", out)  # spec-e2e drives the app, and writes no test
         self.put("tests/test_e2e.py", TEST_RENEW.replace("class ", "class E2E", 1))
         self.ok("green", "4")
         self.assertIn("ALL TASKS DONE", self.ok("wave"))
@@ -794,7 +794,7 @@ class VerifyTests(VerifyFlow):
     def rework(self, task="3"):
         out = self.ok("wave")
         self.assertIn(f"TASK {task} kind=behavior", out)
-        self.assertIn("AGENT spec-implementer", out)
+        self.assertIn("AGENT spec-worker", out)
         text = (self.work / f"extracts/task-{task}.md").read_text()
         self.ok("green", task)
         self.assertIn("TASK 5 kind=verify-app", self.ok("wave"))
@@ -950,7 +950,7 @@ class VerifyTests(VerifyFlow):
         self.report(V2="fail")
         self.assertIn("BLOCKED task 3", self.stops(5, "verified", "5"))
         self.assertIn("BLOCKED task 3", self.stops(5, "wave"))
-        self.assertIn("Start spec-implementer", self.ok("unblock", "3", "--note", "Show the error in red."))
+        self.assertIn("Start spec-worker", self.ok("unblock", "3", "--note", "Show the error in red."))
         text = self.rework()
         self.assertIn("The running app failed", text)
         self.assertIn("The user said: Show the error in red.", text)
@@ -1248,7 +1248,7 @@ class ExecuteTests(Flow):
         out = self.stops(1, "wave-check")
         self.assertIn("REGRESSION task 2", out)
         self.assertIn(
-            "SUSPECT TASK 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-3.md AGENT spec-implementer (changed src/lending/extra.py; changed src/lending/loans.py; changed tests/test_renew.py)",
+            "SUSPECT TASK 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-3.md AGENT spec-worker (changed src/lending/extra.py; changed src/lending/loans.py; changed tests/test_renew.py)",
             out,
         )
         p.write_text(good.replace('Decimal("0.25")', 'Decimal("0.25") + undefined_name'))
@@ -1313,7 +1313,7 @@ class ExecuteTests(Flow):
 
 
 class ChainTests(Flow):
-    """Task 3 changes the files of task 1 in the next wave, so one implementer does both."""
+    """Task 3 changes the files of task 1 in the next wave, so one worker does both."""
 
     waves = '{ "id": 0, "tasks": ["1"] },\n    { "id": 1, "tasks": ["3"] },\n    { "id": 2, "tasks": ["2"] },\n    { "id": 3, "tasks": ["4"] }'
     extra_file = None
@@ -1340,7 +1340,7 @@ class ChainTests(Flow):
         self.to_execute()
         out = self.ok("wave")
         self.assertIn(
-            "CHAIN 1 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-1.md AGENT spec-implementer", out
+            "CHAIN 1 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-1.md AGENT spec-worker", out
         )
         self.assertNotIn("TASK 1", out)
         self.assertFalse((self.work / "extracts/task-3.md").exists())
@@ -1373,7 +1373,7 @@ class ChainTests(Flow):
         self.ok("red", "1")
         self.code(RENEW)
         self.ok("green", "1")
-        out = self.ok("wave")  # the implementer stopped after task 1
+        out = self.ok("wave")  # the worker stopped after task 1
         self.assertIn("CHAIN 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-3.md", out)
         self.assertNotIn("TASK 1", out)
 
@@ -1417,7 +1417,7 @@ class NoChainTests(ChainTests):
 
 
 class SerialTests(Flow):
-    """In serial mode, one implementer does up to 5 tasks in wave order."""
+    """In serial mode, one worker does up to 5 tasks in wave order."""
 
     def to_tasks_gate(self):
         self.intake()
@@ -1444,14 +1444,14 @@ class SerialTests(Flow):
         self.ok("new", "--workflow", self.workflow, "--request", "renew a loan")
         self.assertIn("Choose the mode at the gate", self.stops(2, "mode", "serial", "--quote", "serial"))
 
-    def test_one_implementer_does_the_tasks_in_wave_order(self):
+    def test_one_worker_does_the_tasks_in_wave_order(self):
         self.to_tasks_gate()
         self.assertIn("MODE serial", self.ok("mode", "serial", "--quote", "approved, one at a time"))
         self.ok("approve", "--quote", "approved, one at a time")
         self.ok("next")
         out = self.ok("wave")
         self.assertIn(
-            "WAVE 0-1\nCHAIN 1 2 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-1.md AGENT spec-implementer",
+            "WAVE 0-1\nCHAIN 1 2 3 kind=behavior EXTRACT .specs/loan-renewal/.flow/extracts/task-1.md AGENT spec-worker",
             out,
         )
         self.assertNotIn("TASK", out)
@@ -1474,7 +1474,7 @@ class SerialTests(Flow):
 
 
 class BatchTests(unittest.TestCase):
-    """Serial mode takes up to 5 tasks for one implementer. Single mode takes all, up to the e2e or final task."""
+    """Serial mode takes up to 5 tasks for one worker. Single mode takes all, up to the e2e or final task."""
 
     def test_the_batch_limit_of_each_mode(self):
         self.assertEqual(

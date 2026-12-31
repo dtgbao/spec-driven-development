@@ -120,7 +120,7 @@ class SetupTests(unittest.TestCase):
         self.assertFalse(self.path("codex").parent.exists())
 
     def test_the_e2e_agent_needs_its_own_choice(self):
-        others = [f"--set=spec-{a}=gpt-x:medium" for a in ("analyst", "explorer", "implementer", "reviewer", "scanner")]
+        others = [f"--set=spec-{a}=gpt-x:medium" for a in ("analyst", "explorer", "worker", "reviewer", "scanner")]
         code, out = self.call("write", "codex", "--scope", "user", *others)
         self.assertEqual(code, 1)
         self.assertIn("no model for: spec-e2e", out)

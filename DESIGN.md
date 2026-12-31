@@ -51,7 +51,7 @@ The user agreed on this on 2026-12-29 (questions Q47 to Q66). The other sections
 | 7. The skill `spec-system` | Done | `SKILL.md`, `templates/system.md` and the good example `tests/system/ticket-sales.md`. No script (§11, System design) |
 | 8. `spec` uses a system design | Done | `spec` offers the skill for a request that is too large for one spec. `new --system <path>` puts the document in the output of `next` and in the briefs (`SYSTEM`) |
 
-**Why no levels.** A design always goes from the systems down to the pseudocode of each flow. A design of systems alone leaves the function bodies open, so each implementer must invent them. No eval measured the effect. Kiro has the two levels only as a choice at the start of Design-First. Its page has no step from high to low (NOTES.md §2).
+**Why no levels.** A design always goes from the systems down to the pseudocode of each flow. A design of systems alone leaves the function bodies open, so each worker must invent them. No eval measured the effect. Kiro has the two levels only as a choice at the start of Design-First. Its page has no step from high to low (NOTES.md §2).
 
 **A system design is another scope, not another level.** One system design leads to several specs, and each spec has its own `design.md`.
 
@@ -435,7 +435,7 @@ flowchart LR
 - With no proof, the run stops. It names no cause and offers no fix, because a guess that sounds right gets a design. One exception: the user tells the agent in their own words to continue, and gives a log or a recording. The gate and the report then say "not reproduced".
 - `diagnosed` runs the red command two times. Each run must fail, and the output must have the text of the symptom. So a typing error or a flaky test is not a proof.
 - `next` keeps the hash of each file. `diagnosed` refuses each other file that changed, so no probe stays. The base is the working tree of the user, not the last commit. So the agent removes a probe by hand: `git restore` deletes the work of the user.
-- The red test moves to `.flow/repro/`. The implementer starts from it, and the tree stays clean until the execute phase.
+- The red test moves to `.flow/repro/`. The worker starts from it, and the tree stays clean until the execute phase.
 - The phase has no gate. The gate of the plan shows the `CAUSE` line.
 - A fix is critical if it changes a public interface, stored data, the owner of a state, a dependency, or more than one module. The user then selects the approach. For a local fix, `approach --none` records the reason, and the user gets no question.
 - The main agent makes the diagnosis. It heard the symptoms, it can ask at once, and it writes the fix design from what it saw. A subagent `spec-diagnoser` did this before: each open question cost a restart, and the main agent then read the result again. The cost is a larger main context, so long output goes to a file.
@@ -496,7 +496,7 @@ Each gate command refuses a changed plan file: `gate`, `approve`, `decide` and `
 
 The tasks gate shows three modes. If the approval names no mode, the main agent asks for the mode alone. If the user does not choose, the mode is parallel. The same gate asks about the optional tests: property tests, end-to-end tests, both or none. So the execution stops only for a task that failed three times, or for an app that does not start.
 
-| Mode | Implementers | Cost (shop spec) | Time (shop spec) |
+| Mode | Workers | Cost (shop spec) | Time (shop spec) |
 |---|---|---|---|
 | `single` | One for all required tasks. The wave check runs once at the end | 66 | 485 s |
 | `serial` | One for each batch of up to 5 tasks in wave order | 76 | 639 s |
@@ -507,9 +507,9 @@ Each tool call sends the full context again, so one long agent can cost more tha
 For each wave:
 
 1. `spec.py extract` writes the criteria, design parts, test cases, files, verify command and standards of one task. It leaves out the optional steps that the user did not select. After a rejection or a review fix, it also holds the note to correct.
-2. In parallel mode, one `spec-implementer` runs for each task. Two tasks in one wave share no file.
+2. In parallel mode, one `spec-worker` runs for each task. Two tasks in one wave share no file.
 3. `spec.py red` runs the verify command and needs a failure. `green` runs it again and needs a pass. The proof is the exit code, because the output of a test runner is different in each language. The script runs the command, so an agent cannot only claim a result.
-4. In a bugfix, the extract names the red test of the diagnosis, and not `diagnosis.md`, which has the cause. The fix part of the design is in a separate file that `red` names. The implementer writes the reproduction test before it sees the fix.
+4. In a bugfix, the extract names the red test of the diagnosis, and not `diagnosis.md`, which has the cause. The fix part of the design is in a separate file that `red` names. The worker writes the reproduction test before it sees the fix.
 5. `wave` runs `wave-check` on the wave that ended. A command does not run again if it already passed on exactly the same code. A failed command gives `REGRESSION` for the task that owns the command. `SUSPECT` lines name the likely cause. First choice: a task of this wave whose changed file is in the log. Else each task of the wave that changed a file. The main agent restarts the suspects, not the victim. A restart of the victim cannot repair a fault of another task.
 6. A task that fails three times stops the run with status `blocked`.
 7. Each command has a time limit. The spec records it, and the default is 15 minutes. A timeout is not an attempt.
@@ -517,7 +517,7 @@ For each wave:
 **What an exit code does not show.** A run with skipped tests, or with no test, can have exit code 0. So three other steps cover it:
 
 - The red step fails if the test does not run, because it needs a failure first.
-- The implementer reports how many tests ran and how many were skipped.
+- The worker reports how many tests ran and how many were skipped.
 - The reviewer gets each test file that changed after its red result. A new skip is a finding.
 
 A chain saves subagents. It has up to 3 tasks in the next waves, and each task changes files of the task before it.
@@ -528,7 +528,7 @@ A chain saves subagents. It has up to 3 tasks in the next waves, and each task c
 - A chain member must not share a top folder with the other tasks of these waves.
 - A stopped chain starts again at its first open task.
 
-Then only the e2e, final and verify-app tasks remain. The user selected the optional steps at the tasks gate, and `spec.py optional` has the exact words. Property steps run as a second pass of their tasks, with no `red`, because the code exists. `spec-implementer` writes the tests of the e2e task.
+Then only the e2e, final and verify-app tasks remain. The user selected the optional steps at the tasks gate, and `spec.py optional` has the exact words. Property steps run as a second pass of their tasks, with no `red`, because the code exists. `spec-worker` writes the tests of the e2e task.
 
 ### Verify the running app
 
@@ -538,7 +538,7 @@ A test proves a part. It does not prove that a user can do the flow in the real 
 flowchart LR
   F["final: full suite"] --> V["verify-app: spec-e2e<br/>launch, drive, evidence, clean up"] --> C{spec.py verified}
   C -->|pass| R[review]
-  C -->|fail| T["the task of the criterion opens:<br/>one spec-implementer"] --> F
+  C -->|fail| T["the task of the criterion opens:<br/>one spec-worker"] --> F
   C -->|"blocked, or the third fail"| U([user])
 ```
 
@@ -547,7 +547,7 @@ flowchart LR
 - Only the user can skip this step, in their own words. The agent never offers it. The report then says "not verified in the app".
 - The task has no command and no exit code. So `spec.py verified` checks a report: one result for each V case, and evidence files with content. Each run gets its own empty evidence folder, so old evidence proves nothing.
 - A failed case opens the last behavior task that covers its criterion. The note has the expected result and what the agent saw. The full suite and the app then run again.
-- After the third failure, that task is `blocked`. The note of the user goes to the implementer together with the failure.
+- After the third failure, that task is `blocked`. The note of the user goes to the worker together with the failure.
 - An app, a tool or a login that does not work is `blocked` at once. Only the user can repair it.
 - `spec-e2e` runs `verified`. If it stops before that, `wave` records the report that it left. In old iteration-37 the agent did not record a failed case, and the main agent did the rework outside the workflow.
 - `verified` refuses a run that changed files of the repository. The next wave takes a new snapshot, so its check would not find them.
@@ -564,7 +564,7 @@ After the last wave, two `spec-reviewer` agents review the diff since `BASE`. Th
 flowchart TD
   N["full review: two briefs"] --> S[spec-reviewer, Spec axis] & T[spec-reviewer, Standards axis]
   S & T --> G{gate}
-  G -->|proven blocker, once| X[execute: one implementer]
+  G -->|proven blocker, once| X[execute: one worker]
   G -->|blocker| U([user decides each blocker])
   G -->|no blocker| R([ready to merge: finish?])
   U -->|"fix, or one general rule"| X
@@ -604,7 +604,7 @@ flowchart TD
 - Why: in iteration-6, reviews 3, 5, 8 and 9 had 7 High findings, all for a rare form of a picture. The old rule gave P1 to each proved miss of a requirement, so the reviews did not end.
 - One full review runs, then one `check` after the fix of a blocker. `DIFF` of the check compares two Git trees, so it shows only the lines of the fix. `spec.py` writes the trees with an own index, and makes no commit.
 - After the check, the fix of a blocker ends the review with no third one. Another review runs only if the user asks.
-- `same_as` marks a blocker with the cause of an earlier one. `decide` then refuses `--fix`, and `--rule` records one general rule for the implementer.
+- `same_as` marks a blocker with the cause of an earlier one. `decide` then refuses `--fix`, and `--rule` records one general rule for the worker.
 - `KNOWN` lines give the later and the refused findings to the next reviewers, so that they do not come back.
 - `approve` also ends a check, or a review that the user asked for, before its report exists. The first review cannot be left out.
 - A plan change during the review starts a full review.
@@ -626,9 +626,9 @@ flowchart TD
 - In one severity, the Spec findings come first.
 - The verdict has two values: Ready to merge, or Not ready to merge with the number of blockers.
 - Automatic rework runs once, and only for blockers with proof at level 4 or 5. After that, the user decides. A fix that changes the requirements or the design needs a yes first.
-- `decide` needs one decision for each blocker. A fix becomes the step `Fix [R<n> <ID>] <title>` of the task that declares the file. Each file of the fix diff becomes an allowed file of that task, so that the implementer does not copy a helper to stay in its files. A later item goes to the place that the user selects at the finish.
+- `decide` needs one decision for each blocker. A fix becomes the step `Fix [R<n> <ID>] <title>` of the task that declares the file. Each file of the fix diff becomes an allowed file of that task, so that the worker does not copy a helper to stay in its files. A later item goes to the place that the user selects at the finish.
 - The lint reads `P4` in `[R1 P4-2]` as a finding, not as design property P4. It must pass on the new `tasks.md` before `decide` writes the report. The decision approves the new `tasks.md`.
-- One implementer fixes all the open tasks. Then the final task runs the full suite.
+- One worker fixes all the open tasks. Then the final task runs the full suite.
 - A review after the first one gets `PREVIOUS`, `CHANGED` and `KNOWN`, and marks each new finding.
 
 ## 6. Subagents
@@ -637,7 +637,7 @@ flowchart TD
 |---|---|---|---|
 | `spec-explorer` | One focus: behavior, history, domain, architecture or stack. Also the options for a need that no table covers | `exploration/<focus>.md`, `options.md` | haiku, high |
 | `spec-analyst` | A deeper check of the requirements, or other approaches. Only when the user asks | `analysis.json`, `approaches.json` | opus, medium |
-| `spec-implementer` | One task, one chain or one batch, test first. Also the end-to-end tests of the e2e task | code, tests | sonnet, medium |
+| `spec-worker` | One task, one chain or one batch, test first. Also the end-to-end tests of the e2e task | code, tests | sonnet, medium |
 | `spec-e2e` | The verify-app task: it drives the running app. Also reproduces a bug that no test and no command shows. It writes no test | evidence, `report.json`, feature files of the skill | haiku, high |
 | `spec-reviewer` | One review axis, with proof | `reports/review-N-<axis>.json` | opus, medium |
 | `spec-scanner` | One area of a security scan, with a proof for each finding | `reports/<area>.json`, proof files | sonnet, medium |
@@ -796,7 +796,7 @@ A design goes from high to low: the systems, the flows, the shared data, then on
 
 - The views come from the `show-me` skill: pseudocode, call tree, component tree, file tree, Mermaid and `diff`.
 - An author runs the code of a library before a result depends on it. If not, the design has the rule as a comment.
-- The implementer still writes the test first. A block that disagrees with a test case is `blocked`, not a choice of the implementer.
+- The worker still writes the test first. A block that disagrees with a test case is `blocked`, not a choice of the worker.
 - In old evals 77 and 79, seven parts had steps or long prose and no code. The gate cannot see this, so the author reads each part again.
 - A comment has 15 words or less. Else the prose moves into the comments.
 
@@ -819,7 +819,7 @@ The form is for an app with a screen: web, mobile, desktop, or a terminal app th
 - A small change stays small: the parts show a `diff` of what the app has.
 - The principles are in `principles/frontend.md`. They come from [frontend-ui-engineering](https://github.com/addyosmani/agent-skills/blob/main/skills/frontend-ui-engineering/SKILL.md). NOTES.md §3 lists what was not taken.
 - **Only new files or components**: a `+` on each line tells nothing. So the component tree is a plain hierarchy with no signs, as the file tree of a flow.
-- **The form of an error**: each failure in the table has one of seven forms and its component, for example "inline message in `<Alert>`". In iteration-5 the rows said "Notice" and "Upload row", so the implementer had to choose between a toast, a dialog and an error view. The table of `user-interface.md` tells when to use each form. If the form fits the error needs judgment, so the reviewer reads it.
+- **The form of an error**: each failure in the table has one of seven forms and its component, for example "inline message in `<Alert>`". In iteration-5 the rows said "Notice" and "Upload row", so the worker had to choose between a toast, a dialog and an error view. The table of `user-interface.md` tells when to use each form. If the form fits the error needs judgment, so the reviewer reads it.
 - **Events**: the call tree of the flow has each event of the user. An earlier form had them in a part Interactions, and the tree of the flow started at the hook. The reader had to join the two.
 - **No design system of our own**: the component library is the design system. The old part had a `tokens` object with colors and sizes. It taught the author to build by hand what a library has. A `### Theme` has only the values that differ.
 - The Theme example has no values, because a run copied the colors of an old example and gave no reason. The row Look in Key Decisions gives the reason.
@@ -855,7 +855,7 @@ The signal table of `templates/design.md` is the only router. It maps a signal i
 
 ### The logs
 
-A design left out each log, the implementer added none, and the reviewer called a log scope creep. So a new job could fail and nobody saw it. The user agreed on this design on 2026-12-30. Glossary: Log Event. The source is [observability-and-instrumentation](https://github.com/addyosmani/agent-skills/blob/main/skills/observability-and-instrumentation/SKILL.md). NOTES.md §3 lists what was not taken.
+A design left out each log, `spec-worker` added none, and the reviewer called a log scope creep. So a new job could fail and nobody saw it. The user agreed on this design on 2026-12-30. Glossary: Log Event. The source is [observability-and-instrumentation](https://github.com/addyosmani/agent-skills/blob/main/skills/observability-and-instrumentation/SKILL.md). NOTES.md §3 lists what was not taken.
 
 | Shape | Result |
 |---|---|
@@ -863,7 +863,7 @@ A design left out each log, the implementer added none, and the reviewer called 
 | Rejected: a copy of the source as an advisor skill | Alerts and safe log fields get two owners: `devsecops` and `security` have them |
 | Rejected: a default that the author can refuse with "Not now" | The agent can leave out the logs, and the user must find it |
 | Rejected: a lint rule | A script cannot judge if a log answers a question (§9) |
-| Rejected: a table of the logs in each flow | A task can get only the pseudocode of its function, so its implementer does not see the table |
+| Rejected: a table of the logs in each flow | A task can get only the pseudocode of its function, so its `spec-worker` does not see the table |
 
 - **Only logs are required**: metrics and traces need a server that somebody runs. They come only if the app has them or the user asks. The table of signals then says which one answers the question. `spec` asks no question about them.
 - **The examples run**: the three principle files have complete TypeScript examples, run on 2026-12-30 with pino 10.4, OpenTelemetry API 1.10 and `@prometheus-io/client` 0.16. This client replaces the deprecated `prom-client`. The first log example had `loan_id=...`, which Python's `logging` refuses.
@@ -961,7 +961,7 @@ flowchart LR
 | Shape | Result |
 |---|---|
 | Chosen: a command of `spec` with its own phase file and its own script | One way to start the plugin. It shares no state with a spec, so the workflows do not change |
-| Rejected: the scan also fixes, with an approval, an implementer and a review | It repeats the bugfix workflow. The user can start a spec with the report |
+| Rejected: the scan also fixes, with an approval, a worker and a review | It repeats the bugfix workflow. The user can start a spec with the report |
 | Rejected: one scanner for each topic over the full code | 24 topics read the same files. Anthropic's [guide](https://github.com/anthropics/defending-code-reference-harness/blob/main/docs/best-practices.md) says that agents with no part of their own find the same shallow bugs |
 | Rejected: a second agent that checks the findings | The proof does this work: `scan.py` runs it again. A text that sounds right does not pass |
 
@@ -1177,7 +1177,7 @@ _Requirements: 2.1, 2.2_
 | `behavior` | The default. Needs a red result before green |
 | `guard` | A test that passes before the change, for example unchanged behavior or the safety fact. No red result |
 | `setup` | Files with no behavior: a scaffold, configuration, a migration tool. No red result, no file limit, no test case, no criterion. Configuration files have no behavior to test |
-| `e2e` | The end-to-end tests, just before `final`. `spec-implementer` writes them. Each step is optional. An end-to-end flow crosses many slices, so it can run only after the last behavior task |
+| `e2e` | The end-to-end tests, just before `final`. `spec-worker` writes them. Each step is optional. An end-to-end flow crosses many slices, so it can run only after the last behavior task |
 | `final` | The full suite and the blast-radius checks. Only `verify-skill` and `verify-app` can come after it |
 | `verify-skill` | The main agent creates the `verify-<app>` skill of a new project. Between `final` and `verify-app`, alone in its wave. No `verify` command and no criterion. `files` names only files of the skill |
 | `verify-app` | `spec-e2e` drives the running app through the V cases. Necessary if the repository has a `verify-<app>` skill. After `final`, alone in the last wave. No `verify` command. `files` names only feature files of the skill |
@@ -1230,7 +1230,7 @@ Counts come from the Kiro samples: 3 requirements files, 1 bugfix file, 4 design
 
 ## 10. Steering
 
-`/spec-steering` writes the project skill `coding-standards`. Kiro steering files reach only Kiro. Each harness reads skills, so the standards reach each agent: the main agent, the implementer and the reviewer.
+`/spec-steering` writes the project skill `coding-standards`. Kiro steering files reach only Kiro. Each harness reads skills, so the standards reach each agent: the main agent, the worker and the reviewer.
 
 | Harness | Folder | Note |
 |---|---|---|
@@ -1443,7 +1443,7 @@ each framework ─────────→ skills --standards ──→ SKILL
 | Router and one phase file | 3,500 tokens for each phase (characters divided by 4) |
 | Subagent report | 150 tokens |
 | `next` output | 200 tokens |
-| Task extract | 1,500 tokens, read only by the implementer |
+| Task extract | 1,500 tokens, read only by the worker |
 | Test output | Log file. The script prints the failed tests, 20 lines maximum |
 | Main agent, up to the tasks gate | No target yet. The old 25,000 had a subagent as the writer. NOTES.md §9 has the new measurements |
 
@@ -1457,7 +1457,7 @@ Reasons:
 
 Each gate prints the artifact path, counts, and `/sdd:spec continue <name>`. The main agent asks the open decisions before the gate.
 
-Start a new session for the code. The gate of the tasks recommends it, because the implementers and the reviews add much context. The files hold all that the next session needs, so a new session is possible at each gate.
+Start a new session for the code. The gate of the tasks recommends it, because the workers and the reviews add much context. The files hold all that the next session needs, so a new session is possible at each gate.
 
 ## 13. Tests
 

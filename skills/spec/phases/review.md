@@ -64,7 +64,7 @@ If a fix changes a requirement or the design, say so in the question. Get a yes 
 
 ## 4. Fix
 
-`decide` prints `NEXT execute`. Give its `SAY` line to the user. Read `phases/execute.md`. One `spec-implementer` fixes all the open tasks, one after the other. Then the final task runs the full suite.
+`decide` prints `NEXT execute`. Give its `SAY` line to the user. Read `phases/execute.md`. One `spec-worker` fixes all the open tasks, one after the other. Then the final task runs the full suite.
 
 - After the fix of a blocker of the full review, `wave` starts the check: go to section 1, step 2.
 - After each other fix, `wave` prints `FIXED`. Give the `SAY` line, and ask: finish, or another review.

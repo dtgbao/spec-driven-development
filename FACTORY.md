@@ -41,7 +41,7 @@ flowchart LR
 | Ticket source | A GitHub issue form | It asks for outcome, user and reason, so the interview is shorter | A feedback button, an error tracker |
 | Git host | GitHub | The spec and the code are in one PR, with required reviews | GitLab |
 | Orchestrator | GitHub Actions | Its concurrency group replaces the lease. No server to operate | Own server with a queue |
-| Runner | GitHub Actions hosted runner | A fresh machine for each run | E2B or Daytona, for parallel implementers |
+| Runner | GitHub Actions hosted runner | A fresh machine for each run | E2B or Daytona, for parallel workers |
 | Observability platform | None at first | The Actions run page and `reports/` are sufficient for few runs | Langfuse, through the OpenTelemetry export of the harness |
 
 Give the runs the identity of a GitHub App. Events from the default `GITHUB_TOKEN` start no new workflow, so the chain would stop with no message. Check this rule and the price of each product again before the build.
@@ -79,7 +79,7 @@ The `coding-standards` skill must be in the repository. A runner reads only Git,
 ### 3. Implement one wave (phase `execute`)
 
 1. **Trigger:** approval of `tasks.md`, or the end of the wave before it. Also a review with proven findings, or a `decide` comment.
-2. **Work:** the implementers of the recorded mode. The runner needs each service of the start command, for example Docker for a database. A `verify-app` task runs for each app that the change affects, and it needs the tool of that `verify-<app>` skill. A mobile or desktop app needs a macOS or Windows runner. Keep the evidence as an artifact of the run, because the approval deletes it. `spec.py red`, `green` and `wave-check` are the automated checks. Reads the spec branch, and pushes code to it.
+2. **Work:** the workers of the recorded mode. The runner needs each service of the start command, for example Docker for a database. A `verify-app` task runs for each app that the change affects, and it needs the tool of that `verify-<app>` skill. A mobile or desktop app needs a macOS or Windows runner. Keep the evidence as an artifact of the run, because the approval deletes it. `spec.py red`, `green` and `wave-check` are the automated checks. Reads the spec branch, and pushes code to it.
 3. **Next:** the orchestrator starts this task for the next wave. After the last wave, it starts `review`.
 4. **Human:** only if a task is `blocked` after 3 attempts, or if the app does not start: the run writes the failure lines in the ticket and ends.
 5. **No double work:** one concurrency group for each spec. The wave and the status of each task are in `state.json`.

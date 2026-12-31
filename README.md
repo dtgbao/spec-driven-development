@@ -19,10 +19,10 @@ flowchart TD
   N -->|bugfix| P["diagnose: prove the bug, find the cause"] --> B[bugfix + design + tasks] --> G5
   P -->|critical fix| P4["each approach that fits:<br/>you select"] --> B
   T[tasks] --> G5{{gate}} --> W
-  W["wave: one implementer for each task<br/>red → code → green → wave check"] -->|next wave| W
+  W["wave: one worker for each task<br/>red → code → green → wave check"] -->|next wave| W
   W --> E["verify the running app<br/>(with a verify-app skill)"] -->|a flow fails| W
   E --> V["review: Spec and Standards axes, in parallel"] -->|proven blocker, once| W
-  V --> G6{{"gate: you decide each blocker"}} -->|fix| W2[one implementer] --> G7["one check of the fixes"]
+  V --> G6{{"gate: you decide each blocker"}} -->|fix| W2[one worker] --> G7["one check of the fixes"]
   G7 -->|yes| V
   G7 -->|no| F[done, no commit]
   G6 -->|no fix| G7
@@ -167,7 +167,7 @@ It proposes topics for each project type: backend, frontend, web, desktop, mobil
 
 It writes a rule only if no test, linter, formatter or decision record catches a break of it. The rest goes into its report as proposals.
 
-`spec.py` gives each task only the rules that match its files. The main agent, the implementer and the reviewer then obey those rules.
+`spec.py` gives each task only the rules that match its files. The main agent, the worker and the reviewer then obey those rules.
 
 `/spec-steering readme` writes the product, the structure, the stack and the commands into `README.md`. These are the three Kiro files `product.md`, `structure.md` and `tech.md` in one file. It keeps the sections that a person wrote. Then it adds the line `Project overview: README.md` to `AGENTS.md`. `steering.py readme` checks the sections, the tree paths, the command paths, the versions and the pointer.
 
@@ -226,7 +226,7 @@ Then it runs the skill one time to prove it. From that point, each design has ca
 - **V1**: renew loan 1 at the desk, then print the day report → the report shows the due date 2026-03-29 (1.1)
 ```
 
-The last task of each plan starts `spec-e2e`, which does these flows and keeps screenshots or output as evidence. A failed flow goes back to an implementer. The review report gives its paths. Your approval deletes it.
+The last task of each plan starts `spec-e2e`, which does these flows and keeps screenshots or output as evidence. A failed flow goes back to a worker. The review report gives its paths. Your approval deletes it.
 
 ## Subagents
 
@@ -234,7 +234,7 @@ The last task of each plan starts `spec-e2e`, which does these flows and keeps s
 |---|---|---|
 | `spec-explorer` | Explores one focus, for example the behavior, the history or the stack. Up to 3 run at the same time | haiku, high |
 | `spec-analyst` | Digs deeper into the requirements or the approaches. Only when you ask | opus, medium |
-| `spec-implementer` | Implements one task, test first. Also writes the optional end-to-end tests | sonnet, medium |
+| `spec-worker` | Implements one task, test first. Also writes the optional end-to-end tests | sonnet, medium |
 | `spec-e2e` | Drives the running app and proves each flow with evidence. Also reproduces a bug that no test and no command shows | haiku, high |
 | `spec-reviewer` | Reviews the change on one axis: Spec or Standards | opus, medium |
 | `spec-scanner` | Scans one area for weaknesses and proves each one. Only for a security scan, up to 8 at the same time | sonnet, medium |

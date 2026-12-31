@@ -395,7 +395,7 @@ Eval 45:
 ### Plugin criteria
 
 1. THE PLUGIN SHALL write tasks that cover each criterion and each test case. (script)
-2. THE PLUGIN SHALL build the tasks with one implementer in single mode, and SHALL review the change on two axes. (script)
+2. THE PLUGIN SHALL build the tasks with one worker in single mode, and SHALL review the change on two axes. (script)
 3. THE PLUGIN SHALL reuse the retry, the settings and the file checks of the app. (judge)
 4. THE PLUGIN SHALL put each cloud SDK behind its own adapter. (judge)
 

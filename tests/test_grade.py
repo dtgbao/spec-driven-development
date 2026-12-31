@@ -153,14 +153,14 @@ class Agents(unittest.TestCase):
         self.assertFalse(grade.ran_on(spec_analyst="sonnet")(r)[0])
         self.assertFalse(grade.ran_on(spec_reviewer="opus")(r)[0])
 
-    def test_one_implementer_before_the_review(self):
-        i, v = ("spec-implementer", "claude-sonnet-5-5"), ("spec-reviewer", "claude-opus-5-5")
-        self.assertTrue(grade.one_implementer_before_review(self.run_with(i, v, v, i))[0])
-        self.assertFalse(grade.one_implementer_before_review(self.run_with(i, i, v))[0])
-        self.assertFalse(grade.one_implementer_before_review(self.run_with(v, i))[0])
+    def test_one_worker_before_the_review(self):
+        i, v = ("spec-worker", "claude-sonnet-5-5"), ("spec-reviewer", "claude-opus-5-5")
+        self.assertTrue(grade.one_worker_before_review(self.run_with(i, v, v, i))[0])
+        self.assertFalse(grade.one_worker_before_review(self.run_with(i, i, v))[0])
+        self.assertFalse(grade.one_worker_before_review(self.run_with(v, i))[0])
 
     def test_a_call_with_a_wrong_agent_name_starts_no_subagent(self):
-        i, v = ("spec-implementer", "claude-sonnet-5-5"), ("spec-reviewer", "claude-opus-5-5")
+        i, v = ("spec-worker", "claude-sonnet-5-5"), ("spec-reviewer", "claude-opus-5-5")
         self.run_with(i, i, v)
         log = self.dir / "outputs/turns/01.jsonl"
         lines = log.read_text().splitlines()
@@ -176,11 +176,11 @@ class Agents(unittest.TestCase):
                     ]
                 )
             )
-            return grade.one_implementer_before_review(grade.Run(self.dir))
+            return grade.one_worker_before_review(grade.Run(self.dir))
 
         self.assertEqual(
-            result("Agent type 'spec-implementer' not found. Available agents: claude"),
-            (True, "1 spec-implementer before the first review, 1 in the run"),
+            result("Agent type 'spec-worker' not found. Available agents: claude"),
+            (True, "1 spec-worker before the first review, 1 in the run"),
         )
         self.assertFalse(result("The subagent stopped with an error")[0])  # this one started
 

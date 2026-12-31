@@ -99,7 +99,7 @@ EXTRACT_CHARS = 6000  # about 1,500 tokens
 CHAIN_MAX = 3  # tasks in one subagent in parallel mode
 SERIAL_MAX = 5  # tasks in one subagent in serial mode, so that its context stays small
 MODES = ("parallel", "serial", "single")
-BATCH = {"serial": SERIAL_MAX, "single": None}  # tasks in one implementer. None: no limit
+BATCH = {"serial": SERIAL_MAX, "single": None}  # tasks in one worker. None: no limit
 WORK = ".flow"
 ARTIFACTS = ("requirements", "bugfix", "design", "tasks")  # the only files that stay
 AFTER_TESTS = ("final", "verify-app")  # these tasks have no code, and they run again after each change
@@ -159,7 +159,7 @@ class Store:
 
     @contextlib.contextmanager
     def edit(self):
-        """Read, change and write the state with a lock, because implementers run in parallel."""
+        """Read, change and write the state with a lock, because workers run in parallel."""
         with open(self.work / ".lock", "w") as lock:
             with contextlib.suppress(ImportError):
                 import fcntl
@@ -342,8 +342,8 @@ def optional_names(spec: spec_lint.Spec) -> list[str]:
 
 
 def agent_for(kind: str) -> str:
-    """spec-e2e drives the running app. spec-implementer writes all code and all tests."""
-    return "spec-e2e" if kind == "verify-app" else "spec-implementer"
+    """spec-e2e drives the running app. spec-worker writes all code and all tests."""
+    return "spec-e2e" if kind == "verify-app" else "spec-worker"
 
 
 def find_verify_skills(store: Store) -> list[str]:
@@ -1349,9 +1349,9 @@ def cmd_gate(store: Store, a) -> None:
         if "tasks" in kinds:
             print(
                 f"MODE {state.get('mode') or 'parallel'}. Ask the user to choose one: "
-                f"single (lowest cost, slowest: one implementer for all tasks, in order) | "
-                f"serial (medium cost, medium speed: one implementer for up to {SERIAL_MAX} tasks, in order) | "
-                f"parallel (highest cost, fastest: one implementer for each task, a wave at a time). "
+                f"single (lowest cost, slowest: one worker for all tasks, in order) | "
+                f"serial (medium cost, medium speed: one worker for up to {SERIAL_MAX} tasks, in order) | "
+                f"parallel (highest cost, fastest: one worker for each task, a wave at a time). "
                 f'Then: spec.py mode {store.name} <mode> --quote "<exact words>"'
             )
         print(go_on(store.name))
@@ -2206,7 +2206,7 @@ def start_wave(store: Store) -> list[str] | None:
             spec = store.spec()
             mode = state.get("rework_mode") or state.get("mode") or "parallel"
             batch = serial_batch(state, todo, BATCH[mode]) if mode in BATCH else []
-            if len(batch) > 1:  # one implementer does the tasks one after the other
+            if len(batch) > 1:  # one worker does the tasks one after the other
                 waves_of = [w for w, ids in todo if set(ids) & set(batch)]
                 wid = f"{waves_of[0]}-{waves_of[-1]}" if len(waves_of) > 1 else waves_of[0]
                 ready, chains = [batch[0]], {batch[0]: batch}
@@ -2239,7 +2239,7 @@ def start_wave(store: Store) -> list[str] | None:
                 if state["tasks"][t]["status"] == "pending":
                     state["tasks"][t]["status"] = "queued"
                 path, _ = write_extract(store, state, t)  # only this extract: the next one comes after GREEN
-                print(f"CHAIN {' '.join(rest)} kind={state['tasks'][t]['kind']} EXTRACT {path} AGENT spec-implementer")
+                print(f"CHAIN {' '.join(rest)} kind={state['tasks'][t]['kind']} EXTRACT {path} AGENT spec-worker")
                 continue
             if state["tasks"][t]["status"] == "pending":
                 state["tasks"][t]["status"] = "queued"
@@ -2259,7 +2259,7 @@ def start_wave(store: Store) -> list[str] | None:
 
 
 def cmd_mode(store: Store, a) -> None:
-    """Record how the tasks run: parallel (one implementer for each task), serial (one for up to 5 tasks) or single (one for all)."""
+    """Record how the tasks run: parallel (one worker for each task), serial (one for up to 5 tasks) or single (one for all)."""
     a.quote = words(a.quote)
     if not a.quote:
         raise Stop("--quote must hold the exact words of the user.", 2)
@@ -2626,7 +2626,7 @@ def cmd_green(store: Store, a) -> None:
     tree = code_hash(snapshot(store))
     code, log = run_command(store, task.verify, f"task-{a.task}-green")
     ok = code == 0 and not absent
-    same = ok and code_hash(snapshot(store)) == tree  # another implementer can change a file during the run
+    same = ok and code_hash(snapshot(store)) == tree  # another worker can change a file during the run
     findings, check_notes = run_checks(store, state) if ok and info["kind"] == "final" else ("", [])
     ok = ok and not findings
     started = None
@@ -2805,7 +2805,7 @@ def cmd_verified(store: Store, a) -> None:
                     state["tasks"][t].update(status="blocked", attempts=attempts, log=path)
                     state["status"] = "blocked"
             info["attempts"] = attempts  # reopen starts the count again
-            state["wave"], state["rework_mode"] = None, "single"  # one implementer corrects the app
+            state["wave"], state["rework_mode"] = None, "single"  # one worker corrects the app
         show_marks(store, state)
     if not failed and not stopped:
         print(f"VERIFIED {a.task} cases={len(report)} EVIDENCE {path}")
@@ -3580,7 +3580,7 @@ def apply_fixes(store: Store, state: dict, fixes: list[tuple[dict, str]], quote:
     for task, items in notes.items():
         reopen(store, state, task, "\n".join([f"Review {n}. The user said: {quote}", *items]))
     state["phase"], state["status"], state["wave"] = "execute", "running", None
-    state["rework_mode"] = "single"  # one implementer fixes the findings
+    state["rework_mode"] = "single"  # one worker fixes the findings
     show_marks(store, state)
     return list(notes)
 
@@ -3741,7 +3741,7 @@ def cmd_decide(store: Store, a) -> None:
             f"SAY A short check of the fixes follows. It writes a second report, review-{n + 1}.md.\n" if check else ""
         )
         print(
-            f"REWORK task {', '.join(tasks)}. One implementer fixes them.\n{after}"
+            f"REWORK task {', '.join(tasks)}. One worker fixes them.\n{after}"
             f"If a fix changes a requirement or the design, read {PHASE_DIR / 'sync.md'} first.\nNEXT execute. Run: spec.py wave {store.name}"
         )
     else:

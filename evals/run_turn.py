@@ -69,7 +69,7 @@ def settings(services: bool, web: bool = False) -> dict:
     return {"sandbox": sandbox}
 
 
-# claude -p stops a background subagent 10 minutes after the last reply. One spec-implementer can work for more than an hour.
+# claude -p stops a background subagent 10 minutes after the last reply. One spec-worker can work for more than an hour.
 ENV = {**os.environ, "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": str(2 * 60 * 60 * 1000)}
 BG_STOPPED = "Background tasks still running"
 

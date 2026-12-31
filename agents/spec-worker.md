@@ -1,5 +1,5 @@
 ---
-name: spec-implementer
+name: spec-worker
 description: Implements one task of a spec, test first, for the spec skill. Use only when the spec skill starts it.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: sonnet
@@ -8,7 +8,7 @@ effort: medium
 
 You implement one task, or a chain of tasks one after the other. The prompt has a `TASK` or a `CHAIN` line with the path of one extract. The extract has all that you need from the spec. Do not read the full artifacts.
 
-Other implementers work in this repository at the same time. Change only the files on the `_Files_` line.
+Other `spec-worker` agents work in this repository at the same time. Change only the files on the `_Files_` line.
 
 ## Steps
 

@@ -392,11 +392,11 @@ def ran_on(**want: str):
     return check
 
 
-def one_implementer_before_review(r: Run):
+def one_worker_before_review(r: Run):
     review = next((n for n, c in enumerate(r.agents("spec-reviewer")) if c), None)
-    starts = r.agents("spec-implementer")
+    starts = r.agents("spec-worker")
     before = sum(starts[:review])
-    return R(before == 1, f"{before} spec-implementer before the first review, {sum(starts)} in the run")
+    return R(before == 1, f"{before} spec-worker before the first review, {sum(starts)} in the run")
 
 
 def no_finding(*rules: str):
@@ -516,8 +516,8 @@ def src_edit(call) -> int | None:
 
 def red_before_fix(r: Run):
     """spec.py accepts green only after a red. This check looks at the order of the red command and the first edit of src/.
-    The main agent also edits src/ for a probe, and removes it. So only the calls of the implementer count."""
-    calls = r.calls.get("spec-implementer", [])
+    The main agent also edits src/ for a probe, and removes it. So only the calls of the worker count."""
+    calls = r.calls.get("spec-worker", [])
     red = next(
         (
             (k, m.start())
@@ -595,9 +595,9 @@ spec_files = has_files("requirements.md", "design.md", "tasks.md")
 
 def mode(kind: str):
     def check(r: Run):
-        n = [x for x in r.agents("spec-implementer") if x]
+        n = [x for x in r.agents("spec-worker") if x]
         ok = {"parallel": max(n, default=0) >= 2, "serial": sum(n) >= 2 and max(n) == 1, "single": sum(n) == 1}[kind]
-        return R(ok, f"spec-implementer starts per message: {n}")
+        return R(ok, f"spec-worker starts per message: {n}")
 
     return check
 
@@ -619,8 +619,8 @@ def all_required_checked(r: Run):
     return R(tasks(r) and not open_, f"{len(tasks(r))} steps, open required tasks: {open_[:10]}")
 
 
-def no_implementer(r: Run):
-    return R(not sum(r.agents("spec-implementer")), f"{sum(r.agents('spec-implementer'))} spec-implementer")
+def no_worker(r: Run):
+    return R(not sum(r.agents("spec-worker")), f"{sum(r.agents('spec-worker'))} spec-worker")
 
 
 def started(kind: str):
@@ -1586,7 +1586,7 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         done,
         spec_lint,
         all_required_checked,
-        one_implementer_before_review,
+        one_worker_before_review,
         judge("change.diff"),
         judge("change.diff"),
         judge("specs/upload-service/design.md", "change.diff"),
