@@ -98,6 +98,10 @@ _Avoid_: Control, mitigation
 A run of a tool that looks for a **Weakness** in code, dependencies, images or infrastructure files.
 _Avoid_: Security gate, check
 
+**Security Scan**:
+A search for each **Weakness** in the code of a repository or of one feature, against the security checklists. Only an explicit request of the user starts it. It proves each **Weakness** and proposes a fix, but it changes no code.
+_Avoid_: Scan, security review, audit
+
 ### Pipeline
 
 **Merge Check**:

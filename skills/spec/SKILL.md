@@ -1,7 +1,7 @@
 ---
 name: spec
-description: Run a spec workflow from a request to tested code, with a gate after each artifact. Covers requirements-first, design-first, bugfix and quick specs in .specs/<name>/. Use when the user asks for a spec, or wants to plan a feature, a bug fix or a refactor of the project before code. Use also to continue, analyze, sync or run a spec.
-argument-hint: new|continue|analyze|sync|run <name> | status
+description: Run a spec workflow from a request to tested code, with a gate after each artifact. Covers requirements-first, design-first, bugfix and quick specs in .specs/<name>/. Use when the user asks for a spec, or wants to plan a feature, a bug fix or a refactor of the project before code. Use also to continue, analyze, sync or run a spec. Use also for a security scan of a codebase or a feature, only when the user explicitly asks for one.
+argument-hint: new|continue|analyze|sync|run <name> | status | scan <codebase or feature>
 ---
 
 # spec
@@ -20,6 +20,7 @@ You and the user own the spec. You interview the user until both of you understa
 | `analyze <name>`, or "dig deeper" | Read `phases/analyze.md` |
 | `sync <name>`, or an artifact changed | Read `phases/sync.md` |
 | `status` | `TOOL status` |
+| A security scan of the codebase or a feature, in explicit words | Read `phases/scan.md`. It is not a spec, and it ends at a report |
 
 ## Ask the user
 
@@ -62,7 +63,7 @@ The tables of `tech-stack`, `design-approaches`, `design-patterns`, `database-de
 - The next session has only the files. So each answer, rule and choice goes into `interview.md` or a document.
 - The prompt of a subagent is the line that `TOOL` printed for it, for example `BRIEF`, `TASK` or `CHAIN`. Add only the text that the phase file gives, and nothing else.
 - Write each command in full. A shell variable for `TOOL` makes the harness ask for permission.
-- Start each subagent by its name: `spec-explorer`, `spec-analyst`, `spec-implementer`, `spec-e2e`, `spec-reviewer`. Use the name exactly as your list of agents shows it. If the list shows `sdd:spec-explorer`, a name without the prefix fails. In Codex, set `agent_type` to the name.
+- Start each subagent by its name: `spec-explorer`, `spec-analyst`, `spec-implementer`, `spec-e2e`, `spec-reviewer`, `spec-scanner`. Use the name exactly as your list of agents shows it. If the list shows `sdd:spec-explorer`, a name without the prefix fails. In Codex, set `agent_type` to the name.
 - If a name exists with and without the prefix, use the name without it. `spec-setup` wrote that one.
 - If the harness does not have the named subagent, stop. Tell the user to run the `spec-setup` skill.
 - Only the user approves a gate. Show the output of `TOOL gate`, then ask.

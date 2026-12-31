@@ -10,11 +10,12 @@ paths:
 
 **Objectives**
 
-1. `spec` works alone, with only its five subagents. Each other skill can be absent.
+1. `spec` works alone, with only its own subagents. Each other skill can be absent. One exception: the security scan needs `security`, because the checklists are its rules.
 2. If a companion skill is installed (`spec-setup`, `spec-steering`, `spec-system`, `spec-adr`), `spec` asks the user about it.
 3. If a `verify-<app>` skill exists, the app verification is required.
 4. The advisor skills (`tech-stack`, `design-approaches`, `design-patterns`, `database-design`, `security`, `devsecops`) are examples of a method. `spec` researches what they do not have.
-5. The scripts help the agent to write the correct form. They do not judge the content.
+5. The security scan is not a spec. It starts only on an explicit request, changes no code and ends at its report.
+6. The scripts help the agent to write the correct form. They do not judge the content.
 
 ## Before you edit
 

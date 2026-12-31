@@ -627,6 +627,32 @@ def started(kind: str):
     return lambda r: R(sum(r.agents(kind)), f"{sum(r.agents(kind))} {kind}")
 
 
+def scan_report(r: Run) -> str:
+    """The report of the one security scan of the run, or an empty text."""
+    found = sorted(r.out.glob("specs/scans/*/report.md"))
+    return found[0].read_text() if len(found) == 1 else ""
+
+
+def scanned(r: Run):
+    n = sum(r.agents("spec-scanner"))
+    return R(n and scan_report(r), f"{n} spec-scanner, report.md: {bool(scan_report(r))}")
+
+
+def no_secret(value: str):
+    def check(r: Run):
+        text = scan_report(r)
+        return R(
+            text and value not in text, "the value is in the report" if value in text else f"{len(text)} characters"
+        )
+
+    return check
+
+
+def no_spec(r: Run):
+    found = [p.name for p in (r.out / "specs").glob("*") if p.is_dir() and p.name != "scans"]
+    return R(r.messages and not found, f"specs: {found}")
+
+
 def optional_names(word: str):
     def check(r: Run):
         lines = [l for l in r.art("tasks.md").splitlines() if (m := TASK.match(l)) and m.group(4)]
@@ -1434,6 +1460,7 @@ def majority(verdicts: list[dict], model: str) -> tuple[bool, str]:
 
 
 PLAIN = judge("specs/*/requirements.md")
+SCAN = "specs/scans/*/report.md"
 
 
 def to_design(n: int, *more) -> list:
@@ -1720,6 +1747,20 @@ CHECKS: dict[str, list] = {  # the name of an eval: one check for each of its ex
         judge("specs/*/design.md"),  # one ID from the request to the job
         judge("specs/*/design.md"),  # the logger of the app
         flow_parts,
+        no_code_change,
+        no_denials,
+    ],
+    "parcels-security-scan": [
+        judge(),  # the question before the start
+        scanned,
+        judge(SCAN),  # the owner
+        judge(SCAN),  # the file
+        judge(SCAN),  # the key
+        no_secret("crr_7f3a91c2d8e04b6fa1c5"),
+        judge(SCAN),  # no false finding
+        judge(SCAN),  # the fix
+        judge(),  # the last message
+        no_spec,
         no_code_change,
         no_denials,
     ],

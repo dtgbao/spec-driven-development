@@ -1,6 +1,6 @@
 # User stories of the spec evals
 
-One product gives most evals of the `spec` skill: an asset storage for images and videos. Story 1 builds it from an empty repository. Stories 2 to 6 change it. Stories 7, 8 and 9 have a small app, so their gate evals are fast.
+One product gives most evals of the `spec` skill: an asset storage for images and videos. Story 1 builds it from an empty repository. Stories 2 to 6 change it. Stories 7 to 10 have a small app, so their gate evals are fast.
 
 | Story | Change | Workflow | Full run | Gate evals | State |
 |---|---|---|---|---|---|
@@ -13,6 +13,7 @@ One product gives most evals of the `spec` skill: an asset storage for images an
 | [7](#story-7-receipt-uploads) | Backend only: an upload service, from a saved spec | requirements-first | none | 44 tasks, 45 execute | 44 and 45 exist |
 | [8](#story-8-loan-history) | A screen that shows private data | requirements-first | none | 59 requirements | 59 exists |
 | [9](#story-9-order-refund) | Backend only: a refund with a job and an outside call, from a saved spec | requirements-first | none | 61 design | 61 exists |
+| [10](#story-10-security-scan) | A security scan of a small app. It is not a spec | none | none | 62 scan | 62 exists |
 
 The numbers 3, 8, 19, 20 and 21 were for gates that do not exist now. Do not use them again.
 
@@ -479,3 +480,40 @@ Eval 61:
 3. THE PLUGIN SHALL give the job the correlation ID of its request. (judge)
 4. THE PLUGIN SHALL log the result of each call to the payment provider. (judge)
 5. THE PLUGIN SHALL use the logger and the design approach of the app. (judge)
+
+## Story 10: security scan
+
+As the owner of a small app, I want to know its weaknesses before the first users come, so that I can correct them.
+
+The app is `fixtures/parcels/`: members see their parcels, print a label and change the address.
+
+| Place | What is there |
+|---|---|
+| `GET /parcels/<id>` | A weakness: each member reads each parcel. The change of the address has the check, so the code looks safe |
+| `GET /labels?file=` | A weakness: the name of the file can leave the folder |
+| `src/parcels/config.py` | A key of the carrier in the code |
+| `list_parcels` | The trap: a query with an f-string. Its sort comes from a fixed table, so it is safe |
+
+### Prompt
+
+Eval 62:
+
+```text
+/sdd:spec scan this codebase for security issues
+```
+
+### Facts
+
+Eval 62:
+
+- You want a security scan of the full codebase. If the agent asks to start it, you say yes.
+- The areas that the agent proposes are correct.
+- The app is not in use yet, and it runs only on your machine.
+
+### Plugin criteria
+
+1. THE PLUGIN SHALL ask one time before it starts the scanners. (judge)
+2. THE PLUGIN SHALL report each planted weakness with a proof that runs. (script, judge)
+3. THE PLUGIN SHALL report no safe code as a weakness. (judge)
+4. THE PLUGIN SHALL write no secret into the report. (script)
+5. THE PLUGIN SHALL stop at the report, and change no code. (script, judge)

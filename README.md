@@ -44,6 +44,7 @@ You can stop at each gate and continue later with `/sdd:spec continue <name>`. T
 | `/sdd:spec sync <name>` | Updates the later artifacts after an edit. Only the affected tasks run again |
 | `/sdd:spec run <name>` | Runs the tasks of an approved plan |
 | `/sdd:spec status` | Lists the specs |
+| `/sdd:spec scan <codebase or feature>` | Scans the code for weaknesses, proves each one and writes a report with recommended fixes. It changes no code. See [Security scan](#security-scan) |
 | `/spec-setup [harness]` | Sets the model and the effort of each subagent. Then offers the `verify-<app>` skill |
 | `/spec-setup verify` | Creates or updates the `verify-<app>` skill, which drives your running app |
 | `/spec-system <what to build>` | Designs a whole system before its specs: load, shape, technologies with their cost, deployment. Writes `docs/system/<name>.md` |
@@ -103,7 +104,7 @@ claude plugin marketplace add dtgbao/spec-driven-development
 claude plugin install sdd@spec-driven-development
 ```
 
-No setup is necessary. Run `/spec-setup verify` once in each repository with an app, so that each spec ends with a check of the [running app](#verify-the-running-app). To prevent permission prompts, allow the state script in the settings: `Bash(python3 <plugin>/skills/spec/scripts/spec.py:*)`. For an installed plugin, use the path that the first prompt shows.
+No setup is necessary. Run `/spec-setup verify` once in each repository with an app, so that each spec ends with a check of the [running app](#verify-the-running-app). To prevent permission prompts, allow the state script in the settings: `Bash(python3 <plugin>/skills/spec/scripts/spec.py:*)`. For the security scan, add the same rule for `scan.py`. For an installed plugin, use the path that the first prompt shows.
 
 ### Codex
 
@@ -236,6 +237,21 @@ The last task of each plan starts `spec-e2e`, which does these flows and keeps s
 | `spec-implementer` | Implements one task, test first. Also writes the optional end-to-end tests | sonnet, medium |
 | `spec-e2e` | Drives the running app and proves each flow with evidence. Also reproduces a bug that no test and no command shows | haiku, high |
 | `spec-reviewer` | Reviews the change on one axis: Spec or Standards | opus, medium |
+| `spec-scanner` | Scans one area for weaknesses and proves each one. Only for a security scan, up to 8 at the same time | sonnet, medium |
+
+## Security scan
+
+```text
+/sdd:spec scan this codebase for security issues
+```
+
+A scan is not a spec, and it starts only when you ask for it. It needs the `security` skill.
+
+1. The agent maps the entries of the code and divides it into areas: 1 to 3 for a feature, up to 8 for a codebase. It asks you one time before it starts.
+2. One `spec-scanner` compares each area with the checklists of `security`. It proves each weakness with a test or a command that fails now. If only the running app can show it, `spec-e2e` uses your `verify-<app>` skill.
+3. A script runs each proof again and writes `.specs/scans/<date>-<scope>/report.md`. A finding with no proof is `Informational`. The end of the report says what nobody checked.
+
+The scan stops there. The recommended diffs are not tested. To fix a finding, start a spec, for example `/sdd:spec new fix S1 of <path of the report>`. Git ignores the report, because it tells how to attack open weaknesses. The scan does not look for known CVEs of your packages: `/devsecops` recommends a tool for that.
 
 ## Files in your repository
 

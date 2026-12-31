@@ -61,6 +61,8 @@ task --list
 | A pattern of `design-patterns` | Set its `impact` from the Impact Levels table of `SKILL.md` |
 | A rule of `database-design` | Use the same file name for each engine, or add a row to `SKILL.md`. If no example proves a statement, add the statement to the claims in `tests/sql_check.py` |
 | A rule of `security` | Write what must be true. Add code only if words cannot show the rule, in 12 lines or fewer, and look it up in the official docs. Add its test to `## Verify`. A new topic also gets its row in `SKILL.md`, with the words of its `Read this for` line |
+| A field of `skills/security/templates/report.md` | Write it in `render_finding` of `skills/spec/scripts/scan.py`. `tests/test_scan.py` compares the two |
+| A field of the report file of `spec-scanner` | Change `FORM` and `check_shape` in `scan.py`, and the example in `agents/spec-scanner.md` |
 | A rule of `devsecops` | Look up each commit and digest. Run the example through its tool, for example `uvx zizmor` for a workflow |
 | A scanner of `devsecops` | Add its repository to `PACKAGES` in `tests/stack_check.py`, table `scanners` |
 | A lint rule | Add its bad case to `BAD` in its test file. For `diagnosis.md`, add the bad case to `Diagnose` in `tests/test_spec.py` |

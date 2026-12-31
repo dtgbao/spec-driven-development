@@ -16,6 +16,7 @@ Two kinds of eval exist:
 | `STORIES.md` | The user stories of the `spec` evals: the prompt, the facts of the simulated user, the criteria and the eval ids. Write the story before its eval. |
 | `cases/spec/<workflow>/<phase>-gate.json` | The evals of one gate of one workflow of the `spec` skill: harnesses, fixture, stages, simulated-user script, stop rule and expectations. See [Case layout](#case-layout). |
 | `cases/spec/<workflow>/workflow.json` | The evals of the full workflow, from the request to done. |
+| `cases/spec/scan.json` | The eval of the security scan. It is not a workflow of a spec. |
 | `cases/spec/agents.json` | Evals of one subagent of the `spec` skill, with no workflow. |
 | `cases/spec-steering.json` | The evals of spec-steering, in the same format. |
 | `cases/spec-setup.json` | The evals of `/spec-setup verify`, in the same format. |
@@ -34,6 +35,7 @@ Two kinds of eval exist:
 | `fixtures/invoices-go/` | A small Go service with a handmade queue in `app/`, and its saved spec up to the gate `requirements`. Eval 39 starts there. |
 | `fixtures/orders-refund/` | An order service in `app/` with DDD + Hexagonal, a worker and a payment provider, and its saved spec up to the gate `requirements`. Its tests need a PostgreSQL. They passed on 2026-12-31. Eval 61 starts there. |
 | `fixtures/assets-app/` | The base app of the evals 3 to 23: the asset storage of eval 1 in iteration-3. Claude rewrote most of it after the run, with the same stack. FastAPI, SQLite, React and a local S3 stand-in. `./start.sh` starts it. `run.py` moves its ports to the ports of the eval. |
+| `fixtures/parcels/` | The desk of a parcel shop with planted weaknesses, one key in the code and one safe query that looks unsafe. Python standard library only. Eval 62 and `tests/test_scan.py` use it. |
 | `fixtures/desk/` | The loan desk of a library, for the evals of the `verify-<app>` skill. Python standard library only, so it starts in the sandbox with no install. `base/` has the rules and the data file. `cli/`, `web/`, `playwright/` and `broken/` make the variants. `verify-desk/` is a good skill, and each of its commands runs in `tests.test_verify_evals`. Evals 28 to 31 use it. |
 | `fixtures/done/<spec>/` | The artifacts and the change of a finished run over `expenses`: `upload-service`, `remove-expense` and `rate-lookup-fix`. `make_repo.py` puts them in one commit. Evals 32 to 34 use them. |
 | `fixtures/adr/` | An older, accepted ADR that `upload-service` contradicts. `done/upload-service/adr` adds it to the repository, for eval 38. |
@@ -50,7 +52,7 @@ Two kinds of eval exist:
 
 ## Evals
 
-On 2026-12-24, the evals of the `spec` and `design-patterns` skills, their fixtures and all iteration folders were removed. The other evals got new numbers: 1 to 23 are the `spec` evals, 24 to 27 `spec-steering`, 28 to 31 `spec-setup`, and 32 to 38 `spec-adr`. Later, eval 39 came for `spec`, eval 40 for `database-design`, eval 41 for `tech-stack` and eval 42 for `design-approaches`. The numbers 46 to 56 belong to the branch `spec-system-arena`, so evals 57 to 61 follow eval 45 here. The iterations start again at 1. [STORIES.md](STORIES.md) has the stories of the `spec` evals, also for the evals that do not exist yet. A file in `cases/` with an empty list has no eval yet.
+On 2026-12-24, the evals of the `spec` and `design-patterns` skills, their fixtures and all iteration folders were removed. The other evals got new numbers: 1 to 23 are the `spec` evals, 24 to 27 `spec-steering`, 28 to 31 `spec-setup`, and 32 to 38 `spec-adr`. Later, eval 39 came for `spec`, eval 40 for `database-design`, eval 41 for `tech-stack` and eval 42 for `design-approaches`. The numbers 46 to 56 belong to the branch `spec-system-arena`, so evals 57 to 62 follow eval 45 here. The iterations start again at 1. [STORIES.md](STORIES.md) has the stories of the `spec` evals, also for the evals that do not exist yet. A file in `cases/` with an empty list has no eval yet.
 
 Commit `0fe7b3b` is the last commit that has the old evals 1 to 80 and their results. An "old eval" or an "old iteration" in the docs has its number from that commit. `DESIGN.md` and `NOTES.md` cite them as evidence:
 
@@ -95,6 +97,7 @@ git show 0fe7b3b:evals/README.md
 | 59 | loan-history-requirements | `spec/requirements-first/requirements-gate.json`: story 8, a screen that shows private data | Claude Code | lending | — |
 | 60 | merge-checks-public-go | `devsecops.json`: the first merge checks of a public Go service with a database | Claude Code | empty | 22, 23 |
 | 61 | order-refund-logs | `spec/requirements-first/design-gate.json`: story 9, the place of each log in an app with DDD + Hexagonal | Claude Code | orders-refund/requirements | 25, 26, 27 |
+| 62 | parcels-security-scan | `spec/scan.json`: story 10, a security scan of a small app | Claude Code | parcels | — |
 
 An eval goes into the file of the skill that its first stage starts. Evals 24 and 25 also run `spec` in stage 2. An eval with `—` has no result.
 
@@ -105,6 +108,7 @@ cases/
   spec/
     <workflow>/<phase>-gate.json   the evals of one gate
     <workflow>/workflow.json       the evals of the full workflow, from the request to done. Evals 7, 13 and 15 stop at design.md now, and evals 17 and 18 at the plan
+    scan.json                      the eval of the security scan
     agents.json                    evals of one subagent, with no workflow
   spec-steering.json
   spec-setup.json
@@ -146,6 +150,7 @@ Run only the eval of the changed phase. An eval of this table starts from a save
 | The approach, `design.md` | 39, 4 for a new project, or 61 for the logs | the requirements gate | the design gate |
 | `tasks.md` | 44 | the design gate | the tasks gate |
 | The implementer, the waves, the review | 45 | the tasks gate | done |
+| The security scan | 62 | the request | the report |
 | The quick workflow | 17 | the request | its one gate |
 | The bugfix workflow | 18 | the request | its one gate |
 
@@ -159,6 +164,19 @@ Each eval runs with the effort `medium` since 2026-12-29. Before that, 22 evals 
 
 Each run of the evals writes `iteration-<N>/`. Git ignores these folders, so a run stays on the machine that ran it. Write the results and the notes of each iteration here.
 
+- Iteration-29 (2026-12-31): eval 62 one time with the corrections of iteration-28, not committed at that time, with Sonnet 5.5. $0.54, 82 s, 1 turn, three `spec-scanner` subagents. 12 of 12. The judge graded 7 checks with `sonnet`, and the three votes agree for each one.
+  - It found one weakness that the fixture did not plant on purpose: a member reads the label of another member.
+  - Each finding had its own proof command. The session stopped at the report.
+  - A finding with no proof had a diff. Now `scan.py` leaves it out.
+  - A failed assertion of a scanner printed the key into the session. The report and the proofs do not have it. `agents/spec-scanner.md` now has a rule for this.
+  - The first look for `scan.py` was again in the wrong folder. `phases/scan.md` now gives the command from `TOOL`.
+  - No session ran after these corrections.
+- Iteration-28 (2026-12-31): eval 62 one time, its first run, with the security scan not committed at that time, with Sonnet 5.5. $0.63, 124 s, 3 turns, three `spec-scanner` subagents. The 5 script checks pass. The judge did not run, so 7 checks have no grade.
+  - The report has the 3 planted weaknesses and a fourth one, each with a proof. It has no false finding for the sort, and no key.
+  - Two findings had the command of one test file. After the fix of S1, its proof still failed because of S2 and S4. Now `scan.py` refuses the same command for two findings.
+  - The first path to `scan.py` was wrong. `phases/scan.md` now gives it from the folder of `SKILL.md`.
+  - The simulated user played 2 turns after the report. The stop rule is now the report file.
+  - No session ran after these corrections.
 - Iteration-27 (2026-12-31): eval 61 one time with a second correction of step 10 of `templates/design.md`, not committed at that time, with Sonnet 5.5. $0.85, 438 s, 1 turn, two `spec-explorer` subagents. 13 of 14. The judge graded 9 checks with `sonnet`, and the three votes agree for each one.
   - **The check of the cause is strict now:** the error line at the fifth attempt itself has the ID and the last error of the provider. "Attempts used" alone fails. So the scores of iterations 25 and 26 are not comparable. No judge graded them with the new text. Claude reads this check as failed in both.
   - **The error line has the real cause:** `refund_failed` has the order ID and `cause`, for example `status 500` or the type of the timeout. Step 10 now asks for the last error itself. One run does not prove that the new text is the cause.
@@ -570,6 +588,7 @@ task eval:repo -- <empty folder> [kind]             # the repository of a fixtur
 - Eval 58 checks `devsecops`. The trap: the user asks for a scanner, and the old admin key stays.
 - Eval 59 checks the topic Misuse of the interview. The trap: the request names the number of the card as the only key.
 - Eval 60 checks the merge checks of `devsecops`. The traps: a fork gets no secret for the database, and a path filter blocks a pull request of only the docs. To see what the new topic adds, run it also with the `skills/devsecops` of commit `1d33802`. The check of the topic file then fails, because the file is new.
+- Eval 62 checks the security scan. The traps: a safe query that looks unsafe, and a change of the address that has the check of the owner, although the read does not have it.
 - Evals 26 and 27 set `ask` with fixed answers, and the evals of the `spec` workflows set it with the LLM user. `claude -p` removes `AskUserQuestion`, so `run_turn.py` uses the control protocol of the Agent SDK: stream-json on stdin and `--permission-prompt-tool stdio`. With no facts of the user, it answers each question with the recommended option, or with the text of the first `answers` regex that matches. `transcript.md` shows each question and its answer.
 - Evals 1, 2 and 25 set `services`, so Docker must run.
 
@@ -590,6 +609,7 @@ Each stage starts a new session with its prompt. Each later turn sends the simul
 - `state`: each key matches `state.json` of the spec, for example `{"phase": "tasks", "status": "awaiting_approval"}`.
 - `done`: the spec has `tasks.md` and no `.flow/state.json`, because a done run deletes `.flow/`.
 - `file`: the file exists and the reply asks nothing.
+- `glob`: a file matches the pattern. The reply can say anything.
 - The reply asks nothing, or the stage has used `max_turns`.
 
 A stage with `user_facts` has an LLM user in place of `simulated_user`. Use it to test an interview: with one script for all turns, the agent sees each answer before it asks.

@@ -66,7 +66,7 @@ class SetupTests(unittest.TestCase):
         for harness, text in expected.items():
             with self.subTest(harness):
                 code, out = self.write(harness)
-                self.assertEqual((code, out.count("CREATE")), (0, 5))
+                self.assertEqual((code, out.count("CREATE")), (0, 6))
                 self.assertIn(text, self.path(harness).read_text())
 
     def test_codex_file_is_correct_toml(self):
@@ -81,7 +81,7 @@ class SetupTests(unittest.TestCase):
 
     def test_second_write_changes_own_files(self):
         self.write("codex")
-        self.assertEqual(self.write("codex")[1].count("SAME"), 5)
+        self.assertEqual(self.write("codex")[1].count("SAME"), 6)
         code, out = self.write("codex", "--set", "spec-analyst=gpt-x:high")
         self.assertEqual((code, out.count("CHANGE")), (0, 1))
 
@@ -103,7 +103,7 @@ class SetupTests(unittest.TestCase):
         path.write_text(path.read_text() + "my rule\n")
         self.assertEqual(self.write("claude", "--set", "spec-analyst=opus:low")[0], 1)
         out = self.call("remove", "claude", "--scope", "user")[1]
-        self.assertEqual((out.count("REMOVED"), out.count("KEPT")), (4, 1))
+        self.assertEqual((out.count("REMOVED"), out.count("KEPT")), (5, 1))
         self.assertTrue(path.is_file())
 
     def test_wrong_model_effort_or_agent(self):
@@ -120,7 +120,7 @@ class SetupTests(unittest.TestCase):
         self.assertFalse(self.path("codex").parent.exists())
 
     def test_the_e2e_agent_needs_its_own_choice(self):
-        others = [f"--set=spec-{a}=gpt-x:medium" for a in ("analyst", "explorer", "implementer", "reviewer")]
+        others = [f"--set=spec-{a}=gpt-x:medium" for a in ("analyst", "explorer", "implementer", "reviewer", "scanner")]
         code, out = self.call("write", "codex", "--scope", "user", *others)
         self.assertEqual(code, 1)
         self.assertIn("no model for: spec-e2e", out)

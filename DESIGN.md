@@ -14,7 +14,7 @@ This file states the agreed design and the reason for each choice. [GLOSSARY.md]
 | Guidance | The agent, with judgment | Nothing. It needs no recorded reason |
 
 - The scripts of `spec` name no language, framework or tool. The agent finds these facts and records them ([ADR-0001](docs/adr/0001-keep-language-knowledge-out-of-the-scripts.md)).
-- The smallest install is `skills/spec` with its five subagents. Each other skill can be absent.
+- The smallest install is `skills/spec` with its own subagents. Each other skill can be absent. Only the security scan needs `security` (§8).
 - A **companion skill** (`spec-setup`, `spec-steering`, `spec-system`, `spec-adr`) makes something that stays in the repository. If it is installed, `spec` must ask the user about it. If not, `spec` recommends it one time and continues.
 - An **advisor skill** (`tech-stack`, `design-approaches`, `design-patterns`, `database-design`, `security`, `devsecops`) helps with one choice. `spec` reads it with no question. Its tables are examples of the method, not a limit.
 - For a choice that no table has, for example in Go or Rust, `spec-explorer` researches with the same method.
@@ -127,7 +127,7 @@ spec-driven-development/
 │   └── rules/
 │       ├── evals.md               # rules for an eval and a failed check. It loads when an agent opens a case or a saved run
 │       └── spec-goal.md           # goal check. It loads when an agent opens a file of skills/ or agents/
-├── agents/                        # 5 agents, Claude Code format. Source for the other formats
+├── agents/                        # 6 agents, Claude Code format. Source for the other formats
 ├── skills/
 │   ├── spec/
 │   │   ├── SKILL.md               # router, and the rules to ask the user. Short, because each session reads it
@@ -144,7 +144,8 @@ spec-driven-development/
 │   │   │   ├── diagnose.md
 │   │   │   ├── sync.md
 │   │   │   ├── execute.md
-│   │   │   └── review.md
+│   │   │   ├── review.md
+│   │   │   └── scan.md            # the security scan. It is not a phase of a spec
 │   │   ├── templates/             # one template for each artifact
 │   │   │   ├── requirements.md
 │   │   │   ├── bugfix.md
@@ -172,7 +173,8 @@ spec-driven-development/
 │   │   │   └── check_file.py      # hook of the agent, copied to the repository of the user
 │   │   └── scripts/
 │   │       ├── spec.py
-│   │       └── spec_lint.py
+│   │       ├── spec_lint.py
+│   │       └── scan.py            # briefs, proofs and report of a security scan
 │   ├── spec-setup/
 │   │   ├── SKILL.md
 │   │   ├── verify.md              # creates verify-<app>
@@ -249,6 +251,11 @@ In the repository of the user:
 ```text
 .specs/
 ├── offers.json                     # answer to each offer, for all specs
+├── scans/                          # Git ignores it
+│   └── <date>-<scope>/
+│       ├── report.md               # the report of a security scan
+│       ├── proofs/<area>/          # the test or the script of each finding, and the evidence of the app
+│       └── .flow/                  # an open scan only: scan.json, briefs, reports and logs
 └── <name>/
     ├── requirements.md             # artifact. In a bugfix: bugfix.md
     ├── design.md                   # artifact
@@ -286,7 +293,7 @@ The later findings go to a place that the team can read, because Git can ignore 
 
 | Skill | Commands | Invocation |
 |---|---|---|
-| `spec` | `new <name>`, `continue <name>`, `analyze <name>`, `sync <name>`, `run <name>`, `status` | Model and user |
+| `spec` | `new <name>`, `continue <name>`, `analyze <name>`, `sync <name>`, `run <name>`, `status`, `scan <codebase or feature>` | Model and user. The model starts `scan` only on an explicit request |
 | `spec-setup` | `<harness>`, `verify` | User only |
 | `spec-steering` | `new`, `update`, `readme` | User only |
 | `spec-system` | `<what to build>`, `<name>` | Model and user |
@@ -633,8 +640,9 @@ flowchart TD
 | `spec-implementer` | One task, one chain or one batch, test first. Also the end-to-end tests of the e2e task | code, tests | sonnet, medium |
 | `spec-e2e` | The verify-app task: it drives the running app. Also reproduces a bug that no test and no command shows. It writes no test | evidence, `report.json`, feature files of the skill | haiku, high |
 | `spec-reviewer` | One review axis, with proof | `reports/review-N-<axis>.json` | opus, medium |
+| `spec-scanner` | One area of a security scan, with a proof for each finding | `reports/<area>.json`, proof files | sonnet, medium |
 
-`spec.py` writes the prompt of each subagent to a file and prints its path. The main agent passes the `BRIEF`, `TASK` or `CHAIN` line, and adds only the text that the phase file gives. The main agent uses the agent name exactly as its list shows it. In Claude Code, a plugin agent has the prefix `spec-driven-development:`, and a call without it fails.
+`spec.py` (`scan.py` for a scan) writes the prompt of each subagent to a file and prints its path. The main agent passes the `BRIEF`, `TASK` or `CHAIN` line, and adds only the text that the phase file gives. The main agent uses the agent name exactly as its list shows it. In Claude Code, a plugin agent has the prefix `spec-driven-development:`, and a call without it fails.
 
 `spec-e2e` has no `tools` list. In Claude Code, such a list hides each MCP tool, and the simulator control of the harness is one. It decides if a result is correct, and a light model can report a false pass. So it has high effort, and `spec.py verified` checks its evidence files. No eval has compared the models.
 
@@ -935,8 +943,35 @@ A design left out each log, the implementer added none, and the reviewer called 
 - **Form**: each topic has the line `Read this for`, its rules in sections, and `## Verify` with the tests. `SKILL.md` has the same words as `Read this for`. `tests/test_security.py` checks this.
 - **Code**: a rule stays true for years, and an example does not. So a block stays only if words cannot show the rule. It has 12 lines or fewer, with no wrong example beside it.
 - **No attack tests**: `tests/security_check.py` needed a wrong and a correct example of each rule, so it is gone. No test runs the blocks. Look up a changed block in the official docs.
-- **The report** is a file of its own, `templates/report.md`, so a later workflow can also use it. In a run of `spec`, the format of `spec` wins, and there is no second report.
+- **The report** is a file of its own, `templates/report.md`, so the security scan also uses it. In a run of `spec`, the format of `spec` wins, and there is no second report.
 - **Overlap of the signals**: a change of a pipeline or a cloud resource reads `security` and `devsecops`. This costs tokens, and it is intended.
+
+### The security scan
+
+The review of a spec finds only the weaknesses that a change adds. A user also wants to know the ones that the code has already. The user agreed on this design on 2026-12-31. Glossary: Security Scan.
+
+```mermaid
+flowchart LR
+  U([User asks for a scan]) --> M[Main agent: map, areas] --> Q{Start?}
+  Q -->|yes| S["spec-scanner, one for each area:<br/>find and prove"] --> R["scan.py report:<br/>form, proofs again, same files"]
+  R -->|only the app shows it| E[spec-e2e, one at a time] --> R
+  R --> D([report.md with recommended diffs. End])
+```
+
+| Shape | Result |
+|---|---|
+| Chosen: a command of `spec` with its own phase file and its own script | One way to start the plugin. It shares no state with a spec, so the workflows do not change |
+| Rejected: the scan also fixes, with an approval, an implementer and a review | It repeats the bugfix workflow. The user can start a spec with the report |
+| Rejected: one scanner for each topic over the full code | 24 topics read the same files. Anthropic's [guide](https://github.com/anthropics/defending-code-reference-harness/blob/main/docs/best-practices.md) says that agents with no part of their own find the same shallow bugs |
+| Rejected: a second agent that checks the findings | The proof does this work: `scan.py` runs it again. A text that sounds right does not pass |
+
+- **The proof** fails while the weakness is there, and its output has the text `shows`. So a typing error or a missing package is no proof. It is the red test of the later fix. With no proof, a finding is `Informational` and has no diff.
+- **Checks of `scan.py`**: the form of a report file, each `<path>:<line>`, each proof, and that no file of the repository changed. It does not judge a finding. It names no language and no tool.
+- **`security` is required**: without its checklists, the scan has no rules. This is the one exception to objective 1 of the goal.
+- **Limits**: 3 areas for a feature and 8 for a codebase, because each area costs one subagent. The report names each area and topic that nobody checked.
+- **Not in Git**: `.specs/scans/.gitignore` hides the reports, because they tell how to attack open weaknesses.
+- **No scanner tool runs**: a Scan (glossary) of the packages needs a tool. The report says so.
+- **No session ran yet**: eval 62 has the case. Nobody measured how many weaknesses a scan finds.
 
 ### The pipeline in `devsecops`
 
@@ -1426,7 +1461,7 @@ Start a new session for the code. The gate of the tasks recommends it, because t
 
 ## 13. Tests
 
-1. Unit tests: one good and one bad case for each lint rule that stays (§9), plus tests for `spec.py`, `spec_setup.py`, `verify_lint.py`, `adr.py` and `steering.py`.
+1. Unit tests: one good and one bad case for each lint rule that stays (§9), plus tests for `spec.py`, `scan.py`, `spec_setup.py`, `verify_lint.py`, `adr.py` and `steering.py`.
 2. `tests/specs/` must lint with no finding.
 3. `tests/standards/coding-standards/` must lint with 0 errors and 0 warnings against `evals/fixtures/lending`.
 4. `tests/adr/` must lint with 0 errors over `evals/fixtures/lending` with the spec `good-feature`.

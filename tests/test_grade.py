@@ -346,7 +346,7 @@ class Stories(unittest.TestCase):
     def setUpClass(cls):
         cls.text = (run.PLUGIN / "evals/STORIES.md").read_text()
         cls.evals = {
-            i: e for i, e in cases.load().items() if i <= 23 or i in (44, 45, 59, 61)
+            i: e for i, e in cases.load().items() if i <= 23 or i in (44, 45, 59, 61, 62)
         }  # eval 35 of spec-adr starts spec too
 
     def story(self, n: int) -> str:
@@ -367,15 +367,15 @@ class Stories(unittest.TestCase):
         self.assertGreater(found, 0)
 
     def test_the_table_has_each_eval_one_time(self):
-        rows = [l.strip("| ").split(" | ") for l in self.text.splitlines() if re.match(r"\| \[\d\]", l)]
+        rows = [l.strip("| ").split(" | ") for l in self.text.splitlines() if re.match(r"\| \[\d+\]", l)]
         ids = [int(i) for row in rows for cell in row[3:5] for i in re.findall(r"\d+", cell)]
         gone = (3, 8, 19, 20, 21)  # their gates do not exist now
-        self.assertEqual(ids, [i for i in range(1, 24) if i not in gone] + [44, 45, 59, 61])
+        self.assertEqual(ids, [i for i in range(1, 24) if i not in gone] + [44, 45, 59, 61, 62])
         exist = {int(i) for row in rows if re.search("exists?$", row[5]) for i in re.findall(r"\d+", row[5])}
         self.assertEqual(exist, set(self.evals))
 
     def test_a_gate_eval_of_a_saved_spec_has_its_prompt_and_its_facts_in_the_story(self):
-        for i, n in ((44, 7), (45, 7), (59, 8), (61, 9)):
+        for i, n in ((44, 7), (45, 7), (59, 8), (61, 9), (62, 10)):
             with self.subTest(eval=i):
                 self.assertIn(f"```text\n{self.evals[i]['stages'][0]['prompt']}\n```", self.story(n))
                 facts = "\n".join(f"- {f}" for f in self.evals[i]["user_facts"])
@@ -713,6 +713,27 @@ class ReadTopic(unittest.TestCase):
         self.assertTrue(check("input-validation-injection", "authorization-access-control"))
         self.assertFalse(check("input-validation-injection"))
         self.assertFalse(check())  # the skill is loaded, but no rule is read
+
+
+class SecurityScan(unittest.TestCase):
+    """The script checks of eval 62."""
+
+    def checks(self, report: str = "", *folders: str) -> list[bool]:
+        with tempfile.TemporaryDirectory() as tmp:
+            for folder in folders:
+                (Path(tmp) / "specs" / folder).mkdir(parents=True)
+            if report:
+                path = Path(tmp) / "specs/scans/2026-12-31-codebase/report.md"
+                path.parent.mkdir(parents=True)
+                path.write_text(report)
+            r = fake_run(out=Path(tmp), messages=[[("Agent", {})]], agents=lambda kind: [2] * (kind == "spec-scanner"))
+            return [bool(check(r)[0]) for check in (grade.scanned, grade.no_secret("crr_1"), grade.no_spec)]
+
+    def test_one_report_with_no_secret_and_no_spec(self):
+        self.assertEqual(self.checks("a key in config.py"), [True, True, True])
+        self.assertEqual(self.checks("the key crr_1"), [True, False, True])
+        self.assertEqual(self.checks("a key", "fix-owner"), [True, True, False])
+        self.assertEqual(self.checks(), [False, False, True])
 
 
 class Expand(unittest.TestCase):

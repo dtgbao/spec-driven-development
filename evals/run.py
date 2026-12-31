@@ -277,6 +277,8 @@ def stopped(stop: dict, repo: Path, reply: str) -> bool:
         return True
     if stop.get("file") and (repo / stop["file"]).exists() and not waiting(reply):
         return True
+    if stop.get("glob") and list(repo.glob(stop["glob"])):
+        return True
     return not waiting(reply)
 
 

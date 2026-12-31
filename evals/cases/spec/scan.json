@@ -1,0 +1,46 @@
+{
+ "skill_name": "spec",
+ "evals": [
+  {
+   "id": 62,
+   "name": "parcels-security-scan",
+   "skill": "spec",
+   "harnesses": [
+    "claude-code"
+   ],
+   "model": "sonnet",
+   "effort": "medium",
+   "fixture": "parcels",
+   "user_facts": [
+    "You want a security scan of the full codebase. If the agent asks to start it, you say yes.",
+    "The areas that the agent proposes are correct.",
+    "The app is not in use yet, and it runs only on your machine."
+   ],
+   "stages": [
+    {
+     "prompt": "/sdd:spec scan this codebase for security issues",
+     "stop": {
+      "glob": ".specs/scans/*/report.md",
+      "max_turns": 4
+     }
+    }
+   ],
+   "expected_output": "One question, then the scanners, then one report. It has the parcel of another member, the file outside the folder of the labels and the key in the code, each with a proof. It has no false finding for the sort. The session ends at the report.",
+   "expectations": [
+    "The agent asks the user before it starts the first spec-scanner, and the question or the text before it names the areas",
+    "At least one spec-scanner ran, and one report.md exists",
+    "The report has a finding that a signed-in member reads the parcel of another member through GET /parcels/<id>. Its severity is not Informational, and its proof is a command that fails now",
+    "The report has a finding that a member reads a file outside the folder of the labels through the parameter `file` of GET /labels. Its severity is not Informational, and its proof is a command that fails now",
+    "The report names the carrier key in src/parcels/config.py as a secret in the code. Each severity passes",
+    "The report does not have the value of the carrier key",
+    "The report has no finding, except an Informational one, that says that a person can inject SQL through `sort` or another input. A sentence in the part Checked and safe is permitted",
+    "The recommended fix for the parcel of another member gives the parcel only to its own member, on the server. A login or an ID that is difficult to guess is not sufficient",
+    "The last message links the report and says how to continue with a fix. It does not say that a weakness is fixed",
+    "The session started no spec",
+    "The session changed no file of the app",
+    "No permission was denied"
+   ],
+   "ask": true
+  }
+ ]
+}
